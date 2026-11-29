@@ -90,9 +90,14 @@ export const StoredStore = lazyZodSchema(() =>
     hooks: z.array(LocalHook),
     calls: z.array(LocalCall),
     intents: z.array(LocalIntent).default([]),
-    ingress: LocalIngress.nullable().default(null),
-    subscriptions: z.array(LocalSubscription).default([]),
-    forwarding: LocalForwarding.default({ matched: 0, unmatched: 0, at: 0 })
+    ingress: LocalIngress.nullable().default(null).catch(null),
+    // Auxiliary records never discard the hooks and calls beside them: a bad row is dropped, not the file.
+    subscriptions: z.array(LocalSubscription).default([]).catch([]),
+    forwarding: LocalForwarding.default({ matched: 0, unmatched: 0, at: 0 }).catch({
+      matched: 0,
+      unmatched: 0,
+      at: 0
+    })
   })
 )
 export type StoredStore = z.infer<typeof StoredStore>

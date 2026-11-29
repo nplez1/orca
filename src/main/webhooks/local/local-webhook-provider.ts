@@ -53,8 +53,12 @@ export type LocalWebhooksDeps = {
   ) => Promise<AutomationRun | null>
   /** The GitHub repos a bot works in: the default a switch with no list of its own subscribes to. */
   botRepos?: (botId: string) => readonly string[]
+  /** Whether the bot still exists, so a deleted bot's switch does not outlive it. */
+  botExists?: (botId: string) => boolean
   /** Whether `gh` is installed and signed in here: the switch's gate. */
   ghSignIn?: () => Promise<LocalSignIns['gh']>
+  /** Installs the `gh-webhook` extension when it is missing; false refuses the switch. */
+  ensureForwarderExtension?: () => Promise<boolean>
   /** The forwarder's process factory; the real `gh` unless a test drives the supervisor itself. */
   spawnForwarder?: GhForwarderSpawn
   now?: () => number
@@ -109,8 +113,12 @@ export class LocalWebhooks {
     })
     this.listener = new LocalWebhookListener({
       userDataPath: deps.userDataPath,
-      // The ingress is a hook too, and the only one no automation owns.
-      hook: (hookId) => this.store.hook(hookId) ?? this.store.ingress() ?? undefined,
+      // The ingress is a hook too, and the only one no automation owns. Matched by id, so a hook that
+      // was deleted is a 404 rather than something the ingress token happens to authenticate.
+      hook: (hookId) =>
+        this.store.hook(hookId) ??
+        (this.store.ingress()?.hookId === hookId ? this.store.ingress() : undefined) ??
+        undefined,
       taken: (hookId, since) => this.admission.taken(hookId, since),
       deliver: (call) => this.admission.deliver(call),
       urls: () => localWebhookUrls({ store: this.store, listener: () => this.listener }),
@@ -122,7 +130,9 @@ export class LocalWebhooks {
       listener: () => this.listener,
       deliver: (call) => this.admission.deliver(call),
       ...(deps.botRepos ? { botRepos: deps.botRepos } : {}),
+      ...(deps.botExists ? { botExists: deps.botExists } : {}),
       ...(deps.ghSignIn ? { ghSignIn: deps.ghSignIn } : {}),
+      ...(deps.ensureForwarderExtension ? { ensureExtension: deps.ensureForwarderExtension } : {}),
       ...(deps.spawnForwarder ? { spawnForwarder: deps.spawnForwarder } : {}),
       now: this.now
     })
@@ -178,7 +188,7 @@ export class LocalWebhooks {
       }
     }
     await this.store.prune(() => true, new Set(this.ledger.calls().map((call) => call.callId)))
-    await this.forwarding.refreshWorkspaceSubscriptions()
+    await this.forwarding.refreshSubscriptions()
     this.forwarding.reconcile()
     this.sweep.arm()
   }
@@ -194,7 +204,12 @@ export class LocalWebhooks {
       )
     }
     events.onClientEvent((event) => {
-      if (event.type === 'automationsChanged' || event.type === 'reposChanged') {
+      // A new worktree can put the bot in another repository, which its default repos follow.
+      if (
+        event.type === 'automationsChanged' ||
+        event.type === 'reposChanged' ||
+        event.type === 'worktreesChanged'
+      ) {
         changed()
       }
     })

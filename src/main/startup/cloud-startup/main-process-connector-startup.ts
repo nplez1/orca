@@ -1,7 +1,10 @@
 import { powerMonitor } from 'electron'
 import { join } from 'node:path'
 import type { ConnectorCloud } from '../../connector-cloud/connector-cloud'
-import { installConnectorHost } from '../../connector-cloud/connector-host-install'
+import {
+  installConnectorHost,
+  type ConnectorHost
+} from '../../connector-cloud/connector-host-install'
 import { registerGoogleSetupHandlers } from '../../ipc/google-setup'
 import { registerSlackHandOffHandlers } from '../../ipc/slack-hand-off'
 import { registerAvatarGenerationHandlers } from '../../avatar-generation/avatar-generation-ipc'
@@ -10,6 +13,9 @@ import { browserManager } from '../../browser/guest-lifecycle/manager/browser-ma
 import { installGoogleSetupHostWatch } from '../../google/google-setup-host-watch'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { mainProcessState as state } from '../main-process-state'
+
+/** The desktop's connector host, kept for the quit path: see `stopMainProcessConnectorOnQuit`. */
+let connectorHost: ConnectorHost | null = null
 
 /**
  * The desktop's or Electron `orca serve`'s connector, as this process's own Orca account.
@@ -28,6 +34,7 @@ export function installMainProcessConnectorCloud(serve: boolean): void {
     kind: serve ? 'serve' : 'desktop',
     isFenced: () => state.isQuitting
   })
+  connectorHost = host
   photonChannel(runtime).startStreams()
   // `orca serve` runs agents too, with its own offscreen browser or a paired desktop's.
   installGoogleSetupHostWatch(runtime, {
@@ -53,6 +60,16 @@ export function mainProcessConnectorCloud(): ConnectorCloud | null {
 export function fenceMainProcessCloudOnQuit(): void {
   state.core.relayHost?.fence()
   mainProcessConnectorCloud()?.fence()
+}
+
+/**
+ * The committed quit: the connector host stops, taking this computer's webhook listener and every
+ * `gh webhook forward` child with it. A forwarder left behind streams into the next launch's ingress
+ * and starts beside that launch's own, so a delivery runs twice.
+ */
+export function stopMainProcessConnectorOnQuit(): void {
+  connectorHost?.stop()
+  connectorHost = null
 }
 
 // Registered with the relay; like it, the first request waits for the persisted proxy.

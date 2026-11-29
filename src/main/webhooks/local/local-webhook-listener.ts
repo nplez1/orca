@@ -34,14 +34,13 @@ export function localWebhookPort(userDataPath: string): number {
 
 export type LocalWebhookCall = { hookId: string; callId: string; envelope: WebhookEnvelope }
 
-/** What the listener did with a delivery it authenticated. */
-export type LocalWebhookVerdict = 'kept' | 'over_cap' | 'failed'
-
 /**
- * The `callId` the answer carries names the delivery. For a rule's own hook that is its call; for the
- * host's ingress one delivery is several calls, one per matched rule, so it names only the delivery —
- * which nothing reads: `gh webhook forward` ignores the body.
+ * What the listener did with a delivery it authenticated. The `callId` in a `kept` answer names the
+ * delivery: for a rule's own hook that is its call, and for the host's ingress one delivery is several
+ * calls, one per matched rule — so it names only the delivery, which nothing reads: `gh webhook
+ * forward` ignores the body.
  */
+export type LocalWebhookVerdict = 'kept' | 'over_cap' | 'failed'
 
 export type LocalWebhookListenerDeps = {
   userDataPath: string

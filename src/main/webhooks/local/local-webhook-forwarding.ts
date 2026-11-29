@@ -3,12 +3,18 @@
 // turns one delivery into one call per subscribed rule. The switch itself belongs to a bot; the
 // transport belongs here, which is why one bot switching off never kills another's events.
 import { randomBytes } from 'node:crypto'
+import {
+  automationWebhookTrigger,
+  type AutomationWebhookTrigger
+} from '../../../shared/automation-event-triggers'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { LocalSignIns } from '../../../shared/bots/bot-connectors-view'
+import { hookIdOfRule } from '../../../shared/connector-webhook-contract'
 import type { GhForwardHostState } from '../../../shared/rpc-contract/webhooks-params'
 import { webhookCallView } from '../webhook-call-file'
 import { ghEventTargets, githubRepoOfDelivery } from './gh-forward-event-rules'
 import {
+  ensureGhWebhookExtension,
   GhForwarderSupervisor,
   spawnGhWebhookForward,
   type GhForwarderSpawn
@@ -24,16 +30,24 @@ import {
   type LocalWebhookStore
 } from './local-webhook-store'
 
+/** `owner/name`, and nothing else: GitHub's own shape, so a stored list can never fail its own schema. */
+const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+
 export type LocalWebhookForwardingDeps = {
   store: LocalWebhookStore
   automations: () => readonly Automation[]
-  listener: () => LocalWebhookListener
+  /** Just the URL: the ingress is read from the listener, never asked to serve anything here. */
+  listener: () => Pick<LocalWebhookListener, 'url'>
   /** One matched call, through the same path an ordinary local hook's delivery takes. */
   deliver: (call: LocalWebhookCall) => Promise<'kept' | 'over_cap' | 'failed'>
   /** The GitHub repos a bot works in: the default a switch with no list of its own subscribes to. */
   botRepos?: (botId: string) => readonly string[]
+  /** Whether the bot still exists, so its switch does not outlive it. */
+  botExists?: (botId: string) => boolean
   /** Whether `gh` is installed and signed in here: the switch's gate. */
   ghSignIn?: () => Promise<LocalSignIns['gh']>
+  /** Installs `gh-webhook` when it is missing; false refuses the switch instead of looping. */
+  ensureExtension?: () => Promise<boolean>
   /** The forwarder's process factory; the real `gh` unless a test drives the supervisor itself. */
   spawnForwarder?: GhForwarderSpawn
   now: () => number
@@ -41,6 +55,7 @@ export type LocalWebhookForwardingDeps = {
 
 export class LocalWebhookForwarding {
   private readonly forwarders: GhForwarderSupervisor
+  private readonly ensureExtension: () => Promise<boolean>
   /** One mint while a second caller asks for the ingress: two hooks would strand the first URL. */
   private ingressMinting: Promise<LocalIngress | null> | null = null
 
@@ -49,6 +64,7 @@ export class LocalWebhookForwarding {
       spawn: deps.spawnForwarder ?? spawnGhWebhookForward,
       url: () => this.ingressUrl()
     })
+    this.ensureExtension = deps.ensureExtension ?? ensureGhWebhookExtension
   }
 
   /** Whether a delivery arrived at the ingress rather than at a rule's own hook. */
@@ -64,7 +80,7 @@ export class LocalWebhookForwarding {
    * One forwarded delivery, offered to every subscribed bot's rule: each match takes its own call, its
    * own `.untrusted.json` and its own hook's caps, exactly as a delivery to that hook's own URL would.
    * Nothing matched is kept and counted rather than refused: a pipe wired to the wrong repo is then
-   * visible in the panel instead of looking like a working switch.
+   * visible in the row instead of looking like a working switch.
    */
   async fanOut(call: LocalWebhookCall): Promise<'kept' | 'over_cap' | 'failed'> {
     try {
@@ -76,33 +92,53 @@ export class LocalWebhookForwarding {
         automations: this.deps.automations(),
         subscriptions: this.deps.store.subscriptions()
       })
-      await this.deps.store.countForwarding(targets.length > 0, this.deps.now())
-      if (targets.length === 0) {
-        return 'kept'
-      }
-      const verdicts = await Promise.all(
-        targets.map((target) =>
-          this.deps.deliver({
-            hookId: target.hookId,
-            callId: newCallId(),
-            envelope: call.envelope
-          })
-        )
-      )
+      const verdicts =
+        targets.length === 0
+          ? []
+          : await Promise.all(
+              targets.map((target) =>
+                this.deps.deliver({
+                  hookId: target.hookId,
+                  callId: newCallId(),
+                  envelope: call.envelope
+                })
+              )
+            )
+      // Counted after the calls are taken, and never allowed to drop one: the counter is a report.
+      const took = verdicts.includes('kept')
+      await this.deps.store
+        .countForwarding(took, this.deps.now())
+        .catch((error: unknown) => console.warn('[webhooks] could not count a delivery', error))
       // Over the cap is that rule's answer, not the sender's: another rule may well have taken it.
-      return verdicts.includes('kept') || verdicts.includes('over_cap') ? 'kept' : 'failed'
+      return verdicts.every((verdict) => verdict === 'failed') && targets.length > 0
+        ? 'failed'
+        : 'kept'
     } catch (error) {
       console.warn('[webhooks] could not fan a forwarded delivery out', error)
       return 'failed'
     }
   }
 
-  /** The repos to forward, and how many bots' switches keep each one. */
+  /**
+   * The repos to forward, and how many bots' switches keep each one. Folded and deduplicated: two bots
+   * naming `StablyAI/orca` and `stablyai/orca` are one repository and must share one transport, or both
+   * streams would match both bots' rules and every event would run twice.
+   */
   private subscriberCounts(): Map<string, number> {
     const counts = new Map<string, number>()
     for (const subscription of this.deps.store.subscriptions()) {
+      const seen = new Set<string>()
       for (const repo of subscription.repos) {
-        counts.set(repo, (counts.get(repo) ?? 0) + 1)
+        const key = repo.toLowerCase()
+        if (seen.has(key)) {
+          continue
+        }
+        seen.add(key)
+        // Keyed by the spelling a bot wrote, because the supervisor aggregates folded keys and keeps
+        // the first: `gh --repo=` and the row both want the owner's own capitalisation.
+        const known = [...counts].find(([entry]) => entry.toLowerCase() === key)
+        counts.delete(known?.[0] ?? repo)
+        counts.set(known?.[0] ?? repo, (known?.[1] ?? 0) + 1)
       }
     }
     return counts
@@ -114,11 +150,16 @@ export class LocalWebhookForwarding {
   }
 
   /**
-   * A bot that switched on without naming repos follows the workspaces it works in: a worktree made
-   * later in another repository is forwarded on the next repository change, and one whose workspaces
-   * are all gone keeps what it had rather than silently forwarding nothing.
+   * A switch that named no repos follows the workspaces its bot works in, and a bot that is gone takes
+   * its switch with it: otherwise a deleted bot's forwarder runs forever with no control to stop it.
    */
-  async refreshWorkspaceSubscriptions(): Promise<void> {
+  async refreshSubscriptions(): Promise<void> {
+    const dropped = [...this.deps.store.subscriptions()]
+      .filter((subscription) => this.deps.botExists && !this.deps.botExists(subscription.botId))
+      .map((subscription) => subscription.botId)
+    if (dropped.length > 0) {
+      await this.deps.store.pruneSubscriptions((botId) => !dropped.includes(botId))
+    }
     const botRepos = this.deps.botRepos
     if (!botRepos) {
       return
@@ -127,18 +168,21 @@ export class LocalWebhookForwarding {
       if (subscription.source !== 'workspaces') {
         continue
       }
-      const repos = botRepos(subscription.botId).slice(0, LOCAL_FORWARD_REPOS_MAX)
-      if (repos.length === 0 || sameRepos(repos, subscription.repos)) {
+      const repos = validRepos(botRepos(subscription.botId))
+      // A bot whose workspaces are all gone keeps what it had rather than forwarding nothing.
+      if (repos.length === 0) {
         continue
       }
-      await this.deps.store.putSubscription({ ...subscription, repos, at: this.deps.now() })
+      // Written only while it is still this bot's workspaces subscription: a switch-off mid-pass wins.
+      await this.deps.store.updateSubscription(subscription.botId, repos, this.deps.now())
     }
   }
 
   /**
    * What this computer forwards, as its Connectors row reads it: the switch's gate, each repo's
    * forwarder and who shares it, and how the ingress has been doing. `gh` is asked here because a
-   * stale answer would offer a switch that cannot work.
+   * stale answer would offer a switch that cannot work, and `cloudRules` is counted because rules
+   * Orca Cloud runs never reach this ingress — the row has to say so rather than match nothing.
    */
   async state(): Promise<GhForwardHostState> {
     const store = this.deps.store
@@ -150,6 +194,7 @@ export class LocalWebhookForwarding {
       source
     }))
     const forwarding = store.forwarding()
+    const botIds = subscriptions.map((subscription) => subscription.botId)
     return {
       gh,
       listening: this.ingressUrl() !== null,
@@ -163,8 +208,23 @@ export class LocalWebhookForwarding {
       })),
       subscriptions,
       unmatched: forwarding.unmatched,
-      matched: forwarding.matched
+      matched: forwarding.matched,
+      cloudRules: this.cloudRules(botIds)
     }
+  }
+
+  /** The rules this computer cannot take, per bot: a `webhook.call` whose hook it does not hold. */
+  private cloudRules(botIds: readonly string[]): number {
+    const held = new Set(this.deps.store.hooks().map((hook) => hook.hookId))
+    return this.deps.automations().filter((automation) => {
+      const rule = automationWebhookTrigger(automation)
+      const hookId = rule ? hookIdOfRule(rule.id) : null
+      return (
+        hookId !== null &&
+        !held.has(hookId) &&
+        (botIds.length === 0 || botIds.includes(automation.bot?.botId ?? ''))
+      )
+    }).length
   }
 
   /**
@@ -184,15 +244,23 @@ export class LocalWebhookForwarding {
       // The gate is the same one the row shows: a forwarder cannot authenticate either way.
       throw new Error(gh === 'missing' ? 'gh_missing' : 'gh_signed_out')
     }
-    const named = (repos ?? []).flatMap((repo) => (repo.trim() ? [repo.trim()] : []))
-    const resolved = named.length > 0 ? named : (this.deps.botRepos?.(botId) ?? [])
+    // The spec's one-click promise: installing the extension is Orca's job, not the owner's.
+    const ready = await this.ensureExtension()
+    if (!ready) {
+      throw new Error('gh_webhook_missing')
+    }
+    const named = validRepos(repos ?? [])
+    const resolved = named.length > 0 ? named : validRepos(this.deps.botRepos?.(botId) ?? [])
     if (resolved.length === 0) {
       throw new Error('no_repos')
     }
-    await this.ensureIngress()
+    if (!(await this.ensureIngress())) {
+      // A switch that is on with no ingress forwards into nothing: refuse it and keep the toggle off.
+      throw new Error('forwarding_unavailable')
+    }
     await store.putSubscription({
       botId,
-      repos: resolved.slice(0, LOCAL_FORWARD_REPOS_MAX),
+      repos: resolved,
       source: named.length > 0 ? 'explicit' : 'workspaces',
       at: this.deps.now()
     })
@@ -239,11 +307,26 @@ export class LocalWebhookForwarding {
   }
 }
 
-/** Folded and order-free: GitHub repo names compare that way, and the store keeps a list. */
-function sameRepos(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length !== right.length) {
-    return false
+/**
+ * The repos a switch may hold: `owner/name`, trimmed, folded-unique, capped. Anything else is refused
+ * here rather than stored and then refused by the store's own schema, which would fail the whole file.
+ */
+function validRepos(repos: readonly string[]): string[] {
+  const kept: string[] = []
+  const seen = new Set<string>()
+  for (const repo of repos) {
+    const trimmed = repo.trim()
+    const key = trimmed.toLowerCase()
+    if (!REPO_FULL_NAME.test(trimmed) || seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    kept.push(trimmed)
+    if (kept.length >= LOCAL_FORWARD_REPOS_MAX) {
+      break
+    }
   }
-  const folded = new Set(right.map((repo) => repo.toLowerCase()))
-  return left.every((repo) => folded.has(repo.toLowerCase()))
+  return kept
 }
+
+export type { AutomationWebhookTrigger }

@@ -55,8 +55,10 @@
   "bots": {
     "github": {
       "events": {
-        "repoShared_one": "{{place}} (shared with {{count}} other bot)",
-        "repoShared_other": "{{place}} (shared with {{count}} other bots)"
+        "cloudRules_one": "{{count}} of this bot’s webhook rules runs on Orca Cloud, which these events cannot reach.",
+        "cloudRules_other": "{{count}} of this bot’s webhook rules run on Orca Cloud, which these events cannot reach.",
+        "forwardingShared_one": "Events for {{repo}} are forwarded on this computer (shared with {{count}} other bot)",
+        "forwardingShared_other": "Events for {{repo}} are forwarded on this computer (shared with {{count}} other bots)"
       }
     }
   },

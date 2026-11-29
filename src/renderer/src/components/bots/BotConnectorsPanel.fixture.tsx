@@ -63,7 +63,21 @@ export const needsSignIn = defineFixture({
 
 export const none = defineFixture({
   width: 372,
-  setup: () => stub({ linearLinked: true, composio: false }),
+  // A bot with no connectors still gets the local `gh` switch: nothing else reaches it.
+  setup: () =>
+    stub({
+      linearLinked: true,
+      composio: false,
+      forwarding: {
+        gh: 'signed-in',
+        listening: false,
+        repos: [],
+        subscriptions: [],
+        unmatched: 0,
+        matched: 0,
+        cloudRules: 0
+      }
+    }),
   render: () => <Panel bot={empty} />
 })
 
@@ -355,7 +369,8 @@ export const ghEventsForwarded = defineFixture({
         ],
         subscriptions: [{ botId: base.id, repos: ['nplez1/orca'], source: 'workspaces' }],
         unmatched: 3,
-        matched: 12
+        matched: 12,
+        cloudRules: 1
       }
     }),
   render: () => <Panel bot={base} />
@@ -374,7 +389,8 @@ export const ghEventsSignedOut = defineFixture({
         repos: [],
         subscriptions: [],
         unmatched: 0,
-        matched: 0
+        matched: 0,
+        cloudRules: 0
       }
     }),
   render: () => <Panel bot={base} />

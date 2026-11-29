@@ -636,7 +636,8 @@ describe('a host with both kinds of hook', () => {
         { botId: BOT, repos: ['nplez1/orca'], source: 'workspaces' }
       ])
       expect(state.repos).toMatchObject([
-        { repo: 'nplez1/orca', status: 'running', subscribers: 1, bots: [BOT] }
+        // `starting` until the child says it is streaming; running is never presumed.
+        { repo: 'nplez1/orca', status: 'starting', subscribers: 1, bots: [BOT] }
       ])
       expect(state.listening).toBe(true)
 
@@ -669,6 +670,14 @@ describe('a host with both kinds of hook', () => {
 
       // Switched off: the subscription goes and the forwarder has nothing to run for.
       expect((await webhooks.setForward(BOT, false)).repos).toEqual([])
+
+      // A hook that does not exist is a 404 even though an ingress does: the ingress token must not
+      // authenticate a deleted hook's URL, or its body is read for nothing and answered 500.
+      const ingressHook = (await ingressOf(userDataPath))!.split('/').at(-2)
+      const ingressToken = (await ingressOf(userDataPath))!.split('/').at(-1)
+      const gone = `http://127.0.0.1:${published().port}/hook/wh_bbbbbbbbbbbbbbbb/${ingressToken}`
+      expect(ingressHook).toMatch(/^wh_[A-Za-z0-9]{16}$/)
+      expect((await post(gone, pr)).status).toBe(404)
     } finally {
       webhooks.stop()
     }

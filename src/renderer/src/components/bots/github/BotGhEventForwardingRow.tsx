@@ -1,40 +1,55 @@
 // "Use the installed GitHub `gh` tool for GitHub events?" — the switch that wires the local route in
 // one click, and the one line that states what it can see: which repos are forwarded here, whether the
-// forwarder is running, and how many other bots share it. What it does not promise: no replay.
-import React, { useState } from 'react'
+// forwarder is streaming, and how many other bots share it. What it does not promise: no replay.
+import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Switch } from '@/components/ui/switch'
+import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { setGhForwarding, useGhForwarding, type GhForwardingView } from '@/lib/gh-event-forwarding'
+import {
+  refreshGhForwarding,
+  setGhForwarding,
+  useGhForwarding,
+  type GhForwardingView
+} from '@/lib/gh-event-forwarding'
 import { BotHowToAsk, HOW_TO_ASK_ESCAPED } from '../BotHowToAsk'
-import { botErrorMessage } from '../bot-presentation'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import type { Bot } from '../../../../../shared/bot-types'
 import type {
   GhForwardRepoState,
   GhForwardHostState
 } from '../../../../../shared/rpc-contract/webhooks-params'
 
-/** One repo's forwarder in words the owner can act on. */
+/** How often a shown row re-reads the host: a forwarder that dies must not stay "forwarding". */
+const REREAD_MS = 10_000
+
+/** One repo's forwarder, in the words its status actually supports. */
 function forwarderLine(repo: GhForwardRepoState): string {
   const shared = repo.bots.length - 1
-  const place = translate(
-    'bots.github.events.repoForwarded',
-    'Events for {{repo}} are forwarded on this computer',
-    { repo: repo.repo }
-  )
-  if (shared <= 0) {
-    return place
+  if (repo.status !== 'running') {
+    return translate(
+      'bots.github.events.repoNotForwarding',
+      'Events for {{repo}} are not being forwarded right now',
+      { repo: repo.repo }
+    )
   }
-  return translate(
-    'bots.github.events.repoShared',
-    '{{place}} (shared with {{count}} other bots)',
-    {
-      place,
-      count: shared,
-      defaultValue_one: '{{place}} (shared with {{count}} other bot)'
-    }
-  )
+  return shared > 0
+    ? translate(
+        'bots.github.events.forwardingShared',
+        'Events for {{repo}} are forwarded on this computer (shared with {{count}} other bots)',
+        {
+          repo: repo.repo,
+          count: shared,
+          defaultValue_one:
+            'Events for {{repo}} are forwarded on this computer (shared with {{count}} other bot)'
+        }
+      )
+    : translate(
+        'bots.github.events.forwarding',
+        'Events for {{repo}} are forwarded on this computer',
+        { repo: repo.repo }
+      )
 }
 
 function stateLine(repo: GhForwardRepoState): string | null {
@@ -44,6 +59,7 @@ function stateLine(repo: GhForwardRepoState): string | null {
     case 'starting':
       return translate('bots.github.events.starting', 'Starting the forwarder…')
     case 'restarting':
+    case 'failed':
       return repo.detail
         ? translate('bots.github.events.restartingWhy', 'Restarting: {{why}}', { why: repo.detail })
         : translate('bots.github.events.restarting', 'Restarting…')
@@ -53,10 +69,7 @@ function stateLine(repo: GhForwardRepoState): string | null {
         'Waiting for this computer’s webhook listener.'
       )
     case 'stopped':
-      return translate(
-        'bots.github.events.stopped',
-        'Not forwarding; it restarts on the next change.'
-      )
+      return translate('bots.github.events.stopped', 'Stopped; it restarts on the next change.')
   }
 }
 
@@ -64,22 +77,88 @@ function stateLine(repo: GhForwardRepoState): string | null {
 function botPicture(
   state: GhForwardHostState,
   botId: string
-): { on: boolean; repos: GhForwardRepoState[]; mine: string[] } {
-  const own = state.subscriptions.find((subscription) => subscription.botId === botId)
-  const mine = own?.repos ?? []
+): { on: boolean; repos: GhForwardRepoState[] } {
+  const mine = state.subscriptions.find((subscription) => subscription.botId === botId)?.repos ?? []
   return {
-    on: own !== undefined,
-    mine,
+    on: state.subscriptions.some((subscription) => subscription.botId === botId),
     repos: state.repos.filter((repo) =>
       mine.some((entry) => entry.toLowerCase() === repo.repo.toLowerCase())
     )
   }
 }
 
-export function BotGhEventForwardingRow({ bot }: { bot: Bot }): React.JSX.Element | null {
+/** What a refused switch says, in the host's own vocabulary. */
+function refusal(error: unknown, botName: string): string {
+  const reason = error instanceof Error ? error.message : ''
+  if (reason.includes('no_repos')) {
+    return translate(
+      'bots.github.events.noRepos',
+      '{{name}} has not worked in a GitHub repository yet, so there is nothing to forward.',
+      { name: botName }
+    )
+  }
+  if (reason.includes('gh_webhook_missing')) {
+    return translate(
+      'bots.github.events.extensionMissing',
+      'The gh webhook extension could not be installed on this computer.'
+    )
+  }
+  if (reason.includes('gh_signed_out')) {
+    return translate(
+      'bots.github.events.ghSignedOut',
+      'gh is signed out on this computer. Ask your owner to run <code>gh auth login</code> here.',
+      HOW_TO_ASK_ESCAPED
+    )
+  }
+  if (reason.includes('gh_missing')) {
+    return translate(
+      'bots.github.events.ghMissing',
+      'Install the GitHub CLI (<code>gh</code>) on this computer, then run <code>gh auth login</code>.',
+      HOW_TO_ASK_ESCAPED
+    )
+  }
+  return translate(
+    'bots.github.events.refused',
+    'This computer could not start forwarding: {{reason}}',
+    { reason }
+  )
+}
+
+/** The switch, awaited off the component: resolves to the refusal, or null when it took. */
+async function switchForwarding(
+  hostId: Parameters<typeof setGhForwarding>[0],
+  botId: string,
+  on: boolean
+): Promise<unknown> {
+  try {
+    await setGhForwarding(hostId, botId, on)
+    return null
+  } catch (error) {
+    return error
+  }
+}
+
+export function BotGhEventForwardingRow({
+  bot,
+  framed = 'inset'
+}: {
+  bot: Bot
+  /** `card`: its own bordered card, for a bot whose connector list is empty. */
+  framed?: 'inset' | 'card'
+}): React.JSX.Element | null {
   const t = useTranslate()
   const view = useGhForwarding(bot.hostId)
   const [busy, setBusy] = useState<'turning-on' | 'saving' | null>(null)
+  // `running` is the host's own claim about a child, and a child can die a second later. The interval
+  // only runs while the window is visible, so a hidden Orca does not poll this computer for nothing.
+  useEffect(
+    () =>
+      installWindowVisibilityInterval({
+        run: () => void refreshGhForwarding(bot.hostId),
+        intervalMs: REREAD_MS
+      }),
+    [bot.hostId]
+  )
   if (view.status === 'off') {
     return null
   }
@@ -87,26 +166,20 @@ export function BotGhEventForwardingRow({ bot }: { bot: Bot }): React.JSX.Elemen
     view.status === 'ready' ? view : null
   const picture = ready ? botPicture(ready.state, bot.id) : null
   const gate = ready !== null && ready.state.gh === 'signed-in'
+  const on = picture?.on === true
   const pending = busy !== null
 
-  const turn = async (on: boolean): Promise<void> => {
-    setBusy(on ? 'turning-on' : 'saving')
-    try {
-      await setGhForwarding(bot.hostId, bot.id, on)
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : ''
-      toast.error(
-        reason.includes('no_repos')
-          ? translate(
-              'bots.github.events.noRepos',
-              '{{name}} has not worked in a GitHub repository yet, so there is nothing to forward.',
-              { name: bot.name }
-            )
-          : botErrorMessage(error)
-      )
-    } finally {
-      setBusy(null)
+  const turn = async (next: boolean): Promise<void> => {
+    setBusy(next ? 'turning-on' : 'saving')
+    // The try/finally lives at module scope: React Compiler skips a component that holds one.
+    const failed = await switchForwarding(bot.hostId, bot.id, next)
+    setBusy(null)
+    if (failed === null) {
+      return
     }
+    const said = refusal(failed, bot.name)
+    // The host's own words, as one line or as the code-styled sentence it was written as.
+    toast.error(/<code>/.test(said) ? <BotHowToAsk text={said} /> : said)
   }
 
   const lines = picture?.repos.flatMap((repo) => {
@@ -115,7 +188,15 @@ export function BotGhEventForwardingRow({ bot }: { bot: Bot }): React.JSX.Elemen
   })
 
   return (
-    <div className="flex items-start justify-between gap-3 text-xs leading-5">
+    <div
+      className={cn(
+        'flex items-start justify-between gap-3 text-xs leading-5',
+        // The row owns its frame, so a host with no local route leaves no empty card or hairline.
+        framed === 'inset'
+          ? 'mt-1 border-t border-border px-2 pt-2 pb-1'
+          : 'rounded-[10px] border border-border bg-card px-2 pt-1.5 pb-1'
+      )}
+    >
       <div className="min-w-0">
         <label htmlFor="bot-gh-event-forwarding" className="block text-foreground">
           <BotHowToAsk
@@ -138,27 +219,21 @@ export function BotGhEventForwardingRow({ bot }: { bot: Bot }): React.JSX.Elemen
         ) : null}
         {ready && !gate ? (
           <p className="text-muted-foreground">
-            <BotHowToAsk
-              text={
-                ready.state.gh === 'missing'
-                  ? t(
-                      'bots.github.events.ghMissing',
-                      'Install the GitHub CLI (<code>gh</code>) on this computer, then run <code>gh auth login</code>.',
-                      HOW_TO_ASK_ESCAPED
-                    )
-                  : t(
-                      'bots.github.events.ghSignedOut',
-                      'gh is signed out on this computer. Ask your owner to run <code>gh auth login</code> here.',
-                      HOW_TO_ASK_ESCAPED
-                    )
-              }
-            />
+            {ready.state.gh === 'missing'
+              ? t(
+                  'bots.github.events.ghMissingLine',
+                  'Install the GitHub CLI (gh) on this computer, then run gh auth login.'
+                )
+              : t(
+                  'bots.github.events.ghSignedOutLine',
+                  'gh is signed out on this computer, so this switch cannot be turned on here.'
+                )}
           </p>
         ) : null}
-        {ready && gate && picture?.on ? (
+        {ready && picture?.on ? (
           <div className="text-muted-foreground">
             {lines && lines.length > 0 ? (
-              lines.map((line) => <p key={line}>{line}</p>)
+              lines.map((line, index) => <p key={`${index}-${line}`}>{line}</p>)
             ) : (
               <p>
                 {t(
@@ -169,23 +244,45 @@ export function BotGhEventForwardingRow({ bot }: { bot: Bot }): React.JSX.Elemen
             )}
           </div>
         ) : null}
-        {ready && gate && picture && !picture.on ? (
+        {ready && picture && !on ? (
           <p className="text-muted-foreground">
             {t(
               'bots.github.events.off',
-              'GitHub events arrive here only when an automation’s own filters ask for them.'
+              'GitHub events reach no automation here until this is on. Once it is, the bot’s webhook rules receive them, so a rule with no filters takes every forwarded event.'
             )}
           </p>
         ) : null}
-        {ready && gate && picture?.on ? (
+        {ready && on && picture.repos.length > 0 ? (
           <p className="text-muted-foreground">
             <BotHowToAsk
               text={t(
                 'bots.github.events.noReplay',
-                'Not replayed: an event that arrives while forwarding is off is lost, so keep a scheduled <code>gh</code> check behind it.',
+                'Not replayed: an event that arrives while forwarding is off, starting or down is lost, so keep a scheduled <code>gh</code> check behind it.',
                 HOW_TO_ASK_ESCAPED
               )}
             />
+          </p>
+        ) : null}
+        {ready && (ready.state.matched > 0 || ready.state.unmatched > 0) ? (
+          <p className="text-muted-foreground">
+            {t(
+              'bots.github.events.counts',
+              'This computer has taken {{matched}} forwarded deliveries; {{unmatched}} matched no rule.',
+              { matched: ready.state.matched, unmatched: ready.state.unmatched }
+            )}
+          </p>
+        ) : null}
+        {ready && on && ready.state.cloudRules > 0 ? (
+          <p className="text-muted-foreground">
+            {t(
+              'bots.github.events.cloudRules',
+              '{{count}} of this bot’s webhook rules run on Orca Cloud, which these events cannot reach.',
+              {
+                count: ready.state.cloudRules,
+                defaultValue_one:
+                  '{{count}} of this bot’s webhook rules runs on Orca Cloud, which these events cannot reach.'
+              }
+            )}
           </p>
         ) : null}
       </div>
@@ -193,8 +290,9 @@ export function BotGhEventForwardingRow({ bot }: { bot: Bot }): React.JSX.Elemen
         id="bot-gh-event-forwarding"
         size="compact"
         className="mt-0.5 shrink-0"
-        checked={picture?.on === true}
-        disabled={!gate || pending || view.status !== 'ready'}
+        checked={on}
+        // Turning on needs `gh`; turning off must always work, or a sign-out strands a forwarder.
+        disabled={pending || view.status !== 'ready' || (!gate && !on)}
         pending={busy ?? undefined}
         aria-label={t(
           'bots.github.events.switchLabel',

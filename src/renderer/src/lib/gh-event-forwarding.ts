@@ -16,11 +16,16 @@ export type GhForwardingView =
   | { status: 'failed'; error: string }
 
 function saysNoRoute(error: unknown): boolean {
+  // The host's code, not its wording: a host without the method answers `method_not_found`, and one
+  // that refuses the caller answers `forbidden` — neither is a failure this row can say anything about.
+  if (error instanceof RuntimeRpcCallError) {
+    if (error.code === 'method_not_found' || error.code === 'forbidden') {
+      return true
+    }
+  }
   const message = error instanceof Error ? error.message : ''
   return (
-    message.includes('webhooks_unavailable') ||
-    message.includes('unknown method') ||
-    message.includes('method_not_found')
+    message.includes('webhooks_unavailable') || /unknown method|method_not_found/i.test(message)
   )
 }
 

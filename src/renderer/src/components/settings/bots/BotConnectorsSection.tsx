@@ -163,6 +163,8 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
           <section className="flex flex-col gap-0.5">
             <BotConnectorsHostNotice bot={bot} />
             {rows}
+            {/* A bot with no connectors is where the switch matters most: nothing else reaches it. */}
+            <BotGhEventForwardingRow bot={bot} framed="card" />
             <NoConnectors bot={bot} onAdd={open} />
           </section>
         ) : (
@@ -192,9 +194,7 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
               {page === null ? (
                 // The local `gh` route's transport belongs to the host, so its switch is one row for
                 // the bot rather than one per GitHub org, and it sits below the connectors it feeds.
-                <div className="mt-1 border-t border-border px-2 pt-2 pb-1">
-                  <BotGhEventForwardingRow bot={bot} />
-                </div>
+                <BotGhEventForwardingRow bot={bot} />
               ) : null}
             </div>
           </section>

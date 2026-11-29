@@ -36,6 +36,15 @@ const CALLS_DIR = 'calls'
 /** A hook minted before its automation was saved is kept this long, as the cloud keeps a mint intent. */
 export const LOCAL_MINT_GRACE_MS = 10 * 60 * 1000
 
+/** Folded and order-free: GitHub repo names compare that way, and the store keeps a list. */
+function sameRepos(left: readonly string[], right: readonly string[]): boolean {
+  if (left.length !== right.length) {
+    return false
+  }
+  const folded = new Set(right.map((repo) => repo.toLowerCase()))
+  return left.every((repo) => folded.has(repo.toLowerCase()))
+}
+
 /** A queued change: what it worked out, and whether the index has to be written for it. */
 type Change<T> = { changed: boolean; value: T }
 
@@ -189,6 +198,34 @@ export class LocalWebhookStore {
         return { changed: false, value: undefined }
       }
       draft.subscriptions = kept
+      return { changed: true, value: undefined }
+    })
+  }
+
+  /** A bot was deleted: its switch goes with it, or its forwarder outlives every control over it. */
+  pruneSubscriptions(keepBot: (botId: string) => boolean): Promise<void> {
+    return this.enqueue((draft) => {
+      const kept = draft.subscriptions.filter((entry) => keepBot(entry.botId))
+      if (kept.length === draft.subscriptions.length) {
+        return { changed: false, value: undefined }
+      }
+      draft.subscriptions = kept
+      return { changed: true, value: undefined }
+    })
+  }
+
+  /**
+   * Follows a bot's repos, but only while its switch is still a workspaces one: a switch-off that lands
+   * while a refresh is in flight wins, instead of being written back by a stale pass.
+   */
+  updateSubscription(botId: string, repos: readonly string[], at: number): Promise<void> {
+    return this.enqueue((draft) => {
+      const entry = draft.subscriptions.find((row) => row.botId === botId)
+      if (!entry || entry.source !== 'workspaces' || sameRepos(entry.repos, repos)) {
+        return { changed: false, value: undefined }
+      }
+      entry.repos = [...repos]
+      entry.at = at
       return { changed: true, value: undefined }
     })
   }

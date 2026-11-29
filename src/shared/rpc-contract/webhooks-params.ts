@@ -184,7 +184,14 @@ export const WebhookForwardSet = lazyZodSchema(() =>
   })
 )
 
-export type WebhookForwardStatus = 'starting' | 'running' | 'restarting' | 'waiting' | 'stopped'
+/** `failed`: the restart ladder is exhausted and it is still coming back at the minute cap. */
+export type WebhookForwardStatus =
+  | 'starting'
+  | 'running'
+  | 'restarting'
+  | 'waiting'
+  | 'stopped'
+  | 'failed'
 
 /** One repo's forwarder, and whose switch keeps it running. */
 export type GhForwardRepoState = {
@@ -211,6 +218,8 @@ export type GhForwardHostState = {
   unmatched: number
   /** Deliveries at least one rule took; with `unmatched`, what the pipe has done since it began. */
   matched: number
+  /** `webhook.call` rules of the subscribed bots whose hook Orca Cloud holds: these never reach here. */
+  cloudRules: number
 }
 
 export type WebhookForwardSetParams = z.infer<typeof WebhookForwardSet>
