@@ -62,6 +62,7 @@ import { readHold, resolveStateRoot, writeRecord } from './lib/bot-state.mjs'
 // The tick's contract with its readers, exported so a caller (and the tests) can reach them from here.
 export { changedFilesAgainst, gitCommonDir, gitHead, readBoard, readWorkerFor, stateForItem }
 import { WORKER_SILENCE_MINUTES, decisionForRow, nextAction } from './lib/loop-state-table.mjs'
+import { budgetExhausted } from './lib/stop-causes.mjs'
 
 /** §10's numbers, and the few this file owns because §10 does not name them. */
 export const DEFAULTS = {
@@ -255,7 +256,12 @@ export async function planeResults(options) {
       const decision = nextAction(state)
       if (
         decision.act === 'none' ||
-        alreadyActed(context.events, { item: item.number, row: decision.row, head })
+        alreadyActed(context.events, {
+          item: item.number,
+          row: decision.row,
+          head,
+          baseRefOid: state.base?.baseRefOid ?? null
+        })
       ) {
         continue
       }
@@ -281,6 +287,21 @@ function errorMessage(error) {
 }
 
 /**
+ * Whether a state forbids replaying an intent, because the table's own precedence still applies to it: the
+ * hold says nothing transitions, an item whose issue closed is over, an unanswered stop stops spend, and a
+ * spent §10 budget is stop 4 — the replay mails, which is spend, and a mail that keeps failing would
+ * otherwise be retried every tick while each attempt spends the daily cap without ever raising the stop.
+ */
+function resumeForbidden(state) {
+  return (
+    state.hold === true ||
+    state.status === 'needs_you' ||
+    (state.merged !== true && (state.issue === 'closed' || state.issue === 'unlabelled')) ||
+    budgetExhausted(state) !== null
+  )
+}
+
+/**
  * The act an intent says already happened, replayed. Only a dispatch is resumed: `started` is written by the
  * dispatch and nowhere else, and the flag is what makes the replay safe (no second `worker-start`).
  */
@@ -289,19 +310,24 @@ function resumeIntent({ item, state, disposition, head, context }) {
   if (intent?.started !== true || !DISPATCHABLE.has(intent.act) || !intent.row) {
     return null
   }
-  const decision = decisionForRow(intent.row, state)
-  if (!decision) {
+  if (resumeForbidden(state)) {
+    return null
+  }
+  // Why the row is replayed by id rather than re-matched: a re-dispatch's own confirmed stop settles the old
+  // link, so `workerFacts` reports the worker dead and `any-worker-stalled` may not fire on a dead one.
+  const replayed = decisionForRow(intent.row, state)
+  if (!replayed) {
     return null
   }
   const mail = intent.mailed
     ? null
     : mailFor({
-        decision,
+        decision: replayed,
         item,
         expectedVersion: item.version ?? null,
         evidence: evidenceFor(item, state)
       })
-  return { item, state, decision, mail, disposition, head: intent.head ?? head }
+  return { item, state, decision: replayed, mail, disposition, head: intent.head ?? head }
 }
 
 async function actOn({ item, state, decision, mail, head }, { options, context }) {

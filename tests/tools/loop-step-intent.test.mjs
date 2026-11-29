@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { appendEvent, readEventLog, storeHeadReport } from '../../local/lib/loop-records.mjs'
 import { gitHead } from '../../local/loop-step.mjs'
+import { setHold } from '../../local/lib/bot-state.mjs'
 import { stubTick, tickEnv } from './loop-step-tick-fixture.mjs'
 
 // The tick's own record of an act in flight (`<loop>/intent/<item>.json`): a tick that dies mid-act must be
@@ -101,6 +102,40 @@ it('resumes the act a tick that died after worker-start left in flight, never a 
     ok: true
   })
   expect(existsSync(join(loop, 'intent', '12.json'))).toBe(false)
+})
+
+it('replays no intent under the global hold, which says nothing transitions (§4)', () => {
+  const dir = tempDir()
+  const head = gitHead()
+  const loop = join(dir, 'loop')
+  appendEvent(join(loop, 'events.jsonl'), {
+    item: 12,
+    head,
+    row: 'in-progress-head-clean',
+    act: 'review'
+  })
+  mkdirSync(join(loop, 'intent'), { recursive: true })
+  writeFileSync(
+    join(loop, 'intent', '12.json'),
+    JSON.stringify({
+      item: 12,
+      row: 'any-worker-stalled',
+      act: 'dispatch',
+      head,
+      at: new Date().toISOString(),
+      started: true,
+      dispatchId: 'dispatch:new',
+      mailed: false
+    })
+  )
+  setHold(join(loop, 'bot-system'), { held: true, reason: 'release in flight', by: 'Hermes' })
+  runTick(stubTick(dir, stalledBoard()), loop)
+
+  // The owed link mail is the one thing the replay sends, and the hold is what stops it being sent.
+  expect(existsSync(join(dir, 'send.log'))).toBe(false)
+  expect(readFileSync(join(dir, 'calls.log'), 'utf8')).not.toContain('worker-start')
+  expect(existsSync(join(loop, 'intent', '12.json'))).toBe(true)
+  setHold(join(loop, 'bot-system'), { held: false })
 })
 
 it('resumes the owed link when the stop the same tick made already settled the old worker', () => {

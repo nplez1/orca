@@ -3610,6 +3610,31 @@ the orcad output and prunes type/source-map artifacts the way packaging does.
 Anchor: `packagedRuntimeClosureResources`, `config/scripts/orcad-distribution/server-bundle/`
 `build-orcad.mjs` and `orcad-spectrum-closure.mjs`.
 
+The slot's closure manifest is one constant with six call sites, and they do not all take it the same way.
+`ORCAD_SPECTRUM_CLOSURE_MANIFEST` names it (`node_modules/.spectrum-closure.json`) and
+`orcadSpectrumClosureFilenames` parses and validates it (a listed path that escapes the slot refuses the
+build, and the manifest lists itself). `readOrcadSpectrumClosureFilenames` is **async** in
+`src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts`: main imports that module and the sync-fs
+ratchet allows nothing there, so `orcad-artifact-identity.ts`'s `listOrcadArtifactFilenames` and
+`orcad-artifact-materializer.ts`'s `assembleOrcadArtifact` both `await` it. The build scripts are
+synchronous and would spread a promise, so they go through the tooling-only sync reader
+`server-bundle/spectrum-closure-manifest.cjs` — `build-orcad-template.mjs`,
+`verify-packaged-orcad-template.cjs`, `pack-orcad-server-artifact.mjs` and `orcad-artifact-version.mjs`.
+A signature change is a change at all six call sites, and one that forgets a build script fails at
+pack time, not at typecheck. The writer, `orcad-spectrum-closure.mjs`'s `stagedFiles`, skips dot entries:
+the packaged copy drops them, so listing a `.gitkeep` failed afterPack and `.bin` shims salted the slot's
+identity hash with absolute store paths.
+
+Anchor: `ORCAD_SPECTRUM_CLOSURE_MANIFEST`, `orcadSpectrumClosureFilenames`,
+`readOrcadSpectrumClosureFilenames` in `src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts` and
+its `await`-ing callers `src/main/orcad/artifact-slots/orcad-artifact-identity.ts`
+(`listOrcadArtifactFilenames`) and `orcad-artifact-materializer.ts` (`assembleOrcadArtifact`), the sync
+reader `config/scripts/orcad-distribution/server-bundle/spectrum-closure-manifest.cjs`, and its callers
+`config/scripts/orcad-distribution/template/build-orcad-template.mjs`,
+`config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs`,
+`config/scripts/orcad-distribution/server-artifact/pack-orcad-server-artifact.mjs` and
+`config/scripts/orcad-distribution/server-bundle/orcad-artifact-version.mjs`.
+
 ## Syncing with upstream
 
 **The full procedure is [UPSTREAM-SYNC-RUNBOOK.md](./UPSTREAM-SYNC-RUNBOOK.md)** — "sync upstream

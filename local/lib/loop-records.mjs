@@ -273,14 +273,26 @@ export function countCaps(events, number, now = Date.now()) {
 }
 
 /**
- * The same decision twice is one transition: an item's row is spent once per head. A row recorded as
- * failed is not spent — the act did not happen, and the caps count the attempt, so a crash loop still
- * reaches stop 4 rather than retrying for ever.
+ * Rows whose act is per *base*, not per head: a rebase that leaves a textual conflict in place does not
+ * change the head, so keying the row on the head alone spends it on the next base that conflicts too —
+ * the second base is never logged, and stop 5 ("twice") is unreachable.
  */
-export function alreadyActed(events, { item, row, head }) {
+export const BASE_SCOPED_ROWS = new Set(['pr-open-conflict-first'])
+
+/**
+ * The same decision twice is one transition: an item's row is spent once per head, and once per base for a
+ * row that acts on a base. A row recorded as failed is not spent — the act did not happen, and the caps
+ * count the attempt, so a crash loop still reaches stop 4 rather than retrying for ever.
+ */
+export function alreadyActed(events, { item, row, head, baseRefOid = null }) {
+  const perBase = BASE_SCOPED_ROWS.has(row)
   return (Array.isArray(events) ? events : []).some(
     (entry) =>
-      entry?.item === item && entry.row === row && entry.head === head && entry.ok !== false
+      entry?.item === item &&
+      entry.row === row &&
+      entry.head === head &&
+      entry.ok !== false &&
+      (!perBase || String(entry.baseRefOid ?? 'unknown') === String(baseRefOid ?? 'unknown'))
   )
 }
 
@@ -482,8 +494,8 @@ export function artifactFor({ dir, events, number }) {
  * The same verdict from the merge gate's own store. Why the loop reads both: one reviewer's answer has two
  * writers — `loop-step --record-verdict` here, `review-verdict-artifact.mjs --record` there — and two stores
  * that do not see each other made a recorded verdict invisible to whichever side read second. Normalised to
- * this store's shape (`head`, `findings`, `coveredHeads`); a `blocked` verdict keeps its unresolved findings,
- * so the loop cannot read a block as a clean review.
+ * this store's shape (`head`, `findings`, `coveredHeads`); `buildState` turns a `blocked` verdict into an
+ * open finding, so the loop cannot read a block as a clean review.
  */
 export function gateArtifactFor({ commonDir, events, number }) {
   if (!commonDir) {
@@ -499,6 +511,34 @@ export function gateArtifactFor({ commonDir, events, number }) {
     }
   }
   return null
+}
+
+/**
+ * §6's "the reviewer's word governs": a `blocked` artifact is open work even when every finding it lists reads
+ * resolved, which is why `artifactProblem` refuses it. Both verdict stores meet here, so both are normalised
+ * into the shape the rows read — otherwise a block with nothing open reads as a clean review and a pr-only
+ * item is closed as reviewed on it.
+ */
+function withBlockedVerdict(artifact) {
+  if (!artifact || artifact.verdict !== 'blocked') {
+    return artifact
+  }
+  const findings = Array.isArray(artifact.findings) ? artifact.findings : []
+  if (openFindings({ findings }).length > 0) {
+    return artifact
+  }
+  return {
+    ...artifact,
+    findings: [
+      ...findings,
+      {
+        severity: 'BLOCKER',
+        file: null,
+        resolved: false,
+        title: 'the reviewer recorded a blocked verdict'
+      }
+    ]
+  }
 }
 
 /** One item's state: exactly the record `nextAction` reads, and nothing the records do not hold. */
@@ -523,14 +563,17 @@ export function buildState({
   merged = false,
   baseRed = false
 }) {
-  const coversHead = artifact
-    ? artifactCovers(artifact, head?.sha ?? null, changedSinceArtifact)
+  const verdictArtifact = withBlockedVerdict(artifact)
+  const coversHead = verdictArtifact
+    ? artifactCovers(verdictArtifact, head?.sha ?? null, changedSinceArtifact)
     : false
   return {
     status: item?.status ?? 'planned',
     stage,
     head,
-    verdict: artifact ? { ...artifact, rounds: artifact.rounds ?? 1, coversHead } : null,
+    verdict: verdictArtifact
+      ? { ...verdictArtifact, rounds: verdictArtifact.rounds ?? 1, coversHead }
+      : null,
     gates,
     caps,
     disposition,
@@ -547,6 +590,6 @@ export function buildState({
     merged,
     baseRed,
     doneMeans: item?.doneMeans ?? null,
-    openFindings: openFindings(artifact).length
+    openFindings: openFindings(verdictArtifact).length
   }
 }

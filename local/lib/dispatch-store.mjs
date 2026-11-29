@@ -128,7 +128,9 @@ function resolveSnapshot({
     if (!differs) {
       return { snapshot: stored, problem: null, stamped }
     }
-    if (!newEvent) {
+    // Only a labelling re-takes the snapshot: `releaseClaim` reads a newer `takenAt` as one and skips the
+    // finished marker, so a title-only edit with no agent label would re-arm a completed issue.
+    if (!newEvent || disposition === null) {
       return { snapshot: stored, problem: 'snapshot-changed', stamped }
     }
     // A new labelling may carry no body — an edit that only changed the label — so the snapshot is re-stamped
@@ -137,7 +139,7 @@ function resolveSnapshot({
     return {
       snapshot: writeRecord(path, {
         ...stored,
-        disposition: disposition ?? stored.disposition,
+        disposition,
         title: title ?? stored.title,
         labels,
         stamped,

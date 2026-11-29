@@ -210,7 +210,9 @@ export async function stateForItem({ item, options, context }) {
       ? {
           ...gates,
           baseRepro: baseReproVerdict,
-          fixable: baseReproVerdict !== 'reproduces' && baseReproVerdict !== 'could-not-run'
+          // Only a reproduced failure belongs to the base (§7 cause 3); a verdict that is merely *not
+          // recorded* is not evidence against the item, so the branch still owns the fix.
+          fixable: baseReproVerdict !== 'reproduces'
         }
       : null,
     caps: countCaps(events, item.number, now),
