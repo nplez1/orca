@@ -12,6 +12,7 @@ import type { Bot } from '../../shared/bot-types'
 import type { ConnectorDelivery } from '../../shared/connectors/connector-cloud-contract'
 import { hookIdOfRule } from '../../shared/connector-webhook-contract'
 import type {
+  GhForwardHostState,
   WebhookCallRow,
   WebhookCallText,
   WebhookCheckResult,
@@ -152,6 +153,18 @@ export class WebhookHostService {
   /** Whether this host's Orca Cloud takes webhooks; until a hello says, assume it does and let the mint decide. */
   advertised(): boolean {
     return this.deps.cloud()?.cloudFeatures()?.has(CLOUD_WEBHOOKS_FEATURE) ?? true
+  }
+
+  ghForwardState(): Promise<GhForwardHostState | null> {
+    return Promise.resolve(null)
+  }
+
+  setGhForward(
+    _botId: string,
+    _on: boolean,
+    _repos?: readonly string[]
+  ): Promise<GhForwardHostState | null> {
+    return Promise.resolve(null)
   }
 
   /** A hello was answered: drop hooks deleted while this host was away. */

@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest'
+import {
+  GH_FORWARD_BACKOFF_MS,
+  GH_FORWARD_READY_MS,
+  GH_FORWARD_STABLE_MS,
+  GhForwarderSupervisor,
+  type GhForwarderChild
+} from './gh-forwarder-supervisor'
+
+type FakeChild = GhForwarderChild & {
+  repo: string
+  killed: number
+  /** It died by itself: `close`, after stderr drained. */
+  die: (code?: number | null, stderr?: string | null) => void
+  /** It never started: Node's `error` with no `exit` at all. */
+  fail: (message: string) => void
+  /** It said it is streaming. */
+  ready: () => void
+}
+
+/** A harness: every child it hands out is controllable, and every timer waits for the test. */
+function harness(url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress00000000/token') {
+  let now = 1_000_000
+  const children: FakeChild[] = []
+  const timers: { delayMs: number; run: () => void; cancelled: boolean }[] = []
+  let ingress = url
+  const supervisor = new GhForwarderSupervisor({
+    spawn: (repo) => {
+      const exits: ((detail: { code: number | null; stderr: string | null }) => void)[] = []
+      const readies: (() => void)[] = []
+      const child: FakeChild = {
+        repo,
+        killed: 0,
+        die: (code = 0, stderr = null) => {
+          for (const listener of exits.splice(0)) {
+            listener({ code, stderr })
+          }
+        },
+        fail: (message) => {
+          // No exit follows an `error` event: this is the case that used to stay "running" forever.
+          for (const listener of exits.splice(0)) {
+            listener({ code: null, stderr: `${message}\n` })
+          }
+        },
+        ready: () => {
+          for (const listener of readies.splice(0)) {
+            listener()
+          }
+        },
+        onExit: (listener) => {
+          exits.push(listener)
+        },
+        onReady: (listener) => {
+          readies.push(listener)
+        },
+        kill: () => {
+          child.killed += 1
+        }
+      }
+      children.push(child)
+      return child
+    },
+    url: () => ingress,
+    now: () => now,
+    setTimer: (run, delayMs) => {
+      const timer = { delayMs, run, cancelled: false }
+      timers.push(timer)
+      return () => {
+        timer.cancelled = true
+      }
+    }
+  })
+  const pending = () => timers.filter((timer) => !timer.cancelled)
+  return {
+    supervisor,
+    children,
+    timers,
+    /** Time passing for the supervisor's own clock, not for a timer. */
+    advance: (ms: number) => {
+      now += ms
+    },
+    lastTimer: () => pending().findLast(() => true) ?? null,
+    /** The restart timer, whatever waits behind it: the ready timer is cancelled on a death. */
+    restartTimer: () => timers.filter((timer) => !timer.cancelled && !isReady(timer)),
+    runLastTimer: () => {
+      const timer = pending().findLast(() => true)
+      if (!timer) {
+        throw new Error('nothing was scheduled to restart')
+      }
+      timer.cancelled = true
+      timer.run()
+      return timer.delayMs
+    },
+    setUrl: (next: string | null) => {
+      ingress = next
+    }
+  }
+}
+
+/** A readiness timer is the one whose deadline is the child's, not the ladder's. */
+const isReady = (timer: { delayMs: number }): boolean => timer.delayMs === GH_FORWARD_READY_MS
+
+describe('a gh webhook forwarder that dies', () => {
+  it('is restarted, with a backoff that grows and starts over once it has stayed up', () => {
+    const test = harness()
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    expect(test.children).toHaveLength(1)
+    // Spawned is not running: `running` waits for the child to say it is streaming.
+    expect(test.supervisor.states()).toMatchObject([{ status: 'starting', restarts: 0 }])
+    test.children[0]!.ready()
+    expect(test.supervisor.states()).toMatchObject([
+      { repo: 'nplez1/orca', subscribers: 1, status: 'running', restarts: 0 }
+    ])
+
+    // It dies at once: the first relaunch waits the shortest step, and the next ones double.
+    const delays: number[] = []
+    for (let death = 0; death < 3; death += 1) {
+      test.children.at(-1)!.die(1, 'HTTP 401: Bad credentials\n')
+      expect(test.supervisor.states()[0]).toMatchObject({
+        status: 'restarting',
+        detail: 'HTTP 401: Bad credentials'
+      })
+      delays.push(test.runLastTimer())
+      test.children.at(-1)!.ready()
+    }
+    expect(delays).toEqual(GH_FORWARD_BACKOFF_MS.slice(0, 3))
+    expect(test.children).toHaveLength(4)
+    expect(test.supervisor.states()[0]).toMatchObject({ status: 'running', restarts: 3 })
+
+    // One that ran for a while before dying resets the ladder: a rare drop is not a broken switch.
+    test.advance(GH_FORWARD_STABLE_MS)
+    test.children.at(-1)!.die(1)
+    expect(test.runLastTimer()).toBe(GH_FORWARD_BACKOFF_MS[0])
+  })
+
+  it('treats a spawn that never happened as a death, not as a running forwarder', () => {
+    const test = harness()
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.fail('spawn gh ENOENT')
+
+    expect(test.supervisor.states()[0]).toMatchObject({
+      status: 'restarting',
+      detail: 'spawn gh ENOENT'
+    })
+    expect(test.restartTimer()).toHaveLength(1)
+    expect(test.runLastTimer()).toBe(GH_FORWARD_BACKOFF_MS[0])
+    expect(test.children).toHaveLength(2)
+  })
+
+  it('is taken as up when it says nothing, and says so once the ladder is exhausted', () => {
+    const test = harness()
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    // A child that prints no readiness line is still up: the line is gh's to change, not ours.
+    test.runLastTimer()
+    expect(test.supervisor.states()[0]).toMatchObject({ status: 'running' })
+
+    for (let death = 0; death <= GH_FORWARD_BACKOFF_MS.length; death += 1) {
+      test.children.at(-1)!.die(1, 'HTTP 403: Resource not accessible by integration\n')
+      if (death < GH_FORWARD_BACKOFF_MS.length) {
+        test.runLastTimer()
+      }
+    }
+    // Past the ladder it still retries at the cap, but stops pretending to be merely unlucky.
+    expect(test.supervisor.states()[0]).toMatchObject({ status: 'failed' })
+    expect(test.runLastTimer()).toBe(GH_FORWARD_BACKOFF_MS.at(-1))
+  })
+
+  it('waits, rather than forwarding into nothing, while the ingress has no URL', () => {
+    const test = harness(null)
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    expect(test.children).toHaveLength(0)
+    expect(test.supervisor.states()[0]).toMatchObject({ status: 'waiting' })
+
+    // The listener took its port: the next reconcile starts the forwarder.
+    test.setUrl('http://127.0.0.1:43000/hook/wh_ingress00000000/token')
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    expect(test.children).toHaveLength(1)
+    test.children[0]!.ready()
+    expect(test.supervisor.states()[0]).toMatchObject({ status: 'running' })
+  })
+})
+
+describe('a forwarder two bots share', () => {
+  it('survives while a second subscriber exists, and stops when the last one leaves', () => {
+    const test = harness()
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    expect(test.children).toHaveLength(1)
+
+    // A second bot switches on for the same repo: one process still, and nobody restarted it.
+    test.supervisor.reconcile(new Map([['nplez1/orca', 2]]))
+    expect(test.children).toHaveLength(1)
+    expect(test.children[0]!.killed).toBe(0)
+    expect(test.supervisor.states()[0]).toMatchObject({ subscribers: 2 })
+
+    // The first one switches off: the forwarder is still the second bot's.
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    expect(test.children).toHaveLength(1)
+    expect(test.children[0]!.killed).toBe(0)
+
+    // The last one switches off: it stops, and nothing restarts it.
+    test.supervisor.reconcile(new Map())
+    expect(test.children[0]!.killed).toBe(1)
+    expect(test.supervisor.states()).toEqual([])
+    expect(test.restartTimer()).toEqual([])
+  })
+
+  it('shares one child between two spellings of the same repository', () => {
+    const test = harness()
+    test.supervisor.reconcile(
+      new Map([
+        ['StablyAI/orca', 1],
+        ['stablyai/orca', 1]
+      ])
+    )
+    expect(test.children).toHaveLength(1)
+    // The owner's own capitalisation, and both subscribers counted under it.
+    expect(test.supervisor.states()).toMatchObject([{ repo: 'StablyAI/orca', subscribers: 2 }])
+  })
+
+  it('cancels a pending restart when its last subscriber leaves meanwhile', () => {
+    const test = harness()
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.die(1)
+    expect(test.restartTimer()).toHaveLength(1)
+
+    test.supervisor.reconcile(new Map())
+    expect(test.restartTimer()).toEqual([])
+    // Even if a timer did fire, the entry it belonged to is gone.
+    expect(test.children).toHaveLength(1)
+  })
+})

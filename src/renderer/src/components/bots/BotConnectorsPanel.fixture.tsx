@@ -63,7 +63,20 @@ export const needsSignIn = defineFixture({
 
 export const none = defineFixture({
   width: 372,
-  setup: () => stub({ linearLinked: true, composio: false }),
+  setup: () =>
+    stub({
+      linearLinked: true,
+      composio: false,
+      forwarding: {
+        gh: 'signed-in',
+        listening: false,
+        repos: [],
+        subscriptions: [],
+        unmatched: 0,
+        matched: 0,
+        cloudRules: 0
+      }
+    }),
   render: () => <Panel bot={empty} />
 })
 
@@ -332,4 +345,50 @@ export const googleChooseAccounts = defineFixture({
       ?.click()
     await settle(400)
   }
+})
+
+export const ghEventsForwarded = defineFixture({
+  width: 372,
+  setup: () =>
+    stub({
+      linearLinked: true,
+      composio: true,
+      forwarding: {
+        gh: 'signed-in',
+        listening: true,
+        repos: [
+          {
+            repo: 'nplez1/orca',
+            status: 'running',
+            detail: null,
+            restarts: 0,
+            bots: [base.id, 'bot-pair']
+          }
+        ],
+        subscriptions: [{ botId: base.id, repos: ['nplez1/orca'], source: 'workspaces' }],
+        unmatched: 3,
+        matched: 12,
+        cloudRules: 1
+      }
+    }),
+  render: () => <Panel bot={base} />
+})
+
+export const ghEventsSignedOut = defineFixture({
+  width: 372,
+  setup: () =>
+    stub({
+      linearLinked: true,
+      composio: true,
+      forwarding: {
+        gh: 'signed-out',
+        listening: false,
+        repos: [],
+        subscriptions: [],
+        unmatched: 0,
+        matched: 0,
+        cloudRules: 0
+      }
+    }),
+  render: () => <Panel bot={base} />
 })

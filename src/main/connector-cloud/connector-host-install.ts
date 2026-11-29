@@ -8,6 +8,9 @@ import { connectorAccount } from './connector-token-mint'
 import { botAccessHost } from '../bots/bot-access-host'
 import { botAccessSeenFile, createBotAccessRequestWatch } from '../bots/bot-access-request-watch'
 import { notifyBotCouldNotFinish, runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
+import { readGhSignIn } from '../bots/bot-local-sign-ins'
+import { botRepoFullNames } from '../webhooks/local/gh-forward-bot-repos'
+import { ensureGhWebhookExtension } from '../webhooks/local/gh-forwarder-process'
 import { LocalWebhooks } from '../webhooks/local/local-webhook-provider'
 import { LocalWebhookHostService } from '../webhooks/local/local-webhook-host'
 import { installComposioUpkeep } from '../runtime/rpc/methods/bots-composio-upkeep'
@@ -76,7 +79,11 @@ export function installConnectorHost({
     },
     botFolder,
     runForEvent: (automationId, event, gate) =>
-      runtime.runAutomationForEvent(automationId, event, gate)
+      runtime.runAutomationForEvent(automationId, event, gate),
+    botRepos: (botId) => botRepoFullNames(store, botId),
+    botExists: (botId) => store.getBots().some((bot) => bot.id === botId),
+    ghSignIn: readGhSignIn,
+    ensureForwarderExtension: ensureGhWebhookExtension
   })
   const webhooks = new LocalWebhookHostService({
     userDataPath,

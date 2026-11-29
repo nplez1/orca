@@ -169,3 +169,39 @@ export type WebhookSampleParams = z.infer<typeof WebhookSample>
 export type WebhookPauseParams = z.infer<typeof WebhookPause>
 export type WebhookDeleteParams = z.infer<typeof WebhookDelete>
 export type WebhookRotateParams = z.infer<typeof WebhookRotate>
+
+export const WebhookForwardSet = lazyZodSchema(() =>
+  z.object({
+    botId: requiredString('Missing bot id'),
+    on: z.boolean(),
+    repos: z.array(z.string().min(3)).max(50).optional()
+  })
+)
+
+export type WebhookForwardStatus =
+  | 'starting'
+  | 'running'
+  | 'restarting'
+  | 'waiting'
+  | 'stopped'
+  | 'failed'
+
+export type GhForwardRepoState = {
+  repo: string
+  status: WebhookForwardStatus
+  detail: string | null
+  restarts: number
+  bots: string[]
+}
+
+export type GhForwardHostState = {
+  gh: 'signed-in' | 'signed-out' | 'missing'
+  listening: boolean
+  repos: GhForwardRepoState[]
+  subscriptions: { botId: string; repos: string[]; source: 'workspaces' | 'explicit' }[]
+  unmatched: number
+  matched: number
+  cloudRules: number
+}
+
+export type WebhookForwardSetParams = z.infer<typeof WebhookForwardSet>

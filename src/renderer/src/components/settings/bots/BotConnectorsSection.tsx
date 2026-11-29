@@ -15,6 +15,7 @@ import {
 import { useWebhooksConnector } from '@/components/bots/webhooks/use-webhooks-connector'
 import { Button } from '@/components/ui/button'
 import { BotGitHubCard } from '@/components/bots/github/BotGitHubCard'
+import { BotGhEventForwardingRow } from '@/components/bots/github/BotGhEventForwardingRow'
 import { BotGoogleCard } from '@/components/bots/google/BotGoogleCard'
 import { BotLinearCard } from '@/components/bots/linear/BotLinearCard'
 import { BotSlackCard } from '@/components/bots/slack/BotSlackCard'
@@ -162,6 +163,8 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
           <section className="flex flex-col gap-0.5">
             <BotConnectorsHostNotice bot={bot} />
             {rows}
+            {/* A bot with no connectors is where the switch matters most: nothing else reaches it. */}
+            <BotGhEventForwardingRow bot={bot} framed="card" />
             <NoConnectors bot={bot} onAdd={open} />
           </section>
         ) : (
@@ -188,6 +191,7 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
               className="rounded-[10px] border border-border bg-card p-1 data-[page=true]:rounded-none data-[page=true]:border-0 data-[page=true]:bg-transparent data-[page=true]:p-0"
             >
               <BotConnectorPageShown.Provider value={page}>{rows}</BotConnectorPageShown.Provider>
+              {page === null ? <BotGhEventForwardingRow bot={bot} /> : null}
             </div>
           </section>
         )

@@ -24,7 +24,10 @@ import { stopCodexAccountHistoryWork } from '../codex/history/shared-store/codex
 import { awaitPackedRefsLockRelease } from '../git/refs/maintenance/local-repo-ref-maintenance'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
 import { cancelHistoryGc } from '../pty/history/terminal-history-gc'
-import { fenceMainProcessCloudOnQuit } from '../startup/cloud-startup/main-process-connector-startup'
+import {
+  fenceMainProcessCloudOnQuit,
+  stopMainProcessConnectorOnQuit
+} from '../startup/cloud-startup/main-process-connector-startup'
 import { ConnectorTurnEvents } from '../connector-cloud/connector-turn-events'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { flushUnsavedCloudSessions } from '../orca-profiles/cloud-session/profile-cloud-session-owner'
@@ -76,6 +79,7 @@ function stopPluginsAndSessions(
   // Final stats flush closes working sessions synchronously; quit supplies no terminating hook to preserve their duration.
   core.starNag?.stop()
   core.automations?.stop()
+  stopMainProcessConnectorOnQuit()
   core.stopTeamPolicyRefresh?.()
   core.stopTeamPolicyRefresh = null
   core.stopTeamPluginPolicy?.()

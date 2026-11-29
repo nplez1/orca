@@ -1,7 +1,11 @@
 // The host the install creates: Orca Cloud's answers stay its own, a webhook save is routed to this
 // computer when the cloud cannot make the hook, and a hook this computer holds never reaches the cloud.
 import type { AutomationEventTrigger } from '../../../shared/automation-event-triggers'
-import type { WebhookKey, WebhookSummary } from '../../../shared/rpc-contract/webhooks-params'
+import type {
+  GhForwardHostState,
+  WebhookKey,
+  WebhookSummary
+} from '../../../shared/rpc-contract/webhooks-params'
 import { webhookSummary } from '../webhook-cloud-routes'
 import { WebhookHostService, type WebhookHostServiceDeps } from '../webhook-host-service'
 import type { LocalWebhooks } from './local-webhook-provider'
@@ -43,6 +47,18 @@ export class LocalWebhookHostService extends WebhookHostService {
   /** Whether this computer answers the rule itself, so Orca Cloud is never asked to. */
   servesLocally(rule: AutomationEventTrigger): boolean {
     return this.local.servesLocally(rule)
+  }
+
+  override ghForwardState(): Promise<GhForwardHostState> {
+    return this.local.forwardState()
+  }
+
+  override setGhForward(
+    botId: string,
+    on: boolean,
+    repos?: readonly string[]
+  ): Promise<GhForwardHostState> {
+    return this.local.setForward(botId, on, repos)
   }
 
   /** Whether this computer holds the hook, by the id a hello or a card names. */

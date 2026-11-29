@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -189,5 +189,43 @@ describe('the local webhook store', () => {
     expect(store.hooks()).toEqual([])
     expect(store.calls()).toEqual([])
     expect(await store.envelope(CALL)).toBeUndefined()
+  })
+})
+
+describe('a file written by an older build, or one row gone bad', () => {
+  it('keeps every hook when a forwarding record is unusable', async () => {
+    const store = new LocalWebhookStore(userDataPath)
+    await store.putHook(hook())
+    // What an older build writes: no ingress, no subscriptions, no counters at all.
+    writeFileSync(store.path, JSON.stringify({ hooks: [hook()], calls: [], intents: [] }, null, 2))
+    const older = new LocalWebhookStore(userDataPath)
+    await older.load()
+    expect(older.hooks()).toEqual([hook()])
+    expect(older.ingress()).toBeNull()
+    expect(older.subscriptions()).toEqual([])
+    expect(older.forwarding()).toEqual({ matched: 0, unmatched: 0, at: 0 })
+
+    // A subscription row that cannot be read costs that row, never the hooks and calls beside it —
+    // and never another bot's switch, which is why the tolerance is per row and not per list.
+    writeFileSync(
+      store.path,
+      JSON.stringify({
+        hooks: [hook()],
+        calls: [],
+        intents: [],
+        ingress: null,
+        subscriptions: [
+          { botId: 'bot-1', repos: ['nplez1/orca'], source: 'workspaces', at: 1 },
+          // A newer build's value, which this one does not know how to read.
+          { botId: 'bot-2', repos: ['nplez1/other'], source: 'selector', at: 2 },
+          { botId: 'bot-3', repos: ['a'], source: 'workspaces', at: 3 }
+        ],
+        forwarding: { matched: 0, unmatched: 0, at: 0 }
+      })
+    )
+    const damaged = new LocalWebhookStore(userDataPath)
+    await damaged.load()
+    expect(damaged.hooks()).toEqual([hook()])
+    expect(damaged.subscriptions()).toMatchObject([{ botId: 'bot-1' }])
   })
 })
