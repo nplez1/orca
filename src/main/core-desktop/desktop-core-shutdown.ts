@@ -79,8 +79,6 @@ function stopPluginsAndSessions(
   // Final stats flush closes working sessions synchronously; quit supplies no terminating hook to preserve their duration.
   core.starNag?.stop()
   core.automations?.stop()
-  // The connector host owns this computer's webhook listener and its `gh webhook forward` children:
-  // a forwarder left running streams into the next launch's ingress and doubles every delivery.
   stopMainProcessConnectorOnQuit()
   core.stopTeamPolicyRefresh?.()
   core.stopTeamPolicyRefresh = null

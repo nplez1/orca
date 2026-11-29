@@ -80,7 +80,6 @@ export function installConnectorHost({
     botFolder,
     runForEvent: (automationId, event, gate) =>
       runtime.runAutomationForEvent(automationId, event, gate),
-    // The switch's default is the repos the bot works in, and its gate is this computer's `gh`.
     botRepos: (botId) => botRepoFullNames(store, botId),
     botExists: (botId) => store.getBots().some((bot) => bot.id === botId),
     ghSignIn: readGhSignIn,

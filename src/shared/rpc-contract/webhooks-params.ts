@@ -170,21 +170,14 @@ export type WebhookPauseParams = z.infer<typeof WebhookPause>
 export type WebhookDeleteParams = z.infer<typeof WebhookDelete>
 export type WebhookRotateParams = z.infer<typeof WebhookRotate>
 
-/**
- * The local GitHub route's switch is per bot, its transport per repo. These are the reads and the one
- * write the Connectors row makes; the transport itself never leaves this computer.
- */
-/** webhooks.forwardSet: turn one bot's switch on or off. A list of its own replaces the workspace default. */
 export const WebhookForwardSet = lazyZodSchema(() =>
   z.object({
     botId: requiredString('Missing bot id'),
     on: z.boolean(),
-    /** Named repos instead of the bot's workspaces; absent keeps the default. */
     repos: z.array(z.string().min(3)).max(50).optional()
   })
 )
 
-/** `failed`: the restart ladder is exhausted and it is still coming back at the minute cap. */
 export type WebhookForwardStatus =
   | 'starting'
   | 'running'
@@ -193,32 +186,21 @@ export type WebhookForwardStatus =
   | 'stopped'
   | 'failed'
 
-/** One repo's forwarder, and whose switch keeps it running. */
 export type GhForwardRepoState = {
   repo: string
   status: WebhookForwardStatus
-  /** Why it is not running: gh's own words, or that the ingress has no URL. */
   detail: string | null
-  /** Restarts since it last stayed up a while: a number that keeps climbing is a broken switch. */
   restarts: number
-  /** Every bot whose switch covers this repo. */
   bots: string[]
 }
 
-/** What this computer forwards, per bot and per repo. */
 export type GhForwardHostState = {
-  /** The switch's gate, as `readGhSignIn` answers it here. */
   gh: 'signed-in' | 'signed-out' | 'missing'
-  /** Whether the ingress hook exists and the listener holds a URL a forwarder could use. */
   listening: boolean
   repos: GhForwardRepoState[]
-  /** `workspaces`: the bot's repos as they were when its switch went on; `explicit` names its own. */
   subscriptions: { botId: string; repos: string[]; source: 'workspaces' | 'explicit' }[]
-  /** Deliveries forwarded here that no subscribed automation's filters matched. */
   unmatched: number
-  /** Deliveries at least one rule took; with `unmatched`, what the pipe has done since it began. */
   matched: number
-  /** `webhook.call` rules of the subscribed bots whose hook Orca Cloud holds: these never reach here. */
   cloudRules: number
 }
 

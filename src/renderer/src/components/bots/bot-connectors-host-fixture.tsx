@@ -109,7 +109,6 @@ export type StubOptions = {
   ghSignedOut?: boolean
   /** The bot's hooks and the calls each one lists; none by default. */
   webhooks?: { hooks: WebhookSummary[]; calls: WebhookCallRow[] }
-  /** This computer's local GitHub forwarding, as `webhooks.forwardState` answers it; none by default. */
   forwarding?: GhForwardHostState
 }
 
@@ -260,7 +259,6 @@ export function stub(options: StubOptions): void {
     }),
     'webhooks.list': () => ({ hooks: options.webhooks?.hooks ?? [] }),
     'webhooks.calls': () => ({ calls: options.webhooks?.calls ?? [] }),
-    // No answer at all is a host with no local route, which the row reads as "not offered here".
     ...(options.forwarding ? { 'webhooks.forwardState': () => options.forwarding } : {}),
     'bots.tools.list': () => ({
       agent: 'claude',

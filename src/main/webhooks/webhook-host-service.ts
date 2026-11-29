@@ -155,15 +155,10 @@ export class WebhookHostService {
     return this.deps.cloud()?.cloudFeatures()?.has(CLOUD_WEBHOOKS_FEATURE) ?? true
   }
 
-  /**
-   * The local GitHub route's switch, and its transport's state. A host without one answers null, so
-   * its Connectors row never offers a switch that would do nothing.
-   */
   ghForwardState(): Promise<GhForwardHostState | null> {
     return Promise.resolve(null)
   }
 
-  /** The switch itself: on subscribes the bot to its repos, off lets them go once nobody else needs them. */
   setGhForward(
     _botId: string,
     _on: boolean,

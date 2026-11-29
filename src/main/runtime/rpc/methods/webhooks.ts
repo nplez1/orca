@@ -107,8 +107,6 @@ export const WEBHOOK_METHODS = [
     params: WebhookSecret,
     handler: async (params, { runtime }) => webhooks(runtime).setSecret(params)
   }),
-  // The local GitHub route: one host-level ingress, one forwarder per repo, one switch per bot.
-  // A host with no local route answers null and the row that asks stops offering the switch.
   defineMethod({
     name: 'webhooks.forwardState',
     permission: 'workspace',

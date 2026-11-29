@@ -191,11 +191,7 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
               className="rounded-[10px] border border-border bg-card p-1 data-[page=true]:rounded-none data-[page=true]:border-0 data-[page=true]:bg-transparent data-[page=true]:p-0"
             >
               <BotConnectorPageShown.Provider value={page}>{rows}</BotConnectorPageShown.Provider>
-              {page === null ? (
-                // The local `gh` route's transport belongs to the host, so its switch is one row for
-                // the bot rather than one per GitHub org, and it sits below the connectors it feeds.
-                <BotGhEventForwardingRow bot={bot} />
-              ) : null}
+              {page === null ? <BotGhEventForwardingRow bot={bot} /> : null}
             </div>
           </section>
         )

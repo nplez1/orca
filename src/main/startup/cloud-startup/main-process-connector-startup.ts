@@ -14,7 +14,6 @@ import { installGoogleSetupHostWatch } from '../../google/google-setup-host-watc
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { mainProcessState as state } from '../main-process-state'
 
-/** The desktop's connector host, kept for the quit path: see `stopMainProcessConnectorOnQuit`. */
 let connectorHost: ConnectorHost | null = null
 
 /**
@@ -62,11 +61,6 @@ export function fenceMainProcessCloudOnQuit(): void {
   mainProcessConnectorCloud()?.fence()
 }
 
-/**
- * The committed quit: the connector host stops, taking this computer's webhook listener and every
- * `gh webhook forward` child with it. A forwarder left behind streams into the next launch's ingress
- * and starts beside that launch's own, so a delivery runs twice.
- */
 export function stopMainProcessConnectorOnQuit(): void {
   connectorHost?.stop()
   connectorHost = null

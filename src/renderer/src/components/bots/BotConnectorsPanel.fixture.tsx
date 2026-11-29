@@ -63,7 +63,6 @@ export const needsSignIn = defineFixture({
 
 export const none = defineFixture({
   width: 372,
-  // A bot with no connectors still gets the local `gh` switch: nothing else reaches it.
   setup: () =>
     stub({
       linearLinked: true,
@@ -348,7 +347,6 @@ export const googleChooseAccounts = defineFixture({
   }
 })
 
-/** The local `gh` route switched on: one forwarder for two bots, and the line that says so. */
 export const ghEventsForwarded = defineFixture({
   width: 372,
   setup: () =>
@@ -376,7 +374,6 @@ export const ghEventsForwarded = defineFixture({
   render: () => <Panel bot={base} />
 })
 
-/** `gh` signed out on this computer: the switch is listed and cannot be turned. */
 export const ghEventsSignedOut = defineFixture({
   width: 372,
   setup: () =>
