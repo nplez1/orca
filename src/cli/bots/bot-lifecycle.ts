@@ -6,18 +6,21 @@ import {
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { Bot } from '../../shared/bot-types'
 import { applyBotAgentSetupEdit, getBotAgentSetupEdit } from '../automations/automation-bot-create'
-import { getOptionalStringFlag } from '../arguments/flags'
+import { getOptionalStringFlag, getPresentStringFlag } from '../arguments/flags'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 
-const PAUSE_EFFECT =
-  'Its chats hold the mail they get until it is resumed, and its runs are skipped while it is paused.'
+/** A paused bot's chats keep their mail, but an ask it never read is dropped (the host's own write). */
+function pauseEffect(name: string, alreadyPaused: boolean): string {
+  const opening = alreadyPaused ? `${name} is paused.` : `Paused ${name}.`
+  return `${opening} Its chats hold the mail they get until it is resumed, its runs are skipped at the claim, and asks it never read are dropped now. A run or turn already started finishes.`
+}
 
-/** The folder a bot's soul and memory live in, as `orca bot list` and the bot's own notes name it. */
-function botHome(bot: Pick<Bot, 'folder'>): string {
-  return `~/.orca/bots/${bot.folder}`
+/** Named, not pathed: this fork's bots root is its own data folder, not upstream's `~/.orca/bots`. */
+function botFolder(bot: Pick<Bot, 'folder'>): string {
+  return `its folder (${bot.folder})`
 }
 
 type Flags = HandlerContext['flags']
@@ -46,12 +49,7 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
       botId: bot.id,
       updates: { paused: true }
     })
-    printResult(
-      result,
-      json,
-      (value) =>
-        `${bot.paused ? `${value.bot.name} is paused.` : `Paused ${value.bot.name}.`} ${PAUSE_EFFECT}`
-    )
+    printResult(result, json, (value) => pauseEffect(value.bot.name, bot.paused))
   },
   'bot resume': async ({ flags, client, json }) => {
     const bot = await namedBot(flags, client)
@@ -63,29 +61,33 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) =>
       bot.paused
         ? `Resumed ${value.bot.name}. Its chats took the mail they held, and its runs start again.`
-        : `${value.bot.name} was not paused. Its chats took any mail they held.`
+        : `${value.bot.name} was already running; any mail it held is being delivered.`
     )
   },
   'bot rm': async ({ flags, client, json }) => {
     const bot = await namedBot(flags, client)
-    const home = botHome(bot)
     requireYes(
       flags,
-      `Deleting ${bot.name} removes the bot, its automations and its links here. Its folder stays at ${home}, with its soul and memory. Re-run with --yes to confirm.`
+      `Deleting ${bot.name} removes the bot, its automations and its linked accounts here, and takes its home out of Orca's workspace list. ${botFolder(bot)} stays on disk, with its soul and memory. Re-run with --yes to confirm.`
     )
     const result = await callBots<{ deleted: boolean }>(client, 'bots.delete', {
       botId: bot.id,
       // As Delete bot… in Orca: the folder, its soul and its memory stay on disk.
       deleteFolder: false
     })
-    printResult(result, json, () => `Deleted ${bot.name}. Its folder stays at ${home}.`)
+    printResult(result, json, (value) =>
+      value.deleted
+        ? `Deleted ${bot.name}. ${botFolder(bot)} stays on disk, with its soul and memory.`
+        : `${bot.name} was not deleted.`
+    )
   },
   'bot update': async ({ flags, client, json }) => {
     const bot = await namedBot(flags, client)
     const updates: Record<string, unknown> = {}
     const changes: string[] = []
 
-    const name = getOptionalStringFlag(flags, 'name')
+    // Empty is refused rather than read as absent, which would drop the rename silently.
+    const name = getPresentStringFlag(flags, 'name')
     if (name !== undefined) {
       updates.name = name
       changes.push(`name ${name}`)
@@ -103,12 +105,12 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
       if (!setup) {
         throw new RuntimeClientError('invalid_argument', 'A bot always runs on an agent.')
       }
-      updates.agent = setup.agent
-      // A launch belongs to its agent, so a new one starts from its own defaults.
-      updates.launch = setup.launch ?? null
       if (edit.agent !== undefined) {
+        updates.agent = setup.agent
         changes.push(`agent ${setup.agent}`)
       }
+      // The launch is written whole, so it is the listing's read back with this change merged in.
+      updates.launch = setup.launch ?? null
       if (edit.model !== undefined) {
         changes.push(`model ${edit.model}`)
       }

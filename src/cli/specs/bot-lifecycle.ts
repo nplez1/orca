@@ -2,18 +2,19 @@ import { AGENT_CHAT_PERMISSION_MODES } from '../../shared/agent-launch/permissio
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import type { CommandSpec } from '../discovery/command-spec'
 
-const BOT_NOTES = ['A bot lives on the computer that runs the command, in ~/.orca/bots/<name>.']
+const BOT_NOTES = ['A bot lives on the computer that runs the command, in its own folder.']
 
 export const BOT_LIFECYCLE_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'pause'],
-    summary: 'Stop a bot working without deleting it: its mail waits, and its runs are skipped',
+    summary: 'Pause a bot: its runs are skipped and its chats hold their mail',
     usage: 'orca bot pause <name> [--json]',
     allowedFlags: [...GLOBAL_FLAGS],
     positionalArgs: ['bot'],
     notes: [
       ...BOT_NOTES,
-      "A paused bot's chats hold the mail they get instead of dropping it: `orca bot resume <name>` hands it over. Its runs are skipped while it is paused — automations, Look around and Tidy-up start nothing — and asks it never read are dropped at the pause, their askers told.",
+      "A paused bot's chats hold the mail they get instead of dropping it: `orca bot resume <name>` hands it over. Its runs are skipped at the claim — automations, Look around and Tidy-up start nothing — and asks it never read are dropped at the pause, their askers told.",
+      'A run or turn already started finishes: the skip is at the claim, so this stops what would start, not what is running.',
       'Nothing is deleted and its folder stays as it is; `orca bot rm <name>` is the delete.'
     ]
   },
@@ -53,7 +54,7 @@ export const BOT_LIFECYCLE_COMMAND_SPECS: CommandSpec[] = [
     positionalArgs: ['bot'],
     notes: [
       ...BOT_NOTES,
-      'Requires --yes. Its automations and its links here go with it; the folder stays on disk with its soul and memory, as Delete bot… does in Orca.',
+      'Requires --yes. Its automations, its linked accounts here and its home in Orca’s workspace list go with it; the folder stays on disk with its soul and memory, as Delete bot… does in Orca.',
       'To keep it and only stop it working, use `orca bot pause <name>`.'
     ],
     examples: ['orca bot rm scout --yes']
