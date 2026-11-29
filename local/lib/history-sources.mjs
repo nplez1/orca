@@ -6,22 +6,38 @@
  * `gh run list`, `gh api .../runs/:id/jobs`, the gate caches), so they are pinned by fixtures rather
  * than by a shell-out. Nothing in this module runs a process or reads a file.
  *
- * Two rules from the spec are enforced here rather than remembered by a caller:
- * - a session record contributes aggregates and a redacted title, never a transcript snippet, and
- *   every string lifted from one passes `pty-transcript-secret-scan.mjs` first;
- * - the GitHub surface is read-only. `assertReadOnlyGh` refuses anything that is not `run list` or a
- *   GET-shaped `actions/runs` path, so a query can never write to GitHub.
+ * Three rules from the spec are enforced here rather than remembered by a caller:
+ * - a session contributes counts and its key, never text from the transcript. `title` is prose lifted
+ *   from a session, so it is not stored at all; a bot that wants the topic re-queries the host. The
+ *   identifiers that are stored (`cwd`, `branch`, the queries) pass `pty-transcript-secret-scan.mjs`
+ *   first, and `sessionId` is the one exception because the scan replaces the UUID it would need.
+ * - a run is red by `RED_CONCLUSIONS`, the same set `check-fork-lane-red.mjs` reports on, so a hung
+ *   shard cannot read as green here while it reads as red there.
+ * - the GitHub surface is read-only: `assertReadOnlyGh` admits `run list`'s own flags and a bare
+ *   `api <path>`, and refuses everything else — including `api` with a field flag, which `gh`
+ *   silently turns into a POST.
  */
+import { RED_CONCLUSIONS } from '../check-fork-lane-red.mjs'
 import { redactTranscript } from '../../config/scripts/diagnostics/terminal-transcripts/pty-transcript-secret-scan.mjs'
 
 export const STORE_VERSION = 1
 
-/** `gh` argv surfaces a history query may use; everything else is refused by `assertReadOnlyGh`. */
+/** A step that did not pass: `cancelled` is how a timed-out job's last step reads. */
+const RED_STEP = new Set([...RED_CONCLUSIONS, 'cancelled'])
 const READ_ONLY_API =
   /^\/repos\/[^/]+\/[^/]+\/(?:actions\/runs(?:\/\d+(?:\/jobs)?)?|branches\/[^/]+)(?:\?[^#]*)?$/
-const WRITE_FLAGS = new Set(['-X', '--method', '--input', '--raw-field', '--json-input'])
+const RUN_LIST_FLAGS = new Set([
+  '--repo',
+  '--limit',
+  '--json',
+  '--created',
+  '--branch',
+  '--workflow'
+])
 const RUN_FIELDS = [
   'databaseId',
+  'number',
+  'attempt',
   'workflowName',
   'displayTitle',
   'conclusion',
@@ -35,12 +51,19 @@ const RUN_FIELDS = [
   'url'
 ]
 
-const text = (value) => (typeof value === 'string' ? value : null)
+export const text = (value) => (typeof value === 'string' ? value : null)
+
+export const bump = (map, key, amount = 1) => {
+  if (key === null || key === undefined || key === '') {
+    return
+  }
+  map[key] = (map[key] ?? 0) + amount
+}
 
 /* ------------------------------------------------------------------ redaction */
 
 /**
- * The only way a string leaves a session record. Returns the redacted text and how many spans were
+ * The only way a free-text field leaves any source. Returns the redacted text and how many spans were
  * replaced, so the store can report that the scan ran and how much it removed.
  */
 export function liftText(value) {
@@ -49,6 +72,11 @@ export function liftText(value) {
   }
   const { text: redacted, redacted: count } = redactTranscript(value)
   return { text: redacted, redactions: count }
+}
+
+/** A `gh`/`orca` message can carry a token too; it is stored redacted. */
+export function liftProblem(value) {
+  return liftText(String(value ?? '')).text ?? ''
 }
 
 /* ------------------------------------------------------------------ agent sessions */
@@ -80,45 +108,42 @@ export function parseSearchEnvelope(source) {
 }
 
 /**
- * One session, minus its transcript. `title` is lifted through the secret scan; `evidence` (the
- * matched transcript snippet) is never read, and `resumeCommand` is dropped because it carries an
- * execution path rather than a fact about the session.
- *
- * Why `sessionId`, `cwd` and `branch` are stored unscanned: they are this machine's own identifiers
- * rather than anything a transcript said, and the scan treats a UUID as an operator identifier — it
- * would replace the only key a drill-down has. Nothing else here is a free-text field.
+ * One session, minus its transcript: its key, who ran it, how much it said, and where. No title and
+ * no evidence snippet, because both are text a session produced rather than a fact about it.
  */
 export function sessionRecord(hit) {
-  const title = liftText(text(hit?.title))
+  const cwd = liftText(text(hit?.cwd))
+  const branch = liftText(text(hit?.branch))
   return {
     sessionId: text(hit?.sessionId),
     agent: text(hit?.agent),
     updatedAt: text(hit?.updatedAt),
     messages: Number(hit?.messageCount) || 0,
-    cwd: text(hit?.cwd),
-    branch: text(hit?.branch),
-    title: title.text,
-    redactions: title.redactions
+    cwd: cwd.text,
+    branch: branch.text,
+    redactions: cwd.redactions + branch.redactions
   }
 }
 
-function bump(map, key, amount = 1) {
-  if (key === null || key === undefined || key === '') {
-    return
+export function aggregateSessions(
+  records,
+  { queries = [], problems = [], truncated = {}, maxRecords = 500 } = {}
+) {
+  const seen = new Map()
+  for (const record of records) {
+    // Why dedupe: two queries in one run overlap, and a session counted twice inflates every rate
+    // computed from it.
+    seen.set(`${String(record.agent)}|${String(record.sessionId)}`, record)
   }
-  map[key] = (map[key] ?? 0) + amount
-}
-
-export function aggregateSessions(records, { queries = [], problems = [], maxRecords = 500 } = {}) {
+  const ordered = [...seen.values()].sort((left, right) =>
+    String(right.updatedAt ?? '').localeCompare(String(left.updatedAt ?? ''))
+  )
   const byAgent = {}
   const byPath = {}
   const byBranch = {}
   const byDay = {}
   let redactions = 0
   let messages = 0
-  const ordered = [...records].sort((left, right) =>
-    String(right.updatedAt ?? '').localeCompare(String(left.updatedAt ?? ''))
-  )
   for (const record of ordered) {
     redactions += record.redactions ?? 0
     messages += record.messages ?? 0
@@ -127,16 +152,22 @@ export function aggregateSessions(records, { queries = [], problems = [], maxRec
     bump(byBranch, record.branch)
     bump(byDay, record.updatedAt ? record.updatedAt.slice(0, 10) : null)
   }
+  const liftedQueries = queries.map((query) => liftText(query))
+  redactions += liftedQueries.reduce((sum, query) => sum + query.redactions, 0)
   return {
-    queries,
+    queries: liftedQueries.map((query) => query.text),
     problems,
     totals: { sessions: ordered.length, messages, redactions },
     byAgent,
     byPath,
     byBranch,
     byDay,
-    sessions: ordered.slice(0, maxRecords),
-    truncated: ordered.length > maxRecords
+    truncated: {
+      records: ordered.length > maxRecords,
+      pages: truncated.pages === true,
+      host: truncated.host === true
+    },
+    sessions: ordered.slice(0, maxRecords)
   }
 }
 
@@ -144,16 +175,25 @@ export function aggregateSessions(records, { queries = [], problems = [], maxRec
 
 export function assertReadOnlyGh(args) {
   const argv = Array.isArray(args) ? args.map(String) : []
-  const [surface, second] = argv
-  const accepted =
-    (surface === 'run' && second === 'list') ||
-    (surface === 'api' && typeof second === 'string' && READ_ONLY_API.test(second))
-  if (!accepted) {
+  const [surface, second, ...rest] = argv
+  if (surface === 'api') {
+    // Why exactly two: `gh api` treats a field flag as a POST, so any argument beyond the path is a
+    // write surface, not a filter.
+    if (rest.length > 0 || typeof second !== 'string' || !READ_ONLY_API.test(second)) {
+      throw new Error(`refusing to run gh ${argv.join(' ')}: history queries are read-only`)
+    }
+    return argv
+  }
+  if (surface !== 'run' || second !== 'list') {
     throw new Error(`refusing to run gh ${argv.join(' ')}: history queries are read-only`)
   }
-  const writer = argv.find((arg) => WRITE_FLAGS.has(arg))
-  if (writer) {
-    throw new Error(`refusing to run gh ${argv.join(' ')}: ${writer} can write to GitHub`)
+  for (const [index, arg] of rest.entries()) {
+    if (!(index % 2 === 0 ? RUN_LIST_FLAGS.has(arg) : !arg.startsWith('--'))) {
+      throw new Error(`refusing to run gh ${argv.join(' ')}: ${arg} is not a run-list filter`)
+    }
+  }
+  if (rest.length % 2 !== 0) {
+    throw new Error(`refusing to run gh ${argv.join(' ')}: a filter has no value`)
   }
   return argv
 }
@@ -163,12 +203,12 @@ export function runListArgs({ repo, limit = 30, created = null }) {
     'run',
     'list',
     '--repo',
-    repo,
+    String(repo),
     '--limit',
     String(limit),
     '--json',
     RUN_FIELDS.join(','),
-    ...(created ? ['--created', created] : [])
+    ...(created ? ['--created', String(created)] : [])
   ])
 }
 
@@ -223,6 +263,7 @@ export function runRecord(run) {
     text(run?.createdAt)
   const endedAt = text(run?.updated_at) ?? text(run?.updatedAt)
   const conclusion = text(run?.conclusion)
+  const headSha = text(run?.head_sha) ?? text(run?.headSha)
   return {
     runId: String(run?.id ?? run?.databaseId ?? ''),
     workflow: text(run?.name) ?? text(run?.workflowName),
@@ -230,10 +271,11 @@ export function runRecord(run) {
     attempt: Number(run?.run_attempt ?? run?.attempt) || null,
     title: text(run?.display_title) ?? text(run?.displayTitle),
     conclusion,
+    red: conclusion !== null && RED_CONCLUSIONS.has(conclusion),
     status: text(run?.status),
     event: text(run?.event),
     headBranch: text(run?.head_branch) ?? text(run?.headBranch),
-    headSha: text(run?.head_sha) ?? text(run?.headSha),
+    headSha,
     createdAt: text(run?.created_at) ?? text(run?.createdAt),
     startedAt,
     endedAt,
@@ -243,37 +285,39 @@ export function runRecord(run) {
 }
 
 /**
- * The shard a job ran, from its display name: `Unit tests (3/8)`, `Unit tests (shard 3 of 8)` and
- * `Unit tests (3)` all appear in this repo's workflows. A matrix job that is not sharded answers null,
- * which is how a caller tells "one job" from "shard 3 of 8".
+ * The shard a job ran, from its display name. This repo's matrix template is
+ * `tests node ${{ matrix.node }} ${{ matrix.shard.index }}/${{ matrix.shard.count }}`, so the name is
+ * `tests node 24 3/8` — no parentheses — and a parser that insisted on `(3/8)` reported no shard for
+ * every unit job in the fork.
  */
 export function shardOfJobName(name) {
   const label = String(name ?? '')
   const worded = /\bshard\b\s*#?\s*(\d+)(?:\s*(?:\/|of)\s*(\d+))?/i.exec(label)
-  const slashed = /\((\d+)\s*\/\s*(\d+)\)/.exec(label)
-  const bare = /\((\d+)\)\s*$/.exec(label)
-  const match = worded ?? slashed ?? bare
+  const slashed = /(\d+)\s*\/\s*(\d+)\s*\)?\s*$/.exec(label)
+  const match = worded ?? slashed
   if (!match) {
     return null
   }
   return { shard: Number(match[1]), total: match[2] ? Number(match[2]) : null }
 }
 
-/** The first step that failed, which is the one a reader needs and the run-level conclusion hides. */
+/** The first step that did not pass, which is the one a reader needs and the run-level conclusion hides. */
 export function failedStepOf(job) {
   const steps = Array.isArray(job?.steps) ? job.steps : []
-  const failed = steps.find((step) => text(step?.conclusion) === 'failure')
+  const failed = steps.find((step) => RED_STEP.has(text(step?.conclusion) ?? ''))
   return failed ? text(failed.name) : null
 }
 
 export function jobRecord(job, run = null) {
   const shard = shardOfJobName(job?.name)
+  const conclusion = text(job?.conclusion)
   return {
     jobId: String(job?.id ?? ''),
     runId: String(job?.run_id ?? run?.runId ?? ''),
     workflow: run?.workflow ?? null,
     name: text(job?.name),
-    conclusion: text(job?.conclusion),
+    conclusion,
+    red: conclusion !== null && RED_CONCLUSIONS.has(conclusion),
     status: text(job?.status),
     durationMs: durationMs(text(job?.started_at), text(job?.completed_at)),
     failedStep: failedStepOf(job),
@@ -295,24 +339,36 @@ export function percentile(values, fraction) {
   return sorted[rank]
 }
 
-export function aggregateRuns({ runs = [], jobs = [], failuresLimit = 50 } = {}) {
+/**
+ * Runs and jobs, counted and kept.
+ *
+ * Why a shard row is keyed by workflow and total: shard 3 of 5 and shard 3 of 8 are different jobs, and
+ * merging them reported a failure rate for a set that never existed. Why `scope` travels with the
+ * table: jobs are fetched only for red runs (each lookup is one `gh api` call), so the denominator is
+ * "jobs observed on those runs", never "all jobs in the window".
+ */
+export function aggregateRuns({ runs = [], jobs = [], failuresLimit = 50, maxRecords = 200 } = {}) {
   const byConclusion = {}
   const byWorkflow = {}
   const byEvent = {}
   const durations = []
   const failures = []
+  let redRuns = 0
   for (const run of runs) {
     bump(byConclusion, run.conclusion ?? run.status ?? 'unknown')
     bump(byEvent, run.event)
+    if (run.red) {
+      redRuns += 1
+    }
     const workflow = (byWorkflow[run.workflow ?? '(unnamed)'] ??= {
       runs: 0,
-      failed: 0,
+      red: 0,
       success: 0,
       durations: []
     })
     workflow.runs += 1
-    if (run.conclusion === 'failure') {
-      workflow.failed += 1
+    if (run.red) {
+      workflow.red += 1
     }
     if (run.conclusion === 'success') {
       workflow.success += 1
@@ -322,19 +378,20 @@ export function aggregateRuns({ runs = [], jobs = [], failuresLimit = 50 } = {})
       workflow.durations.push(run.durationMs)
     }
   }
-  const byShard = {}
+  const byShardOfRedRuns = {}
   const failedSteps = {}
   for (const job of jobs) {
-    if (job.conclusion === 'failure') {
-      if (job.shard !== null) {
-        const shard = (byShard[String(job.shard)] ??= { jobs: 0, failed: 0, failedSteps: {} })
-        shard.jobs += 1
-        shard.failed += 1
-        if (job.failedStep) {
-          bump(shard.failedSteps, job.failedStep)
-        }
-      }
+    const key = `${job.workflow ?? '(unnamed)'} · ${job.shard === null ? `job "${String(job.name)}"` : `${String(job.shard)}/${String(job.shardTotal ?? '?')}`}`
+    const shard = (byShardOfRedRuns[key] ??= { jobs: 0, red: 0, failedSteps: {} })
+    shard.jobs += 1
+    if (job.red) {
+      shard.red += 1
+    }
+    if (job.red) {
       bump(failedSteps, job.failedStep)
+      if (job.failedStep) {
+        bump(shard.failedSteps, job.failedStep)
+      }
       failures.push({
         workflow: job.workflow,
         runId: job.runId,
@@ -344,16 +401,13 @@ export function aggregateRuns({ runs = [], jobs = [], failuresLimit = 50 } = {})
         failedStep: job.failedStep,
         durationMs: job.durationMs
       })
-    } else if (job.shard !== null) {
-      const shard = (byShard[String(job.shard)] ??= { jobs: 0, failed: 0, failedSteps: {} })
-      shard.jobs += 1
     }
   }
   const workflowSummary = {}
   for (const [name, workflow] of Object.entries(byWorkflow)) {
     workflowSummary[name] = {
       runs: workflow.runs,
-      failed: workflow.failed,
+      red: workflow.red,
       success: workflow.success,
       medianMs: percentile(workflow.durations, 0.5),
       p90Ms: percentile(workflow.durations, 0.9)
@@ -362,9 +416,10 @@ export function aggregateRuns({ runs = [], jobs = [], failuresLimit = 50 } = {})
   return {
     totals: {
       runs: runs.length,
-      jobs: jobs.length,
-      failedRuns: byConclusion.failure ?? 0,
+      redRuns,
       successRuns: byConclusion.success ?? 0,
+      jobs: jobs.length,
+      redJobs: jobs.filter((job) => job.red).length,
       medianMs: percentile(durations, 0.5),
       p90Ms: percentile(durations, 0.9),
       totalMs: durations.reduce((sum, value) => sum + value, 0)
@@ -372,94 +427,15 @@ export function aggregateRuns({ runs = [], jobs = [], failuresLimit = 50 } = {})
     byConclusion,
     byEvent,
     byWorkflow: workflowSummary,
-    byShard,
+    byShardOfRedRuns,
+    /** What the shard denominator means, carried with the table rather than remembered. */
+    byShardScope: 'jobs observed on the red runs the caller fetched',
     failedSteps,
     failures: failures.slice(0, failuresLimit),
-    failuresTruncated: failures.length > failuresLimit
-  }
-}
-
-/* ------------------------------------------------------------------ gate history */
-
-export function unitGateRecord(verdict) {
-  const counts = verdict?.counts ?? {}
-  return {
-    revision: text(verdict?.revision),
-    clean: verdict?.clean === true,
-    exitCode: Number(verdict?.exitCode ?? (verdict?.passed === false ? 1 : 0)),
-    passed: Number(counts.passed) || 0,
-    failed: Number(counts.failed) || 0,
-    known: Number(counts.known) || 0,
-    unexpected: Array.isArray(verdict?.unexpected) ? verdict.unexpected.length : 0,
-    flaky: Array.isArray(verdict?.flaky) ? verdict.flaky.length : 0,
-    unhandledBlocking: Array.isArray(verdict?.unhandled?.blocking)
-      ? verdict.unhandled.blocking.length
-      : 0,
-    elapsedMs: Number(verdict?.elapsedMs) || 0,
-    recordedAt: text(verdict?.recordedAt),
-    partial: verdict?.filtered === true
-  }
-}
-
-export function lintGateRecord(marker) {
-  return {
-    revision: text(marker?.revision),
-    allPassed: marker?.allPassed === true,
-    failed: Array.isArray(marker?.failed) ? marker.failed : [],
-    steps: Array.isArray(marker?.steps) ? marker.steps.length : 0,
-    recordedAt: text(marker?.recordedAt)
-  }
-}
-
-/** The allowlist as history: which classes this machine tolerates, and who owns each. */
-export function knownRedSummary(manifest) {
-  const entries = Array.isArray(manifest?.entries) ? manifest.entries : []
-  const byClass = {}
-  const byOwner = {}
-  let flaky = 0
-  for (const entry of entries) {
-    bump(byClass, text(entry?.class) ?? '(unclassified)')
-    bump(byOwner, text(entry?.owner) ?? '(unowned)')
-    if (entry?.flaky === true) {
-      flaky += 1
-    }
-  }
-  return {
-    entries: entries.length,
-    flaky,
-    byClass,
-    byOwner,
-    unhandledErrors: Array.isArray(manifest?.unhandledErrors) ? manifest.unhandledErrors.length : 0,
-    recordedAt: text(manifest?.recordedAt),
-    observedRun: text(manifest?.observedRun),
-    prunedSince: text(manifest?.prunedSince)
-  }
-}
-
-export function aggregateGates({ unit = [], lint = [], knownRed = null } = {}) {
-  const unitFailed = unit.filter((record) => record.exitCode !== 0)
-  const lintFailed = lint.filter((record) => record.allPassed !== true)
-  return {
-    unit: {
-      verdicts: unit.length,
-      passed: unit.length - unitFailed.length,
-      failed: unitFailed.length,
-      partial: unit.filter((record) => record.partial).length,
-      knownAllowlisted: unit.reduce((sum, record) => sum + record.known, 0),
-      flakyReruns: unit.reduce((sum, record) => sum + record.flaky, 0),
-      medianMs: percentile(
-        unit.map((record) => record.elapsedMs).filter((value) => value > 0),
-        0.5
-      ),
-      records: unit
-    },
-    lint: {
-      verdicts: lint.length,
-      passed: lint.length - lintFailed.length,
-      failed: lintFailed.length,
-      records: lint
-    },
-    knownRed
+    failuresTruncated: failures.length > failuresLimit,
+    records: runs.slice(0, maxRecords),
+    jobRecords: jobs.slice(0, maxRecords),
+    recordsTruncated: runs.length > maxRecords || jobs.length > maxRecords
   }
 }
 
@@ -468,7 +444,7 @@ export function aggregateGates({ unit = [], lint = [], knownRed = null } = {}) {
 /** One row per loop transition: the seven keys the spec fixes, null where the loop did not know. */
 export const TRANSITION_FIELDS = ['item', 'pr', 'head', 'round', 'cause', 'cost', 'time']
 
-function optionalNumber(value, field) {
+function optionalInteger(value, field) {
   if (value === undefined || value === null || value === '') {
     return null
   }
@@ -479,9 +455,21 @@ function optionalNumber(value, field) {
   return parsed
 }
 
+function isoTime(value) {
+  if (value === undefined || value === null || value === '') {
+    return null
+  }
+  const at = new Date(String(value))
+  if (Number.isNaN(at.getTime())) {
+    throw new Error(`--time must be an ISO timestamp, got "${String(value)}"`)
+  }
+  return at.toISOString()
+}
+
 /**
  * Why `time` is an argument: a caller replaying an old log must not stamp it with today's clock, and
- * the tests need a fixed instant.
+ * the tests need a fixed instant. Why it is normalised: two rows written in different offsets have to
+ * sort, and a string comparison of `+02:00` against `Z` does not.
  */
 export function transitionRow(input, { now = new Date() } = {}) {
   const item = text(input?.item)
@@ -492,20 +480,23 @@ export function transitionRow(input, { now = new Date() } = {}) {
   if (!cause) {
     throw new Error('a transition row needs --cause')
   }
+  const rawCost = input?.cost
+  const trimmed = typeof rawCost === 'string' ? rawCost.trim() : rawCost
   const cost =
-    input?.cost === undefined || input?.cost === null || input?.cost === ''
+    trimmed === undefined || trimmed === null || trimmed === ''
       ? null
-      : Number.isFinite(Number(input.cost))
-        ? Number(input.cost)
-        : String(input.cost)
+      : Number.isFinite(Number(trimmed))
+        ? Number(trimmed)
+        : String(trimmed)
   return {
     item,
-    pr: optionalNumber(input?.pr, '--pr'),
+    pr: optionalInteger(input?.pr, '--pr'),
     head: text(input?.head),
-    round: optionalNumber(input?.round, '--round'),
+    round: optionalInteger(input?.round, '--round'),
     cause,
     cost,
-    time: text(input?.time) ?? (now instanceof Date ? now.toISOString() : String(now))
+    time:
+      isoTime(input?.time) ?? (now instanceof Date ? now.toISOString() : isoTime(now.toString()))
   }
 }
 
@@ -524,7 +515,11 @@ export function parseTransitionLog(source, { label = null } = {}) {
         problems.push(`${label ?? 'log'}:${String(index + 1)} is missing ${missing.join(', ')}`)
         continue
       }
-      rows.push(parsed)
+      // Why projected: the log is the only history that cannot be backfilled, so a row is read back
+      // as the seven fields the spec fixes — a later key cannot leak into a store that is published.
+      rows.push(
+        Object.fromEntries(TRANSITION_FIELDS.map((field) => [field, parsed[field] ?? null]))
+      )
     } catch {
       problems.push(`${label ?? 'log'}:${String(index + 1)} is not JSON`)
     }
@@ -575,4 +570,63 @@ export function aggregateTransitions({ rows = [], problems = [] } = {}) {
     byRound,
     rows
   }
+}
+
+/* ------------------------------------------------------------------ the join */
+
+/**
+ * The one join the store exists to make: a head revision's GitHub runs, gate verdicts and loop
+ * transitions, side by side, so "what happened to this commit" is a lookup rather than three greps.
+ * Keys are full SHAs; a short one appears only in `heads` as written by the log.
+ */
+export function joinByHead({ runs = [], gates = [], transitions = [] } = {}) {
+  const heads = {}
+  const entry = (sha) => {
+    if (!sha) {
+      return null
+    }
+    return (heads[sha] ??= {
+      head: sha,
+      runs: [],
+      workflows: {},
+      unitVerdicts: [],
+      lintVerdicts: [],
+      transitions: []
+    })
+  }
+  for (const run of runs) {
+    const joined = entry(run.headSha)
+    if (joined) {
+      joined.runs.push(run.runId)
+      bump(joined.workflows, run.workflow)
+    }
+  }
+  for (const record of gates.unit ?? []) {
+    const joined = entry(record.revision)
+    if (joined) {
+      joined.unitVerdicts.push({
+        exitCode: record.exitCode,
+        failed: record.failed,
+        partial: record.partial
+      })
+    }
+  }
+  for (const record of gates.lint ?? []) {
+    const joined = entry(record.revision)
+    if (joined) {
+      joined.lintVerdicts.push({ allPassed: record.allPassed, knownRedSteps: record.knownRedSteps })
+    }
+  }
+  for (const row of transitions) {
+    const joined = entry(row.head)
+    if (joined) {
+      joined.transitions.push({
+        item: row.item,
+        cause: row.cause,
+        round: row.round,
+        time: row.time
+      })
+    }
+  }
+  return { heads, headsJoined: Object.keys(heads).length }
 }

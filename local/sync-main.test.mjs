@@ -1,7 +1,7 @@
 // `sync-main` moves `main`, so the two things worth pinning are the refusals and the one write it is
-// allowed to make. The refusals are pure decisions over a snapshot; the write is exercised end to end
-// against fixture repositories on this disk, which is the only way to prove a fast-forward landed and
-// that nothing else moved.
+// allowed to make. The refusals are pure decisions over a snapshot; the write and each refusal that
+// depends on the tree are exercised end to end against fixture repositories on this disk, which is the
+// only way to prove a fast-forward landed and that nothing else moved.
 //
 //   node --test local/sync-main.test.mjs
 import assert from 'node:assert/strict'
@@ -11,18 +11,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
-  FORBIDDEN_GIT_ARGS,
+  ALLOWED_COMMANDS,
   FORWARD_ARGS,
+  advertisedHead,
+  assertName,
   assertSafeGitArgs,
   judgeSync,
+  parseArgs,
+  parseCounts,
   parseStatus,
   syncMain,
   worktreeHolding
 } from './sync-main.mjs'
 
-function codes(decision) {
-  return decision.reasons.map((reason) => reason.code)
-}
+const codes = (decision) => decision.reasons.map((reason) => reason.code)
 
 test('a clean tree that is only behind is a fast-forward', () => {
   const decision = judgeSync({ currentBranch: 'main', behind: 3 })
@@ -31,7 +33,7 @@ test('a clean tree that is only behind is a fast-forward', () => {
   assert.equal(decision.behind, 3)
 })
 
-test('a clean tree level with the remote is already current', () => {
+test('a clean tree level with the fork is already current', () => {
   assert.equal(judgeSync({ currentBranch: 'main' }).action, 'current')
 })
 
@@ -79,33 +81,82 @@ test('the wrong branch, a detached head and an operation in progress each refuse
   ])
 })
 
+test('the refusal says which worktree holds the branch it cannot move', () => {
+  const decision = judgeSync({ currentBranch: 'side', worktreeOfBranch: '/repo/side' })
+  assert.match(decision.reasons[0].message, /checked out at \/repo\/side/)
+})
+
 test('a missing remote ref refuses instead of guessing what to fast-forward to', () => {
   const decision = judgeSync({ currentBranch: 'main', remoteRefKnown: false })
   assert.equal(decision.action, 'refuse')
   assert.deepEqual(codes(decision), ['no-remote-ref'])
 })
 
-test('the only write is `git merge --ff-only`, and every destructive verb is refused before it runs', () => {
+test('the only write is `git merge --ff-only <sha>`, and the read set is closed', () => {
   assert.deepEqual(FORWARD_ARGS, ['merge', '--ff-only'])
-  assert.deepEqual(
-    assertSafeGitArgs(['rev-list', '--left-right', '--count', 'origin/main...HEAD']),
-    ['rev-list', '--left-right', '--count', 'origin/main...HEAD']
-  )
-  for (const forbidden of FORBIDDEN_GIT_ARGS) {
-    assert.throws(() => assertSafeGitArgs(['merge', forbidden]), /not a fast-forward/)
-  }
-  assert.throws(() => assertSafeGitArgs(['reset', '--hard']), /not a fast-forward/)
+  assert.deepEqual([...ALLOWED_COMMANDS].sort(), [
+    'fetch',
+    'ls-remote',
+    'merge',
+    'rev-list',
+    'rev-parse',
+    'status',
+    'worktree'
+  ])
+  assert.deepEqual(assertSafeGitArgs(['merge', '--ff-only', 'abc1234']), [
+    'merge',
+    '--ff-only',
+    'abc1234'
+  ])
 })
 
-test('status parsing separates a change to a tracked path from an untracked one', () => {
-  assert.deepEqual(parseStatus(' M src/a.ts\n?? scratch.log\nA  src/b.ts\n'), {
-    tracked: ['src/a.ts', 'src/b.ts'],
+test('every destructive shape is refused, including the ones a denylist missed', () => {
+  for (const args of [
+    ['reset', '--hard', 'origin/main'],
+    ['checkout', 'main'],
+    ['update-ref', 'refs/heads/main', 'abc'],
+    ['branch', '-D', 'main'],
+    ['push', 'origin', 'main'],
+    ['fetch', '--force', 'origin'],
+    ['merge', '--no-ff', 'origin/main'],
+    ['merge', 'abc1234'],
+    ['fetch', '+refs/heads/*:refs/heads/*'],
+    ['merge', '--ff-only', '--force-with-lease']
+  ]) {
+    assert.throws(() => assertSafeGitArgs(args), undefined, args.join(' '))
+  }
+})
+
+test('a remote or branch that could read as an option is refused before git sees it', () => {
+  assert.equal(assertName('origin', 'remote'), 'origin')
+  assert.throws(() => assertName('--upload-pack=evil', 'remote'), /not a plain ref name/)
+  assert.throws(() => assertName('-x', 'branch'), /not a plain ref name/)
+  assert.throws(() => assertName('a b', 'branch'), /not a plain ref name/)
+})
+
+test('porcelain keeps its first line intact, so the refusal names the real path', () => {
+  assert.deepEqual(parseStatus(' M seed.txt\n?? scratch.log\nA  src/b.ts\n'), {
+    tracked: ['seed.txt', 'src/b.ts'],
     untracked: ['scratch.log']
   })
   assert.deepEqual(parseStatus(''), { tracked: [], untracked: [] })
 })
 
-test('a worktree listing names the path that holds main, and the one that does not', () => {
+test('a count is two integers or nothing at all', () => {
+  assert.deepEqual(parseCounts('3\t7'), { behind: 3, ahead: 7 })
+  assert.deepEqual(parseCounts('0 0\n'), { behind: 0, ahead: 0 })
+  assert.equal(parseCounts(''), null)
+  assert.equal(parseCounts('3'), null)
+  assert.equal(parseCounts('3 x'), null)
+})
+
+test('the fork head is taken out of a ls-remote listing', () => {
+  const listing = 'aaa\trefs/heads/main\nbbb\trefs/heads/nplez1/x\n'
+  assert.equal(advertisedHead(listing, 'main'), 'aaa')
+  assert.equal(advertisedHead(listing, 'release'), null)
+})
+
+test('a worktree listing names the path that holds a branch, and the one that does not', () => {
   const listing = [
     'worktree /a/one',
     'HEAD 1111111111111111111111111111111111111111',
@@ -118,6 +169,21 @@ test('a worktree listing names the path that holds main, and the one that does n
   ].join('\n')
   assert.equal(worktreeHolding(listing, 'main'), '/a/two')
   assert.equal(worktreeHolding(listing, 'mainline'), null)
+})
+
+test('the flags parse, and a value containing "=" stays whole', () => {
+  assert.deepEqual(parseArgs(['--dry-run', '--remote=upstream', '--branch', 'trunk', '--json']), {
+    dryRun: true,
+    fetch: true,
+    remote: 'upstream',
+    branch: 'trunk',
+    json: true,
+    help: false
+  })
+  assert.equal(parseArgs(['--branch=ma=in']).branch, 'ma=in')
+  assert.throws(() => parseArgs(['--nope']), /unknown argument/)
+  assert.throws(() => parseArgs(['--remote']), /needs a value/)
+  assert.throws(() => parseArgs(['--remote', '--json']), /needs a value/)
 })
 
 /* ---------------------------------------------------------------- fixture repositories */
@@ -147,7 +213,7 @@ function commitIn(cwd, env, file, contents, message) {
   gitIn(cwd, env, ['commit', '-m', message])
 }
 
-/** A bare "fork", a second clone that plays the fork's own pushes, and the checkout under test. */
+/** A bare "fork", a clone that plays the fork's own pushes, and the checkout under test. */
 function fixtureRepos(t) {
   const root = mkdtempSync(join(tmpdir(), 'orca-sync-main-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -161,12 +227,15 @@ function fixtureRepos(t) {
   return { root, env, work: join(root, 'work'), pusher: join(root, 'pusher') }
 }
 
+function pushFromFork(pusher, env, file = 'second.txt') {
+  commitIn(pusher, env, file, `${file}\n`, file)
+  gitIn(pusher, env, ['push', 'origin', 'main'])
+  return gitIn(pusher, env, ['rev-parse', 'HEAD'])
+}
+
 test('a fork that moved ahead fast-forwards the checkout onto the fork head', (t) => {
   const { env, work, pusher } = fixtureRepos(t)
-  commitIn(pusher, env, 'second.txt', 'second\n', 'second')
-  gitIn(pusher, env, ['push', 'origin', 'main'])
-  const pushed = gitIn(pusher, env, ['rev-parse', 'HEAD'])
-
+  const pushed = pushFromFork(pusher, env)
   const report = syncMain({ root: work, env, options: {} })
   assert.equal(report.action, 'fast-forwarded')
   assert.equal(report.behind, 1)
@@ -176,56 +245,109 @@ test('a fork that moved ahead fast-forwards the checkout onto the fork head', (t
 
 test('a local commit the fork does not have is refused, and the commit survives', (t) => {
   const { env, work, pusher } = fixtureRepos(t)
-  commitIn(pusher, env, 'theirs.txt', 'theirs\n', 'theirs')
-  gitIn(pusher, env, ['push', 'origin', 'main'])
+  pushFromFork(pusher, env, 'theirs.txt')
   commitIn(work, env, 'mine.txt', 'mine\n', 'mine')
   const mine = gitIn(work, env, ['rev-parse', 'HEAD'])
-
   const report = syncMain({ root: work, env, options: {} })
   assert.equal(report.action, 'refuse')
-  assert.deepEqual(
-    report.reasons.map((reason) => reason.code),
-    ['diverged']
-  )
+  assert.deepEqual(codes(report), ['diverged'])
   assert.equal(gitIn(work, env, ['rev-parse', 'HEAD']), mine)
 })
 
-test('an uncommitted change stops the fast-forward before git is asked to move anything', (t) => {
-  const { env, work, pusher } = fixtureRepos(t)
-  commitIn(pusher, env, 'theirs.txt', 'theirs\n', 'theirs')
-  gitIn(pusher, env, ['push', 'origin', 'main'])
-  const before = gitIn(work, env, ['rev-parse', 'HEAD'])
-  writeFileSync(join(work, 'seed.txt'), 'edited\n')
-
+test('a main that is ahead only is refused', (t) => {
+  const { env, work } = fixtureRepos(t)
+  commitIn(work, env, 'mine.txt', 'mine\n', 'mine')
   const report = syncMain({ root: work, env, options: {} })
   assert.equal(report.action, 'refuse')
-  assert.deepEqual(
-    report.reasons.map((reason) => reason.code),
-    ['dirty-tree']
-  )
+  assert.deepEqual(codes(report), ['ahead-only'])
+})
+
+test('an uncommitted change stops the fast-forward and names the path it read', (t) => {
+  const { env, work, pusher } = fixtureRepos(t)
+  pushFromFork(pusher, env, 'theirs.txt')
+  const before = gitIn(work, env, ['rev-parse', 'HEAD'])
+  writeFileSync(join(work, 'seed.txt'), 'edited\n')
+  const report = syncMain({ root: work, env, options: {} })
+  assert.equal(report.action, 'refuse')
+  assert.deepEqual(codes(report), ['dirty-tree'])
+  assert.match(report.reasons[0].message, /: seed\.txt$/)
   assert.equal(gitIn(work, env, ['rev-parse', 'HEAD']), before)
 })
 
-test('--dry-run reports the fast-forward it would make and moves nothing', (t) => {
+test('a detached head is refused', (t) => {
+  const { env, work } = fixtureRepos(t)
+  gitIn(work, env, ['checkout', '--detach'])
+  const report = syncMain({ root: work, env, options: {} })
+  assert.equal(report.action, 'refuse')
+  assert.deepEqual(codes(report), ['detached-head'])
+})
+
+test('a main checked out in another worktree is refused, and the path is named', (t) => {
+  const { root, env, work } = fixtureRepos(t)
+  gitIn(work, env, ['checkout', '-b', 'side'])
+  gitIn(work, env, ['worktree', 'add', join(root, 'held'), 'main'])
+  const report = syncMain({ root: work, env, options: {} })
+  assert.equal(report.action, 'refuse')
+  assert.ok(codes(report).includes('branch-mismatch'))
+  assert.match(report.reasons[0].message, /checked out at/)
+})
+
+test('a merge in progress is refused', (t) => {
   const { env, work, pusher } = fixtureRepos(t)
-  commitIn(pusher, env, 'second.txt', 'second\n', 'second')
-  gitIn(pusher, env, ['push', 'origin', 'main'])
+  pushFromFork(pusher, env, 'theirs.txt')
+  writeFileSync(join(work, '.git', 'MERGE_HEAD'), `${gitIn(pusher, env, ['rev-parse', 'HEAD'])}\n`)
+  const report = syncMain({ root: work, env, options: {} })
+  assert.equal(report.action, 'refuse')
+  assert.ok(codes(report).includes('operation-in-progress'))
+})
+
+test('an untracked file that would be overwritten is reported, never clobbered', (t) => {
+  const { env, work, pusher } = fixtureRepos(t)
+  const pushed = pushFromFork(pusher, env, 'notes.txt')
+  const before = gitIn(work, env, ['rev-parse', 'HEAD'])
+  writeFileSync(join(work, 'notes.txt'), 'mine\n')
+  const report = syncMain({ root: work, env, options: {} })
+  assert.equal(report.action, 'cannot-tell')
+  assert.deepEqual(codes(report), ['fast-forward-failed'])
+  assert.equal(gitIn(work, env, ['rev-parse', 'HEAD']), before)
+  assert.equal(gitIn(work, env, ['rev-parse', 'origin/main']), pushed)
+})
+
+test('a branch the fork does not have is refused, not reported as a network problem', (t) => {
+  const { env, work } = fixtureRepos(t)
+  const report = syncMain({ root: work, env, options: { branch: 'release' } })
+  assert.equal(report.action, 'refuse')
+  assert.ok(codes(report).includes('no-remote-ref'))
+})
+
+test('--dry-run writes nothing at all, not even a fetch', (t) => {
+  const { env, work, pusher } = fixtureRepos(t)
+  const seed = gitIn(work, env, ['rev-parse', 'origin/main'])
+  const pushed = pushFromFork(pusher, env)
   const before = gitIn(work, env, ['rev-parse', 'HEAD'])
 
-  const report = syncMain({ root: work, env, options: { dryRun: true } })
-  assert.equal(report.action, 'fast-forward')
-  assert.equal(report.behind, 1)
+  const dry = syncMain({ root: work, env, options: { dryRun: true } })
+  assert.equal(dry.action, 'cannot-tell')
+  assert.deepEqual(codes(dry), ['remote-commit-absent'])
+  assert.equal(dry.remoteHead, pushed)
+  assert.equal(gitIn(work, env, ['rev-parse', 'HEAD']), before)
+  assert.equal(gitIn(work, env, ['rev-parse', 'origin/main']), seed)
+
+  gitIn(work, env, ['fetch', 'origin'])
+  const after = syncMain({ root: work, env, options: { dryRun: true } })
+  assert.equal(after.action, 'fast-forward')
+  assert.equal(after.behind, 1)
   assert.equal(gitIn(work, env, ['rev-parse', 'HEAD']), before)
 })
 
-test('--no-fetch judges only what is already fetched, and says so', (t) => {
+test('--no-fetch judges the refs already fetched, and never claims to be current when stale', (t) => {
   const { env, work, pusher } = fixtureRepos(t)
-  commitIn(pusher, env, 'second.txt', 'second\n', 'second')
-  gitIn(pusher, env, ['push', 'origin', 'main'])
+  assert.equal(syncMain({ root: work, env, options: { fetch: false } }).action, 'current')
 
-  const stale = syncMain({ root: work, env, options: { fetch: false, dryRun: true } })
-  assert.equal(stale.action, 'current')
+  pushFromFork(pusher, env)
+  const stale = syncMain({ root: work, env, options: { fetch: false } })
+  assert.equal(stale.action, 'cannot-tell')
+  assert.deepEqual(codes(stale), ['remote-commit-absent'])
 
-  const fetched = syncMain({ root: work, env, options: { dryRun: true } })
-  assert.equal(fetched.action, 'fast-forward')
+  assert.equal(syncMain({ root: work, env, options: {} }).action, 'fast-forwarded')
 })
