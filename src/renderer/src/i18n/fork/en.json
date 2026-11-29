@@ -1782,10 +1782,16 @@
       "notNow": "Not now",
       "unfinished": "Set up only as far as {{step}}, so it has no number yet. Repair finishes it.",
       "notReceiving": "Not receiving",
-      "spectrumInBot": "That connection belongs to one bot: open the bot and use its Connectors › iMessage to paste the id and secret of the Spectrum project it answers on.",
       "spectrumConnectIntro": "A Spectrum project you already run is all this bot needs: the project’s own id and its secret. Photon makes nothing for it, and no account is needed here.",
       "spectrumDescriptionOnHost": "Optional. Bots on {{host}} answer on Spectrum projects you already run, each one connected in its own Connectors settings.",
-      "spectrumDescription": "Optional. Bots answer on Spectrum projects you already run, each one connected in its own Connectors settings."
+      "spectrumDescription": "Optional. Bots answer on Spectrum projects you already run, each one connected in its own Connectors settings.",
+      "accountNeeded": "Connect once per computer to give a bot its own Photon number: Repair and Release read and revoke that bot’s project with this key. A bot that answers on a Spectrum project you already run needs nothing here — its project’s id and secret are pasted in the bot’s Connectors › iMessage.",
+      "connectFailed": "Could not connect Photon on this computer.",
+      "organizationId": "Photon organization ID",
+      "organizationIdHint": "From your Photon dashboard. Photon assigns the numbers; Orca asks it for one when a bot needs a line.",
+      "accountKey": "Account key",
+      "storesKey": "Keep the key on this computer, sealed by its keyring. Otherwise it lasts this session.",
+      "cannotStoreKey": "This computer has no keyring to seal a key with, so it is not written: the key lasts this session."
     }
   },
   "fileExplorer": {

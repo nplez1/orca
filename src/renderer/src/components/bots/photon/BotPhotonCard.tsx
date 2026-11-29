@@ -323,7 +323,7 @@ export function BotPhotonCard({
             {line?.released
               ? t(
                   'bots.photon.releasedWhatLeft',
-                  'Its number and key are gone. The record stays so its Photon project can still be deleted with `bots.photon.project.delete`, which burns the slug for good — and connecting a Spectrum project you already run is how it answers again.'
+                  'Its number and key are gone. The record stays so its Photon project can still be deleted, and it can answer again on a Spectrum project you already run: connect that project’s id and secret. Giving it a Photon number again means deleting this project with `bots.photon.project.delete`, which burns the slug for good.'
                 )
               : t(
                   'bots.photon.spectrumConnectIntro',
