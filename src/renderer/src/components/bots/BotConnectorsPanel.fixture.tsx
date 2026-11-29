@@ -333,3 +333,49 @@ export const googleChooseAccounts = defineFixture({
     await settle(400)
   }
 })
+
+/** The local `gh` route switched on: one forwarder for two bots, and the line that says so. */
+export const ghEventsForwarded = defineFixture({
+  width: 372,
+  setup: () =>
+    stub({
+      linearLinked: true,
+      composio: true,
+      forwarding: {
+        gh: 'signed-in',
+        listening: true,
+        repos: [
+          {
+            repo: 'nplez1/orca',
+            status: 'running',
+            detail: null,
+            restarts: 0,
+            bots: [base.id, 'bot-pair']
+          }
+        ],
+        subscriptions: [{ botId: base.id, repos: ['nplez1/orca'], source: 'workspaces' }],
+        unmatched: 3,
+        matched: 12
+      }
+    }),
+  render: () => <Panel bot={base} />
+})
+
+/** `gh` signed out on this computer: the switch is listed and cannot be turned. */
+export const ghEventsSignedOut = defineFixture({
+  width: 372,
+  setup: () =>
+    stub({
+      linearLinked: true,
+      composio: true,
+      forwarding: {
+        gh: 'signed-out',
+        listening: false,
+        repos: [],
+        subscriptions: [],
+        unmatched: 0,
+        matched: 0
+      }
+    }),
+  render: () => <Panel bot={base} />
+})

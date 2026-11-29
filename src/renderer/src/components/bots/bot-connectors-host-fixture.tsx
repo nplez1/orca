@@ -12,6 +12,7 @@ import { retryBotToolCheck } from './bot-tools-revision'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotOwnTool } from '../../../../shared/bot-tools'
 import type {
+  GhForwardHostState,
   WebhookCallRow,
   WebhookSummary
 } from '../../../../shared/rpc-contract/webhooks-params'
@@ -108,6 +109,8 @@ export type StubOptions = {
   ghSignedOut?: boolean
   /** The bot's hooks and the calls each one lists; none by default. */
   webhooks?: { hooks: WebhookSummary[]; calls: WebhookCallRow[] }
+  /** This computer's local GitHub forwarding, as `webhooks.forwardState` answers it; none by default. */
+  forwarding?: GhForwardHostState
 }
 
 const HOST_PAGE = 'https://mcp.acme-notes.example/authorize?client_id=orca&state=fixture'
@@ -257,6 +260,8 @@ export function stub(options: StubOptions): void {
     }),
     'webhooks.list': () => ({ hooks: options.webhooks?.hooks ?? [] }),
     'webhooks.calls': () => ({ calls: options.webhooks?.calls ?? [] }),
+    // No answer at all is a host with no local route, which the row reads as "not offered here".
+    ...(options.forwarding ? { 'webhooks.forwardState': () => options.forwarding } : {}),
     'bots.tools.list': () => ({
       agent: 'claude',
       own: options.owned

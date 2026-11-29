@@ -53,8 +53,11 @@
     }
   },
   "bots": {
-    "photon": {
-      "connect": "Connect Photon"
+    "github": {
+      "events": {
+        "repoShared_one": "{{place}} (shared with {{count}} other bot)",
+        "repoShared_other": "{{place}} (shared with {{count}} other bots)"
+      }
     }
   },
   "jira": {
