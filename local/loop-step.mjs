@@ -253,10 +253,13 @@ export async function planeResults(options) {
         results.push(resumed)
         continue
       }
-      // Why a refused replay ends the item's turn: the started intent is the record of a worker that exists
-      // and a mail still owed, and an act here would replace it with its own row's intent and drop that
-      // record, so the owed mail would never be sent once the state allows it again.
-      if (readIntent(context.loopDir, item.number)?.started === true) {
+      // Why a refused replay only defers non-terminal rows: the started intent is the record of a worker that
+      // exists and a mail still owed, so an act here would drop it — but a stop is how the item ends, and
+      // suppressing that would leave it looping with no stop, retry or printed reason.
+      if (
+        readIntent(context.loopDir, item.number)?.started === true &&
+        nextAction(state).act !== 'stop'
+      ) {
         continue
       }
       const decision = nextAction(state)
@@ -358,6 +361,10 @@ async function actOn({ item, state, decision, mail, head }, { options, context }
   // no row here at all, so the next tick would start a second worker for the same head. The intent says
   // what already happened, and a tick for the same row and head resumes it instead of repeating it.
   const previous = readIntent(context.loopDir, item.number)
+  // Why a terminal act leaves a started intent in place: another row's dispatch already happened and still
+  // owes its link mail, and replacing the record would lose it. The act runs and records its own row, then
+  // clears nothing, so the replay resumes once the state allows it again.
+  const keepsPrevious = previous?.row !== row.row && previous?.started === true
   const intent =
     previous?.row === row.row && previous?.head === head
       ? previous
@@ -371,15 +378,19 @@ async function actOn({ item, state, decision, mail, head }, { options, context }
           dispatchId: null,
           mailed: false
         }
-  const progress = (patch) => writeIntent(context.loopDir, Object.assign(intent, patch))
-  if (intent !== previous) {
+  const progress = keepsPrevious
+    ? () => {}
+    : (patch) => writeIntent(context.loopDir, Object.assign(intent, patch))
+  if (intent !== previous && !keepsPrevious) {
     progress({})
   }
   // One row per act, carrying its outcome: a second failure row was counted twice by the caps.
   try {
     await perform({ item, state, decision, mail, head, owner, options, intent, progress })
     appendEvent(context.logPath, { ...row, ok: true })
-    clearIntent(context.loopDir, item.number)
+    if (!keepsPrevious) {
+      clearIntent(context.loopDir, item.number)
+    }
   } catch (error) {
     // A failed act is not spent: the outcome row says so, and the next tick resumes the intent.
     appendEvent(context.logPath, { ...row, ok: false, failed: errorMessage(error) })
