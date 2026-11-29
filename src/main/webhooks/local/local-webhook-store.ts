@@ -6,69 +6,35 @@
 // off the main thread on POSIX; on win32 writeSecureFileAsync is synchronous throughout (see `write`).
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import {
-  WEBHOOK_CALL_ID_PATTERN,
-  WEBHOOK_HOOK_ID_PATTERN
-} from '../../../shared/connector-webhook-contract'
 import { WebhookEnvelope } from '../../../shared/connector-webhook-routes'
 import { writeSecureFileAsync } from '../../../shared/secure-storage/secure-file-async-write'
 import { isMissingFileError } from '../../runtime/rpc/server/pairing/device-registry-corruption'
+import {
+  emptyStore,
+  StoredStore,
+  type LocalCall,
+  type LocalForwarding,
+  type LocalHook,
+  type LocalIngress,
+  type LocalIntent,
+  type LocalSubscription
+} from './local-webhook-store-schemas'
+
+export {
+  LOCAL_FORWARD_REPOS_MAX,
+  LOCAL_WEBHOOK_EPOCH,
+  type LocalCall,
+  type LocalForwarding,
+  type LocalHook,
+  type LocalIngress,
+  type LocalSubscription
+} from './local-webhook-store-schemas'
 
 export const LOCAL_WEBHOOK_DIR = 'local-webhooks'
 const STORE_FILE = 'local-webhooks.json'
 const CALLS_DIR = 'calls'
 /** A hook minted before its automation was saved is kept this long, as the cloud keeps a mint intent. */
 export const LOCAL_MINT_GRACE_MS = 10 * 60 * 1000
-/** Local hooks have no revocation generation: one token, until the rule goes. */
-export const LOCAL_WEBHOOK_EPOCH = 1
-
-const HookId = lazyZodSchema(() => z.string().regex(WEBHOOK_HOOK_ID_PATTERN))
-const CallId = lazyZodSchema(() => z.string().regex(WEBHOOK_CALL_ID_PATTERN))
-
-const LocalHook = lazyZodSchema(() =>
-  z.object({
-    hookId: HookId,
-    token: z.string().min(16),
-    automationId: z.string().min(1),
-    botId: z.string().min(1),
-    epoch: z.literal(LOCAL_WEBHOOK_EPOCH),
-    created: z.number()
-  })
-)
-export type LocalHook = z.infer<typeof LocalHook>
-
-/** Where a call's body went; the body itself is beside it, in its own file. */
-const LocalCall = lazyZodSchema(() =>
-  z.object({
-    callId: CallId,
-    hookId: HookId,
-    createdAt: z.number()
-  })
-)
-export type LocalCall = z.infer<typeof LocalCall>
-
-/** A hook minted for an automation that has not been saved yet, so a change in between cannot drop it. */
-const LocalIntent = lazyZodSchema(() =>
-  z.object({
-    automationId: z.string().min(1),
-    hookId: HookId,
-    createdAt: z.number()
-  })
-)
-export type LocalIntent = z.infer<typeof LocalIntent>
-
-const StoredStore = lazyZodSchema(() =>
-  z.object({
-    hooks: z.array(LocalHook),
-    calls: z.array(LocalCall),
-    intents: z.array(LocalIntent).default([])
-  })
-)
-type StoredStore = z.infer<typeof StoredStore>
-
-const emptyStore = (): StoredStore => ({ hooks: [], calls: [], intents: [] })
 
 /** A queued change: what it worked out, and whether the index has to be written for it. */
 type Change<T> = { changed: boolean; value: T }
@@ -118,11 +84,8 @@ export class LocalWebhookStore {
     return this.stored ?? emptyStore()
   }
 
-  /**
-   * One change at a time, each over the state the one before it left: two overlapping writes would
-   * otherwise clone the same index and the last to finish would silently drop the other's row — a call
-   * whose 200 was already sent, or a hook a change event had just dropped coming back to life.
-   */
+  /** One change at a time, each over the state the one before it left: two overlapping writes would
+   *  otherwise clone the same index and the last to finish would silently drop the other's row. */
   private enqueue<T>(task: (draft: StoredStore) => Promise<Change<T>> | Change<T>): Promise<T> {
     const run = this.queue.then(async () => {
       const draft = structuredClone(await this.index())
@@ -141,11 +104,8 @@ export class LocalWebhookStore {
     return run
   }
 
-  /**
-   * Staged, owner-only and durable: the one write this store does, so no caller can skip a step. Off the
-   * thread on POSIX, where only the publishing rename is synchronous; on win32 the helper writes, chmods
-   * and fsyncs synchronously, so a delivery there does two blocking durable writes.
-   */
+  /** Staged, owner-only and durable: the one write this store does. Off the thread on POSIX; on win32
+   *  the helper writes, chmods and fsyncs synchronously, so a delivery there is two blocking writes. */
   private write(target: string, value: unknown): Promise<void> {
     return writeSecureFileAsync(target, JSON.stringify(value, null, 2), { durable: true }).then(
       () => undefined
@@ -190,6 +150,62 @@ export class LocalWebhookStore {
   putHook(hook: LocalHook): Promise<void> {
     return this.enqueue((draft) => {
       draft.hooks = [...draft.hooks.filter((entry) => entry.hookId !== hook.hookId), hook]
+      return { changed: true, value: undefined }
+    })
+  }
+
+  /** The host's ingress hook, once its switch has needed one. */
+  ingress(): LocalIngress | null {
+    return this.stored?.ingress ?? null
+  }
+
+  putIngress(ingress: LocalIngress): Promise<void> {
+    return this.enqueue((draft) => {
+      draft.ingress = ingress
+      return { changed: true, value: undefined }
+    })
+  }
+
+  /** The bots whose switch is on, and the repos each receives events from. */
+  subscriptions(): readonly LocalSubscription[] {
+    return this.stored?.subscriptions ?? []
+  }
+
+  putSubscription(subscription: LocalSubscription): Promise<void> {
+    return this.enqueue((draft) => {
+      draft.subscriptions = [
+        ...draft.subscriptions.filter((entry) => entry.botId !== subscription.botId),
+        subscription
+      ]
+      return { changed: true, value: undefined }
+    })
+  }
+
+  /** Switched off: its repos stop being forwarded once nothing else subscribes to them. */
+  dropSubscription(botId: string): Promise<void> {
+    return this.enqueue((draft) => {
+      const kept = draft.subscriptions.filter((entry) => entry.botId !== botId)
+      if (kept.length === draft.subscriptions.length) {
+        return { changed: false, value: undefined }
+      }
+      draft.subscriptions = kept
+      return { changed: true, value: undefined }
+    })
+  }
+
+  forwarding(): LocalForwarding {
+    return this.stored?.forwarding ?? { matched: 0, unmatched: 0, at: 0 }
+  }
+
+  /** One delivery counted: matched when some rule took it, unmatched when none did. */
+  countForwarding(matched: boolean, at: number): Promise<void> {
+    return this.enqueue((draft) => {
+      const { matched: took, unmatched: missed } = draft.forwarding
+      draft.forwarding = {
+        matched: took + (matched ? 1 : 0),
+        unmatched: missed + (matched ? 0 : 1),
+        at
+      }
       return { changed: true, value: undefined }
     })
   }

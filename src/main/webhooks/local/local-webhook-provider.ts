@@ -9,20 +9,19 @@ import {
 } from '../../../shared/automation-event-triggers'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
-import { hookIdOfRule, WEBHOOK_RUN_CAPS } from '../../../shared/connector-webhook-contract'
+import { hookIdOfRule } from '../../../shared/connector-webhook-contract'
+import type { GhForwardHostState } from '../../../shared/rpc-contract/webhooks-params'
+import type { LocalSignIns } from '../../../shared/bots/bot-connectors-view'
 import type { EventStartGate } from '../../automations/automation-trigger-runs'
 import { WebhookCallRuns } from '../webhook-call-runs'
 import { webhookCloudCalls, type WebhookCloudCalls } from '../webhook-cloud-routes'
 import { WebhookHostLedger } from '../webhook-host-ledger'
 import type { WebhookHostServiceDeps } from '../webhook-host-service'
 import { WebhookRecoverySweep } from '../webhook-recovery-sweep'
-import {
-  LOCAL_WEBHOOK_HOUR_MS,
-  LocalWebhookListener,
-  type LocalWebhookCall,
-  type LocalWebhookVerdict
-} from './local-webhook-listener'
-import { deliveryOf, eventOf } from './local-webhook-delivery'
+import type { GhForwarderSpawn } from './gh-forwarder-supervisor'
+import { LocalWebhookAdmission } from './local-webhook-admission'
+import { LocalWebhookForwarding } from './local-webhook-forwarding'
+import { LocalWebhookListener } from './local-webhook-listener'
 import {
   settleLocally,
   type LocalWebhookSettleInput,
@@ -52,6 +51,12 @@ export type LocalWebhooksDeps = {
     event: AutomationRunEvent,
     gate: EventStartGate
   ) => Promise<AutomationRun | null>
+  /** The GitHub repos a bot works in: the default a switch with no list of its own subscribes to. */
+  botRepos?: (botId: string) => readonly string[]
+  /** Whether `gh` is installed and signed in here: the switch's gate. */
+  ghSignIn?: () => Promise<LocalSignIns['gh']>
+  /** The forwarder's process factory; the real `gh` unless a test drives the supervisor itself. */
+  spawnForwarder?: GhForwarderSpawn
   now?: () => number
 }
 
@@ -66,9 +71,10 @@ export class LocalWebhooks {
   private readonly runs: WebhookCallRuns
   private readonly sweep: WebhookRecoverySweep
   private readonly listener: LocalWebhookListener
+  private readonly forwarding: LocalWebhookForwarding
   private readonly now: () => number
-  /** Calls past the cap check but not yet in the ledger, per hook; the check and this move together. */
-  private readonly admitting = new Map<string, number>()
+  /** Where a delivery is admitted: the cap, the stored call and the run, for one hook at a time. */
+  private readonly admission: LocalWebhookAdmission
 
   constructor(private readonly deps: LocalWebhooksDeps) {
     this.now = deps.now ?? Date.now
@@ -103,19 +109,35 @@ export class LocalWebhooks {
     })
     this.listener = new LocalWebhookListener({
       userDataPath: deps.userDataPath,
-      hook: (hookId) => this.store.hook(hookId),
-      taken: (hookId, since) => this.taken(hookId, since),
-      deliver: (call) => this.deliver(call),
+      // The ingress is a hook too, and the only one no automation owns.
+      hook: (hookId) => this.store.hook(hookId) ?? this.store.ingress() ?? undefined,
+      taken: (hookId, since) => this.admission.taken(hookId, since),
+      deliver: (call) => this.admission.deliver(call),
       urls: () => localWebhookUrls({ store: this.store, listener: () => this.listener }),
       now: deps.now
     })
+    this.forwarding = new LocalWebhookForwarding({
+      store: this.store,
+      automations: deps.automations.list,
+      listener: () => this.listener,
+      deliver: (call) => this.admission.deliver(call),
+      ...(deps.botRepos ? { botRepos: deps.botRepos } : {}),
+      ...(deps.ghSignIn ? { ghSignIn: deps.ghSignIn } : {}),
+      ...(deps.spawnForwarder ? { spawnForwarder: deps.spawnForwarder } : {}),
+      now: this.now
+    })
+    this.admission = new LocalWebhookAdmission({
+      store: this.store,
+      ledger: this.ledger,
+      runs: this.runs,
+      sweep: this.sweep,
+      isIngress: (hookId) => this.forwarding.isIngress(hookId),
+      fanOut: (call) => this.forwarding.fanOut(call)
+    })
   }
 
-  /**
-   * Replay and the bind are independent: offering every unsettled call again is what makes a call kept
-   * before its ack survive a restart, so it must not wait on a socket; and a store that cannot be read
-   * or written must not stop this computer from listening at all.
-   */
+  /** Replay and the bind are independent: a call kept before its ack must be offered again after a
+   *  restart without waiting on a socket, and an unreadable store must not stop the listener. */
   async start(): Promise<void> {
     await Promise.all([
       this.listener.start().catch((error: unknown) => {
@@ -132,11 +154,14 @@ export class LocalWebhooks {
           console.warn('[webhooks] could not replay this computer’s webhook calls', error)
         })
     ])
+    this.forwarding.reconcile()
   }
 
   stop(): void {
     this.runs.stop()
     this.sweep.stop()
+    // Quitting stops every forwarder: one left behind streams into a port nothing listens on.
+    this.forwarding.stop()
     this.listener.stop()
   }
 
@@ -153,6 +178,8 @@ export class LocalWebhooks {
       }
     }
     await this.store.prune(() => true, new Set(this.ledger.calls().map((call) => call.callId)))
+    await this.forwarding.refreshWorkspaceSubscriptions()
+    this.forwarding.reconcile()
     this.sweep.arm()
   }
 
@@ -184,11 +211,8 @@ export class LocalWebhooks {
     return cloud !== null && cloud.status?.() !== 'signed-out'
   }
 
-  /**
-   * Whether this computer answers the rule itself, whether or not its hook has been made yet. The
-   * ledger is the question's source, not the store: it reads synchronously, so a hello built before the
-   * store's index has loaded cannot mistake a local hook for the cloud's and list it.
-   */
+  /** Whether this computer answers the rule itself, whether or not its hook exists: the ledger is the
+   *  source, not the store, since it reads synchronously and a hello is built early. */
   servesLocally(rule: { source: string; id?: string }): boolean {
     if (rule.source !== 'webhook') {
       return false
@@ -212,12 +236,9 @@ export class LocalWebhooks {
     return this.ledger.files()
   }
 
-  /**
-   * A cloud that makes hooks answers this, so a cloud that does not take webhooks still says so — the
-   * save is refused with "Orca Cloud doesn't support webhooks yet" instead of failing inside the mint,
-   * and `bots.list` does not offer webhook.call to a bot that cannot have it. Only a host with no cloud
-   * to make one falls back to this computer's listener.
-   */
+  /** A cloud that makes hooks answers this, so a cloud with no webhooks still says so: the save is
+   *  refused in words, and `bots.list` does not offer webhook.call. Only a host with no cloud falls
+   *  back to this computer's listener. */
   advertised(fromHost: () => boolean): boolean {
     return this.cloudMakesHooks() ? fromHost() : this.answersNewWebhooks()
   }
@@ -262,59 +283,18 @@ export class LocalWebhooks {
     return true
   }
 
-  private taken(hookId: string, since: number): number {
-    const kept = this.ledger
-      .calls()
-      .filter((call) => call.hookId === hookId && call.occurredAt >= since).length
-    return kept + (this.admitting.get(hookId) ?? 0)
-  }
-
-  private admit(hookId: string, change: 1 | -1): void {
-    const next = (this.admitting.get(hookId) ?? 0) + change
-    if (next > 0) {
-      this.admitting.set(hookId, next)
-    } else {
-      this.admitting.delete(hookId)
-    }
-  }
-
-  private async deliver(call: LocalWebhookCall): Promise<LocalWebhookVerdict> {
-    const hook = this.store.hook(call.hookId)
-    if (!hook) {
-      return 'failed'
-    }
-    // Asked again here, and reserved in the same breath: reading the body was awaited, so senders that
-    // arrived together all passed the listener's check, and only a synchronous check-then-count holds.
-    const since = call.envelope.receivedAt - LOCAL_WEBHOOK_HOUR_MS
-    if (this.taken(call.hookId, since) >= WEBHOOK_RUN_CAPS.hookDefault) {
-      return 'over_cap'
-    }
-    this.admit(call.hookId, 1)
-    try {
-      const kept = await this.store.putCall(
-        { callId: call.callId, hookId: call.hookId, createdAt: call.envelope.receivedAt },
-        call.envelope
-      )
-      if (!kept) {
-        // Its hook went while the body was being written: nothing is left to answer for this call.
-        return 'failed'
-      }
-      if (!this.runs.receive(deliveryOf(hook, call), eventOf(hook, call))) {
-        await this.store.dropCall(call.callId)
-        return 'failed'
-      }
-      this.sweep.arm()
-      return 'kept'
-    } catch (error) {
-      console.warn('[webhooks] could not keep a local call', error)
-      return 'failed'
-    } finally {
-      this.admit(call.hookId, -1)
-    }
-  }
-
   private async dropHook(hookId: string): Promise<void> {
     await this.store.dropHook(hookId)
     this.ledger.dropHook(hookId)
+  }
+
+  /** The local GitHub route, as this computer answers the Connectors row that offers its switch. */
+  forwardState(): Promise<GhForwardHostState> {
+    return this.forwarding.state()
+  }
+
+  /** The switch: on subscribes the bot, makes the ingress and starts what its repos need; off releases. */
+  setForward(botId: string, on: boolean, repos?: readonly string[]): Promise<GhForwardHostState> {
+    return this.forwarding.set(botId, on, repos)
   }
 }

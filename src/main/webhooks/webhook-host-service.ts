@@ -12,6 +12,7 @@ import type { Bot } from '../../shared/bot-types'
 import type { ConnectorDelivery } from '../../shared/connectors/connector-cloud-contract'
 import { hookIdOfRule } from '../../shared/connector-webhook-contract'
 import type {
+  GhForwardHostState,
   WebhookCallRow,
   WebhookCallText,
   WebhookCheckResult,
@@ -152,6 +153,23 @@ export class WebhookHostService {
   /** Whether this host's Orca Cloud takes webhooks; until a hello says, assume it does and let the mint decide. */
   advertised(): boolean {
     return this.deps.cloud()?.cloudFeatures()?.has(CLOUD_WEBHOOKS_FEATURE) ?? true
+  }
+
+  /**
+   * The local GitHub route's switch, and its transport's state. A host without one answers null, so
+   * its Connectors row never offers a switch that would do nothing.
+   */
+  ghForwardState(): Promise<GhForwardHostState | null> {
+    return Promise.resolve(null)
+  }
+
+  /** The switch itself: on subscribes the bot to its repos, off lets them go once nobody else needs them. */
+  setGhForward(
+    _botId: string,
+    _on: boolean,
+    _repos?: readonly string[]
+  ): Promise<GhForwardHostState | null> {
+    return Promise.resolve(null)
   }
 
   /** A hello was answered: drop hooks deleted while this host was away. */

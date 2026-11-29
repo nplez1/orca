@@ -8,6 +8,8 @@ import { connectorAccount } from './connector-token-mint'
 import { botAccessHost } from '../bots/bot-access-host'
 import { botAccessSeenFile, createBotAccessRequestWatch } from '../bots/bot-access-request-watch'
 import { notifyBotCouldNotFinish, runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
+import { readGhSignIn } from '../bots/bot-local-sign-ins'
+import { botRepoFullNames } from '../webhooks/local/gh-forward-bot-repos'
 import { LocalWebhooks } from '../webhooks/local/local-webhook-provider'
 import { LocalWebhookHostService } from '../webhooks/local/local-webhook-host'
 import { installComposioUpkeep } from '../runtime/rpc/methods/bots-composio-upkeep'
@@ -76,7 +78,10 @@ export function installConnectorHost({
     },
     botFolder,
     runForEvent: (automationId, event, gate) =>
-      runtime.runAutomationForEvent(automationId, event, gate)
+      runtime.runAutomationForEvent(automationId, event, gate),
+    // The switch's default is the repos the bot works in, and its gate is this computer's `gh`.
+    botRepos: (botId) => botRepoFullNames(store, botId),
+    ghSignIn: readGhSignIn
   })
   const webhooks = new LocalWebhookHostService({
     userDataPath,

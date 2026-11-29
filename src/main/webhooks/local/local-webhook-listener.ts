@@ -37,9 +37,16 @@ export type LocalWebhookCall = { hookId: string; callId: string; envelope: Webho
 /** What the listener did with a delivery it authenticated. */
 export type LocalWebhookVerdict = 'kept' | 'over_cap' | 'failed'
 
+/**
+ * The `callId` the answer carries names the delivery. For a rule's own hook that is its call; for the
+ * host's ingress one delivery is several calls, one per matched rule, so it names only the delivery —
+ * which nothing reads: `gh webhook forward` ignores the body.
+ */
+
 export type LocalWebhookListenerDeps = {
   userDataPath: string
-  hook: (hookId: string) => LocalHook | undefined
+  /** A hook's token is the whole of what a delivery is checked against; an ingress has no automation. */
+  hook: (hookId: string) => Pick<LocalHook, 'hookId' | 'token'> | undefined
   /** The calls this hook has already taken since `since`, for its hourly cap. */
   taken: (hookId: string, since: number) => number
   /** Keeps the call durably, and re-checks the cap as it does, so concurrent senders cannot pass it. */
@@ -319,6 +326,6 @@ function readCappedBody(request: IncomingMessage): Promise<Buffer | null> {
   })
 }
 
-function newCallId(): string {
+export function newCallId(): string {
   return `call_${randomBytes(10).toString('hex')}`
 }

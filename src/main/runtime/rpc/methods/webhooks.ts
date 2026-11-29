@@ -4,6 +4,7 @@ import {
   WebhookCard,
   WebhookCheck,
   WebhookDelete,
+  WebhookForwardSet,
   WebhookPause,
   WebhookReveal,
   WebhookRotate,
@@ -105,5 +106,31 @@ export const WEBHOOK_METHODS = [
     permission: 'workspace',
     params: WebhookSecret,
     handler: async (params, { runtime }) => webhooks(runtime).setSecret(params)
+  }),
+  // The local GitHub route: one host-level ingress, one forwarder per repo, one switch per bot.
+  // A host with no local route answers null and the row that asks stops offering the switch.
+  defineMethod({
+    name: 'webhooks.forwardState',
+    permission: 'workspace',
+    params: null,
+    handler: async (_params, { runtime }) => {
+      const state = await webhooks(runtime).ghForwardState()
+      if (!state) {
+        throw new Error('webhooks_unavailable')
+      }
+      return state
+    }
+  }),
+  defineMethod({
+    name: 'webhooks.forwardSet',
+    permission: 'workspace',
+    params: WebhookForwardSet,
+    handler: async ({ botId, on, repos }, { runtime }) => {
+      const state = await webhooks(runtime).setGhForward(botId, on, repos)
+      if (!state) {
+        throw new Error('webhooks_unavailable')
+      }
+      return state
+    }
   })
 ]

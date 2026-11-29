@@ -621,7 +621,71 @@ describe('a host with both kinds of hook', () => {
       localWebhooks.stop()
     }
   })
+
+  it('fans one forwarded delivery out to a subscribed rule, and counts what nothing took', async () => {
+    const webhooks = local({
+      botRepos: () => ['nplez1/orca'],
+      ghSignIn: async () => 'signed-in',
+      spawnForwarder: () => ({ onExit: () => {}, kill: () => {} })
+    })
+    const hookId = await minted(webhooks)
+    await webhooks.start()
+    try {
+      const state = await webhooks.setForward(BOT, true)
+      expect(state.subscriptions).toEqual([
+        { botId: BOT, repos: ['nplez1/orca'], source: 'workspaces' }
+      ])
+      expect(state.repos).toMatchObject([
+        { repo: 'nplez1/orca', status: 'running', subscribers: 1, bots: [BOT] }
+      ])
+      expect(state.listening).toBe(true)
+
+      // The ingress's own URL, handed out exactly as the forwarder is given it.
+      const ingress = (await ingressOf(userDataPath))!
+      const pr = JSON.stringify({
+        action: 'opened',
+        repository: { full_name: 'nplez1/orca' }
+      })
+      const forwarded = await post(ingress, pr)
+      expect(forwarded.status).toBe(200)
+      // The answer names the delivery, not a call: one delivery is many calls, one per matched rule.
+      const delivery = CallAnswer.parse(await forwarded.json())
+      expect(delivery.callId).toMatch(/^call_[A-Za-z0-9]{20}$/)
+
+      // Each match is its own call: its own run, its own file, under its own hook's caps.
+      await vi.waitFor(() => expect(ran).toHaveLength(1))
+      expect(ran[0]!.automationId).toBe(AUTOMATION)
+      const callId = ran[0]!.event.key
+      expect(callId).not.toBe(delivery.callId)
+      expect(readdirSync(join(botFolder, 'webhook-calls'))).toEqual([`${callId}.untrusted.json`])
+
+      // Another repo nobody subscribed to: still 200, no run, and counted as unmatched.
+      const other = JSON.stringify({ repository: { full_name: 'nplez1/other' } })
+      expect((await post(ingress, other)).status).toBe(200)
+      const counted = await webhooks.forwardState()
+      expect(counted).toMatchObject({ matched: 1, unmatched: 1 })
+      expect(ran).toHaveLength(1)
+      expect(hookId).toMatch(/^wh_[A-Za-z0-9]{16}$/)
+
+      // Switched off: the subscription goes and the forwarder has nothing to run for.
+      expect((await webhooks.setForward(BOT, false)).repos).toEqual([])
+    } finally {
+      webhooks.stop()
+    }
+  })
 })
+
+/** The host's ingress hook and its URL, read the way the forwarder is given one. */
+async function ingressOf(userDataPath: string): Promise<string | null> {
+  const store = new LocalWebhookStore(userDataPath)
+  await store.load()
+  const ingress = store.ingress()
+  if (!ingress) {
+    return null
+  }
+  const { port } = published()
+  return `http://127.0.0.1:${port}/hook/${ingress.hookId}/${ingress.token}`
+}
 
 /** The cloud ledger's hook rows, which a local hook must never reach. */
 function webhooksLedgerHooks(): unknown[] {
