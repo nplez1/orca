@@ -43,6 +43,7 @@ const PACKAGED_RUNTIME_PACKAGE_ROOTS = [
   // Why: the photon runtime (bots/photon) imports it statically in the main bundle, and packaging
   // refuses a bare import whose node_modules is not copied beside it.
   'socket.io-client',
+  'spectrum-ts',
   'ssh2',
   'tweetnacl',
   'ws',
@@ -113,8 +114,23 @@ function isPackagedExternalSpecifier(specifier) {
   )
 }
 
-function findPackageRootJsonPath(packageName, startDir) {
-  let dir = startDir
+function findInstalledPackageJsonPath(packageName, fromDir) {
+  const segments = packageName.split('/')
+  let dir = fromDir
+  while (dir !== dirname(dir)) {
+    const candidate =
+      basename(dir) === 'node_modules'
+        ? join(dir, ...segments, 'package.json')
+        : join(dir, 'node_modules', ...segments, 'package.json')
+    if (existsSync(candidate)) {
+      return candidate
+    }
+    dir = dirname(dir)
+  }
+  return null
+}
+
+function findPackageRootJsonPath(packageName, startDir) {  let dir = startDir
   let firstFound = null
   // Why: nested markers (hono's dist/cjs {"type":"commonjs"}, or an exports './*' wildcard
   // mapping <pkg>/package.json onto one) must not shadow the root; only a matching name
@@ -157,6 +173,10 @@ function resolvePackageJsonPath(packageName, fromDir = projectDir) {
     try {
       startDir = dirname(requireFromProject.resolve(packageName, { paths: [fromDir] }))
     } catch {
+      const installed = findInstalledPackageJsonPath(packageName, fromDir)
+      if (installed) {
+        return installed
+      }
       throw new Error(`Could not resolve package ${packageName} from ${fromDir}`)
     }
   }
