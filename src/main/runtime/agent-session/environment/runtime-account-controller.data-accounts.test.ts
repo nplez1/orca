@@ -93,15 +93,23 @@ describe('RuntimeAccountController data accounts', () => {
   it('leaves both stores unread on the pushes after a scoped stream opens', async () => {
     mocks.list.mockClear()
     const controller = new RuntimeAccountController()
-    let usagePushes: ((usage?: unknown) => void)[] = []
+    const usagePushes: ((usage?: unknown) => void)[] = []
     controller.setServices(servicesWithAccounts((listener) => usagePushes.push(listener)))
     const listener = vi.fn()
     controller.onChanged(listener, false)
 
-    usagePushes[0]?.()
+    // A usage poll carries a state, which is the branch that used to read both stores.
+    usagePushes[0]?.({})
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
 
-    await vi.waitFor(() => expect(listener).toHaveBeenCalled())
+    // A rename or a data-account change republishes the whole roster through the stream.
+    usagePushes[0]?.()
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(2))
+
     expect(mocks.list).not.toHaveBeenCalled()
-    expect(listener.mock.calls[0][0]).not.toHaveProperty('devin')
+    for (const [snapshot] of listener.mock.calls) {
+      expect(snapshot).not.toHaveProperty('opencode')
+      expect(snapshot).not.toHaveProperty('devin')
+    }
   })
 })
