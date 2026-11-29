@@ -372,6 +372,7 @@ export function AccountsPane({
     usageCredentialHost,
     usageHostSettings
   }
+  // Why its own context: these providers have no usage meter, so their sections read account state only.
   const accountContext: AccountProviderSectionContext = {
     accountOwner,
     accountOwnerKey,
