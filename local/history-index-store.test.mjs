@@ -368,4 +368,7 @@ test('the flags parse, and a value containing "=" stays whole', () => {
   assert.throws(() => parseArgs(['--unknown']), /unknown option/)
   assert.throws(() => parseArgs(['--query']), /needs a value/)
   assert.throws(() => parseArgs(['--json=1']), /takes no value/)
+  // Why refused here: an unparsable --since silently disables the run filter, so it would read as
+  // "no runs since" rather than as a mistake.
+  assert.throws(() => parseArgs(['--since', 'last tuesday']), /ISO timestamp/)
 })

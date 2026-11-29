@@ -107,6 +107,14 @@ test('sessions are deduped across queries, counted by day, and newest first', ()
   const bounded = aggregateSessions(records, { maxRecords: 1 })
   assert.equal(bounded.sessions.length, 1)
   assert.equal(bounded.truncated.records, true)
+
+  // Why: an id-less hit cannot be told apart from another id-less hit, so deduping on it would
+  // undercount rather than dedupe.
+  const anonymous = aggregateSessions([
+    sessionRecord({ ...HIT, sessionId: null }),
+    sessionRecord({ ...HIT, sessionId: null })
+  ])
+  assert.equal(anonymous.totals.sessions, 2)
 })
 
 test('the search envelope is read under `result`, and every refusal names its cause', () => {
@@ -150,6 +158,14 @@ test('the session source pages on the cursor and marks the page cap it hit', () 
 
   const capped = gatherSessions({ ...baseOptions, query: ['flake'], maxPages: 1 }, { orca })
   assert.equal(capped.truncated.pages, true)
+
+  // A host that says "more" and issues no cursor is still a partial count.
+  const cursorless = gatherSessions(
+    { ...baseOptions, query: ['flake'] },
+    { orca: () => envelope([HIT], { cursor: null, hasMore: true }) }
+  )
+  assert.equal(cursorless.truncated.pages, true)
+  assert.equal(cursorless.totals.sessions, 1)
 })
 
 test('a host that cannot search is a recorded problem, not an empty history', () => {
@@ -324,12 +340,12 @@ test('runs join to their jobs, so a red run names the shard and the step that fa
   assert.equal(summary.totals.jobs, 2)
   assert.equal(summary.totals.medianMs, 300_000)
   assert.equal(summary.byWorkflow['unit-tests.yml'].red, 1)
-  assert.deepEqual(summary.byShardOfRedRuns['unit-tests.yml · 3/8'], {
+  assert.deepEqual(summary.byShardOfRedRuns['unit-tests.yml · tests node 24 · 3/8'], {
     jobs: 1,
     red: 1,
     failedSteps: { 'Test shard': 1 }
   })
-  assert.equal(summary.byShardOfRedRuns['unit-tests.yml · 4/8'].red, 0)
+  assert.equal(summary.byShardOfRedRuns['unit-tests.yml · tests node 24 · 4/8'].red, 0)
   assert.deepEqual(summary.failedSteps, { 'Test shard': 1 })
   assert.equal(summary.failures[0].failedStep, 'Test shard')
   assert.equal(summary.failures[0].durationMs, 8 * 60 * 1000)
@@ -375,6 +391,8 @@ test('`--since` filters runs by timestamp, and only a red run costs a job lookup
   }
   const runs = gatherRuns({ ...baseOptions, since: '2026-11-20T00:00:00Z', jobLookups: 1 }, { gh })
   assert.equal(runs.totals.runs, 2, 'the run created before --since is out of the window')
+  const created = calls[0][calls[0].indexOf('--created') + 1]
+  assert.equal(created, '>=2026-11-20', 'a bare day would return that one calendar day')
   assert.equal(calls.filter((args) => args[0] === 'api').length, 1)
   assert.deepEqual(runs.problems, [])
 

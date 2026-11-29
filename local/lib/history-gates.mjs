@@ -13,13 +13,12 @@ import { bump, percentile, text } from './history-sources.mjs'
 
 export function unitGateRecord(verdict) {
   const counts = verdict?.counts ?? {}
-  const exitCode = Number(verdict?.exitCode)
   return {
     revision: text(verdict?.revision),
     clean: verdict?.clean === true,
-    // Why null and not 0: a verdict file without an exit code says nothing, and defaulting it to 0
-    // turned a damaged cache entry into a PASS.
-    exitCode: Number.isInteger(exitCode) ? exitCode : null,
+    // Why the raw value: `Number(null)`, `Number('')` and `Number(false)` are all 0, so coercing first
+    // turned a verdict file with no exit code into a PASS. Only an integer that was written is one.
+    exitCode: Number.isInteger(verdict?.exitCode) ? verdict.exitCode : null,
     passed: Number(counts.passed) || 0,
     failed: Number(counts.failed) || 0,
     known: Number(counts.known) || 0,

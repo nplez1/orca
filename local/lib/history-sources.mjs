@@ -130,10 +130,16 @@ export function aggregateSessions(
   { queries = [], problems = [], truncated = {}, maxRecords = 500 } = {}
 ) {
   const seen = new Map()
-  for (const record of records) {
-    // Why dedupe: two queries in one run overlap, and a session counted twice inflates every rate
-    // computed from it.
-    seen.set(`${String(record.agent)}|${String(record.sessionId)}`, record)
+  // Why dedupe: two queries in one run overlap, and a session counted twice inflates every rate
+  // computed from it. Why not on a missing id: every anonymous hit under one agent would collapse
+  // into a single session, which undercounts instead.
+  const deduped = records.map((record, index) =>
+    record.sessionId
+      ? [`${String(record.agent)}|${record.sessionId}`, record]
+      : [`anonymous-${String(index)}`, record]
+  )
+  for (const [key, record] of deduped) {
+    seen.set(key, record)
   }
   const ordered = [...seen.values()].sort((left, right) =>
     String(right.updatedAt ?? '').localeCompare(String(left.updatedAt ?? ''))
@@ -339,6 +345,17 @@ export function percentile(values, fraction) {
   return sorted[rank]
 }
 
+const SHARD_TOKEN =
+  /\s*\(?(?:shard\s*)?\d+\s*(?:\/|of)\s*\d+\)?\s*$|\s*\(\d+\)\s*$|\bshard\b[^\d]*\d+\s*$/i
+
+/** A job's family: its name with the shard token removed, so `tests node 24 3/8` → `tests node 24`. */
+export function jobFamily(job) {
+  const name = String(job?.name ?? '')
+  const stem = name.replace(SHARD_TOKEN, '').trim()
+  const shard = job?.shard === null ? name : `${String(job.shard)}/${String(job.shardTotal ?? '?')}`
+  return `${stem === '' ? name : stem} · ${shard}`
+}
+
 /**
  * Runs and jobs, counted and kept.
  *
@@ -381,7 +398,9 @@ export function aggregateRuns({ runs = [], jobs = [], failuresLimit = 50, maxRec
   const byShardOfRedRuns = {}
   const failedSteps = {}
   for (const job of jobs) {
-    const key = `${job.workflow ?? '(unnamed)'} · ${job.shard === null ? `job "${String(job.name)}"` : `${String(job.shard)}/${String(job.shardTotal ?? '?')}`}`
+    // Why the stem: two sharded families in one workflow (node 22 and node 24, both 3/8) are
+    // different jobs, and a key without it merged them into a set that never ran.
+    const key = `${job.workflow ?? '(unnamed)'} · ${jobFamily(job)}`
     const shard = (byShardOfRedRuns[key] ??= { jobs: 0, red: 0, failedSteps: {} })
     shard.jobs += 1
     if (job.red) {

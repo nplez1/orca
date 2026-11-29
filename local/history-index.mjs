@@ -198,6 +198,9 @@ export function parseArgs(argv) {
     if (name === 'section' && !SECTIONS.includes(String(value))) {
       throw new Error(`--section takes one of ${SECTIONS.join(', ')}, got "${String(value)}"`)
     }
+    if (name === 'since' && Number.isNaN(Date.parse(String(value)))) {
+      throw new Error(`--since takes an ISO timestamp, got "${String(value)}"`)
+    }
     if (REPEATABLE.has(name)) {
       options[name].push(String(value))
     } else if (NUMBER_FLAGS[name]) {

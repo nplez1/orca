@@ -83,7 +83,8 @@ test('the wrong branch, a detached head and an operation in progress each refuse
 
 test('the refusal says which worktree holds the branch it cannot move', () => {
   const decision = judgeSync({ currentBranch: 'side', worktreeOfBranch: '/repo/side' })
-  assert.match(decision.reasons[0].message, /checked out at \/repo\/side/)
+  assert.deepEqual(codes(decision), ['branch-mismatch', 'branch-held-elsewhere'])
+  assert.match(decision.reasons[1].message, /checked out at \/repo\/side/)
 })
 
 test('a missing remote ref refuses instead of guessing what to fast-forward to', () => {
@@ -117,13 +118,32 @@ test('every destructive shape is refused, including the ones a denylist missed',
     ['update-ref', 'refs/heads/main', 'abc'],
     ['branch', '-D', 'main'],
     ['push', 'origin', 'main'],
+    ['worktree', 'add', '/tmp/x', 'main'],
+    ['worktree', 'remove', '/tmp/x'],
     ['fetch', '--force', 'origin'],
+    ['fetch', '--prune', 'origin'],
+    ['fetch', '--upload-pack=evil', 'origin'],
+    ['fetch', 'origin', 'refs/heads/main:refs/heads/main'],
     ['merge', '--no-ff', 'origin/main'],
     ['merge', 'abc1234'],
+    ['merge', '--ff-only', '--abort'],
+    ['merge', '--ff-only', 'origin/main'],
     ['fetch', '+refs/heads/*:refs/heads/*'],
     ['merge', '--ff-only', '--force-with-lease']
   ]) {
     assert.throws(() => assertSafeGitArgs(args), undefined, args.join(' '))
+  }
+  // The shapes the program actually runs have to be admitted, or the guard would block it.
+  for (const args of [
+    ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main'],
+    ['status', '--porcelain'],
+    ['worktree', 'list', '--porcelain'],
+    ['rev-list', '--left-right', '--count', 'abc1234...HEAD'],
+    ['ls-remote', '--heads', 'origin', 'refs/heads/main'],
+    ['fetch', '--no-tags', '--no-prune', 'origin', 'refs/heads/main:refs/remotes/origin/main'],
+    ['merge', '--ff-only', 'abc1234']
+  ]) {
+    assert.deepEqual(assertSafeGitArgs(args), args)
   }
 })
 
@@ -288,8 +308,8 @@ test('a main checked out in another worktree is refused, and the path is named',
   gitIn(work, env, ['worktree', 'add', join(root, 'held'), 'main'])
   const report = syncMain({ root: work, env, options: {} })
   assert.equal(report.action, 'refuse')
-  assert.ok(codes(report).includes('branch-mismatch'))
-  assert.match(report.reasons[0].message, /checked out at/)
+  assert.deepEqual(codes(report), ['branch-mismatch', 'branch-held-elsewhere'])
+  assert.match(report.reasons[1].message, /checked out at/)
 })
 
 test('a merge in progress is refused', (t) => {

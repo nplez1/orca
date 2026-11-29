@@ -140,7 +140,10 @@ export function gatherSessions(options, { orca = null, command = null } = {}) {
       if (parsed.truncated) {
         truncated.host = true
       }
-      if (!parsed.hasMore || !parsed.cursor) {
+      if (!parsed.cursor) {
+        // Why a marker: the host says more pages exist and issued no cursor, so this count is what
+        // exists locally and not what exists.
+        truncated.pages = truncated.pages || parsed.hasMore
         cursor = null
         break
       }
@@ -162,7 +165,9 @@ export function gatherSessions(options, { orca = null, command = null } = {}) {
  */
 export function gatherRuns(options, { gh = ghJson } = {}) {
   const problems = []
-  const created = options.since ? options.since.slice(0, 10) : null
+  // Why `>=`: a bare `--created 2026-11-01` reads as that one calendar day, so the flag alone
+  // answered "since" with a single day. The timestamp filter below is the precise half.
+  const created = options.since ? `>=${options.since.slice(0, 10)}` : null
   let answer
   try {
     answer = options.api

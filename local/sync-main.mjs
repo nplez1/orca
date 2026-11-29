@@ -22,7 +22,7 @@
  * the reason printed; 2 cannot tell, which is never a pass.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
@@ -47,6 +47,45 @@ export const ALLOWED_COMMANDS = new Set([
   'fetch',
   'merge'
 ])
+
+/** `rev-parse` may be asked these and nothing else; every other argument is a ref, path or revision. */
+const REV_PARSE_FLAGS = new Set([
+  '--is-inside-work-tree',
+  '--abbrev-ref',
+  '--git-path',
+  '--verify',
+  '--quiet'
+])
+/** A revision, ref or path this program asks about: never a flag, never whitespace. */
+const TOKEN = /^[A-Za-z0-9._/@^{}~-]+$/
+const SHA = /^[0-9a-f]{7,40}$/
+const FETCH_REFSPEC = /^refs\/heads\/[^\s:+]+:refs\/remotes\/[^\s:+]+$/
+
+const same = (args, expected) =>
+  args.length === expected.length && expected.every((value, index) => args[index] === value)
+
+/**
+ * The exact shapes this program runs, one entry per command. An allowlist of *shapes* and not of
+ * command names: a name-only guard still admitted `worktree add`, `fetch --prune`,
+ * `fetch --upload-pack=…`, `fetch origin x:refs/heads/y` and `merge --ff-only --abort`, so the header's
+ * claim about a fast-forward-only write was not true of the code.
+ */
+const SHAPES = {
+  'rev-parse': (rest) =>
+    rest.length >= 1 &&
+    rest.length <= 3 &&
+    rest.every((arg) => REV_PARSE_FLAGS.has(arg) || TOKEN.test(arg)),
+  status: (rest) => same(rest, ['--porcelain']),
+  worktree: (rest) => same(rest, ['list', '--porcelain']),
+  'rev-list': (rest) => rest.length === 3 && same(rest.slice(0, 2), ['--left-right', '--count']),
+  'ls-remote': (rest) => rest.length === 3 && rest[0] === '--heads',
+  // The one fetch: a non-force refspec into a remote-tracking ref, which cannot move a local branch.
+  fetch: (rest) =>
+    rest.length === 4 &&
+    same(rest.slice(0, 2), ['--no-tags', '--no-prune']) &&
+    FETCH_REFSPEC.test(rest[3]),
+  merge: (rest) => rest.length === 2 && rest[0] === '--ff-only' && SHA.test(rest[1])
+}
 
 /** A git dir entry that means another operation owns this tree. */
 const IN_PROGRESS = [
@@ -122,31 +161,22 @@ export function assertName(value, what) {
 }
 
 /**
- * Why every git call goes through here: one place that admits the read commands and the single
- * fast-forward, so a later edit cannot add a destructive call without failing this check.
+ * Why every git call goes through here: the shapes table is the only place a write could be added, and
+ * a call that is not one of those shapes is refused before git runs.
  */
 export function assertSafeGitArgs(args) {
   const argv = Array.isArray(args) ? args.map(String) : []
   const [command, ...rest] = argv
-  if (!ALLOWED_COMMANDS.has(command)) {
-    throw new Error(`refusing to run \`git ${argv.join(' ')}\`: ${String(command)} is not a read`)
-  }
-  if (command === 'merge' && (rest.length !== 2 || rest[0] !== '--ff-only')) {
+  const shape = SHAPES[command]
+  if (!shape) {
     throw new Error(
-      `refusing to run \`git ${argv.join(' ')}\`: the only merge this program makes is --ff-only onto one commit`
+      `refusing to run \`git ${argv.join(' ')}\`: ${String(command)} is not a shape this program reads`
     )
   }
-  const unsafe = argv.find(
-    (arg) =>
-      arg.startsWith('+') ||
-      arg === '-f' ||
-      arg === '--force' ||
-      arg === '--hard' ||
-      arg.startsWith('--force') ||
-      arg.startsWith('--update-refs')
-  )
-  if (unsafe !== undefined) {
-    throw new Error(`refusing to run \`git ${argv.join(' ')}\`: ${unsafe} is not a fast-forward`)
+  if (!shape(rest)) {
+    throw new Error(
+      `refusing to run \`git ${argv.join(' ')}\`: not one of the shapes this program runs`
+    )
   }
   return argv
 }
@@ -199,12 +229,17 @@ export function judgeSync({
       message: `HEAD is detached at ${detachedAt ?? 'an unknown commit'}, so there is no ${branch} to fast-forward`
     })
   } else if (currentBranch !== branch) {
-    const where = worktreeOfBranch
-      ? `, and ${branch} is checked out at ${String(worktreeOfBranch)}`
-      : ''
     reasons.push({
       code: 'branch-mismatch',
-      message: `HEAD is on "${String(currentBranch)}", not "${branch}"${where}`
+      message: `HEAD is on "${String(currentBranch)}", not "${branch}"`
+    })
+  }
+  // Why its own code: git cannot move a ref another worktree has checked out, so this is a different
+  // refusal from "you are on the wrong branch" — the remedy is to go to that worktree.
+  if (worktreeOfBranch) {
+    reasons.push({
+      code: 'branch-held-elsewhere',
+      message: `${branch} is checked out at ${String(worktreeOfBranch)}; a ref git holds there cannot be moved from here`
     })
   }
   for (const operation of inProgress) {
@@ -521,13 +556,27 @@ export function syncMain({ root = process.cwd(), env = process.env, options = {}
   return { ...final, action: 'fast-forwarded', newHead: landed }
 }
 
+/**
+ * Why realpath both sides: git reports the worktree's resolved path, while the caller's `root` may
+ * carry a symlinked prefix (`/tmp` on macOS is `/private/tmp`), and comparing the two spellings made
+ * this worktree look like a second one holding the branch — a refusal that blocked every sync under a
+ * symlinked path.
+ */
+function realpathOr(path) {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
 function otherWorktreeHolding(git, root, branch) {
   const listing = tryRead(git, ['worktree', 'list', '--porcelain'])
   if (!listing) {
     return null
   }
   const holding = worktreeHolding(listing, branch)
-  return holding && resolve(holding) !== resolve(root) ? holding : null
+  return holding && realpathOr(holding) !== realpathOr(root) ? holding : null
 }
 
 function firstStderr(error) {
