@@ -5,11 +5,10 @@
 // cleaned up only by the thing that died strands the item it was holding forever. A lease carries an
 // expiry, so a crash costs one lease and never one issue.
 //
-// Why every steal is *verified*: stat-then-rename is not one operation. Two callers that both read a stale
-// lock can have the second rename away the fresh lock the first just created, leaving two holders — the
-// one failure this file exists to prevent. So a steal renames the record aside and then checks the token
-// it moved against the token it judged stale. A mismatch means the record was re-created in between: it
-// is moved back and the caller stands down. Only one holder can ever pass that check.
+// Why every steal goes through a takeover directory: deciding a record is dead and deleting it are two
+// operations, and two callers that both decide can both delete — the second removing the fresh record the
+// first just created, leaving two holders. `mkdir` picks one thief, and the liveness judgement is re-made
+// inside it, so only one caller is ever in the window.
 //
 // Why a corrupt record throws instead of reading as absent: `hold.json` that cannot be parsed would
 // otherwise mean "not held", a claim that cannot be parsed "unclaimed", and a ledger that cannot be parsed
@@ -17,6 +16,7 @@
 // else refuses, which is the direction a spend cap has to fail in.
 import {
   appendFileSync,
+  linkSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -112,14 +112,21 @@ export function writeRecord(path, value) {
 /** Exclusive create: `false` when someone else's record is already there, which is the claim's own test. */
 export function createRecord(path, value) {
   mkdirSync(dirname(path), { recursive: true })
+  // Hard link, not `open(…, 'wx')` then write: that is two operations, and a crash between them leaves a file
+  // that reads as corrupt forever — for a lease a key nobody can take, for a claim an issue nobody can
+  // dispatch. The link is atomic and fails with EEXIST, which is the exclusion test itself.
+  const temp = `${path}.${randomUUID()}.tmp`
+  writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`)
   try {
-    writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx' })
+    linkSync(temp, path)
     return true
   } catch (error) {
     if (error.code === 'EEXIST') {
       return false
     }
     throw error
+  } finally {
+    rmSync(temp, { force: true })
   }
 }
 
@@ -212,23 +219,22 @@ export function takeLease(path, value, { now = Date.now(), tornMinutes } = {}) {
   if (!state.exists) {
     return createRecord(path, value)
   }
-  const displaced = `${path}.steal.${randomUUID()}`
+  // One thief at a time. Deciding a lease is dead and deleting it are two operations, so the decision is
+  // re-made inside a takeover directory that `mkdir` grants to exactly one caller.
+  const takeover = `${path}.takeover`
+  if (!enterTakeover(takeover)) {
+    return false
+  }
   try {
-    renameSync(path, displaced)
-  } catch {
-    return false
-  }
-  if ((readRecordIfParsable(displaced)?.token ?? null) !== (state.record?.token ?? null)) {
-    // The record was re-created between our judgement and the rename; hand it back and stand down.
-    try {
-      renameSync(displaced, path)
-    } catch {
-      rmSync(displaced, { force: true })
+    const judged = leaseState(path, { now, tornMinutes })
+    if (judged.live || !judged.exists) {
+      return false
     }
-    return false
+    rmSync(path, { force: true })
+    return createRecord(path, value)
+  } finally {
+    rmSync(takeover, { recursive: true, force: true })
   }
-  rmSync(displaced, { force: true })
-  return createRecord(path, value)
 }
 
 /** Fenced: a holder never removes a lease that has since been taken by somebody else. */
@@ -284,6 +290,27 @@ function releaseLock(lockDir, token) {
   return true
 }
 
+/** Exactly one caller may be inside the stale window for one lock or lease at a time. */
+function enterTakeover(takeover) {
+  try {
+    mkdirSync(takeover)
+    return true
+  } catch (error) {
+    if (error.code !== 'EEXIST') {
+      throw error
+    }
+    // A thief that died mid-takeover must not block the lane for ever.
+    try {
+      if (Date.now() - statSync(takeover).mtimeMs > LOCK_STALE_MS) {
+        rmSync(takeover, { recursive: true, force: true })
+      }
+    } catch {
+      // Another caller cleared it first, which is the outcome we wanted.
+    }
+    return false
+  }
+}
+
 function stealStaleLock(lockDir, staleMs) {
   let stat
   try {
@@ -294,22 +321,25 @@ function stealStaleLock(lockDir, staleMs) {
   if (Date.now() - stat.mtimeMs < staleMs) {
     return
   }
-  const judgedToken = lockOwner(lockDir)
-  const displaced = `${lockDir}.stale.${randomUUID()}`
+  const takeover = `${lockDir}.takeover`
+  if (!enterTakeover(takeover)) {
+    return
+  }
   try {
-    renameSync(lockDir, displaced)
-  } catch {
-    return
-  }
-  if (lockOwner(displaced) !== judgedToken) {
+    // Re-judged under the takeover: the holder we judged dead cannot refresh, and no other caller may delete.
+    let again
     try {
-      renameSync(displaced, lockDir)
+      again = statSync(lockDir)
     } catch {
-      rmSync(displaced, { recursive: true, force: true })
+      return
     }
-    return
+    if (Date.now() - again.mtimeMs < staleMs) {
+      return
+    }
+    rmSync(lockDir, { recursive: true, force: true })
+  } finally {
+    rmSync(takeover, { recursive: true, force: true })
   }
-  rmSync(displaced, { recursive: true, force: true })
 }
 
 /**

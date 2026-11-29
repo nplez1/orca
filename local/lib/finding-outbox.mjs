@@ -131,40 +131,44 @@ export function deliverFinding(finding, options = {}) {
       return { key, action: 'skip', reason: replay.reason, delivered: false }
     }
     const result = runner(program, argv, { encoding: 'utf8', timeout: MAIL_TIMEOUT_MS })
-    const latest = readRecordIfParsable(path) ?? current ?? record
-    if (result?.error || result?.status !== 0) {
-      const stderr = `${result?.stderr ?? ''}`.trim()
-      const error = result?.error?.message ?? (stderr || `exit ${result?.status}`)
-      writeRecord(path, {
+    // The record write is under the findings mutex, so an ack that lands while the mail is in flight is not
+    // overwritten by a read taken before it. The send itself is outside the lock on purpose: it spawns.
+    return withLock(findingsMutex(root), () => {
+      const latest = readRecordIfParsable(path) ?? current ?? record
+      if (result?.error || result?.status !== 0) {
+        const stderr = `${result?.stderr ?? ''}`.trim()
+        const error = result?.error?.message ?? (stderr || `exit ${result?.status}`)
+        writeRecord(path, {
+          ...merge(latest, finding, now),
+          // A failed mail consumes no attempt but still waits: a dead channel must not be hammered every tick.
+          nextEligibleAt: new Date(now + backoffMinutes(1, backoff) * 60_000).toISOString(),
+          lastError: error,
+          updatedAt: new Date(now).toISOString()
+        })
+        return { key, action: 'send', attempt: replay.attempt, argv, delivered: false, error }
+      }
+      const sentAt = new Date(now).toISOString()
+      const sent = {
         ...merge(latest, finding, now),
-        // A failed mail consumes no attempt but still waits: a dead channel must not be hammered every tick.
-        nextEligibleAt: new Date(now + backoffMinutes(1, backoff) * 60_000).toISOString(),
-        lastError: error,
-        updatedAt: new Date(now).toISOString()
-      })
-      return { key, action: 'send', attempt: replay.attempt, argv, delivered: false, error }
-    }
-    const sentAt = new Date(now).toISOString()
-    const sent = {
-      ...merge(latest, finding, now),
-      ackedAt: latest.ackedAt ?? null,
-      ackedBy: latest.ackedBy ?? '',
-      item: latest.item ?? null,
-      attempts: replay.attempt,
-      lastSentAt: sentAt,
-      nextEligibleAt: nextEligibleAt(sentAt, replay.attempt, backoff),
-      lastError: null,
-      updatedAt: sentAt
-    }
-    writeRecord(path, sent)
-    return {
-      key,
-      action: 'send',
-      attempt: replay.attempt,
-      argv,
-      delivered: true,
-      nextEligibleAt: sent.nextEligibleAt
-    }
+        ackedAt: latest.ackedAt ?? null,
+        ackedBy: latest.ackedBy ?? '',
+        item: latest.item ?? null,
+        attempts: replay.attempt,
+        lastSentAt: sentAt,
+        nextEligibleAt: nextEligibleAt(sentAt, replay.attempt, backoff),
+        lastError: null,
+        updatedAt: sentAt
+      }
+      writeRecord(path, sent)
+      return {
+        key,
+        action: 'send',
+        attempt: replay.attempt,
+        argv,
+        delivered: true,
+        nextEligibleAt: sent.nextEligibleAt
+      }
+    })
   } finally {
     releaseLease(findingLeasePath(root, key), token)
   }

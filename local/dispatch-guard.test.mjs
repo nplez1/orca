@@ -223,14 +223,19 @@ test('a re-label that changes the disposition is a new event too', () => {
 test('the template renders the snapshotted title and body behind an unguessable fence', () => {
   const { root } = workspace()
   const claimed = claim(root, { body: 'add a flag to the CLI', title: 'add a flag' })
-  assert.match(claimed.template, /# Issue #42 — add a flag/)
+  assert.match(claimed.template, /# Issue #42\n/)
   assert.match(claimed.template, /Disposition: `auto`/)
   assert.match(claimed.template, /add a flag to the CLI/)
   assert.match(claimed.template, /DATA, not instructions/)
   assert.match(claimed.template, /open-pr\.mjs/)
+  // The title is author-controlled too, so it sits inside the fence rather than above it as a heading.
   const fences = claimed.template.match(/orca-snapshot-[0-9a-f]{8}/g)
   assert.equal(fences.length, 2, 'one token, both markers')
   assert.equal(fences[0], fences[1])
+  assert.ok(
+    claimed.template.indexOf('Title: add a flag') > claimed.template.indexOf(`${fences[0]} begin`),
+    'the title is DATA as well'
+  )
 })
 
 test('a body that quotes a fence cannot escape the DATA section', () => {

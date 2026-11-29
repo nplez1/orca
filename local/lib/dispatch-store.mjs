@@ -1,7 +1,7 @@
 // The claim store: one claim per issue, the ledger the caps are counted from, and the finished marker that
 // keeps a completed issue out of the next poll. Split from the CLI (`dispatch-guard-cli.mjs`) so that the state
 // machine and the reporting can be read — and tested — separately.
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   appendLine,
@@ -80,7 +80,10 @@ export function readLedger(root) {
       try {
         return JSON.parse(line)
       } catch {
-        return null
+        // Fail closed: an unreadable ledger line would otherwise reset both spend caps to zero.
+        throw new Error(
+          `${ledgerPath(root)} has a line that is not JSON; refusing to read it as no spend`
+        )
       }
     })
     .filter(Boolean)
@@ -94,6 +97,10 @@ export function readCompleted(root, issue) {
  * The snapshot is taken once per labelling event and never re-taken without `--new-event`: that is what makes
  * a later edit harmless. `stamped` is sticky across a re-snapshot, because provenance is a property of who
  * filed the issue, not of the text at the moment it is read.
+ *
+ * A call carrying neither a body nor a title is not a labelling: it may reuse what is stored, but it must never
+ * *write* a snapshot — otherwise an unlabelled claim freezes `disposition: null`, and a title-only poll freezes
+ * an empty body as the spec.
  */
 function resolveSnapshot({
   root,
@@ -109,8 +116,20 @@ function resolveSnapshot({
   const path = snapshotPath(root, issue)
   const stored = readRecord(path)
   const stamped = isPipelineStamped(body) || stored?.stamped === true
-  if (body === null && title === null) {
-    return { snapshot: stored, problem: stored ? null : 'no-body', stamped }
+  if (body === null) {
+    // A call with no body is never a labelling: it may reuse the stored snapshot, and it may not invent one.
+    // A title alone is not a work spec, and a rewrite here would freeze the wrong text as the spec.
+    if (!stored) {
+      return { snapshot: null, problem: 'no-body', stamped }
+    }
+    const titleDiffers = title !== null && (stored.title ?? '') !== title
+    const labelDiffers = disposition !== null && stored.disposition !== disposition
+    const differs = titleDiffers || labelDiffers
+    return { snapshot: stored, problem: differs && !newEvent ? 'snapshot-changed' : null, stamped }
+  }
+  if (stored && disposition === null) {
+    // No label in hand (a poll that lost its event) is not a re-label: keep the disposition of record.
+    return { snapshot: stored, problem: null, stamped }
   }
   const text = normaliseBody(body ?? stored?.body ?? '')
   const candidate = {
@@ -298,7 +317,7 @@ export function renewClaim({
   })
 }
 
-const TERMINAL_OUTCOMES = new Set(['done', 'abandoned', 'parked'])
+const TERMINAL_OUTCOMES = new Set(['done', 'abandoned'])
 
 /**
  * Fenced by `claimId`: a worker whose lease expired and was picked up by another must not delete its
@@ -329,7 +348,13 @@ export function releaseClaim({
       outcome,
       release: true
     })
-    if (TERMINAL_OUTCOMES.has(outcome)) {
+    // A snapshot newer than this claim means a label event arrived while the turn ran. Marking the issue
+    // finished would swallow it, because the event's own claim was refused `already-claimed`.
+    const snapshot = readRecord(snapshotPath(root, issue))
+    const superseded = snapshot
+      ? Date.parse(snapshot.takenAt) > Date.parse(claim.snapshotTakenAt)
+      : false
+    if (TERMINAL_OUTCOMES.has(outcome) && !superseded) {
       writeRecord(completedPath(root, issue), {
         issue,
         claimId: claim.claimId,
@@ -338,8 +363,8 @@ export function releaseClaim({
         at: new Date(now).toISOString()
       })
     }
-    return { action: 'released', claim }
+    return { action: 'released', claim, superseded }
   })
 }
 
-export { appendFileSync, leaseState, mkdirSync, newToken, removeRecord, writeFileSync, writeRecord }
+export { leaseState, newToken }

@@ -14,7 +14,7 @@
 // "passed" and "never ran" stay distinguishable. The label-event path is not a precheck, and there exit 1
 // is the honest answer.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { readHold, resolveStateRoot, setHold, stampHeartbeat } from './bot-state.mjs'
@@ -47,7 +47,7 @@ function parse(argv) {
     title: null,
     bodyFile: null,
     eventId: '',
-    leaseMinutes: DEFAULT_LEASE_MINUTES,
+    leaseMinutes: null,
     newEvent: false,
     spawnCmd: '',
     claimId: '',
@@ -123,8 +123,8 @@ function requireIssue(options) {
   if (!Number.isInteger(options.issue) || options.issue <= 0) {
     throw new Error(`${options.verb} needs --issue <number>`)
   }
-  if (options.leaseMinutes <= 0) {
-    throw new Error('--lease-minutes must be positive; a zero lease excludes nobody')
+  if (options.leaseMinutes !== null && !(options.leaseMinutes > 0)) {
+    throw new Error('--lease-minutes must be a positive number; a zero lease excludes nobody')
   }
 }
 
@@ -155,9 +155,10 @@ function writeTemplate(root, claimId, template) {
 function spawnWorker(options, root, result, templatePath) {
   if (options.spawnCmd) {
     // Re-read the brake: a hold set while the claim was being decided must stop the spawn, not arrive one
-    // worker too late.
+    // worker too late. The release is `hold`, not a terminal outcome — no worker ever ran, so the issue must
+    // stay dispatchable once the brake comes off.
     if (readHold(root)) {
-      releaseClaim({ root, issue: options.issue, claimId: result.claim.claimId, outcome: 'parked' })
+      releaseClaim({ root, issue: options.issue, claimId: result.claim.claimId, outcome: 'hold' })
       return { spawned: null, held: true, templatePath }
     }
     const command = fillSpawnCommand(options.spawnCmd, {
@@ -165,18 +166,24 @@ function spawnWorker(options, root, result, templatePath) {
       issue: options.issue,
       claimId: result.claim.claimId
     })
-    const spawn = spawnSync(command, {
-      shell: true,
-      encoding: 'utf8',
-      // Piped so the child's output cannot corrupt a `--json` document on stdout.
-      stdio: ['ignore', 'pipe', 'pipe']
-    })
+    // Output goes to a file, not a pipe: a command that backgrounds the worker would otherwise leave
+    // `spawnSync` waiting on an open descriptor, and a chatty one would hit `maxBuffer` and read as a failed
+    // spawn while the worker is running.
+    const outputPath = join(guardDir(root), 'spawn', `${result.claim.claimId}.log`)
+    mkdirSync(join(guardDir(root), 'spawn'), { recursive: true })
+    const fd = openSync(outputPath, 'a')
+    let spawn
+    try {
+      spawn = spawnSync(command, { shell: true, encoding: 'utf8', stdio: ['ignore', fd, fd] })
+    } finally {
+      closeSync(fd)
+    }
     return {
       spawned: {
         command,
         status: spawn.status,
         error: spawn.error?.message ?? null,
-        output: `${spawn.stdout ?? ''}${spawn.stderr ?? ''}`.trim()
+        outputPath
       },
       held: false,
       templatePath
@@ -195,7 +202,7 @@ function runClaim(options) {
     title: options.title,
     body: readBody(options.bodyFile),
     eventId: options.eventId,
-    leaseMinutes: options.leaseMinutes,
+    leaseMinutes: options.leaseMinutes ?? DEFAULT_LEASE_MINUTES,
     newEvent: options.newEvent
   })
 
@@ -233,10 +240,11 @@ function runClaim(options) {
   }
   if (spawned && spawned.status !== 0) {
     // The claim stays live: the lease is what turns a failed spawn into a retry, and releasing it would let
-    // the next tick start a second worker for the same turn.
+    // the next tick start a second worker for the same turn. The key carries the claim id, so a later failure
+    // of the same issue is its own finding instead of a key an earlier ack silenced.
     const failed = {
       kind: 'dispatch:spawn-failed',
-      subject: `issue-${options.issue}`,
+      subject: `issue-${options.issue}-${result.claim.claimId}`,
       summary: `The worker for issue #${options.issue} did not start (exit ${spawned.status}).`,
       evidence: {
         issue: options.issue,
@@ -244,7 +252,7 @@ function runClaim(options) {
         command: spawned.command,
         status: spawned.status,
         error: spawned.error,
-        output: spawned.output,
+        outputPath: spawned.outputPath,
         options: [{ label: 'retry the dispatch', action: 'claim' }]
       }
     }
@@ -388,15 +396,21 @@ function withHeartbeat(options, run) {
   const root = resolveStateRoot(options.root)
   try {
     const code = run(root)
-    stampHeartbeat(root, { script: HEARTBEAT_SCRIPT, ok: true, detail: `${options.verb}:${code}` })
+    // `ok` is about the run, not about the exit code: a channel that could not deliver is not healthy.
+    stampQuietly(root, { ok: code === 0 || code === 3, detail: `${options.verb}:${code}` })
     return code
   } catch (error) {
-    stampHeartbeat(root, {
-      script: HEARTBEAT_SCRIPT,
-      ok: false,
-      detail: error.message ?? String(error)
-    })
+    stampQuietly(root, { ok: false, detail: error.message ?? String(error) })
     throw error
+  }
+}
+
+/** A heartbeat that cannot be written must never mask the failure it was recording. */
+function stampQuietly(root, { ok, detail }) {
+  try {
+    stampHeartbeat(root, { script: HEARTBEAT_SCRIPT, ok, detail })
+  } catch (error) {
+    console.error(`dispatch-guard: could not stamp the heartbeat: ${error.message ?? error}`)
   }
 }
 
@@ -430,13 +444,23 @@ export function runCli(argv) {
     return main(argv)
   } catch (error) {
     const root = resolveStateRoot(options.root)
-    const finding = refusalReport('error', { issue: options.issue ?? 0 })
+    // The error *is* the finding (§3 fact 5): a report that says only "it failed" leaves the monitor with
+    // nothing to act on.
+    const finding = refusalReport('error', {
+      issue: options.issue ?? 0,
+      measured: { error: error.message ?? String(error), verb: options.verb }
+    })
     if (!options.noMail && finding) {
-      deliverFinding(finding, { root, program: options.orcaBin, to: options.to })
+      try {
+        deliverFinding(finding, { root, program: options.orcaBin, to: options.to })
+      } catch (mailError) {
+        console.error(`dispatch-guard: could not deliver the error finding: ${mailError.message}`)
+      }
     }
     console.error(`dispatch-guard: ${error.message ?? error}`)
     // A usage error stays 2 even under a precheck: no automation produces one, so it is a bug, not weather.
-    return error.code === 'USAGE' || /unknown (argument|verb)|needs --/.test(error.message ?? '')
+    return error.code === 'USAGE' ||
+      /unknown (argument|verb)|needs --|must be positive/.test(error.message ?? '')
       ? 2
       : options.precheck
         ? 0
