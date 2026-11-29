@@ -253,6 +253,12 @@ export async function planeResults(options) {
         results.push(resumed)
         continue
       }
+      // Why a refused replay ends the item's turn: the started intent is the record of a worker that exists
+      // and a mail still owed, and an act here would replace it with its own row's intent and drop that
+      // record, so the owed mail would never be sent once the state allows it again.
+      if (readIntent(context.loopDir, item.number)?.started === true) {
+        continue
+      }
       const decision = nextAction(state)
       if (
         decision.act === 'none' ||
