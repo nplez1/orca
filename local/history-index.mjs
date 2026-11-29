@@ -92,6 +92,9 @@ export function usage() {
 `
 }
 
+/** An ISO 8601 instant with a zone, which is what the search and the runs API both take. */
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/
+
 const VALUE_FLAGS = new Set([
   'out',
   'section',
@@ -198,8 +201,13 @@ export function parseArgs(argv) {
     if (name === 'section' && !SECTIONS.includes(String(value))) {
       throw new Error(`--section takes one of ${SECTIONS.join(', ')}, got "${String(value)}"`)
     }
-    if (name === 'since' && Number.isNaN(Date.parse(String(value)))) {
-      throw new Error(`--since takes an ISO timestamp, got "${String(value)}"`)
+    if (name === 'since') {
+      // Why strict: Date.parse accepts "Nov 20, 2026", and `--created` would then receive `>=Nov 20, 20`.
+      if (!ISO_INSTANT.test(String(value))) {
+        throw new Error(
+          `--since takes an ISO 8601 timestamp with an offset, got "${String(value)}"`
+        )
+      }
     }
     if (REPEATABLE.has(name)) {
       options[name].push(String(value))
@@ -241,7 +249,7 @@ export function defaultTransitionLogs(storePath) {
     .sort()
 }
 
-export function buildStore({ sessions, runs, gates, transitions, generatedAt }) {
+export function buildStore({ sessions, runs, gates, transitions, generatedAt, skipped = {} }) {
   const source = (value, extra = {}) => ({
     present: Boolean(value),
     problems: value?.problems ?? [],
@@ -251,8 +259,13 @@ export function buildStore({ sessions, runs, gates, transitions, generatedAt }) 
     version: STORE_VERSION,
     generatedAt,
     sources: {
-      sessions: source(sessions, sessions ? {} : { skipped: 'no --query given' }),
-      runs: source(runs, runs ? {} : { skipped: '--no-runs' }),
+      // Why the caller's reason: "--no-sessions" and "no --query given" are different gaps, and a bot
+      // reading the first as the second asks for a query it already had.
+      sessions: source(
+        sessions,
+        sessions ? {} : { skipped: skipped.sessions ?? 'no --query given' }
+      ),
+      runs: source(runs, runs ? {} : { skipped: skipped.runs ?? '--no-runs' }),
       gates: source(gates),
       transitions: source(transitions)
     },
@@ -419,6 +432,10 @@ export function gather(options, deps = {}) {
     runs,
     gates,
     transitions,
+    skipped: {
+      sessions: options.sessions ? 'no --query given' : '--no-sessions',
+      runs: options.runs ? null : '--no-runs'
+    },
     generatedAt: new Date().toISOString()
   })
   writeStore(storePath, store)

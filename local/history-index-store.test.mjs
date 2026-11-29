@@ -245,6 +245,38 @@ test('the store joins runs, verdicts and transitions on the head they name', () 
   assert.equal(store.joins.heads['zzz9999'].lintVerdicts[0].allPassed, true)
 })
 
+test('a short --head joins the full revision it abbreviates', () => {
+  const full = 'abc1234567890abcdef1234567890abcdef12345'
+  const store = buildStore({
+    sessions: null,
+    runs: aggregateRuns({
+      runs: [
+        runRecord({
+          databaseId: 7,
+          workflowName: 'unit-tests.yml',
+          conclusion: 'success',
+          headSha: full
+        })
+      ]
+    }),
+    gates: {
+      unit: { verdicts: 0, records: [] },
+      lint: { verdicts: 0, records: [] },
+      knownRed: null,
+      problems: []
+    },
+    transitions: aggregateTransitions({
+      rows: [transitionRow({ item: '1', head: full.slice(0, 7), cause: 'gate-red' }, { now: NOW })]
+    }),
+    generatedAt: '2026-11-27T12:00:00.000Z'
+  })
+  // Why one head: the loop logs `abc1234` and the run records the full SHA, and two keys for one
+  // commit inflates the count and loses the join.
+  assert.equal(store.joins.headsJoined, 1)
+  assert.deepEqual(store.joins.heads[full].runs, ['7'])
+  assert.equal(store.joins.heads[full].transitions[0].cause, 'gate-red')
+})
+
 test('a source that was not asked for says so instead of reading as an empty history', () => {
   const store = buildStore({
     sessions: null,
@@ -261,6 +293,16 @@ test('a source that was not asked for says so instead of reading as an empty his
   assert.equal(store.sources.sessions.present, false)
   assert.equal(store.sources.sessions.skipped, 'no --query given')
   assert.equal(store.sources.runs.skipped, '--no-runs')
+
+  const offByFlag = buildStore({
+    sessions: null,
+    runs: null,
+    gates: null,
+    transitions: null,
+    skipped: { sessions: '--no-sessions', runs: '--no-runs' },
+    generatedAt: '2026-11-27T12:00:00.000Z'
+  })
+  assert.equal(offByFlag.sources.sessions.skipped, '--no-sessions')
   const summary = formatSummary(store)
   assert.match(summary, /sessions: skipped/)
   assert.match(summary, /runs: skipped/)
@@ -370,5 +412,6 @@ test('the flags parse, and a value containing "=" stays whole', () => {
   assert.throws(() => parseArgs(['--json=1']), /takes no value/)
   // Why refused here: an unparsable --since silently disables the run filter, so it would read as
   // "no runs since" rather than as a mistake.
-  assert.throws(() => parseArgs(['--since', 'last tuesday']), /ISO timestamp/)
+  assert.throws(() => parseArgs(['--since', 'last tuesday']), /ISO 8601 timestamp/)
+  assert.throws(() => parseArgs(['--since', 'Nov 20, 2026']), /ISO 8601 timestamp/)
 })

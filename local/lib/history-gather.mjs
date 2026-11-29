@@ -87,6 +87,16 @@ export function gitCommonDir(root) {
   }
 }
 
+/**
+ * Why the fields and not the object: the search contract always sends `truncated` as
+ * `{candidates, snippets, query, freshness}`, so a truthiness test marked every answer as cut.
+ */
+export function isTruncating(truncated) {
+  return Boolean(
+    truncated?.candidates || truncated?.query || truncated?.freshness || truncated?.snippets > 0
+  )
+}
+
 /** `null` when the caller asked for no query: "not asked" and "asked, found none" are different. */
 export function gatherSessions(options, { orca = null, command = null } = {}) {
   if (options.query.length === 0) {
@@ -137,7 +147,7 @@ export function gatherSessions(options, { orca = null, command = null } = {}) {
       for (const hit of parsed.hits) {
         records.push(sessionRecord(hit))
       }
-      if (parsed.truncated) {
+      if (isTruncating(parsed.truncated)) {
         truncated.host = true
       }
       if (!parsed.cursor) {
@@ -167,7 +177,7 @@ export function gatherRuns(options, { gh = ghJson } = {}) {
   const problems = []
   // Why `>=`: a bare `--created 2026-11-01` reads as that one calendar day, so the flag alone
   // answered "since" with a single day. The timestamp filter below is the precise half.
-  const created = options.since ? `>=${options.since.slice(0, 10)}` : null
+  const created = options.since ? `>=${utcDay(options.since)}` : null
   let answer
   try {
     answer = options.api
@@ -208,6 +218,11 @@ export function gatherRuns(options, { gh = ghJson } = {}) {
     }
   }
   return { ...aggregateRuns({ runs, jobs }), problems }
+}
+
+/** The UTC day of an instant: slicing the string floors an offset value to the wrong date. */
+export function utcDay(since) {
+  return new Date(since).toISOString().slice(0, 10)
 }
 
 export function gatherGates({ root, commonDir: dir = null, allowlist = null } = {}) {

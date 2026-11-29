@@ -21,6 +21,7 @@ import {
   assertReadOnlyGh,
   durationMs,
   failedStepOf,
+  jobFamily,
   jobRecord,
   jobsApiPath,
   parseJobsPayload,
@@ -272,6 +273,14 @@ test('a shard is read from the job name this repo actually uses', () => {
   assert.deepEqual(shardOfJobName('tests node 24 3/8'), { shard: 3, total: 8 })
   assert.deepEqual(shardOfJobName('Unit tests (3/8)'), { shard: 3, total: 8 })
   assert.deepEqual(shardOfJobName('Unit tests (shard 2 of 8)'), { shard: 2, total: 8 })
+  assert.equal(
+    jobFamily({ name: 'tests node 24 3/8', shard: 3, shardTotal: 8 }),
+    'tests node 24 · 3/8'
+  )
+  assert.equal(
+    jobFamily({ name: 'tests node 22 3/8', shard: 3, shardTotal: 8 }),
+    'tests node 22 · 3/8'
+  )
   assert.equal(shardOfJobName('relay_integration'), null)
   assert.equal(shardOfJobName('Unit tests (4)'), null)
 })
@@ -472,7 +481,12 @@ test('the gate caches are history: verdicts, lint markers, the allowlist, and wh
 })
 
 test('a verdict without an integer exit code is unreadable, never a PASS', () => {
-  assert.equal(unitGateRecord({ revision: 'abc', counts: { passed: 10 } }).exitCode, null)
+  // Why all four: Number(null), Number('') and Number(false) are 0, so coercing first would report a
+  // PASS for each of them — the finding this assertion exists to keep fixed.
+  for (const exitCode of [undefined, null, '', false]) {
+    assert.equal(unitGateRecord({ revision: 'abc', exitCode }).exitCode, null, String(exitCode))
+  }
   assert.equal(unitGateRecord({ revision: 'abc', exitCode: 0 }).exitCode, 0)
   assert.equal(unitGateRecord({ revision: 'abc', exitCode: 3 }).exitCode, 3)
+  assert.equal(unitGateRecord({ revision: 'abc', exitCode: '0' }).exitCode, null)
 })

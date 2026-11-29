@@ -598,14 +598,41 @@ export function aggregateTransitions({ rows = [], problems = [] } = {}) {
  * transitions, side by side, so "what happened to this commit" is a lookup rather than three greps.
  * Keys are full SHAs; a short one appears only in `heads` as written by the log.
  */
-export function joinByHead({ runs = [], gates = [], transitions = [] } = {}) {
-  const heads = {}
-  const entry = (sha) => {
+/**
+ * Why a prefix resolver: a transition row records whatever `--head` the loop was given (`abc1234`),
+ * while runs and verdicts carry full SHAs, and without this the short key became a head of its own —
+ * which inflated the joined-head count and lost the join it was there to make.
+ */
+function headResolver(keys) {
+  return (sha) => {
     if (!sha) {
       return null
     }
-    return (heads[sha] ??= {
-      head: sha,
+    if (keys.has(sha)) {
+      return sha
+    }
+    const matches = [...keys].filter((key) => key.startsWith(sha))
+    return matches.length === 1 ? matches[0] : sha
+  }
+}
+
+export function joinByHead({ runs = [], gates = [], transitions = [] } = {}) {
+  const known = new Set(
+    [
+      ...runs.map((run) => run.headSha),
+      ...(gates.unit ?? []).map((record) => record.revision),
+      ...(gates.lint ?? []).map((record) => record.revision)
+    ].filter(Boolean)
+  )
+  const resolve = headResolver(known)
+  const heads = {}
+  const entry = (sha) => {
+    const key = resolve(sha)
+    if (!key) {
+      return null
+    }
+    return (heads[key] ??= {
+      head: key,
       runs: [],
       workflows: {},
       unitVerdicts: [],

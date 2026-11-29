@@ -129,7 +129,11 @@ test('every destructive shape is refused, including the ones a denylist missed',
     ['merge', '--ff-only', '--abort'],
     ['merge', '--ff-only', 'origin/main'],
     ['fetch', '+refs/heads/*:refs/heads/*'],
-    ['merge', '--ff-only', '--force-with-lease']
+    ['merge', '--ff-only', '--force-with-lease'],
+    ['fetch', '--no-tags', '--no-prune', '--upload-pack=evil', 'refs/heads/x:refs/remotes/o/x'],
+    ['ls-remote', '--heads', 'origin', '--upload-pack=evil'],
+    ['rev-list', '--left-right', '--count', 'origin/main...HEAD'],
+    ['rev-parse', '-c', 'core.hooksPath=/tmp']
   ]) {
     assert.throws(() => assertSafeGitArgs(args), undefined, args.join(' '))
   }
@@ -140,7 +144,14 @@ test('every destructive shape is refused, including the ones a denylist missed',
     ['worktree', 'list', '--porcelain'],
     ['rev-list', '--left-right', '--count', 'abc1234...HEAD'],
     ['ls-remote', '--heads', 'origin', 'refs/heads/main'],
-    ['fetch', '--no-tags', '--no-prune', 'origin', 'refs/heads/main:refs/remotes/origin/main'],
+    [
+      'fetch',
+      '--no-tags',
+      '--no-prune',
+      '--refmap=',
+      'origin',
+      'refs/heads/main:refs/remotes/origin/main'
+    ],
     ['merge', '--ff-only', 'abc1234']
   ]) {
     assert.deepEqual(assertSafeGitArgs(args), args)

@@ -51,15 +51,20 @@ export const ALLOWED_COMMANDS = new Set([
 /** `rev-parse` may be asked these and nothing else; every other argument is a ref, path or revision. */
 const REV_PARSE_FLAGS = new Set([
   '--is-inside-work-tree',
+  '--show-toplevel',
   '--abbrev-ref',
   '--git-path',
   '--verify',
   '--quiet'
 ])
 /** A revision, ref or path this program asks about: never a flag, never whitespace. */
-const TOKEN = /^[A-Za-z0-9._/@^{}~-]+$/
+const TOKEN = /^[A-Za-z0-9._/@^{}~][A-Za-z0-9._/@^{}~-]*$/
 const SHA = /^[0-9a-f]{7,40}$/
-const FETCH_REFSPEC = /^refs\/heads\/[^\s:+]+:refs\/remotes\/[^\s:+]+$/
+const REMOTE_NAME = /^[A-Za-z0-9._][A-Za-z0-9._/-]*$/
+const BRANCH_REF = /^refs\/heads\/[A-Za-z0-9._][A-Za-z0-9._/-]*$/
+const FETCH_REFSPEC = /^refs\/heads\/[A-Za-z0-9._/-]+:refs\/remotes\/[A-Za-z0-9._/-]+$/
+/** The only range this program asks `rev-list` about. */
+const COUNT_RANGE = /^[0-9a-f]{7,40}\.\.\.[A-Za-z0-9._/@-]+$/
 
 const same = (args, expected) =>
   args.length === expected.length && expected.every((value, index) => args[index] === value)
@@ -77,13 +82,22 @@ const SHAPES = {
     rest.every((arg) => REV_PARSE_FLAGS.has(arg) || TOKEN.test(arg)),
   status: (rest) => same(rest, ['--porcelain']),
   worktree: (rest) => same(rest, ['list', '--porcelain']),
-  'rev-list': (rest) => rest.length === 3 && same(rest.slice(0, 2), ['--left-right', '--count']),
-  'ls-remote': (rest) => rest.length === 3 && rest[0] === '--heads',
-  // The one fetch: a non-force refspec into a remote-tracking ref, which cannot move a local branch.
+  'rev-list': (rest) =>
+    rest.length === 3 &&
+    same(rest.slice(0, 2), ['--left-right', '--count']) &&
+    COUNT_RANGE.test(rest[2]),
+  'ls-remote': (rest) =>
+    rest.length === 3 &&
+    rest[0] === '--heads' &&
+    REMOTE_NAME.test(rest[1]) &&
+    BRANCH_REF.test(rest[2]),
+  // The one fetch: a non-force refspec into a remote-tracking ref, and `--refmap=` so the remote's own
+  // refspec cannot apply as well — a mirror refspec there can move a local branch no worktree holds.
   fetch: (rest) =>
-    rest.length === 4 &&
-    same(rest.slice(0, 2), ['--no-tags', '--no-prune']) &&
-    FETCH_REFSPEC.test(rest[3]),
+    rest.length === 5 &&
+    same(rest.slice(0, 3), ['--no-tags', '--no-prune', '--refmap=']) &&
+    REMOTE_NAME.test(rest[3]) &&
+    FETCH_REFSPEC.test(rest[4]),
   merge: (rest) => rest.length === 2 && rest[0] === '--ff-only' && SHA.test(rest[1])
 }
 
@@ -372,6 +386,9 @@ export function syncMain({ root = process.cwd(), env = process.env, options = {}
       root
     }
   }
+  // Why the top level: `root` may be a subdirectory or a symlinked spelling of the worktree, and
+  // comparing that against git's own path made this worktree look like a second one holding the branch.
+  const toplevel = tryRead(git, ['rev-parse', '--show-toplevel']) ?? root
   const headFull = tryRead(git, ['rev-parse', 'HEAD'])
   const name = tryRead(git, ['rev-parse', '--abbrev-ref', 'HEAD'])
   const porcelain = tryRead(raw, ['status', '--porcelain'])
@@ -402,7 +419,14 @@ export function syncMain({ root = process.cwd(), env = process.env, options = {}
   let compared = null
   if (fetch) {
     try {
-      git(['fetch', '--no-tags', '--no-prune', remote, `refs/heads/${branch}:${tracking}`])
+      git([
+        'fetch',
+        '--no-tags',
+        '--no-prune',
+        '--refmap=',
+        remote,
+        `refs/heads/${branch}:${tracking}`
+      ])
     } catch (error) {
       // Why ask again on failure: git reports a missing ref and an unreachable remote the same way,
       // and "the fork has no such branch" is a refusal while "the network broke" is a cannot-tell.
@@ -474,7 +498,7 @@ export function syncMain({ root = process.cwd(), env = process.env, options = {}
     detachedAt: name === 'HEAD' && headFull ? headFull.slice(0, 7) : null,
     status,
     inProgress: inProgressOperations(git, root),
-    worktreeOfBranch: otherWorktreeHolding(git, root, branch)
+    worktreeOfBranch: otherWorktreeHolding(git, toplevel, branch)
   }
   if (!remoteHead) {
     return {
@@ -511,10 +535,12 @@ export function syncMain({ root = process.cwd(), env = process.env, options = {}
   }
   // Why re-read: the fetch and the checks above take time, and a commit or a checkout in that window
   // would make the merge land on something other than the state that was judged.
+  const statusNow = tryRead(raw, ['status', '--porcelain'])
   const movedNow =
+    statusNow === null ||
     tryRead(git, ['rev-parse', '--abbrev-ref', 'HEAD']) !== branch ||
     tryRead(git, ['rev-parse', 'HEAD']) !== headFull ||
-    parseStatus(tryRead(raw, ['status', '--porcelain']) ?? '').tracked.length > 0
+    parseStatus(statusNow).tracked.length > 0
   if (movedNow) {
     return {
       ...final,
@@ -592,7 +618,8 @@ function firstStderr(error) {
 export function formatReport(report) {
   const lines = []
   if (report.action === 'cannot-tell') {
-    lines.push(`sync-main: cannot tell — nothing changed`)
+    // Why not "nothing changed": a failed attempt may have moved HEAD, and the reasons say which.
+    lines.push('sync-main: cannot tell — see the reasons below')
   } else if (report.action === 'refuse') {
     lines.push(`sync-main: refused — ${report.reasons.length} reason(s), nothing changed`)
   } else if (report.action === 'fast-forwarded') {
