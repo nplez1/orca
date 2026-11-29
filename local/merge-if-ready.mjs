@@ -32,6 +32,12 @@ import { evaluateBaseHealth, baseVerdicts, readHold, readRepairs } from './base-
 import { changedPathsIn } from './fork-owned-paths.mjs'
 import { baseGateInputs, evaluateGuarded, reviewerChange } from './guarded-paths.mjs'
 import { mergeDir, acquireLock, releaseLock, rebaseOntoNewBase } from './merge-lock.mjs'
+import {
+  DEFAULT_REQUIRED_CHECKS,
+  REPOSITORY,
+  checkProblem,
+  readChecks
+} from './merge-ci-checks.mjs'
 import { lintGateProblem, needsFullUnitGate, unitGateVerdict } from './open-pr.mjs'
 import {
   FULL_SHA,
@@ -43,20 +49,12 @@ import {
   storeArtifact
 } from './review-verdict-artifact.mjs'
 
-/** The fork's own repository. Why pinned: this clone still has an `upstream` remote, so a bare `gh` can
- *  resolve PR n on someone else's repository and then read their checks and merge their branch. */
-export const REPOSITORY = 'nplez1/orca'
-
 /** §10's default: the first ten merges are decisions that merge nothing. */
 export const SHADOW_LIMIT = 10
 export const DISPOSITIONS = ['auto', 'pr-only']
-/**
- * The checks that have to be present and green, by job name in `.github/workflows/fork-pr-gates.yml`.
- * Why a list and not "whatever reported": zero checks is not green, so the set has to be named here.
- */
-export const DEFAULT_REQUIRED_CHECKS = ['typecheck', 'changed-lines', 'lint']
-const GREEN_STATES = new Set(['success', 'pass', 'passed'])
-
+// Why re-exported: `checkProblem` and the pinned repository are what tests and callers import from the merge
+// gate, and they moved to their own module only when this file reached its line budget.
+export { DEFAULT_REQUIRED_CHECKS, REPOSITORY, checkProblem } from './merge-ci-checks.mjs'
 /** `auto` or `pr-only`, from the enum or a JSON object carrying it. Nothing else, and no default. */
 export function parseDoneMeans(text) {
   if (text === null || text === undefined || String(text).trim() === '') {
@@ -81,62 +79,6 @@ export function parseDoneMeans(text) {
     }
   }
   return { ok: true, disposition }
-}
-
-function checkName(check) {
-  return String(check?.name ?? '').trim()
-}
-
-function checkState(check) {
-  return String(check?.state ?? check?.bucket ?? check?.conclusion ?? '').toLowerCase()
-}
-
-function splitRequired(required) {
-  const parts = String(required)
-    .split('/')
-    .map((part) => part.trim())
-    .filter(Boolean)
-  return parts.length === 2
-    ? { workflow: parts[0], name: parts[1] }
-    : { workflow: null, name: parts[0] }
-}
-
-function matches(check, wanted) {
-  const name = checkName(check).replace(/\s+\(.*\)$/, '')
-  if (name !== wanted.name) {
-    return false
-  }
-  return wanted.workflow === null || String(check?.workflow ?? '').trim() === wanted.workflow
-}
-
-/**
- * Is CI green for this head? Three separate refusals, because they mean different things: nothing reported
- * at all (the workflow never ran, or a branch with no PR), a named check that never reported, and a check
- * that reported anything but success. Why a name is required rather than "all present checks are green":
- * with an empty check list that rule is vacuously true, which merges a branch CI never looked at.
- */
-export function checkProblem(checks, required = DEFAULT_REQUIRED_CHECKS) {
-  const list = Array.isArray(checks) ? checks : []
-  const wanted = (required ?? []).filter(Boolean)
-  if (wanted.length === 0) {
-    return 'no required checks are named, so green cannot be established'
-  }
-  if (list.length === 0) {
-    return 'no checks are reported for this head, and zero checks is not green'
-  }
-  const reported = list.map(checkName).filter(Boolean).join(', ')
-  for (const name of wanted) {
-    const target = splitRequired(name)
-    const found = list.filter((check) => matches(check, target))
-    if (found.length === 0) {
-      return `the required check ${JSON.stringify(name)} is not present (reported: ${reported})`
-    }
-    const red = found.filter((check) => !GREEN_STATES.has(checkState(check)))
-    if (red.length > 0) {
-      return `the required check ${JSON.stringify(name)} is ${checkState(red[0]) || 'in an unknown state'}`
-    }
-  }
-  return null
 }
 
 /**
@@ -295,7 +237,7 @@ export function evaluateMerge({
     refusals.push(artifactProblemText)
   } else if (!artifact) {
     refusals.push(
-      'no parsed verdict artifact for this revision, and a review claim in a PR body is not a verdict'
+      `no parsed verdict artifact for this revision${coverage?.reason ? ` (${String(coverage.reason)})` : ''}, and a review claim in a PR body is not a verdict`
     )
   } else {
     passes.push(`verdict artifact ${artifact.head.slice(0, 10)} (${artifact.verdict})`)
@@ -377,31 +319,6 @@ function show(revision, path) {
  * The reported checks, or why they could not be read. Why a problem and not an empty list: a `gh` that
  * failed and a head nobody reported on both look like "no checks", and only one of them is a fact about CI.
  */
-function safeChecks({ pr, checksFile, repo = REPOSITORY }) {
-  if (checksFile) {
-    const parsed = safeJson(checksFile)
-    const checks = Array.isArray(parsed) ? parsed : parsed?.checks
-    return Array.isArray(checks)
-      ? { checks, problem: null }
-      : { checks: [], problem: `${checksFile} holds no checks list` }
-  }
-  try {
-    const out = execFileSync(
-      'gh',
-      // Why `workflow` is requested: a requirement may be written `Fork PR gates / lint`, and without the
-      // workflow field that spelling can never match anything.
-      ['pr', 'checks', String(pr), '--repo', repo, '--json', 'name,state,bucket,link,workflow'],
-      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
-    )
-    return { checks: JSON.parse(out), problem: null }
-  } catch (error) {
-    return {
-      checks: [],
-      problem: `\`gh pr checks ${String(pr)} --repo ${repo}\` could not be read: ${String(error?.message ?? error).split('\n')[0]}`
-    }
-  }
-}
-
 export function parseArgs(argv) {
   const options = {
     base: 'origin/main',
@@ -546,7 +463,22 @@ function main() {
     // only one that pays for the lock. Why the check before anything: a holder that beat us means our reads
     // would be about a tree the other run is changing.
     if (lock.ok === false) {
-      console.log(JSON.stringify({ decision: 'refuse', refuseReason: 'locked', lock }, null, 2))
+      console.log(
+        JSON.stringify(
+          {
+            pr: options.pr ?? null,
+            head,
+            decision: 'refuse',
+            merge: false,
+            refusals: [
+              `another merge holds the lock (pid ${lock.holder?.pid ?? 'unknown'} in ${lock.holder?.note ?? 'an unnamed item'})`
+            ],
+            lock
+          },
+          null,
+          2
+        )
+      )
       process.exitCode = 1
       return
     }
@@ -583,7 +515,7 @@ function main() {
       commonDir
     })
     const read = options.pr
-      ? safeChecks({ pr: options.pr, checksFile: options.checksFile, repo: options.repo })
+      ? readChecks({ pr: options.pr, checksFile: options.checksFile, repo: options.repo })
       : { checks: [], problem: 'no pull request given, so CI cannot be green' }
     const shadow = shadowState({ commonDir })
     const required = options.required.length ? options.required : DEFAULT_REQUIRED_CHECKS
@@ -660,6 +592,13 @@ export function fetchTarget({ base, remote = 'origin' }) {
 function refreshBase({ options, enabled }) {
   if (!enabled) {
     return null
+  }
+  // Why the refusal: fetching `main` moves `origin/main`, not the local branch, so a `--base main` judged
+  // after a successful fetch is still the stale ref — and the run would report a clean fetch while deciding
+  // against a base nobody refreshed.
+  const prefix = `${options.remote}/`
+  if (!options.base.startsWith(prefix)) {
+    return `--base ${options.base} is not a ref on the ${options.remote} remote (expected ${prefix}<branch>), so a fetch cannot move it; pass --no-fetch to judge a local ref deliberately`
   }
   const branch = fetchTarget({ base: options.base, remote: options.remote })
   try {

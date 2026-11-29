@@ -407,11 +407,22 @@ function main() {
       )
       process.exit(2)
     }
-    const result = rebaseOntoNewBase({
-      git,
-      previousBase,
-      baseRef: option('--base') ?? 'origin/main'
-    })
+    // Why the lock: this verb rewrites the branch, which is the resource a merge holds.
+    const held = acquireLock({ commonDir: dir, revision: git(['rev-parse', 'HEAD']).trim() })
+    if (!held.ok) {
+      console.log(JSON.stringify({ decision: 'refuse', lock: held }, null, 2))
+      process.exit(1)
+    }
+    let result
+    try {
+      result = rebaseOntoNewBase({
+        git,
+        previousBase,
+        baseRef: option('--base') ?? 'origin/main'
+      })
+    } finally {
+      releaseLock({ commonDir: dir })
+    }
     console.log(JSON.stringify(result, null, 2))
     process.exit(result.verdictKept ? 0 : 1)
   }

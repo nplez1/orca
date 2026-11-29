@@ -163,8 +163,8 @@ describe('reading zero-context hunks', () => {
 `
     const spans = parseZeroContextSpans(patch)
     expect(spans.hunks).toEqual([
-      { old: { start: 9, end: 10 }, new: { start: 9, end: 11 } },
-      { old: { start: 42, end: 42 }, new: null }
+      { old: { start: 9, end: 10 }, new: { start: 9, end: 11 }, oldAnchor: 9, newAnchor: 9 },
+      { old: { start: 42, end: 42 }, new: null, oldAnchor: 42, newAnchor: 43 }
     ])
     expect(spans.old).toEqual({ start: 9, end: 42 })
     expect(spans.new).toEqual({ start: 9, end: 11 })
@@ -196,6 +196,7 @@ describe('what a commit after the verdict may touch', () => {
   })
   const deltaOf = (files) => ({ commits: [], files, mergeCommits: [] })
   const file = (name, old, next) => ({ file: name, old, new: next, hunks: [] })
+  const hunk = (old, next, oldAnchor, newAnchor) => ({ old, new: next, oldAnchor, newAnchor })
 
   it('collects the low-risk findings only, with their spans', () => {
     expect(LOW_RISK.has('MINOR')).toBe(true)
@@ -251,8 +252,22 @@ describe('what a commit after the verdict may touch', () => {
     })
   })
 
-  // The N6 shape: a legitimate deletion inside the range plus an insertion 20 lines below it.
-  const hunk = (old, next, oldAnchor, newAnchor) => ({ old, new: next, oldAnchor, newAnchor })
+  // The S2 shape: the anchors have to come from the parser, not from a hand-built fixture, or the check they
+  // feed never runs on real input.
+  it('judges a real parsed insertion by its anchor line', () => {
+    const parsed = parseZeroContextSpans('--- a/x\n+++ b/x\n@@ -12,0 +13 @@\n+added\n')
+    const delta = {
+      commits: [],
+      mergeCommits: [],
+      files: [{ file: 'local/thing.mjs', ...parsed }]
+    }
+    expect(parsed.hunks[0]).toMatchObject({ old: null, oldAnchor: 12, newAnchor: 13 })
+    expect(deltaCoveredBy({ artifact: withMinors, delta }).covered).toBe(false)
+    expect(
+      deltaCoveredBy({ artifact: artifact({ findings: [finding({ range: [10, 20] })] }), delta })
+        .covered
+    ).toBe(true)
+  })
 
   it('refuses a pure insertion that sits outside the finding, beside a covered deletion', () => {
     const delta = deltaOf([

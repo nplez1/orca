@@ -37,6 +37,15 @@ import { readLintVerdict } from './gate-lint-verdict.mjs'
 import { mergeDir } from './merge-lock.mjs'
 
 export const HOLD_SOURCE = 'base-health'
+/** A board item in one of these states is history, not an open repair. */
+const CLOSED_ITEM_STATUSES = new Set([
+  'done',
+  'closed',
+  'completed',
+  'resolved',
+  'cancelled',
+  'canceled'
+])
 export const REPAIR_BOT = 'bot:workflow-monitor'
 
 export function holdPath(commonDir) {
@@ -200,8 +209,15 @@ export function evaluateBaseHealth({
   }
   // Why both sources: the ledger is what this script did, the board is what any bot did. Either one
   // naming the key means the item exists.
+  // Why the status matters: an item that is closed names a repair somebody already did, so treating it as
+  // "this repair exists" would file nothing the second time the same red set appeared.
   const onBoard =
-    Array.isArray(board) && board.some((item) => item?.key === key || item?.repairKey === key)
+    Array.isArray(board) &&
+    board.some(
+      (item) =>
+        (item?.key === key || item?.repairKey === key) &&
+        !CLOSED_ITEM_STATUSES.has(String(item?.status ?? '').toLowerCase())
+    )
   const known = Object.hasOwn(repairs, key) || onBoard
   return {
     base,

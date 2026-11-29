@@ -122,10 +122,10 @@ export function artifactProblem(artifact) {
     `${REVIEWER.provider}-${REVIEWER.alias}`,
     REVIEWER.name
   ])
-  if (artifact.reviewer !== undefined && !accepted.has(String(artifact.reviewer))) {
+  if (!accepted.has(String(artifact.reviewer))) {
     return `the verdict artifact for ${String(artifact.head).slice(0, 10)} records the reviewer ${JSON.stringify(artifact.reviewer ?? null)}, and this gate accepts ${[...accepted].join(', ')}`
   }
-  if (artifact.thinking !== undefined && String(artifact.thinking) !== REVIEWER.thinking) {
+  if (String(artifact.thinking) !== REVIEWER.thinking) {
     return `the verdict artifact for ${String(artifact.head).slice(0, 10)} ran at ${JSON.stringify(artifact.thinking ?? null)}, and the reviewer runs at ${REVIEWER.thinking}`
   }
   if (artifact.verdict !== 'clean') {
@@ -211,7 +211,11 @@ export function parseZeroContextSpans(patch) {
     if (match) {
       hunks.push({
         old: spanOf(match[1], match[2] === undefined ? 1 : match[2]),
-        new: spanOf(match[3], match[4] === undefined ? 1 : match[4])
+        new: spanOf(match[3], match[4] === undefined ? 1 : match[4]),
+        // Why both anchors: a zero-count side has no span, and its anchor line is the only thing left to
+        // compare against a finding. Emitting the spans alone made every pure insertion uncovered.
+        oldAnchor: Number(match[1]),
+        newAnchor: Number(match[3])
       })
     }
   }
@@ -281,9 +285,9 @@ export function deltaSince({ from, to, gitRun = git }) {
     .split('\0')
     .filter(Boolean)
     .map((file) => {
-      // Why `:(literal)` and not `--literal-pathspecs`: that is a GIT-level option and `git diff` rejects it
+      // Why `:(top,literal)` and not `--literal-pathspecs`: that is a GIT-level option and `git diff` rejects it
       // as an argument ("usage: git diff"). The pathspec magic does the same job in the position it belongs,
-      // so a path containing a glob character is matched as the file name it is.
+      // and `top` keeps a run from a subdirectory comparing the same paths.
       const patch = gitRun(['diff', '--no-renames', '-U0', from, to, '--', `:(top,literal)${file}`])
       return { file, ...parseZeroContextSpans(patch) }
     })
