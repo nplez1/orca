@@ -16,10 +16,15 @@ function stagedFiles(outputDir, roots) {
   const files = new Set()
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      // Why skip dot entries: they are metadata (.gitkeep, .npmignore) or absolute-path shims (.bin),
+      // and the packaged copy drops them, so listing them both breaks afterPack and salts the hash.
+      if (entry.name.startsWith('.')) {
+        continue
+      }
       const path = join(dir, entry.name)
       if (entry.isDirectory()) {
         walk(path)
-      } else if (entry.isFile() && !entry.name.startsWith('.')) {
+      } else if (entry.isFile()) {
         files.add(relative(outputDir, path).split('\\').join('/'))
       }
     }

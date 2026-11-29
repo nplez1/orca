@@ -25,9 +25,9 @@ import {
   isOrcadExecutableArtifact,
   orcadNodeRuntimeExecutable,
   orcadTemplateCommonFilenames,
-  orcadTemplateTargetFilenames,
-  readOrcadSpectrumClosureFilenames
+  orcadTemplateTargetFilenames
 } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
+import { readOrcadSpectrumClosureFilenames } from '../server-bundle/spectrum-closure-manifest.cjs'
 import { ORCAD_LOCAL_SERVE_SELECTION_ENTRY } from '../../../../src/shared/remote-runtime/serve-supervisor/orcad-local-serve-selection.ts'
 import {
   NODE_RUNTIME_PIN,
