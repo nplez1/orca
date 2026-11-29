@@ -261,8 +261,16 @@ it('lets the global hold outrank every other row, including a closed issue', () 
   })
 })
 
-it('keeps a merge hold out of the fix and review rows, because it is not the global hold', () => {
-  // §4's "no transition" row is the global hold; base-health's merge hold stops merges, nothing else.
+it("stops base-health's own repair too, because its hold is the one global flag", () => {
+  // bot-state holds one flag (§4's "no transition" row), and base-health sets it: dispatch-guard refuses a
+  // claim under it, so the repair waits for local/base-health.mjs --release-hold or a green base — which is
+  // the state this row describes, not a narrower "merge hold".
+  const repairFrozen = state({ stage: 'fix', hold: true, baseRed: true, merged: true })
+  expect(nextAction(repairFrozen)).toMatchObject({ row: 'any-hold', act: 'none' })
+})
+
+it('keeps mergeHold a merge-only guard, for the caller that has no hold flag in hand', () => {
+  // `mergeHold` is the merge row's own guard: it stops the merge and nothing else.
   const blocked = state({
     stage: 'review',
     mergeHold: true,

@@ -58,7 +58,7 @@ import {
   storeHeadReport,
   storeVerdictAnswer
 } from './lib/loop-records.mjs'
-import { readHold, resolveStateRoot } from './lib/bot-state.mjs'
+import { readHold, resolveStateRoot, writeRecord } from './lib/bot-state.mjs'
 // The tick's contract with its readers, exported so a caller (and the tests) can reach them from here.
 export { changedFilesAgainst, gitCommonDir, gitHead, readBoard, readWorkerFor, stateForItem }
 import { WORKER_SILENCE_MINUTES, nextAction } from './lib/loop-state-table.mjs'
@@ -286,19 +286,62 @@ async function actOn({ item, state, decision, mail, head }, { options, context }
     baseRefOid: state.base?.baseRefOid ?? null,
     option: decision.option?.spec ?? null
   }
+  // Recorded before it is performed: a tick that dies between the worker-start and its outcome row leaves
+  // no row here at all, so the next tick would start a second worker for the same head. The intent says
+  // what already happened, and a tick for the same row and head resumes it instead of repeating it.
+  const previous = readIntent(context.loopDir, item.number)
+  const intent =
+    previous?.row === row.row && previous?.head === head
+      ? previous
+      : {
+          item: item.number,
+          row: row.row,
+          act: row.act,
+          head,
+          at: row.at,
+          started: false,
+          dispatchId: null,
+          mailed: false
+        }
+  const progress = (patch) => writeIntent(context.loopDir, Object.assign(intent, patch))
+  if (intent !== previous) {
+    progress({})
+  }
   // One row per act, carrying its outcome: a second failure row was counted twice by the caps.
   try {
-    await perform({ item, state, decision, mail, head, owner, options })
+    await perform({ item, state, decision, mail, head, owner, options, intent, progress })
     appendEvent(context.logPath, { ...row, ok: true })
+    clearIntent(context.loopDir, item.number)
   } catch (error) {
-    // A failed act is not spent: the outcome row says so, and the next tick retries it.
+    // A failed act is not spent: the outcome row says so, and the next tick resumes the intent.
     appendEvent(context.logPath, { ...row, ok: false, failed: errorMessage(error) })
     throw error
   }
 }
 
-async function perform({ item, state, decision, mail, head, owner, options }) {
-  if (mail) {
+/** An act in flight. Why a file of its own: the log is append-only, and a row there counts against a cap. */
+function intentPath(loopDir, number) {
+  return markerPath(loopDir, 'intent', `${String(number)}.json`)
+}
+
+function readIntent(loopDir, number) {
+  const parsed = readJson(intentPath(loopDir, number))
+  return parsed && typeof parsed === 'object' ? parsed : null
+}
+
+function writeIntent(loopDir, intent) {
+  // Renamed into place: a torn intent would read as no intent, which is a second worker.
+  return writeRecord(intentPath(loopDir, intent.item), intent)
+}
+
+function clearIntent(loopDir, number) {
+  rmSync(intentPath(loopDir, number), { force: true })
+}
+
+async function perform({ item, state, decision, mail, head, owner, options, intent, progress }) {
+  // A resumed act has already sent this mail; sending it again is the wake the one-row-per-act rule exists
+  // to prevent, and a retry that repeats only what failed still gets its dispatch.
+  if (mail && !intent.mailed) {
     const sent = statusMail({
       to: owner,
       item: item.number,
@@ -307,9 +350,10 @@ async function perform({ item, state, decision, mail, head, owner, options }) {
       orca: options.orca
     })
     await runWithInput(sent.argv, sent.body)
+    progress({ mailed: true })
   }
   if (DISPATCHABLE.has(decision.act)) {
-    await dispatch({ item, state, decision, head, owner, options })
+    await dispatch({ item, state, decision, head, owner, options, intent, progress })
   }
   if (decision.act === 'open-pr') {
     await openPullRequest({ item, options })
@@ -329,26 +373,32 @@ async function perform({ item, state, decision, mail, head, owner, options }) {
 /**
  * §4's one re-dispatch asks for "a terminal liveness check and a confirmed stop" before it, so a silent
  * worker is stopped first — the stop is what makes the second worker safe, and its failure is the finding.
+ * A resumed act skips the start: the worker it started is the one the link line below names.
  */
-async function dispatch({ item, state, decision, head, owner, options }) {
-  const worker = state.worker
-  if (decision.act === 'dispatch' && worker?.ref && !worker.stopConfirmed) {
-    await runWithInput(
-      [options.orca, 'orchestration', 'worker-stop', '--dispatch', worker.ref, '--json'],
-      ''
-    )
+async function dispatch({ item, state, decision, head, owner, options, intent, progress }) {
+  if (!intent.started) {
+    const worker = state.worker
+    if (decision.act === 'dispatch' && worker?.ref && !worker.stopConfirmed) {
+      await runWithInput(
+        [options.orca, 'orchestration', 'worker-stop', '--dispatch', worker.ref, '--json'],
+        ''
+      )
+    }
+    const spec =
+      decision.act === 'review'
+        ? reviewSpec({
+            item,
+            head: state.head,
+            diff: diffForReview(head),
+            changedFiles: changedFilesAgainst(head) ?? []
+          })
+        : taskSpec({ item, decision, disposition: state.disposition })
+    const sent = await runWithInput(dispatchArgv({ decision, item, options }), spec)
+    // Recorded as soon as the worker exists: the link mail below can fail, and a whole retry would start a
+    // second worker for the same head.
+    progress({ started: true, dispatchId: dispatchIdOf(sent.stdout) })
   }
-  const spec =
-    decision.act === 'review'
-      ? reviewSpec({
-          item,
-          head: state.head,
-          diff: diffForReview(head),
-          changedFiles: changedFilesAgainst(head) ?? []
-        })
-      : taskSpec({ item, decision, disposition: state.disposition })
-  const sent = await runWithInput(dispatchArgv({ decision, item, options }), spec)
-  const link = linkLine({ dispatchId: dispatchIdOf(sent.stdout), number: item.number })
+  const link = linkLine({ dispatchId: intent.dispatchId, number: item.number })
   if (!link) {
     return
   }
@@ -357,9 +407,7 @@ async function dispatch({ item, state, decision, head, owner, options }) {
     to: owner,
     item: item.number,
     subject: `#${item.number} link the dispatch`,
-    body: withRecord(`The dispatch for ${decision.row} started as ${dispatchIdOf(sent.stdout)}.`, [
-      link
-    ]),
+    body: withRecord(`The dispatch for ${decision.row} started as ${intent.dispatchId}.`, [link]),
     orca: options.orca
   })
   await runWithInput(mail.argv, mail.body)

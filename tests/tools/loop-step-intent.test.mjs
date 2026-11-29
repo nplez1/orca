@@ -1,0 +1,145 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, expect, it } from 'vitest'
+import { appendEvent, readEventLog, storeHeadReport } from '../../local/lib/loop-records.mjs'
+import { gitHead } from '../../local/loop-step.mjs'
+import { stubTick } from './loop-step-tick-fixture.mjs'
+
+// The tick's own record of an act in flight (`<loop>/intent/<item>.json`): a tick that dies mid-act must be
+// resumed, never repeated — a second worker for one head is the defect this file exists to catch.
+const dirs = []
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+function tempDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'orca-loop-intent-'))
+  dirs.push(dir)
+  return dir
+}
+
+function runTick(cli, loop) {
+  return execFileSync(
+    process.execPath,
+    ['local/loop-step.mjs', '--orca', cli, '--act', '--loop-dir', loop, '--bot', 'Hermes'],
+    { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8' }
+  )
+}
+
+/** The board a stalled-worker tick acts on: one item whose dispatch link has gone quiet for 25 minutes. */
+function stalledBoard() {
+  return {
+    botName: 'Hermes',
+    items: [
+      {
+        number: 12,
+        title: 'feat: a branch',
+        description: 'Why: because.',
+        status: 'in_progress',
+        doneMeans: 'auto',
+        version: 5,
+        lastActivityAt: Date.now(),
+        owner: { botId: 'b1', name: 'Hermes' },
+        links: [
+          {
+            kind: 'dispatch',
+            ref: 'dispatch:abc',
+            state: 'working',
+            startedAt: Date.now() - 30 * 60_000
+          }
+        ]
+      }
+    ]
+  }
+}
+
+it('resumes the act a tick that died after worker-start left in flight, never a second worker', () => {
+  const dir = tempDir()
+  const head = gitHead()
+  const loop = join(dir, 'loop')
+  appendEvent(join(loop, 'events.jsonl'), {
+    item: 12,
+    head,
+    row: 'in-progress-head-clean',
+    act: 'review'
+  })
+  // The state such a tick leaves: an intent saying the worker started, and no outcome row anywhere.
+  mkdirSync(join(loop, 'intent'), { recursive: true })
+  writeFileSync(
+    join(loop, 'intent', '12.json'),
+    JSON.stringify({
+      item: 12,
+      row: 'any-worker-stalled',
+      act: 'dispatch',
+      head,
+      at: new Date().toISOString(),
+      started: true,
+      dispatchId: 'dispatch:new',
+      mailed: true
+    })
+  )
+  runTick(stubTick(dir, stalledBoard()), loop)
+
+  const calls = readFileSync(join(dir, 'calls.log'), 'utf8')
+  expect(calls).not.toContain('worker-start')
+  // The stop belonged to the dispatch that already happened, so a resumed act does not stop it again.
+  expect(calls).not.toContain('worker-stop')
+  // The link the dead tick never mailed is the one thing still owed; the status mail is not sent twice.
+  const sends = readFileSync(join(dir, 'send.log'), 'utf8')
+  expect(sends).toContain('#12 link the dispatch')
+  expect(sends).toContain('bot item link 12 dispatch:new')
+  expect(sends).not.toContain('bot item comment 12')
+
+  expect(readEventLog(join(loop, 'events.jsonl')).at(-1)).toMatchObject({
+    item: 12,
+    row: 'any-worker-stalled',
+    ok: true
+  })
+  expect(existsSync(join(loop, 'intent', '12.json'))).toBe(false)
+})
+
+it('retries an act that failed before its worker start, and sends only what did not go', () => {
+  const dir = tempDir()
+  // A head no gate cache knows: the row under test is the cheap-check one, not whatever this checkout holds.
+  const head = 'd'.repeat(40)
+  const loop = join(dir, 'loop')
+  const cli = stubTick(dir, {
+    botName: 'Hermes',
+    items: [
+      {
+        number: 12,
+        title: 'feat: a branch',
+        description: 'Why: because.',
+        status: 'working',
+        doneMeans: 'auto',
+        version: 5,
+        lastActivityAt: Date.now(),
+        owner: { botId: 'b1', name: 'Hermes' },
+        links: []
+      }
+    ]
+  })
+  storeHeadReport({ dir: loop, number: 12, head, cheapChecks: 'fail', failing: ['a.test.ts'] })
+
+  writeFileSync(join(dir, 'fail-send'), 'the mail is refused')
+  runTick(cli, loop)
+  expect(readFileSync(join(dir, 'calls.log'), 'utf8')).not.toContain('worker-start')
+  expect(readEventLog(join(loop, 'events.jsonl')).at(-1)).toMatchObject({
+    row: 'in-progress-cheap-fail',
+    ok: false
+  })
+
+  rmSync(join(dir, 'fail-send'))
+  runTick(cli, loop)
+  const calls = readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n')
+  expect(calls.filter((call) => call === 'worker-start')).toHaveLength(1)
+  expect(readEventLog(join(loop, 'events.jsonl')).at(-1)).toMatchObject({
+    row: 'in-progress-cheap-fail',
+    ok: true
+  })
+})

@@ -189,10 +189,16 @@ export function claimIssue({
       now
     })
     const snapshot = resolved.snapshot
-    const disposition = snapshot?.disposition ?? claimedDisposition
+    // §5: an empty label list is a poll that lost its event, so the snapshot's disposition stands; a
+    // non-empty list with no agent label is a withdrawn one, and it refuses rather than inheriting `auto`.
+    const disposition =
+      labels.length > 0 && claimedDisposition === null
+        ? null
+        : (snapshot?.disposition ?? claimedDisposition)
     // A new label event is what re-arms a finished issue (§5), so it clears the marker before the decision —
-    // a hold or a cap refusing this tick must not swallow the event.
-    if (newEvent) {
+    // a hold or a cap refusing this tick must not swallow the event. An event carrying no agent label is not
+    // a labelling, so it re-arms nothing.
+    if (newEvent && claimedDisposition !== null) {
       removeRecord(completedPath(root, issue))
     }
     const completed = readRecord(completedPath(root, issue))

@@ -160,7 +160,9 @@ export function mailFor({ decision, item, expectedVersion = null, evidence = [],
     `Stage ${decision.stage ?? '-'} · act ${decision.act} · actor ${decision.actor}`,
     ...(decision.also.length > 0 ? [`Also, for you to run: ${decision.also.join(', ')}`] : []),
     ...(decision.recheck ? [`Re-check after acting: ${decision.recheck.join(', ')}`] : []),
-    ...(decision.hold ? ['A merge hold belongs with this: merges stop until it clears.'] : []),
+    ...(decision.hold
+      ? ['The one hold flag belongs with this: nothing transitions until it clears.']
+      : []),
     ...evidence.map((line) => `- ${line}`)
   ]
   return {

@@ -213,10 +213,15 @@ function isKnownOmittedServeSimDependency(packageName, fromDir) {
   }
 }
 
-function collectPackagedRuntimePackages(electronPlatformName = process.platform, roots = null) {
+function collectPackagedRuntimePackages(
+  electronPlatformName = process.platform,
+  roots = null,
+  rootDir = projectDir
+) {
   const packages = new Map()
   const flattenedPackages = new Map()
-  const visit = (packageName, fromDir = projectDir, parentDestination = '') => {
+  const visitingPackageDirs = new Set()
+  const visit = (packageName, fromDir = rootDir, parentDestination = '') => {
     if (packageName === 'electron') {
       return
     }
@@ -230,6 +235,9 @@ function collectPackagedRuntimePackages(electronPlatformName = process.platform,
         return
       }
       throw error
+    }
+    if (visitingPackageDirs.has(packageInfo.packageDir)) {
+      return
     }
     const segments = packageInfo.name.split('/')
     const flattened = flattenedPackages.get(packageInfo.name)
@@ -249,8 +257,13 @@ function collectPackagedRuntimePackages(electronPlatformName = process.platform,
   }
   const place = (packageInfo, destination) => {
     packages.set(destination, { packageName: packageInfo.name, packageDir: packageInfo.packageDir })
-    for (const dependencyName of packageInfo.dependencies) {
-      visit(dependencyName, packageInfo.packageDir, destination)
+    visitingPackageDirs.add(packageInfo.packageDir)
+    try {
+      for (const dependencyName of packageInfo.dependencies) {
+        visit(dependencyName, packageInfo.packageDir, destination)
+      }
+    } finally {
+      visitingPackageDirs.delete(packageInfo.packageDir)
     }
   }
 
@@ -306,9 +319,13 @@ function createPackagedRuntimeNodeModuleResources(electronPlatformName = process
 }
 
 /** Another distribution (orcad) that externalises one of these packages stages the same closure. */
-function packagedRuntimeClosureResources(packageNames, electronPlatformName = process.platform) {
+function packagedRuntimeClosureResources(
+  packageNames,
+  electronPlatformName = process.platform,
+  rootDir = projectDir
+) {
   return toNodeModuleResources(
-    collectPackagedRuntimePackages(electronPlatformName, packageNames),
+    collectPackagedRuntimePackages(electronPlatformName, packageNames, rootDir),
     electronPlatformName
   )
 }
@@ -689,6 +706,7 @@ module.exports = {
   WINDOWS_PACKAGED_RUNTIME_PACKAGE_ROOTS,
   assertPackagedNativeVariantsInstalled,
   assertProcessHostOutputBuilt,
+  collectPackagedRuntimePackages,
   createPackagedRuntimeNodeModuleResources,
   findAsarEntry,
   isPackagedExternalSpecifier,

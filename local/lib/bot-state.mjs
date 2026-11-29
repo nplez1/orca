@@ -10,10 +10,10 @@
 // first just created, leaving two holders. `mkdir` picks one thief, and the liveness judgement is re-made
 // inside it, so only one caller is ever in the window.
 //
-// Why a corrupt record throws instead of reading as absent: `hold.json` that cannot be parsed would
-// otherwise mean "not held", a claim that cannot be parsed "unclaimed", and a ledger that cannot be parsed
-// "nothing spent". Every one of those fails open on the brake. Only a missing file is absent; anything
-// else refuses, which is the direction a spend cap has to fail in.
+// Why a corrupt record throws instead of reading as absent: a claim that cannot be parsed would otherwise
+// mean "unclaimed", and a ledger "nothing spent" — every one of those fails open on a cap. Only a missing
+// file is absent; anything else refuses. The brake differs in form only: `readHold` answers a torn or
+// `null` hold as held instead of throwing, so the scripts that report the state still get to report it.
 import {
   appendFileSync,
   linkSync,
@@ -50,16 +50,42 @@ export function newToken() {
 /**
  * One flag, read by `dispatch-guard`, `loop-step` and `merge-if-ready` and set by Hermes. Pausing a bot
  * cannot stop a botless script, so the brake has to be data the scripts read rather than a bot's state.
- * It is read with the throwing reader on purpose: an unreadable brake is a refusal, not a free pass.
+ * Why `readHold` fails closed rather than throwing: a brake that refuses to parse must still brake, and a
+ * reader that throws takes the scanner and the tick down before they report the state it was guarding.
  */
 export function holdPath(root) {
   return join(root, 'hold.json')
 }
 
-/** `null` means not held: only an explicit `held: false` releases the brake, and a record without the field holds. */
+/** What a brake nobody can read is: held, with the reason said out loud. */
+const TORN_HOLD = { held: true, reason: 'the hold file is unreadable', source: 'unreadable' }
+
+/**
+ * `null` means not held: only an explicit `held: false` releases the brake, and a record without the field
+ * holds. Why not `readRecord` and its throwing rule: a corrupt or `null` brake that threw would stop the
+ * scanner and the tick before they report anything, and one that read as absent would release it.
+ */
 export function readHold(root) {
-  const record = readRecord(holdPath(root))
-  return record && record.held !== false ? record : null
+  const path = holdPath(root)
+  let text
+  try {
+    text = readFileSync(path, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return null
+    }
+    return TORN_HOLD
+  }
+  let record
+  try {
+    record = JSON.parse(text)
+  } catch {
+    return TORN_HOLD
+  }
+  if (record === null || typeof record !== 'object') {
+    return TORN_HOLD
+  }
+  return record.held === false ? null : record
 }
 
 export function setHold(

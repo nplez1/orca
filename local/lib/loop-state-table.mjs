@@ -274,7 +274,7 @@ export const STATE_TABLE = [
     hold: true,
     guard: (s) => s.stage === 'merged' && s.baseRed === true && s.merged === true,
     note: () =>
-      'the base went red after this merged: a repair item on the monitor, and the merge hold set'
+      'the base went red after this merged: a repair finding on the monitor, and the one hold flag set — the repair waits for local/base-health.mjs --release-hold'
   },
   {
     id: 'any-worker-stalled',
@@ -353,7 +353,7 @@ export const STATE_TABLE = [
     act: 'none',
     status: null,
     guard: (s) => s.hold === true,
-    note: () => 'the global hold is set; nothing transitions'
+    note: () => 'the global hold is set; nothing transitions, the base-health flag included (§4)'
   },
   {
     id: 'any-issue-closed',

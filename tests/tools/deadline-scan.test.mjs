@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { readHold } from '../../local/lib/marker-files.mjs'
+import { readHold } from '../../local/lib/bot-state.mjs'
 import {
   DEFAULTS,
   EXPECTED_PRECHECKS,
@@ -240,7 +240,10 @@ it('raises stop 6 for a worker that is over, and nothing for one that is merely 
   const quiet = scan(
     board({ items: [item()], workers: new Map([[1, stalled({ silentMinutes: 30 })]]) })
   )
-  expect(quiet.find((entry) => entry.row === 'worker-stalled').stop).toBeNull()
+  const silent = quiet.find((entry) => entry.row === 'worker-stalled')
+  expect(silent.stop).toBeNull()
+  // The same worker, so the key is what separates the two: a silence mail must not mute stop 6.
+  expect(sentKey(silent)).not.toBe(sentKey(finding))
 })
 
 it('never calls a parked or unread worker stalled: waiting is healthy, and unread is not evidence', () => {
@@ -368,11 +371,13 @@ it('replaces the expected-precheck list rather than appending to it', () => {
 it('reads an ambiguous hold file as held, because the brake is the safe reading', () => {
   const dir = tempDir()
   const path = join(dir, 'hold.json')
-  expect(readHold(path)).toBe(false)
+  expect(readHold(dir)).toBeNull()
   for (const text of ['{}', 'null', '{"held":"true"}', '{"held":true}', '{"held":']) {
     writeFileSync(path, text)
-    expect(readHold(path), text).toBe(true)
+    // The live reader, not a copy of it: `deadline-scan` and `loop-step` both call this one.
+    expect(readHold(dir), text).not.toBeNull()
   }
+  expect(readHold(dir)).toMatchObject({ held: true, source: 'unreadable' })
   writeFileSync(path, '{"held":false}')
-  expect(readHold(path)).toBe(false)
+  expect(readHold(dir)).toBeNull()
 })

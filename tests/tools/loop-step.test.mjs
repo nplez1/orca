@@ -26,6 +26,7 @@ import {
 } from '../../local/lib/loop-records.mjs'
 import { parseIssueRef, parsePrRef } from '../../local/lib/gh-reads.mjs'
 import { VERDICT_FENCE } from '../../local/review-packets/verdict.mjs'
+import { stubTick } from './loop-step-tick-fixture.mjs'
 import {
   dispatchArgv,
   linkLine,
@@ -574,47 +575,6 @@ it('is runnable: the CLI answers --help without touching the board', () => {
 })
 
 // ------------------------------------------------------------------ the tick, end to end
-
-/**
- * A stand-in for `orca-np` answering the four calls a tick makes, recording what it was asked. Why a real
- * subprocess: the dispatch and the mail are argv this code builds, and a stub is the only way to assert
- * them without a bot — and the last time this test was missing, a stdin option that hangs on the real CLI
- * went unnoticed.
- */
-function stubTick(dir, board) {
-  writeFileSync(join(dir, 'board.json'), JSON.stringify({ ok: true, result: board }))
-  writeFileSync(
-    join(dir, 'worker.json'),
-    JSON.stringify({
-      ok: true,
-      result: {
-        dispatch: { id: 'dispatch:abc', status: 'running' },
-        worker: { state: 'working' },
-        projection: {
-          liveness: { verdict: 'live' },
-          evidence: { lastObservedAt: Date.now() - 25 * 60_000 }
-        }
-      }
-    })
-  )
-  const cli = join(dir, 'orca-tick.sh')
-  writeFileSync(
-    cli,
-    `#!/bin/bash
-echo "$2" >> '${dir}/calls.log'
-case "$2" in
-  item) cat '${dir}/board.json' ;;
-  send) { printf '%s\\n' "$*"; cat; printf -- '---\\n'; } >> '${dir}/send.log'; echo '{"ok":true,"result":{}}' ;;
-  worker-start) { printf '%s\\n' "$*"; cat; } > '${dir}/worker.log'; echo '{"ok":true,"result":{"dispatchId":"dispatch:new"}}' ;;
-  worker-stop) echo '{"ok":true,"result":{}}' ;;
-  worker-show) cat '${dir}/worker.json' ;;
-  *) echo '{"ok":false,"error":{"code":"unexpected","message":"unexpected call"}}'; exit 1 ;;
-esac
-`
-  )
-  chmodSync(cli, 0o755)
-  return cli
-}
 
 it('dispatches a stalled worker once, without --item, and mails the link it cannot make', () => {
   const dir = tempDir()

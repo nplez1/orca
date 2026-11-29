@@ -75,7 +75,8 @@ export const SCAN_ROWS = [
               row: 'worker-stalled',
               subject: 'a worker is dead',
               item: item.number,
-              key: String(worker.seek ?? ''),
+              // Why the kind is in the key: a silence mail must not suppress the dead-worker mail.
+              key: `dead:${String(worker.seek ?? '')}`,
               detail: `worker ${String(worker.seek ?? '')} is over: liveness ${worker.liveness}, ${String(worker.silentMinutes)} min since its last record`,
               stop: 6
             }
@@ -87,7 +88,7 @@ export const SCAN_ROWS = [
                 row: 'worker-stalled',
                 subject: 'a worker has gone silent',
                 item: item.number,
-                key: String(worker.seek ?? ''),
+                key: `silent:${String(worker.seek ?? '')}`,
                 detail: `worker ${String(worker.seek ?? '')} silent ${String(worker.silentMinutes)} min (deadline ${String(thresholds.workerSilenceMinutes)}); liveness ${worker.liveness}`,
                 // §4 re-dispatches once; the retry count is the loop's, so this only names the stop.
                 stop: null

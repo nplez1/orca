@@ -397,18 +397,19 @@ function unitMarkerExists(cacheDir, head) {
  * spends the gate budget — the failure mode this loop exists to avoid.
  */
 export function readGateMarkers({ commonDir, cacheDir, allowlistPath, head }) {
-  const lintMarker = readJson(join(commonDir, 'orca-lint', `${head.slice(0, 12)}.json`))
-  /**
-   * Why null and not `fail`: a gate failed *for this head* only when this head has its marker. Dispatching a
-   * worker at a head nobody gated is how an ordinary `src/` diff spends the gate budget on a suite nobody ran.
-   */
-  if (!lintMarker && !unitMarkerExists(cacheDir, head)) {
-    return null
-  }
   const lint = lintVerdictProblem({ commonDir, revision: head })
   const unit = unitVerdictProblem({ cacheDir, revision: head, allowlistPath })
   if (lint === null && unit === null) {
     return { verdict: 'pass', unit: 'pass', lint: 'pass', failing: [], problem: null }
+  }
+  const lintMarker = readJson(join(commonDir, 'orca-lint', `${head.slice(0, 12)}.json`))
+  /**
+   * Why null and not `fail`: a gate failed *for this head* only when this head has its marker. Dispatching a
+   * worker at a head nobody gated is how an ordinary `src/` diff spends the gate budget on a suite nobody ran.
+   * Why after the verdicts: both walk neutral ancestors, so a docs-only commit on a gated head passes.
+   */
+  if (!lintMarker && !unitMarkerExists(cacheDir, head)) {
+    return null
   }
   return {
     verdict: 'fail',

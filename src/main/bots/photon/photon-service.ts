@@ -38,6 +38,7 @@ import type { PhotonSpectrumSecrets } from './photon-spectrum-secrets'
 import { photonConnectorRow, type PhotonBotConnectorRow } from './photon-runtime'
 import { assertPhotonKeyCanBeStored, photonCanSealSecrets as photonSeals } from './photon-secrets'
 import type { PhotonStore } from './photon-store'
+import { credentialOrReleased, markPhotonReleased } from './photon-release-record'
 import type {
   PhotonTeardown,
   PhotonProjectDeletionOutcome,
@@ -218,17 +219,12 @@ export class PhotonService {
     if (spectrumRelease) {
       return spectrumRelease
     }
-    // Read before the record says released: a release that cannot authenticate has released nothing, and
-    // writing the tombstone first would tell the owner the number and key are gone while both are live.
-    const account = (await requirePhotonAccount(this.deps.store)).credential
-    // Recorded as released before the teardown can fail, so a half-finished teardown is retried by the
-    // health tick instead of leaving a live stream on a bot that no longer exists.
-    // Inside the queue: a `member.add` in flight would otherwise write its stale record back with
-    // `released: false` and leave a live channel on a bot that no longer exists.
-    await this.deps.store.updateBot(botId, (current) =>
-      current.released ? null : { ...current, released: true, releasedAt: Date.now() }
-    )
+    // Stop first, and record the release even when the key is gone: a bot that is going must not keep
+    // reading or be reopened by startAll. Inside the queue, a `member.add` in flight cannot write
+    // `released: false` back over it.
     this.deps.streams.stop(botId)
+    const account = await credentialOrReleased(this.deps.store, botId)
+    await markPhotonReleased(this.deps.store, botId)
     return this.deps.teardown.releaseBot({ botId, account })
   }
 

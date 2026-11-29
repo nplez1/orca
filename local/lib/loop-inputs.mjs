@@ -164,7 +164,7 @@ export async function stateForItem({ item, options, context }) {
     allowlistPath: join(process.cwd(), 'local/unit-known-red.json'),
     head
   })
-  // The contract in loop-records.mjs is `merge/<pr>.json`; without the suffix a merge is never detected.
+  // The marker is `merge/<pr>.json`; read without the suffix, a merge is never detected.
   const merge = pr ? readJson(markerPath(loopDir, 'merge', `${String(pr.number)}.json`)) : null
   const baseHealth = readJson(markerPath(loopDir, 'base-health.json')) ?? { red: false }
   const issue = issueLinkOf(item.links)

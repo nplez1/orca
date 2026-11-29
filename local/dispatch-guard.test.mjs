@@ -280,6 +280,19 @@ test('an unknown label is refused rather than defaulted to auto', () => {
   assert.equal(claim(root, { labels: ['bug'] }).reason, 'unknown-label')
 })
 
+test('a label list with no agent label is a withdrawal, not a lost event, even over a snapshot', () => {
+  const { root } = workspace()
+  const first = claim(root)
+  releaseClaim({ root, issue: 42, claimId: first.claim.claimId, outcome: 'crashed' })
+  assert.equal(claim(root, { labels: ['bug'] }).reason, 'unknown-label')
+  // And it must not re-arm a finished issue on the way past: that marker is what a labelling clears.
+  const finished = claim(root, { labels: [], body: null, title: null })
+  assert.equal(finished.action, 'claimed')
+  releaseClaim({ root, issue: 42, claimId: finished.claim.claimId, outcome: 'done' })
+  claim(root, { labels: ['bug'], newEvent: true })
+  assert.notEqual(readRecord(completedPath(root, 42)), null)
+})
+
 test('a poll that lost its label event is decided on the snapshot, not on the labels it carries', () => {
   const { root } = workspace()
   const first = claim(root)
@@ -509,7 +522,9 @@ test('a stale mutex is displaced, and a live one is not', () => {
 test('a corrupt brake or claim fails closed instead of reading as absent', () => {
   const { root } = workspace()
   writeFileSync(join(root, 'hold.json'), '{ this is not json')
-  assert.throws(() => claim(root), /not valid JSON/)
+  // Held, not thrown: the brake that cannot be parsed is still a brake, and a throw would stop the guard
+  // before it reports one.
+  assert.deepEqual([claim(root).action, claim(root).reason], ['refuse', 'held'])
 
   const other = workspace()
   claim(other.root)
