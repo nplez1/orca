@@ -19,8 +19,8 @@ function pauseEffect(name: string, alreadyPaused: boolean): string {
 }
 
 /** Named, not pathed: this fork's bots root is its own data folder, not upstream's `~/.orca/bots`. */
-function botFolder(bot: Pick<Bot, 'folder'>): string {
-  return `its folder (${bot.folder})`
+function folderLabel(bot: Pick<Bot, 'folder'>): string {
+  return `The folder (${bot.folder})`
 }
 
 type Flags = HandlerContext['flags']
@@ -61,14 +61,14 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) =>
       bot.paused
         ? `Resumed ${value.bot.name}. Its chats took the mail they held, and its runs start again.`
-        : `${value.bot.name} was already running; any mail it held is being delivered.`
+        : `${value.bot.name} is running; any mail it held is being delivered.`
     )
   },
   'bot rm': async ({ flags, client, json }) => {
     const bot = await namedBot(flags, client)
     requireYes(
       flags,
-      `Deleting ${bot.name} removes the bot, its automations and its linked accounts here, and takes its home out of Orca's workspace list. ${botFolder(bot)} stays on disk, with its soul and memory. Re-run with --yes to confirm.`
+      `Deleting ${bot.name} removes the bot, its automations and its linked accounts here, and takes its home out of Orca's workspace list. ${folderLabel(bot)} stays on disk, with its soul and memory. Re-run with --yes to confirm.`
     )
     const result = await callBots<{ deleted: boolean }>(client, 'bots.delete', {
       botId: bot.id,
@@ -77,7 +77,7 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
     })
     printResult(result, json, (value) =>
       value.deleted
-        ? `Deleted ${bot.name}. ${botFolder(bot)} stays on disk, with its soul and memory.`
+        ? `Deleted ${bot.name}. ${folderLabel(bot)} stays on disk, with its soul and memory.`
         : `${bot.name} was not deleted.`
     )
   },
@@ -119,7 +119,8 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
       }
     }
 
-    const permission = getOptionalStringFlag(flags, 'permission-mode')
+    // Empty is refused rather than read as absent, which would drop a change silently.
+    const permission = getPresentStringFlag(flags, 'permission-mode')
     if (permission !== undefined) {
       if (permission !== 'default' && !isAgentChatPermissionMode(permission)) {
         throw new RuntimeClientError(

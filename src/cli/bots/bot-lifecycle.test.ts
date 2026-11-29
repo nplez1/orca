@@ -40,7 +40,12 @@ const writes: { botId?: string; updates?: { paused?: boolean } }[] = []
 const fakeHost = vi.fn(
   async (method: string, params?: { botId?: string; updates?: { paused?: boolean } }) => {
     if (method === 'bots.list') {
-      return { id: 'r', ok: true as const, result: { bots, threadReplies: true } }
+      // Copies, as the RPC's JSON is: a handler formats after its write lands.
+      return {
+        id: 'r',
+        ok: true as const,
+        result: { bots: bots.map((bot) => ({ ...bot })), threadReplies: true }
+      }
     }
     if (method === 'bots.update') {
       // Keyed by id, so a write aimed at another bot updates that one, as the host's does.
@@ -55,7 +60,7 @@ const fakeHost = vi.fn(
         bot.paused = false
         delivered[bot.id]!.push(...held[bot.id]!.splice(0))
       }
-      return { id: 'r', ok: true as const, result: { bot } }
+      return { id: 'r', ok: true as const, result: { bot: { ...bot } } }
     }
     throw new Error(`unexpected ${method}`)
   }

@@ -6833,8 +6833,9 @@ and each writes the `bots.update` / `bots.delete` the desktop writes, with the d
 - `orca bot resume <name>` sends `{ paused: false }` on every call, unlike a UI that sends it only on a
   seen transition. That mirrors the host's own reason (`updateBot` in
   `src/main/runtime/rpc/methods/bots.ts`): a pause still being saved reads as unpaused, and a resume
-  skipped for that reason leaves the mail held forever. Because it is written blind, its message claims
-  delivery rather than a state it cannot see — “any mail it held is being delivered”.
+  skipped for that reason leaves the mail held forever. Because it is written blind, its message names what
+  it wrote and what happens next — “is running; any mail it held is being delivered” — rather than a
+  pause state it cannot see.
 - `orca bot rm <name> --yes` sends `bots.delete { deleteFolder: false }`, which is what Delete bot… does
   (`src/renderer/src/components/bots/use-delete-bot.ts`): the folder, with its soul and memory, stays on
   disk. Without `--yes` it refuses with `confirmation_required` and names what goes — the bot, its
@@ -6846,9 +6847,12 @@ and each writes the `bots.update` / `bots.delete` the desktop writes, with the d
   or cleared in between is overwritten. `--agent`, `--model` and `--effort` go through
   `getBotAgentSetupEdit` / `applyBotAgentSetupEdit` (`src/cli/automations/automation-bot-create.ts`),
   the same merge `orca automations create --bot` uses, so “a launch belongs to its agent” is written
-  once: with `--agent` another agent’s launch does not ride across, and `--agent` alone sends
-  `launch: null`. `--permission-mode default` clears the override (`null`), and `--name ""` is refused
-  rather than read as absent.
+  once: with `--agent` another agent’s launch does not ride across (`--agent` naming a different agent
+  sends `launch: null`, while naming the one it runs keeps that agent’s launch). `--permission-mode
+  default` clears the override (`null`), and an empty `--name` or `--permission-mode` is refused rather
+  than read as absent. One race is left open by the RPC’s shape, not just by the launch write: the agent
+  is read from the same listing, so a desktop that changed the agent in between gets the old agent’s
+  launch written under the new one.
 
 **What it does not promise.**
 
@@ -6863,11 +6867,12 @@ and each writes the `bots.update` / `bots.delete` the desktop writes, with the d
   the Look around and Tidy-up runners — so a run or turn already started finishes.
 - **`rm` never deletes the folder.** There is no `--delete-folder` here, on purpose: the folder is the
   bot's soul and memory, and the desktop keeps it. A person who wants it gone removes it themselves,
-  under this build's bots root — `<userData>/bots` for a profile that is none of `appData/orca`,
-  `appData/orca-dev`, `~/.orca` or `XDG/Orca` (`botsRootFolder` in `src/main/bots/bot-home.ts`), which
-  is every Orca NP profile. So the commands name the folder and never a path: the `~/.orca/bots/<folder>`
-  the rest of the CLI prints is upstream's layout, and following it here would point an owner at an
-  official install's bot of the same name.
+  under this build's bots root — `<userData>/bots` for any profile that is not one of `appData/orca`,
+  `appData/orca-dev`, `~/.orca`, `XDG/Orca` or a `~/.orca-<8 hex>` shared-home root (`botsRootFolder` in
+  `src/main/bots/bot-home.ts`), and this fork's packaged `Application Support/orca-np` is one of the
+  others. So the commands name the folder and never a path: the `~/.orca/bots/<folder>` the rest of the
+  CLI prints is upstream's layout, and following it here would point an owner at an official install's
+  bot of the same name.
 - **Nothing here checks who is asking.** The CLI is the owner's surface by convention: the host gates
   `permissionMode`, `members` and the Slack fields against a bot caller
   (`ownerOnly` in `src/main/runtime/rpc/methods/bots.ts`), but `paused`, `name`, `agent`, `launch` and
