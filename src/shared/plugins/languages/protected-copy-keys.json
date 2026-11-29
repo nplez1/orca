@@ -921,7 +921,6 @@
     "bots.photon.spectrumRow",
     "bots.photon.spectrumSecretMissing",
     "bots.photon.spectrumStoresSecret",
-    "bots.photon.spectrumUseExisting",
     "bots.setup.copyHowToAsk",
     "bots.share.automations",
     "bots.share.binaryFile",

@@ -1758,7 +1758,8 @@
       "connectBot": "Connect {{bot}} to Photon",
       "notNow": "Not now",
       "unfinished": "Set up only as far as {{step}}, so it has no number yet. Repair finishes it.",
-      "notReceiving": "Not receiving"
+      "notReceiving": "Not receiving",
+      "spectrumInBot": "That connection belongs to one bot: open the bot and use its Connectors › iMessage to paste the id and secret of the Spectrum project it answers on."
     }
   },
   "fileExplorer": {

@@ -20,8 +20,6 @@ import type { PhotonChannelStatus } from '../../../../../shared/rpc-contract/bot
 import { BotConnectorRowFrame } from '../BotConnectorRow'
 import { BotConnectorCaption } from '../bot-connector-people'
 import type { BotConnectorTitle } from '../bot-connector-titles'
-import { PhotonConnectForm } from './PhotonConnectForm'
-import { PhotonNoLineYet } from './PhotonNoLineYet'
 import { PhotonSpectrumConnectForm } from './PhotonSpectrumConnectForm'
 import { PhotonSpectrumLine } from './PhotonSpectrumLine'
 
@@ -259,7 +257,6 @@ export function BotPhotonCard({
   // Which way in the owner is taking when the account is not connected: Photon's own numbers, or a project
   // they already run. A Spectrum bot needs no account at all, so the second choice cannot be behind the
   // first — that was the dead end this replaces.
-  const [ownProjectFirst, setOwnProjectFirst] = useState(false)
   if (view.status === 'loading' || view.status === 'unavailable') {
     return null
   }
@@ -330,46 +327,20 @@ export function BotPhotonCard({
       }
       actions={{}}
     >
-      {!connected ? (
+      {!connected || line === undefined ? (
         <div className="space-y-3">
           <p className="text-xs leading-5 text-muted-foreground">
-            {ownProjectFirst
-              ? t(
-                  'bots.photon.spectrumNoAccount',
-                  'A Spectrum project you already run needs no Photon account here: the project’s own id and secret are enough for this bot.'
-                )
-              : t(
-                  'bots.photon.setupNote',
-                  'Texting a bot needs an iMessage number, and Photon assigns it. Connect your own Photon account once on this computer; no Orca account is involved.'
-                )}
+            {t(
+              'bots.photon.spectrumNoAccount',
+              'A Spectrum project you already run is all this bot needs: the project’s own id and its secret. Photon makes nothing for it, and no account is needed here.'
+            )}
           </p>
-          {ownProjectFirst ? (
-            <PhotonSpectrumConnectForm
-              bot={bot}
-              canSeal={channel?.accountKeySealed ?? false}
-              onConnected={reload}
-              onCancel={() => setOwnProjectFirst(false)}
-            />
-          ) : (
-            <>
-              <PhotonConnectForm
-                hostId={bot.hostId}
-                canSeal={channel?.accountKeySealed ?? false}
-                onConnected={reload}
-              />
-              <Button size="xs" variant="ghost" onClick={() => setOwnProjectFirst(true)}>
-                {t('bots.photon.spectrumUseExisting', 'Use an existing Spectrum project')}
-              </Button>
-            </>
-          )}
+          <PhotonSpectrumConnectForm
+            bot={bot}
+            canSeal={channel?.accountKeySealed ?? false}
+            onConnected={reload}
+          />
         </div>
-      ) : line === undefined ? (
-        <PhotonNoLineYet
-          bot={bot}
-          hostId={bot.hostId}
-          canSeal={channel?.accountKeySealed ?? false}
-          onChanged={reload}
-        />
       ) : line.mode === 'spectrum' ? (
         <PhotonSpectrumLine
           bot={bot}

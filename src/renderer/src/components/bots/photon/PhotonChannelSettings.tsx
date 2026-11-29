@@ -1,16 +1,15 @@
-// Settings › Bots: the iMessage channel a computer's bots answer on, and who may text which bot. Optional:
-// Photon provides the numbers, so this needs a Photon account and never an Orca one.
+// Settings › Bots: the iMessage channel a computer's bots answer on. Optional: each bot answers on a
+// Spectrum project the owner already runs, so this needs no Photon account and never an Orca one.
 import React from 'react'
 import { Button } from '@/components/ui/button'
 import { SettingsSubsectionHeader } from '@/components/settings/form-controls/SettingsFormControls'
 import { useTranslate } from '@/i18n/use-translate'
 import { photonErrorMessage, usePhotonChannel } from '@/lib/photon-channel-client'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { PhotonConnectForm } from './PhotonConnectForm'
 
 /**
- * Settings › Bots: the iMessage channel a computer's bots answer on. Optional — Photon provides the
- * numbers, so this needs a Photon account and never an Orca one.
+ * Settings › Bots: the iMessage channel a computer's bots answer on. Optional — each bot answers on a
+ * Spectrum project the owner already runs, so this needs no Photon account and never an Orca one.
  */
 export function PhotonChannelSettings({
   hostId,
@@ -32,12 +31,12 @@ export function PhotonChannelSettings({
         hostName
           ? t(
               'bots.photon.descriptionOnHost',
-              'Optional. The Photon account the bots on {{host}} get their iMessage numbers from.',
+              'Optional. Bots on {{host}} answer on Spectrum projects you already run, each one connected in its own Connectors settings.',
               { host: hostName }
             )
           : t(
               'bots.photon.description',
-              'Optional. The Photon account your bots’ iMessage numbers come from. Orca needs no account for it.'
+              'Optional. Bots answer on Spectrum projects you already run, each one connected in its own Connectors settings.'
             )
       }
     />
@@ -65,11 +64,12 @@ export function PhotonChannelSettings({
     return (
       <section className="space-y-3">
         {header}
-        <PhotonConnectForm
-          hostId={hostId}
-          canSeal={channel?.accountKeySealed ?? false}
-          onConnected={reload}
-        />
+        <p className="text-xs leading-5 text-muted-foreground">
+          {t(
+            'bots.photon.spectrumInBot',
+            'That connection belongs to one bot: open the bot and use its Connectors › iMessage to paste the id and secret of the Spectrum project it answers on.'
+          )}
+        </p>
       </section>
     )
   }
