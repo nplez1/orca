@@ -6,6 +6,7 @@ import { SettingsSubsectionHeader } from '@/components/settings/form-controls/Se
 import { useTranslate } from '@/i18n/use-translate'
 import { photonErrorMessage, usePhotonChannel } from '@/lib/photon-channel-client'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { PhotonConnectForm } from './PhotonConnectForm'
 
 /**
  * Settings › Bots: the iMessage channel a computer's bots answer on. Optional — each bot answers on a
@@ -66,10 +67,15 @@ export function PhotonChannelSettings({
         {header}
         <p className="text-xs leading-5 text-muted-foreground">
           {t(
-            'bots.photon.spectrumInBot',
-            'That connection belongs to one bot: open the bot and use its Connectors › iMessage to paste the id and secret of the Spectrum project it answers on.'
+            'bots.photon.accountNeeded',
+            'Connect once per computer to give a bot its own Photon number: Repair and Release read and revoke that bot’s project with this key. A bot that answers on a Spectrum project you already run needs nothing here — its project’s id and secret are pasted in the bot’s Connectors › iMessage.'
           )}
         </p>
+        <PhotonConnectForm
+          hostId={hostId}
+          canSeal={channel?.accountKeySealed ?? false}
+          onConnected={reload}
+        />
       </section>
     )
   }

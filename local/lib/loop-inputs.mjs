@@ -115,7 +115,14 @@ export async function readWorkerFor(orca, item, now) {
   try {
     const shown = parseWorkerShow(
       JSON.stringify(
-        await orcaJson(orca, ['orchestration', 'worker-show', '--dispatch', ref, '--json'])
+        await orcaJson(orca, [
+          'orchestration',
+          'worker-show',
+          '--dispatch',
+          ref,
+          '--full',
+          '--json'
+        ])
       )
     )
     return { ...workerFacts({ shown, link: dispatch, now }), ref }
@@ -192,13 +199,14 @@ export async function stateForItem({ item, options, context }) {
       .filter((check) => String(check.state ?? '').toUpperCase() === 'FAILURE')
       .map((check) => String(check.name ?? 'a check')),
     base: {
-      // GitHub's own two words: BEHIND is "the base moved", DIRTY is "it conflicts" (§4's rows).
-      moved: live?.mergeStateStatus === 'BEHIND',
-      conflict: live?.mergeStateStatus === 'DIRTY',
       /**
        * §7 cause 5 wants CONFLICTING seen twice, and "twice" means two different bases: counting ticks
        * would raise the stop on the second poll of one unchanged conflict.
        */
+      baseRefOid: live?.baseRefOid ?? null,
+      // GitHub's own two words: BEHIND is "the base moved", DIRTY is "it conflicts" (§4's rows).
+      moved: live?.mergeStateStatus === 'BEHIND',
+      conflict: live?.mergeStateStatus === 'DIRTY',
       conflictCount: new Set(
         (events ?? [])
           .filter((row) => row?.item === item.number && row.conflict)

@@ -5,6 +5,7 @@
 // is not evidence, and a regression that starts reading it would look like an improvement to the merge rate.
 
 import { afterEach, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   DEFAULT_REQUIRED_CHECKS,
@@ -48,6 +49,14 @@ const artifact = (overrides = {}) => ({
   ...overrides
 })
 const greenChecks = DEFAULT_REQUIRED_CHECKS.map((name) => ({ name, state: 'SUCCESS' }))
+const WORKFLOW = join(import.meta.dirname, '../../.github/workflows/fork-pr-gates.yml')
+
+/** The job-level `name:` of each job in a workflow: the check name a pull request's head reports. */
+function gateJobNames(text) {
+  const jobs = text.split(/^jobs:\s*$/m)[1] ?? ''
+  const blocks = jobs.split(/^ {2}[A-Za-z0-9_-]+:\s*$/m).slice(1)
+  return blocks.map((block) => block.match(/^ {4}name: '([^']+)'/m)?.[1]).filter(Boolean)
+}
 
 /** Everything a merge needs, so each case below refuses for exactly the one thing it changes. */
 const ready = (overrides = {}) => ({
@@ -102,21 +111,29 @@ describe('CI: the named checks, present and green', () => {
   })
 
   it('is not green when a required check never reported', () => {
-    const reported = [{ name: 'typecheck', state: 'SUCCESS' }]
+    const reported = [{ name: 'fork-pr-gates: typecheck', state: 'SUCCESS' }]
     expect(checkProblem(reported, DEFAULT_REQUIRED_CHECKS)).toMatch(
-      /"changed-lines" is not present/
+      /"fork-pr-gates: changed lines" is not present/
     )
   })
 
   it('is not green when a required check failed, is pending, or was skipped', () => {
     for (const state of ['FAILURE', 'PENDING', 'SKIPPED', 'NEUTRAL', '']) {
       const checks = greenChecks.map((check) =>
-        check.name === 'lint' ? { ...check, state } : check
+        check.name === 'fork-pr-gates: lint gate' ? { ...check, state } : check
       )
       expect(checkProblem(checks, DEFAULT_REQUIRED_CHECKS)).toMatch(
         /is (failure|pending|skipped|neutral|in an unknown state)/
       )
     }
+  })
+
+  // Why the workflow is the oracle: a job renamed there is a requirement that can never be satisfied, and
+  // every other case here builds its checks from the constant, so it would stay green through the rename.
+  it('names jobs that exist in fork-pr-gates.yml', () => {
+    const text = readFileSync(join(WORKFLOW), 'utf8')
+    expect(gateJobNames(text)).toEqual(expect.arrayContaining(DEFAULT_REQUIRED_CHECKS))
+    expect(gateJobNames(text).length).toBeGreaterThanOrEqual(DEFAULT_REQUIRED_CHECKS.length)
   })
 
   it('refuses to call anything green with no required check named', () => {

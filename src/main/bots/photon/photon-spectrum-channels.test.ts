@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PhotonInboundMessage } from './photon-contract'
 import { PhotonCursorStore } from './photon-cursor'
+import { inboundHarness } from './photon-inbound.test-harness'
 import { PhotonInbox } from './photon-inbox'
 import type { SpectrumApp, SpectrumMessage, SpectrumSpace } from './photon-spectrum-channel'
 import { PhotonSpectrumChannels } from './photon-spectrum-channels'
@@ -98,7 +99,8 @@ function harness(
       handle: async (input) => {
         delivered.push({ id: input.message.id, seq: input.seq })
         return { kind: 'ran', messageId: input.message.id, chatId: 'chat_1', continued: false }
-      }
+      },
+      recover: async () => []
     },
     sendPath: { retryPending: async () => [] },
     createApp,
@@ -191,6 +193,36 @@ describe('the Spectrum channel registry', () => {
     expect(opened).toHaveLength(2)
     expect(test.channels.running('b1')).toBe(true)
     test.channels.stop('b1')
+  })
+
+  it('replays a message nothing dealt with, which the SDK will never redeliver', async () => {
+    // The channel's own catch leaves a refused dispatch unhandled and says "the recovery replays it". For
+    // this mode nothing else did: the startup replay and a resume are the only callers, so one transient
+    // refusal held the cursor for the rest of the session and the person went unanswered.
+    const inboundSide = inboundHarness(userDataPath)
+    const secrets = new PhotonSpectrumSecrets(userDataPath)
+    const channels = new PhotonSpectrumChannels({
+      store: inboundSide.store,
+      cursors: inboundSide.cursors,
+      secrets,
+      inbound: inboundSide.inbound,
+      inbox: inboundSide.inbox,
+      sendPath: { retryPending: async () => [] },
+      createApp: async () => holdingApp([]),
+      log: () => {}
+    })
+    await inboundSide.store.putBot({ mode: 'spectrum', botId: 'b1', projectId: 'pho_prj_1' })
+    await secrets.put('b1', { projectId: 'pho_prj_1', secret: 'pho_sk_project_secret' })
+    // Written down and never dispatched: what a crash or a refused turn leaves behind.
+    await inboundSide.inbox.claim('pho_prj_1', message('msg_held'), 4)
+    const channel = await channels.start('b1')
+
+    await channels.tick()
+
+    expect(inboundSide.calls.map((call) => call.text)).toEqual(['is the build green?'])
+    expect(await inboundSide.inbox.unhandled('pho_prj_1')).toEqual([])
+    expect(await inboundSide.cursors.read('pho_prj_1')).toBe(4)
+    channel?.stop()
   })
 
   it('skips a bot whose record names no project, and one that was released', async () => {

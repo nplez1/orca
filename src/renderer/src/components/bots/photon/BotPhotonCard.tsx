@@ -89,16 +89,6 @@ function PhotonLine({
         })
     )
   }
-  if (line.released) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        {t(
-          'bots.photon.releasedWhatLeft',
-          'Its number and key are gone. The record stays so its Photon project can still be deleted, and it can answer again on a Spectrum project you already run: connect that project’s id and secret. Giving it a Photon number again means deleting this project with `bots.photon.project.delete`, which burns the slug for good.'
-        )}
-      </p>
-    )
-  }
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
@@ -327,13 +317,18 @@ export function BotPhotonCard({
       }
       actions={{}}
     >
-      {!connected || line === undefined ? (
+      {!connected || line === undefined || line.released ? (
         <div className="space-y-3">
           <p className="text-xs leading-5 text-muted-foreground">
-            {t(
-              'bots.photon.spectrumConnectIntro',
-              'A Spectrum project you already run is all this bot needs: the project’s own id and its secret. Photon makes nothing for it, and no account is needed here.'
-            )}
+            {line?.released
+              ? t(
+                  'bots.photon.releasedWhatLeft',
+                  'Its number and key are gone. The record stays so its Photon project can still be deleted with `bots.photon.project.delete`, which burns the slug for good — and connecting a Spectrum project you already run is how it answers again.'
+                )
+              : t(
+                  'bots.photon.spectrumConnectIntro',
+                  'A Spectrum project you already run is all this bot needs: the project’s own id and its secret. Photon makes nothing for it, and no account is needed here.'
+                )}
           </p>
           <PhotonSpectrumConnectForm
             bot={bot}

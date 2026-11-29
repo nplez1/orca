@@ -14,8 +14,12 @@ import { readFileSync } from 'node:fs'
 /** The fork's own repository. Why pinned: this clone still has an `upstream` remote, so a bare `gh` can
  *  resolve PR n on someone else's repository and then read their checks and merge their branch. */
 export const REPOSITORY = 'nplez1/orca'
-/** The jobs `.github/workflows/fork-pr-gates.yml` reports. */
-export const DEFAULT_REQUIRED_CHECKS = ['typecheck', 'changed-lines', 'lint']
+/** The jobs `.github/workflows/fork-pr-gates.yml` reports, by the `name:` it gives each of them. */
+export const DEFAULT_REQUIRED_CHECKS = [
+  'fork-pr-gates: typecheck',
+  'fork-pr-gates: changed lines',
+  'fork-pr-gates: lint gate'
+]
 const GREEN_STATES = new Set(['success', 'pass', 'passed'])
 
 function checkName(check) {

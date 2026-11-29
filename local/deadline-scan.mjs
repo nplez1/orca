@@ -43,7 +43,8 @@ import {
   recordSent,
   scan
 } from './lib/deadline-rows.mjs'
-import { readHold, readJson, unwrapCliResult } from './lib/marker-files.mjs'
+import { readJson, unwrapCliResult } from './lib/marker-files.mjs'
+import { readHold, resolveStateRoot } from './lib/bot-state.mjs'
 import { parseItemList, workerFacts } from './lib/loop-records.mjs'
 
 export {
@@ -330,7 +331,7 @@ function main() {
   } catch (error) {
     failures.push(couldNot('read the linked runs', error))
   }
-  const hold = readHold(join(loopDir, 'hold.json'))
+  const hold = readHold(resolveStateRoot())
   findings.push(
     ...scan({
       items,

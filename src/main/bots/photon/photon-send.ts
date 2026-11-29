@@ -72,7 +72,8 @@ export type PhotonSendTransport = {
 
 export type PhotonSendOutcome =
   | { sent: true; entryId: string; truncated: boolean }
-  // `settled`: the entry is no longer the outbox's, because a concurrent attempt sent or forgot it.
+  // `settled`: the entry is no longer this attempt's to report — a concurrent attempt owns it, has
+  // already sent it, or the bot was forgotten under it.
   | { sent: false; entryId: string; error: string; settled?: true }
 
 /** Why a send was refused before it was ever attempted. */
@@ -87,6 +88,9 @@ export class PhotonColdStartError extends Error {
 
 export class PhotonSendPath {
   private readonly log: (message: string, ...rest: unknown[]) => void
+  /** The entries being delivered right now. A Spectrum transport has no idempotency key to replay, so an
+   *  overlapping attempt of the same entry is what would arrive as a second message to a person. */
+  private readonly inFlight = new Set<string>()
 
   constructor(private readonly deps: PhotonSendDeps) {
     this.log = deps.log ?? ((message, ...rest) => console.warn(message, ...rest))
@@ -140,6 +144,17 @@ export class PhotonSendPath {
     entry: PhotonOutboxEntry,
     credential: PhotonCredential | null
   ): Promise<PhotonSendOutcome> {
+    if (this.inFlight.has(entry.id)) {
+      // Another attempt owns this entry and will settle or fail it: reporting this one would tell the
+      // owner an answer is owed that is being delivered as this returns.
+      return {
+        sent: false,
+        entryId: entry.id,
+        error: 'another attempt is already sending this answer',
+        settled: true
+      }
+    }
+    this.inFlight.add(entry.id)
     try {
       await this.deliver(entry, credential)
       await this.deps.outbox.settle(entry.id)
@@ -161,6 +176,8 @@ export class PhotonSendPath {
       // Reporting that as undelivered would tell the owner someone is owed a reply that was delivered.
       this.log('[photon] a send failed after its entry was already settled or forgotten', message)
       return { sent: false, entryId: entry.id, error: message, settled: true }
+    } finally {
+      this.inFlight.delete(entry.id)
     }
   }
 

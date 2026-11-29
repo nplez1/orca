@@ -36,10 +36,11 @@ type PhotonSpectrumSendRetry = {
   retryPending(botId: string, credential: null): Promise<unknown>
 }
 
-/** The one thing this registry asks of the inbound adapter: take a message at a position, and say how it
- *  went. A test gives it only that. */
+/** The one thing this registry asks of the inbound adapter: take a message at a position, say how it went,
+ *  and replay what Orca wrote down but never dealt with. A test gives it only that. */
 type PhotonSpectrumInbound = {
   handle(input: Parameters<PhotonInbound['handle']>[0]): Promise<unknown>
+  recover(input: { botId: string; projectId: string }): Promise<unknown>
 }
 
 /** The one thing it asks of the inbox: the highest position this project already holds, so numbering can
@@ -186,9 +187,11 @@ export class PhotonSpectrumChannels {
     return { send: (conversationId, text) => channel.send(conversationId, text) }
   }
 
-  /** Replaces a channel whose stream ended, and retries what its bot could not send. The same promise
-   *  the stream tick makes for an account-provisioned bot: a live channel is left alone, a dead one is
-   *  restarted rather than reported. Called by the one health tick, which the stream loop owns. */
+  /** Replaces a channel whose stream ended, replays what nothing dealt with, and retries what its bot
+   *  could not send. The same promise the stream tick makes for an account-provisioned bot: a live
+   *  channel is left alone, a dead one is restarted rather than reported, and a message Orca wrote down
+   *  but never dispatched is not left waiting for a restart. Called by the one health tick, which the
+   *  stream loop owns. */
   async tick(): Promise<void> {
     for (const record of await this.deps.store.bots()) {
       if (record.mode !== 'spectrum' || record.released) {
@@ -199,6 +202,13 @@ export class PhotonSpectrumChannels {
         this.stop(record.botId)
         await this.start(record.botId)
       }
+      // The SDK redelivers nothing, so an unhandled entry here is mail nobody would ever answer: the same
+      // replay a restart makes, on the clock that already restarts and retries this mode.
+      await this.deps.inbound
+        .recover({ botId: record.botId, projectId: record.projectId })
+        .catch((error: unknown) =>
+          this.log('[photon] could not replay a Spectrum message nothing dealt with', error)
+        )
       await this.deps.sendPath
         .retryPending(record.botId, null)
         .catch((error: unknown) =>

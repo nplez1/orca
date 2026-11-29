@@ -75,6 +75,7 @@ export const SCAN_ROWS = [
               row: 'worker-stalled',
               subject: 'a worker is dead',
               item: item.number,
+              key: String(worker.seek ?? ''),
               detail: `worker ${String(worker.seek ?? '')} is over: liveness ${worker.liveness}, ${String(worker.silentMinutes)} min since its last record`,
               stop: 6
             }
@@ -86,6 +87,7 @@ export const SCAN_ROWS = [
                 row: 'worker-stalled',
                 subject: 'a worker has gone silent',
                 item: item.number,
+                key: String(worker.seek ?? ''),
                 detail: `worker ${String(worker.seek ?? '')} silent ${String(worker.silentMinutes)} min (deadline ${String(thresholds.workerSilenceMinutes)}); liveness ${worker.liveness}`,
                 // §4 re-dispatches once; the retry count is the loop's, so this only names the stop.
                 stop: null
@@ -110,6 +112,7 @@ export const SCAN_ROWS = [
                 row: 'waiting-past-ci-deadline',
                 subject: 'a wait on CI has outlived its deadline',
                 item: item.number,
+                key: String(item.wait?.text ?? ''),
                 detail: `waiting ${String(waited)} min on "${item.wait?.text ?? ''}" (deadline ${String(thresholds.ciWaitMinutes)})`,
                 stop: null
               }
@@ -182,6 +185,7 @@ export const SCAN_ROWS = [
               row: 'stale-precheck-heartbeat',
               subject: 'a precheck has stopped stamping',
               item: null,
+              key: name,
               detail: `precheck "${name}" has never stamped; a precheck that does not run is silent`,
               stop: null
             }
@@ -194,6 +198,7 @@ export const SCAN_ROWS = [
                 row: 'stale-precheck-heartbeat',
                 subject: 'a precheck has stopped stamping',
                 item: null,
+                key: name,
                 detail: `precheck "${name}" last stamped ${String(age)} min ago (deadline ${String(thresholds.stalePrecheckMinutes)}), exit ${String(stamp.exitCode ?? 'unknown')}`,
                 stop: null
               }
@@ -262,6 +267,7 @@ export const SCAN_ROWS = [
               row: 'bot-idle',
               subject: 'the bot has stopped touching its own work',
               item: null,
+              key: String(bot.name ?? ''),
               detail: `"${bot.name}" has ${String(open.length)} item(s) claiming work and has touched none of them for ${String(idle)} min (deadline ${String(thresholds.idleBotMinutes)})`,
               stop: null
             }
@@ -311,12 +317,13 @@ export function scan({
   workers = new Map(),
   stamps = new Map(),
   bot = null,
+  botUnknown = false,
   expectBot = DEFAULTS.bot,
   expect = EXPECTED_PRECHECKS,
   now = Date.now(),
   thresholds = DEFAULTS
 }) {
-  const record = { items, workers, stamps, bot, expectBot, expect, now, thresholds }
+  const record = { items, workers, stamps, bot, botUnknown, expectBot, expect, now, thresholds }
   return SCAN_ROWS.flatMap((row) => row.detect(record))
 }
 
@@ -382,9 +389,9 @@ export function readSent(dir) {
   return readJson(join(dir, 'deadline-sent.json')) ?? {}
 }
 
-/** A finding's identity: the row, the item, and the detail's subject (a precheck name, a worker ref). */
+/** A finding's identity: the row, the item, and the row's own stable key — never the detail's minute count. */
 export function sentKey(finding) {
-  return `${finding.row}:${String(finding.item ?? '-')}:${String(finding.detail ?? '')}`
+  return `${finding.row}:${String(finding.item ?? '-')}:${String(finding.key ?? finding.detail ?? '')}`
 }
 
 /**

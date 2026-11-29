@@ -56,17 +56,23 @@ export function holdPath(root) {
   return join(root, 'hold.json')
 }
 
-/** `null` means not held; the record itself carries who set it and why, because a silent brake is a bug. */
+/** `null` means not held: only an explicit `held: false` releases the brake, and a record without the field holds. */
 export function readHold(root) {
   const record = readRecord(holdPath(root))
-  return record?.held === true ? record : null
+  return record && record.held !== false ? record : null
 }
 
-export function setHold(root, { held, reason = '', by = '' }, now = Date.now()) {
+export function setHold(
+  root,
+  { held, reason = '', by = '', source = '', base = null },
+  now = Date.now()
+) {
   return writeRecord(holdPath(root), {
     held: held === true,
     reason,
     by,
+    source: source || by,
+    base,
     at: new Date(now).toISOString()
   })
 }

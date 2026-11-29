@@ -40,8 +40,7 @@ const PACKAGED_RUNTIME_PACKAGE_ROOTS = [
   'proper-lockfile',
   'qrcode',
   'smol-toml',
-  // Why: the photon runtime (bots/photon) imports it statically in the main bundle, and packaging
-  // refuses a bare import whose node_modules is not copied beside it.
+  // Why: the photon runtime imports it statically, and packaging rejects an uncopied bare import.
   'socket.io-client',
   'spectrum-ts',
   'ssh2',
@@ -130,7 +129,8 @@ function findInstalledPackageJsonPath(packageName, fromDir) {
   return null
 }
 
-function findPackageRootJsonPath(packageName, startDir) {  let dir = startDir
+function findPackageRootJsonPath(packageName, startDir) {
+  let dir = startDir
   let firstFound = null
   // Why: nested markers (hono's dist/cjs {"type":"commonjs"}, or an exports './*' wildcard
   // mapping <pkg>/package.json onto one) must not shadow the root; only a matching name
@@ -213,10 +213,11 @@ function isKnownOmittedServeSimDependency(packageName, fromDir) {
   }
 }
 
-function collectPackagedRuntimePackages(electronPlatformName = process.platform) {
+function collectPackagedRuntimePackages(electronPlatformName = process.platform, roots = null) {
   const packages = new Map()
-  const visit = (packageName, fromDir = projectDir) => {
-    if (packageName === 'electron' || packages.has(packageName)) {
+  const flattenedPackages = new Map()
+  const visit = (packageName, fromDir = projectDir, parentDestination = '') => {
+    if (packageName === 'electron') {
       return
     }
 
@@ -230,18 +231,31 @@ function collectPackagedRuntimePackages(electronPlatformName = process.platform)
       }
       throw error
     }
-    if (packages.has(packageInfo.name)) {
+    const segments = packageInfo.name.split('/')
+    const flattened = flattenedPackages.get(packageInfo.name)
+    if (!flattened) {
+      flattenedPackages.set(packageInfo.name, packageInfo)
+      place(packageInfo, join(...segments))
       return
     }
-    packages.set(packageInfo.name, packageInfo.packageDir)
-
+    if (flattened.packageDir === packageInfo.packageDir || !parentDestination) {
+      return
+    }
+    const nestedDestination = join(parentDestination, 'node_modules', ...segments)
+    if (packages.has(nestedDestination)) {
+      return
+    }
+    place(packageInfo, nestedDestination)
+  }
+  const place = (packageInfo, destination) => {
+    packages.set(destination, { packageName: packageInfo.name, packageDir: packageInfo.packageDir })
     for (const dependencyName of packageInfo.dependencies) {
-      visit(dependencyName, packageInfo.packageDir)
+      visit(dependencyName, packageInfo.packageDir, destination)
     }
   }
 
   // Why: cross-builds must select native dependencies from the artifact target, not the build host.
-  const packageRoots = [
+  const packageRoots = roots ?? [
     ...PACKAGED_RUNTIME_PACKAGE_ROOTS,
     ...(electronPlatformName === 'darwin' ? DARWIN_PACKAGED_RUNTIME_PACKAGE_ROOTS : []),
     ...(electronPlatformName === 'win32' ? WINDOWS_PACKAGED_RUNTIME_PACKAGE_ROOTS : [])
@@ -251,7 +265,7 @@ function collectPackagedRuntimePackages(electronPlatformName = process.platform)
   }
 
   // @parcel/watcher loads native optional subpackages absent from dependency traversal; include installed target variants, then afterPack prunes foreign binaries.
-  const parcelWatcherDir = packages.get('@parcel/watcher')
+  const parcelWatcherDir = flattenedPackages.get('@parcel/watcher')?.packageDir
   if (parcelWatcherDir) {
     const parcelWatcherPackage = JSON.parse(
       readFileSync(join(parcelWatcherDir, 'package.json'), 'utf8')
@@ -268,8 +282,8 @@ function collectPackagedRuntimePackages(electronPlatformName = process.platform)
   return [...packages.entries()].sort(([left], [right]) => left.localeCompare(right))
 }
 
-function createPackagedRuntimeNodeModuleResources(electronPlatformName = process.platform) {
-  return collectPackagedRuntimePackages(electronPlatformName).map(([packageName, packageDir]) => {
+function toNodeModuleResources(packages, electronPlatformName) {
+  return packages.map(([destination, { packageName, packageDir }]) => {
     const filter = [
       ...(packageName === '@orca/process-host' ? ['package.json', 'dist/**/*'] : []),
       // Why: another worktree can rename these away mid-copy, failing the walk with ENOENT.
@@ -278,10 +292,25 @@ function createPackagedRuntimeNodeModuleResources(electronPlatformName = process
     ]
     return {
       from: packageDir,
-      to: join('node_modules', ...packageName.split('/')),
+      to: join('node_modules', destination),
       ...(filter.length > 0 ? { filter } : {})
     }
   })
+}
+
+function createPackagedRuntimeNodeModuleResources(electronPlatformName = process.platform) {
+  return toNodeModuleResources(
+    collectPackagedRuntimePackages(electronPlatformName),
+    electronPlatformName
+  )
+}
+
+/** Another distribution (orcad) that externalises one of these packages stages the same closure. */
+function packagedRuntimeClosureResources(packageNames, electronPlatformName = process.platform) {
+  return toNodeModuleResources(
+    collectPackagedRuntimePackages(electronPlatformName, packageNames),
+    electronPlatformName
+  )
 }
 
 function listProcessHostModules(directory, extension, prefix = '') {
@@ -666,6 +695,7 @@ module.exports = {
   normalizeElectronArchitecture,
   normalizeNodePtyWindowsArch,
   packageNameFromSpecifier,
+  packagedRuntimeClosureResources,
   prunePackagedNodePty,
   prunePackagedParcelWatcher,
   prunePackagedRuntimeNodeModules,

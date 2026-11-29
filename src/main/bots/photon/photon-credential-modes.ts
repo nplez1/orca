@@ -308,6 +308,9 @@ export async function connectPhotonSpectrum(
   if (input.storesSecret) {
     await deps.spectrumSecrets.put(input.botId, secret)
   } else {
+    // Nothing stays on disk for a secret the owner asked not to keep, including the one an earlier
+    // connect stored: it names the project this paste just replaced.
+    await deps.spectrumSecrets.forget(input.botId)
     deps.spectrumSecrets.holdForSession(input.botId, secret)
   }
   // Fire-and-forget, as a provisioned bot's stream is: the pair is already proven, so a connect should not
@@ -352,10 +355,25 @@ export async function releasePhotonSpectrumChannel(
     return null
   }
   deps.spectrum.stop(botId)
-  // The record goes first: a start whose `createApp` resolves after this point re-reads the record, finds
-  // it gone and closes its client, where forgetting it last let that start publish a channel for a bot
-  // about to be deleted — and the tick only walks records, so nothing would ever stop it.
-  await deps.store.forgetBot(botId)
+  // The record is settled first: a start whose `createApp` resolves after this point re-reads it, finds a
+  // bot that is no longer reading a project and closes its client, where settling it last let that start
+  // publish a channel for a bot about to be deleted — and the tick only walks records, so nothing would
+  // ever stop it.
+  const prior = held.priorProvision
+  // A bot that came from an Orca-provisioned project keeps that record as its tombstone: forgetting it
+  // would leave `project.delete` with no id or slug to name, and strand the project.
+  await (prior
+    ? deps.store.updateBot(botId, (current) => ({
+        ...current,
+        mode: 'account',
+        projectId: prior.projectId,
+        slug: prior.slug,
+        released: true,
+        releasedAt: Date.now(),
+        assignments: [],
+        priorProvision: undefined
+      }))
+    : deps.store.forgetBot(botId))
   await deps.outbox.forget(botId)
   await deps.spectrumSecrets.forget(botId)
   return { botId, released: [], revokedKey: false, projectKept: true, problems: [] }

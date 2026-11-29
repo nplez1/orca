@@ -190,8 +190,12 @@ export function claimIssue({
     })
     const snapshot = resolved.snapshot
     const disposition = snapshot?.disposition ?? claimedDisposition
-    // A new label event is what re-arms a finished issue (§5), so it clears the marker before the decision.
-    const completed = newEvent ? null : readRecord(completedPath(root, issue))
+    // A new label event is what re-arms a finished issue (§5), so it clears the marker before the decision —
+    // a hold or a cap refusing this tick must not swallow the event.
+    if (newEvent) {
+      removeRecord(completedPath(root, issue))
+    }
+    const completed = readRecord(completedPath(root, issue))
     const hold = readHold(root)
     const claim = readRecord(claimPath(root, issue))
     const ledger = readLedger(root)
@@ -204,6 +208,7 @@ export function claimIssue({
     }
     const decision = decideDispatch({
       labels,
+      disposition,
       held: Boolean(hold),
       stamped: resolved.stamped,
       completed,

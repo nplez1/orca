@@ -332,4 +332,42 @@ describe('a bot that answers on its own Spectrum channel', () => {
     expect(await test.outbox.pendingFor('b1')).toHaveLength(1)
     expect(server.state.sent).toEqual([])
   })
+
+  it('sends an answer once when a health tick’s retry overlaps the send still in flight', async () => {
+    // The entry stays in the outbox until its send settles, so a tick during a slow Spectrum send would
+    // hand the same body to the SDK again and the person would read the answer twice. HTTP has an
+    // idempotency key for this; the SDK has none, so the guard has to be here.
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let began: () => void = () => {}
+    const started = new Promise<void>((resolve) => {
+      began = resolve
+    })
+    const sent: string[] = []
+    const test = await withTransport(() => ({
+      send: async (_conversationId, text) => {
+        began()
+        await gate
+        sent.push(text)
+      }
+    }))
+
+    const first = test.sendPath.sendTurnResult({
+      botId: 'b1',
+      projectId: 'pho_prj_1',
+      conversationId: 'conv_1',
+      text: 'the build is green',
+      turnId: 'turn_1'
+    })
+    await started
+    const overlapping = await test.sendPath.retryPending('b1', null)
+    release()
+
+    expect(await first).toMatchObject({ sent: true })
+    expect(overlapping).toMatchObject([{ sent: false, settled: true }])
+    expect(sent).toEqual(['the build is green'])
+    expect(await test.outbox.pendingFor('b1')).toEqual([])
+  })
 })

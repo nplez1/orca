@@ -54,11 +54,11 @@ import {
   appendEvent,
   markerPath,
   readEventLog,
-  readHold,
   readJson,
   storeHeadReport,
   storeVerdictAnswer
 } from './lib/loop-records.mjs'
+import { readHold, resolveStateRoot } from './lib/bot-state.mjs'
 // The tick's contract with its readers, exported so a caller (and the tests) can reach them from here.
 export { changedFilesAgainst, gitCommonDir, gitHead, readBoard, readWorkerFor, stateForItem }
 import { WORKER_SILENCE_MINUTES, nextAction } from './lib/loop-state-table.mjs'
@@ -206,14 +206,16 @@ export async function planeResults(options) {
   const commonDir = gitCommonDir()
   const loopDir = options.loopDir ?? join(commonDir, 'orca-loop')
   const logPath = options.log ?? markerPath(loopDir, 'events.jsonl')
+  const hold = readHold(resolveStateRoot()) !== null
   const context = {
     commonDir,
     loopDir,
     logPath,
     head: gitHead(),
     events: readEventLog(logPath),
-    hold: readHold(markerPath(loopDir, 'hold.json')),
-    mergeHold: readHold(markerPath(loopDir, 'merge-hold.json')),
+    hold,
+    // One flag brakes both: base-health's red base sets the same file a Hermes hold sets.
+    mergeHold: hold,
     now
   }
   const results = []
@@ -284,11 +286,10 @@ async function actOn({ item, state, decision, mail, head }, { options, context }
     baseRefOid: state.base?.baseRefOid ?? null,
     option: decision.option?.spec ?? null
   }
-  // Recorded before the acts: a tick that dies mid-act must not re-dispatch on the next one, and the
-  // attempt has to count against §10's caps even when the command failed.
-  appendEvent(context.logPath, row)
+  // One row per act, carrying its outcome: a second failure row was counted twice by the caps.
   try {
     await perform({ item, state, decision, mail, head, owner, options })
+    appendEvent(context.logPath, { ...row, ok: true })
   } catch (error) {
     // A failed act is not spent: the outcome row says so, and the next tick retries it.
     appendEvent(context.logPath, { ...row, ok: false, failed: errorMessage(error) })

@@ -8,13 +8,10 @@
 //
 // Marker contract, all under one git dir so it travels with the repository's worktrees:
 //
-//   <common>/orca-loop/events.jsonl             §12: one row per transition; the cap counters' source
-//   <common>/orca-loop/hold.json                { held, why, at } — the global hold, Hermes's to set
-//   <common>/orca-loop/merge-hold.json          { held, why, at } — base-health's merge hold
-//   <common>/orca-loop/review/<head12>.json     §6's verdict artifact, written by storeVerdictAnswer
-//   <common>/orca-loop/base-repro/<head12>.json { verdict: reproduces | does-not | flaky | could-not-run }
-//   <common>/orca-loop/merge/<pr>.json          { state: in-flight | merged } — merge-if-ready's
-//   <common>/orca-loop/base-health.json         { red: true, identities[], at } — base-health's
+//   <common>/orca-loop/events.jsonl          §12: one row per transition; the cap counters' source
+//   <common>/orca-loop/head/<item>.json      { head, cheapChecks, failing[], at } — storeHeadReport
+//   <common>/orca-loop/review/<head12>.json  §6's artifact, written by storeVerdictAnswer; the merge gate
+//                                            reads its own store, <common>/orca-review-verdicts
 
 import {
   appendFileSync,
@@ -105,6 +102,8 @@ export function workerFacts({ shown, link, now, ask = null }) {
      * says about a worker it released after a successful run.
      */
     dead: settled && !link?.report,
+    /** Finished: the link settled as done or the worker left a report, so silence is not a stall. */
+    finished: String(link?.state) === 'completed' || Boolean(link?.report),
     /** A stop the loop has to make itself before re-dispatching (§4: "a confirmed stop"). */
     stopConfirmed: String(link?.state) === 'stopped',
     /**
@@ -284,7 +283,7 @@ export function alreadyActed(events, { item, row, head }) {
   )
 }
 
-export { markerPath, readHold, readJson, unwrapCliResult } from './marker-files.mjs'
+export { markerPath, readJson, unwrapCliResult } from './marker-files.mjs'
 
 /**
  * §4's "head reported, cheap checks pass" needs a producer, and the only process that knows it is the
@@ -398,20 +397,21 @@ function unitMarkerExists(cacheDir, head) {
  * spends the gate budget — the failure mode this loop exists to avoid.
  */
 export function readGateMarkers({ commonDir, cacheDir, allowlistPath, head }) {
+  const lintMarker = readJson(join(commonDir, 'orca-lint', `${head.slice(0, 12)}.json`))
+  /**
+   * Why null and not `fail`: a gate failed *for this head* only when this head has its marker. Dispatching a
+   * worker at a head nobody gated is how an ordinary `src/` diff spends the gate budget on a suite nobody ran.
+   */
+  if (!lintMarker && !unitMarkerExists(cacheDir, head)) {
+    return null
+  }
   const lint = lintVerdictProblem({ commonDir, revision: head })
   const unit = unitVerdictProblem({ cacheDir, revision: head, allowlistPath })
   if (lint === null && unit === null) {
     return { verdict: 'pass', unit: 'pass', lint: 'pass', failing: [], problem: null }
   }
-  const lintMarker = readJson(join(commonDir, 'orca-lint', `${head.slice(0, 12)}.json`))
-  /**
-   * Why `partial` and not `fail`: one gate failed *for this head* only when this head has its marker. A
-   * lint PASS beside a unit suite that has not run is not a fixable gate failure — dispatching a worker at
-   * it is how an ordinary `src/` diff spends the gate budget on a suite nobody ran.
-   */
-  const ranForThisHead = Boolean(lintMarker) || unitMarkerExists(cacheDir, head)
   return {
-    verdict: ranForThisHead ? 'fail' : 'partial',
+    verdict: 'fail',
     unit: unit ? 'fail' : 'pass',
     lint: lint ? 'fail' : 'pass',
     failing: (lintMarker?.failed ?? []).map(String),

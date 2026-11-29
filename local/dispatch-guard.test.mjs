@@ -280,6 +280,37 @@ test('an unknown label is refused rather than defaulted to auto', () => {
   assert.equal(claim(root, { labels: ['bug'] }).reason, 'unknown-label')
 })
 
+test('a poll that lost its label event is decided on the snapshot, not on the labels it carries', () => {
+  const { root } = workspace()
+  const first = claim(root)
+  releaseClaim({ root, issue: 42, claimId: first.claim.claimId, outcome: 'crashed' })
+  const polled = claim(root, { labels: [], body: null, title: null })
+  assert.equal(polled.action, 'claimed')
+  assert.equal(polled.disposition, 'auto')
+  assert.match(
+    polled.template,
+    /merged after the loop/,
+    'the template says what will be dispatched'
+  )
+})
+
+test('a stamped issue re-armed by a pr-only caller with no body is still refused auto', () => {
+  const { root } = workspace()
+  const now = Date.parse('2026-11-29T00:00:00.000Z')
+  assert.equal(
+    claim(root, { now, body: `chore: tidy\n\n${PIPELINE_STAMP}` }).reason,
+    'pipeline-stamped-auto'
+  )
+  const demoted = claim(root, {
+    now: now + 1000,
+    labels: ['agent:pr'],
+    body: null,
+    title: null,
+    newEvent: true
+  })
+  assert.deepEqual([demoted.action, demoted.reason], ['refuse', 'pipeline-stamped-auto'])
+})
+
 // --- the claim, the lease, and the finished marker --------------------------------------------------
 
 test('one claim per issue: the second caller is told there is nothing to do', () => {
@@ -370,6 +401,17 @@ test('a finished issue is not dispatched again until a new label event', () => {
   assert.equal(relabelled.action, 'claimed', 'a new event re-arms it')
   assert.equal(readRecord(completedPath(root, 42)), null)
   assert.equal(turnsTaken(readLedger(root), 42), 2)
+})
+
+test('a new label event on a finished issue survives a tick that is refused', () => {
+  const { root } = workspace()
+  const first = claim(root)
+  releaseClaim({ root, issue: 42, claimId: first.claim.claimId, outcome: 'done' })
+  setHold(root, { held: true, reason: 'release in flight', by: 'Hermes' })
+  assert.equal(claim(root, { newEvent: true }).reason, 'held')
+  assert.equal(readRecord(completedPath(root, 42)), null, 'the event re-armed the issue')
+  setHold(root, { held: false })
+  assert.equal(claim(root, { body: null, title: null }).action, 'claimed')
 })
 
 test('a crashed release leaves no finished marker, so the issue stays dispatchable', () => {

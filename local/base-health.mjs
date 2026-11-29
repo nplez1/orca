@@ -34,6 +34,12 @@ import {
   resolvedGateCacheDir
 } from './gate-verdict-cache.mjs'
 import { readLintVerdict } from './gate-lint-verdict.mjs'
+import {
+  holdPath as stateHoldPath,
+  readHold as readHoldRecord,
+  resolveStateRoot,
+  setHold
+} from './lib/bot-state.mjs'
 import { mergeDir } from './merge-lock.mjs'
 
 export const HOLD_SOURCE = 'base-health'
@@ -48,8 +54,8 @@ const CLOSED_ITEM_STATUSES = new Set([
 ])
 export const REPAIR_BOT = 'bot:workflow-monitor'
 
-export function holdPath(commonDir) {
-  return join(mergeDir(commonDir), 'hold.json')
+export function holdPath(root = resolveStateRoot()) {
+  return stateHoldPath(root)
 }
 
 /** The record of repair keys already raised, so a repeating red set raises once. */
@@ -57,65 +63,47 @@ export function repairsPath(commonDir) {
   return join(mergeDir(commonDir), 'repairs.json')
 }
 
-export function readHold({ commonDir } = {}) {
-  const path = holdPath(commonDir)
-  let text
+/**
+ * The one flag in the `active` view `evaluateMerge` asks for. Why the catch: a hold file this process cannot
+ * read is a hold, and reading it as absent would merge on a stop nobody could see.
+ */
+export function readHold({ root = resolveStateRoot() } = {}) {
   try {
-    text = readFileSync(path, 'utf8')
-  } catch (error) {
-    // Why only ENOENT is "no hold": EACCES, EISDIR and the rest mean a hold file exists that this process
-    // cannot read, and reading that as absent would merge on a stop nobody could see.
-    return error.code === 'ENOENT'
-      ? { active: false }
-      : {
-          active: true,
-          reason: `the hold file is unreadable (${error.code})`,
-          source: 'unreadable'
-        }
-  }
-  try {
-    const hold = JSON.parse(text)
-    // Why the spread first: a file carrying `active: false` is still a hold on disk, and reading it as no
-    // hold is the one mistake this flag must never make.
-    return hold && typeof hold === 'object'
-      ? { ...hold, active: true }
-      : { active: true, reason: 'the hold file is unreadable', source: 'unreadable' }
+    const record = readHoldRecord(root)
+    return record ? { ...record, active: true } : { active: false }
   } catch {
     return { active: true, reason: 'the hold file is unreadable', source: 'unreadable' }
   }
 }
 
 export function writeHold({
-  commonDir,
+  root = resolveStateRoot(),
   reason,
   source = HOLD_SOURCE,
   base = null,
   at = null
 } = {}) {
-  mkdirSync(mergeDir(commonDir), { recursive: true })
-  const hold = {
-    reason: String(reason ?? 'no reason recorded'),
-    source,
-    base,
-    at: at ?? Date.now()
-  }
-  writeFileSync(holdPath(commonDir), `${JSON.stringify(hold, null, 2)}\n`)
-  return { active: true, ...hold }
+  const record = setHold(
+    root,
+    { held: true, reason: String(reason ?? 'no reason recorded'), by: source, source, base },
+    typeof at === 'number' ? at : Date.now()
+  )
+  return { active: true, ...record }
 }
 
 /**
  * Why `source` gates the clear: base-health owns only the hold it set. A Hermes hold names its own source,
  * and clearing it because the base went green would undo an owner decision.
  */
-export function clearHold({ commonDir, source = HOLD_SOURCE } = {}) {
-  const hold = readHold({ commonDir })
+export function clearHold({ root = resolveStateRoot(), source = HOLD_SOURCE } = {}) {
+  const hold = readHold({ root })
   if (!hold.active) {
     return { cleared: false, hold }
   }
   if (hold.source !== source) {
     return { cleared: false, hold, reason: `the hold was set by ${hold.source}` }
   }
-  rmSync(holdPath(commonDir), { force: true })
+  rmSync(holdPath(root), { force: true })
   return { cleared: true, hold }
 }
 
@@ -290,7 +278,7 @@ export function usage() {
 Judges the base's recorded unit-gate and lint verdicts. A red base writes the global hold that
 merge-if-ready, dispatch-guard and loop-step read, and files exactly one repair finding.
 
-The global hold is one file, ${join('orca-merge', 'hold.json')}, under the repository's shared git dir.
+The global hold is one file, ${join(resolveStateRoot(), 'hold.json')}, shared with dispatch-guard and loop-step.
 `
 }
 
@@ -338,26 +326,31 @@ export function baseVerdicts({ base, commonDir, gitRun = git, gitRaw = gitUntrim
  * owner's "stop" and a red base are different reasons, and replacing the first with the second would make
  * the owner's hold clear itself the moment the base went green again.
  */
-export function applyBaseHealth({ commonDir, decision, at = new Date().toISOString() }) {
-  const existing = readHold({ commonDir })
+export function applyBaseHealth({
+  commonDir,
+  root = resolveStateRoot(),
+  decision,
+  at = new Date().toISOString()
+}) {
+  const existing = readHold({ root })
   const result = { raised: false, retained: false, hold: existing }
   if (decision.red) {
     if (existing.active && existing.source !== HOLD_SOURCE) {
       result.retained = true
     } else {
       result.hold = writeHold({
-        commonDir,
+        root,
         reason: decision.hold.reason,
         source: HOLD_SOURCE,
         base: decision.base
       })
     }
   } else if (decision.status === 'green') {
-    clearHold({ commonDir, source: HOLD_SOURCE })
+    clearHold({ root, source: HOLD_SOURCE })
     // Why the ledger is cleared with the hold: the key is the red set, not the revision, so a base that goes
     // red, is repaired, and goes red again for the same reasons would otherwise file nothing.
     writeRepairs({ commonDir, repairs: {} })
-    result.hold = readHold({ commonDir })
+    result.hold = readHold({ root })
     return result
   }
   if (decision.repair?.raise) {
@@ -387,12 +380,12 @@ function main() {
   }
   const commonDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'])
   if (options.release) {
-    const result = clearHold({ commonDir, source: options.source })
+    const result = clearHold({ source: options.source })
     console.log(JSON.stringify(result, null, 2))
     return
   }
   if (options.hold !== null) {
-    const hold = writeHold({ commonDir, reason: options.hold, source: options.source })
+    const hold = writeHold({ reason: options.hold, source: options.source })
     console.log(JSON.stringify(hold, null, 2))
     return
   }

@@ -523,7 +523,7 @@ function main() {
       head,
       base,
       pr: options.pr ?? null,
-      hold: readHold({ commonDir }),
+      hold: readHold(),
       doneMeans: options.doneMeans,
       guarded,
       baseInputs,

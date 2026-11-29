@@ -38,9 +38,14 @@ export class PhotonSpectrumSecrets {
   }
 
   /** The secret for one bot, opened only when this host can open it. A sealed secret this host cannot
-   *  open is the same as no secret: the session copy is the fallback, and a paste is the repair. */
+   *  open is the same as no secret: the session copy is the fallback, and a paste is the repair. The
+   *  session copy is always the newest, because every write sets it beside the file. */
   async secret(botId: string): Promise<PhotonSpectrumProjectSecret | null> {
     await this.load()
+    const held = this.held.get(botId)
+    if (held) {
+      return held
+    }
     const stored = this.file?.projects[botId]
     if (stored) {
       const opened = unsealPhotonSecret(stored.secret)
@@ -49,7 +54,7 @@ export class PhotonSpectrumSecrets {
       }
       console.warn('[photon] a stored Spectrum secret cannot be opened on this host')
     }
-    return this.held.get(botId) ?? null
+    return null
   }
 
   /** Writes one bot's secret sealed, and nothing about it in the clear. The session keeps its own copy so

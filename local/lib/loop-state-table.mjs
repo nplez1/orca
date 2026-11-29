@@ -92,6 +92,7 @@ export const STATE_TABLE = [
     act: 'fix',
     status: 'working',
     stage: 'fix',
+    spends: true,
     guard: (s) =>
       s.stage === 'review' &&
       s.verdict?.coversHead === true &&
@@ -286,6 +287,7 @@ export const STATE_TABLE = [
     status: null,
     guard: (s) =>
       Boolean(s.worker) &&
+      s.worker?.finished !== true &&
       !s.worker?.ask &&
       s.worker?.dead !== true &&
       s.worker?.liveness !== 'waiting' &&

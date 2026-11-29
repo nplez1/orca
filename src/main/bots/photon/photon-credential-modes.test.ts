@@ -102,7 +102,10 @@ function depsWith(options: {
     store,
     cursors: new PhotonCursorStore(store),
     secrets,
-    inbound: { handle: async () => ({ kind: 'ran' }) },
+    inbound: {
+      handle: async () => ({ kind: 'ran' }),
+      recover: async () => []
+    },
     inbox,
     createApp: clients.createApp,
     sendPath: { retryPending: async () => [] },
@@ -388,6 +391,21 @@ describe('connecting a bot to an owner’s own Spectrum project', () => {
     await connect(deps, { projectId: 'pho_prj_2' })
     expect(await outbox.pendingFor('b1')).toEqual([])
   })
+
+  it('drops a stored secret when a reconnect asks not to keep one, so the rotation is the secret it reads', async () => {
+    const { deps, secrets } = depsWith({})
+    await connect(deps, { storesSecret: true, projectSecret: 'pho_sk_stored_secret' })
+
+    // The form's checkbox is off by default, so a rotation arrives as "do not keep one". The answer says
+    // the new secret is the one in use, so neither this session nor a restart may read the old one.
+    await connect(deps, { projectSecret: 'pho_sk_rotated_secret' })
+
+    expect(await secrets.secret('b1')).toEqual({
+      projectId: 'pho_prj_1',
+      secret: 'pho_sk_rotated_secret'
+    })
+    expect(await new PhotonSpectrumSecrets(userDataPath).secret('b1')).toBeNull()
+  })
 })
 
 describe('starting every channel at once', () => {
@@ -433,6 +451,33 @@ describe('starting every channel at once', () => {
 })
 
 describe('releasing a channel on the owner’s own project', () => {
+  it('keeps the provisioned record a Spectrum bot came from, so its project can still be deleted', async () => {
+    const { deps, store } = depsWith({})
+    await store.putBot({
+      mode: 'account',
+      botId: 'b1',
+      projectId: 'prj_orca',
+      slug: 'orca-bot-scout',
+      organizationId: 'org_1',
+      completedThrough: 'assignment',
+      released: true,
+      releasedAt: 2,
+      createdAt: 1
+    })
+    await connect(deps)
+
+    await releasePhotonSpectrumChannel(deps, 'b1')
+
+    // `project.delete` names the provisioned project through this record. Forgetting it here strands the
+    // project and its slug, which is the whole reason `priorProvision` exists.
+    expect(await store.bot('b1')).toMatchObject({
+      mode: 'account',
+      projectId: 'prj_orca',
+      slug: 'orca-bot-scout',
+      released: true
+    })
+  })
+
   it('stops reading, forgets the secret and the record, and releases nothing upstream', async () => {
     const { deps, store, secrets, spectrum, clients } = depsWith({})
     await connect(deps, { storesSecret: true })

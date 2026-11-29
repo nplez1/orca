@@ -97,13 +97,15 @@ describe('judging the base', () => {
     const commonDir = tmp()
     applyBaseHealth({
       commonDir,
+      root: commonDir,
       decision: evaluateBaseHealth({ base: BASE, verdict: redVerdict, lintVerdict: null })
     })
     applyBaseHealth({
       commonDir,
+      root: commonDir,
       decision: evaluateBaseHealth({ base: BASE, verdict: null, lintVerdict: { allPassed: true } })
     })
-    expect(readHold({ commonDir }).active).toBe(true)
+    expect(readHold({ root: commonDir }).active).toBe(true)
   })
 
   it('is unknown, not red, when nothing was recorded', () => {
@@ -173,36 +175,36 @@ describe('one repair item per red base', () => {
 describe('the global hold', () => {
   it('round-trips, and is absent when never set', () => {
     const commonDir = tmp()
-    expect(readHold({ commonDir })).toEqual({ active: false })
-    writeHold({ commonDir, reason: 'the base is red', base: BASE })
-    expect(readHold({ commonDir })).toMatchObject({
+    expect(readHold({ root: commonDir })).toEqual({ active: false })
+    writeHold({ root: commonDir, reason: 'the base is red', base: BASE })
+    expect(readHold({ root: commonDir })).toMatchObject({
       active: true,
       reason: 'the base is red',
       source: HOLD_SOURCE
     })
-    expect(holdPath(commonDir)).toContain('orca-merge')
+    expect(holdPath(commonDir)).toContain('hold.json')
   })
 
   it('clears its own hold and leaves another source’s alone', () => {
     const commonDir = tmp()
-    writeHold({ commonDir, reason: 'red base' })
-    expect(clearHold({ commonDir }).cleared).toBe(true)
-    expect(readHold({ commonDir }).active).toBe(false)
+    writeHold({ root: commonDir, reason: 'red base' })
+    expect(clearHold({ root: commonDir }).cleared).toBe(true)
+    expect(readHold({ root: commonDir }).active).toBe(false)
 
-    writeHold({ commonDir, reason: 'the owner says stop', source: 'hermes' })
-    const attempt = clearHold({ commonDir, source: HOLD_SOURCE })
+    writeHold({ root: commonDir, reason: 'the owner says stop', source: 'hermes' })
+    const attempt = clearHold({ root: commonDir, source: HOLD_SOURCE })
     expect(attempt.cleared).toBe(false)
     expect(attempt.reason).toMatch(/set by hermes/)
-    expect(readHold({ commonDir }).active).toBe(true)
+    expect(readHold({ root: commonDir }).active).toBe(true)
   })
 
   it('treats a disabled or damaged hold file as a hold', () => {
     const commonDir = tmp()
-    writeHold({ commonDir, reason: 'x' })
+    writeHold({ root: commonDir, reason: 'x' })
     writeFileSync(holdPath(commonDir), '{"active":false}')
-    expect(readHold({ commonDir }).active).toBe(true)
+    expect(readHold({ root: commonDir }).active).toBe(true)
     writeFileSync(holdPath(commonDir), '{ not json')
-    expect(readHold({ commonDir })).toMatchObject({ active: true, source: 'unreadable' })
+    expect(readHold({ root: commonDir })).toMatchObject({ active: true, source: 'unreadable' })
   })
 
   it('records --hold under hermes unless a source is named, and refuses a missing value', () => {
@@ -220,12 +222,12 @@ describe('the global hold', () => {
   // clear the owner's hold the moment the base went green.
   it('applies a red base without overwriting a hold it does not own', () => {
     const commonDir = tmp()
-    writeHold({ commonDir, reason: 'the owner says stop', source: 'hermes' })
+    writeHold({ root: commonDir, reason: 'the owner says stop', source: 'hermes' })
     const decision = evaluateBaseHealth({ base: BASE, verdict: redVerdict, lintVerdict: null })
-    const applied = applyBaseHealth({ commonDir, decision })
+    const applied = applyBaseHealth({ commonDir, root: commonDir, decision })
     expect(applied.retained).toBe(true)
     expect(applied.raised).toBe(true)
-    expect(readHold({ commonDir })).toMatchObject({
+    expect(readHold({ root: commonDir })).toMatchObject({
       source: 'hermes',
       reason: 'the owner says stop'
     })
@@ -236,19 +238,21 @@ describe('the global hold', () => {
     const commonDir = tmp()
     applyBaseHealth({
       commonDir,
+      root: commonDir,
       decision: evaluateBaseHealth({ base: BASE, verdict: redVerdict, lintVerdict: null })
     })
-    expect(readHold({ commonDir })).toMatchObject({ active: true, source: HOLD_SOURCE })
+    expect(readHold({ root: commonDir })).toMatchObject({ active: true, source: HOLD_SOURCE })
 
     applyBaseHealth({
       commonDir,
+      root: commonDir,
       decision: evaluateBaseHealth({
         base: BASE,
         verdict: greenVerdict,
         lintVerdict: { revision: BASE, allPassed: true }
       })
     })
-    expect(readHold({ commonDir }).active).toBe(false)
+    expect(readHold({ root: commonDir }).active).toBe(false)
   })
 
   // N10: the key is the red set and the ledger outlived the repair, so a base that went red, was fixed, and
@@ -256,11 +260,12 @@ describe('the global hold', () => {
   it('files again after a repair, because green clears the ledger', () => {
     const commonDir = tmp()
     const red = evaluateBaseHealth({ base: BASE, verdict: redVerdict, lintVerdict: null })
-    applyBaseHealth({ commonDir, decision: red })
+    applyBaseHealth({ commonDir, root: commonDir, decision: red })
     expect(Object.keys(readRepairs({ commonDir }))).toEqual([red.repair.key])
 
     applyBaseHealth({
       commonDir,
+      root: commonDir,
       decision: evaluateBaseHealth({
         base: BASE,
         verdict: greenVerdict,
@@ -282,6 +287,6 @@ describe('the global hold', () => {
   it('fails closed when the hold path is unreadable for a reason other than absence', () => {
     const commonDir = tmp()
     mkdirSync(holdPath(commonDir), { recursive: true })
-    expect(readHold({ commonDir })).toMatchObject({ active: true, source: 'unreadable' })
+    expect(readHold({ root: commonDir })).toMatchObject({ active: true, source: 'unreadable' })
   })
 })

@@ -45,11 +45,14 @@ export async function ensureGhWebhookExtension(): Promise<boolean> {
   }
 }
 
-/** Installed as `gh-webhook`, whatever owner: the name column, never a URL or a description. */
-function listsGhWebhook(listing: string): boolean {
-  return listing
-    .split('\n')
-    .some((line) => line.trim().split(/\s+/)[0]?.toLowerCase() === 'gh-webhook')
+/** Installed as `gh-webhook`, whatever owner: the name column, which gh prints as `gh webhook`. */
+export function listsGhWebhook(listing: string): boolean {
+  return listing.split('\n').some((line) => {
+    const name = line.includes('\t')
+      ? line.split('\t')[0]
+      : line.trim().split(/\s+/).slice(0, 2).join(' ')
+    return (name ?? '').trim().toLowerCase().replace(/\s+/g, '-') === 'gh-webhook'
+  })
 }
 
 /** The ingress's own URL, taken out of anything a child says before it reaches a panel or a client. */

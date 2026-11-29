@@ -3574,6 +3574,42 @@ Three things that fixture has to keep doing, all learned the hard way:
   on a host whose own locale is Spanish would match even without the reset — the unit test above pins
   `de-DE` precisely so that half does not depend on the host.
 
+### `local(packaging)`: the packaged runtime carries `spectrum-ts`, and nests a second version where a dependent needs it
+
+`config/packaged-runtime-node-modules.cjs` is upstream-owned. The fork adds `spectrum-ts` to
+`PACKAGED_RUNTIME_PACKAGE_ROOTS` (the photon channel, `src/main/bots/photon/photon-spectrum-channel.ts`,
+imports it in the main process) and `findInstalledPackageJsonPath`, called from
+`resolvePackageJsonPath`, which climbs `node_modules` by hand because pnpm's links have no
+`./package.json` subpath and `require.resolve` therefore fails for packages this closure walks
+(`htmlparser2`, `parse5`).
+
+`collectPackagedRuntimePackages` keys its copy plan by destination rather than by package name. The
+first visit still wins the flat `resources/node_modules/<name>` slot, so single-version packages are
+unchanged; a second, different version that a dependent's own resolution expects is copied to
+`<dependent>/node_modules/<name>`, where node looks before climbing to the flat one. Without it the
+plan carried one `entities` (4.5.0, via `dom-serializer`) while `htmlparser2` 10.1.0 needs 7.0.1 and
+`parse5` 7.3.0 needs 6.0.1, and `require('spectrum-ts')` from the packaged layout threw `./decode` not
+defined by `exports`. The same drop hides a pre-existing root collision: `tweetnacl` flattens to
+`bcrypt-pbkdf`'s 0.14.5, not the 1.0.3 this repo depends on, because a transitive visitor arrives
+first — a root request does not preempt the flat slot. Restoring the `findPackageRootJsonPath` signature
+line break also removed a needless hunk in a function upstream owns, and its `Why:` comment above
+`socket.io-client` was trimmed to one line to hold the fork-comment ratchet at its baseline.
+
+Anchor: `config/packaged-runtime-node-modules.cjs`, `PACKAGED_RUNTIME_PACKAGE_ROOTS`,
+`findInstalledPackageJsonPath`, `resolvePackageJsonPath`, `collectPackagedRuntimePackages` and
+`createPackagedRuntimeNodeModuleResources`.
+
+The orcad daemon bundle marks `spectrum-ts` external (`ORCAD_EXTERNAL_MODULES`) for the same photon
+channel, and nothing staged it, so `import('spectrum-ts')` on an orcad host could not resolve. It
+cannot be bundled instead: the SDK uses `import.meta`, which the orcad CJS build rejects through
+`logOverride: { 'empty-import-meta': 'error' }`. So `packagedRuntimeClosureResources` is exported from
+the same config file — the walker above, rooted at the packages a distribution externalises — and
+`config/scripts/orcad-distribution/server-bundle/orcad-spectrum-closure.mjs` copies that closure into
+the orcad output and prunes type/source-map artifacts the way packaging does.
+
+Anchor: `packagedRuntimeClosureResources`, `config/scripts/orcad-distribution/server-bundle/`
+`build-orcad.mjs` and `orcad-spectrum-closure.mjs`.
+
 ## Syncing with upstream
 
 **The full procedure is [UPSTREAM-SYNC-RUNBOOK.md](./UPSTREAM-SYNC-RUNBOOK.md)** — "sync upstream
