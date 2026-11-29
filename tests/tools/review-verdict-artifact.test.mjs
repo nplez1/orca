@@ -1,18 +1,24 @@
-// The verdict artifact: what parses, what refuses, and what a later commit is allowed to touch.
-// The coverage cases run against a real repository, because "only the files and line ranges of MINOR/NIT
-// findings" is a statement about hunks git computes.
+// The verdict artifact: what parses, what refuses, and what a later commit is allowed to touch. The coverage
+// cases run against real repositories, because "only the files and line ranges of MINOR/NIT findings" is a
+// statement about hunks git computes — and about both sides of them.
 
-import { afterEach, describe, expect, it } from 'vitest'
 import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   LOW_RISK,
   artifactPath,
   artifactProblem,
+  carryPath,
   coveringArtifact,
   deltaCoveredBy,
+  deltaSince,
+  describeSpan,
+  isAncestor,
   lowRiskRanges,
   parseArtifact,
-  parseZeroContextHunks,
+  parseZeroContextSpans,
+  readCarry,
+  recordCarry,
   storeArtifact
 } from '../../local/review-verdict-artifact.mjs'
 import { tempGitRepo } from '../../local/sync/lib/temp-git-repo.mjs'
@@ -30,6 +36,9 @@ function repo(prefix = 'orca-verdict-') {
   repos.push(created)
   return created
 }
+
+const gitOf = (created) => (args) => created.git(...args)
+const commonDirOf = (created) => join(created.dir, '.git')
 
 const HEAD = 'a'.repeat(40)
 const finding = (overrides = {}) => ({
@@ -51,6 +60,12 @@ const artifact = (overrides = {}) => ({
   findings: [],
   ...overrides
 })
+
+function lines(count, overrides = {}) {
+  return Array.from({ length: count }, (_, index) => overrides[index + 1] ?? `line ${index + 1}`)
+    .join('\n')
+    .concat('\n')
+}
 
 describe('what an artifact may look like', () => {
   it('accepts the shape the reviewer writes, as text or as an object', () => {
@@ -82,7 +97,6 @@ describe('what an artifact may look like', () => {
     expect(parseArtifact(artifact({ findings: [finding({ line: undefined })] })).problem).toMatch(
       /no line or range/
     )
-    // A NIT carries the same requirement: it is one of the two severities a fix may touch.
     expect(
       parseArtifact(artifact({ findings: [finding({ severity: 'NIT', line: undefined })] })).problem
     ).toMatch(/no line or range/)
@@ -106,32 +120,69 @@ describe('whether an artifact clears the merge', () => {
   it('refuses when there is no artifact at all', () => {
     expect(artifactProblem(null)).toBe('no verdict artifact')
   })
+
+  // Why: `pr-body-claims.mjs` is the one place that decides who reviews, and an artifact from another model is
+  // a review, not the review §6 names.
+  it('refuses an artifact written by another reviewer or at another reasoning level', () => {
+    expect(artifactProblem(artifact({ reviewer: 'claude/sonnet' }))).toMatch(/records the reviewer/)
+    expect(artifactProblem(artifact({ thinking: 'low' }))).toMatch(/ran at "low"/)
+    expect(artifactProblem(artifact({ reviewer: 'Opus 5.5' }))).toBeNull()
+  })
+})
+
+describe('storing by revision', () => {
+  it('keys the file by the head it names', () => {
+    const created = repo()
+    const path = storeArtifact({ commonDir: commonDirOf(created), artifact: artifact() })
+    expect(path).toBe(artifactPath(commonDirOf(created), HEAD))
+  })
+
+  // Why: a stored "blocked" is the round's own answer. Overwriting it with a clean artifact for the same head
+  // would erase the block without anybody re-running the review.
+  it('refuses to overwrite a blocked artifact with a clean one for the same head', () => {
+    const created = repo()
+    const commonDir = commonDirOf(created)
+    storeArtifact({ commonDir, artifact: artifact({ verdict: 'blocked' }) })
+    expect(() => storeArtifact({ commonDir, artifact: artifact({ verdict: 'clean' }) })).toThrow(
+      /blocked artifact is already stored/
+    )
+  })
 })
 
 describe('reading zero-context hunks', () => {
-  const patch = `diff --git a/local/a.mjs b/local/a.mjs
---- a/local/a.mjs
-+++ b/local/a.mjs
+  it('reports both sides of every hunk', () => {
+    const patch = `diff --git a/x b/x
+--- a/x
++++ b/x
 @@ -9,2 +9,3 @@
  context
 +added
 +added
-@@ -41 +40,0 @@
+@@ -42 +43,0 @@
 -removed
-diff --git a/resources/logo.png b/resources/logo.png
-index 111..222 100644
-Binary files a/resources/logo.png and b/resources/logo.png differ
 `
-
-  it('reports the changed spans on the new side', () => {
-    const hunks = parseZeroContextHunks(patch)
-    expect(hunks).toEqual([
-      { file: 'local/a.mjs', start: 9, end: 11 },
-      // A pure deletion sits after the new-side line the header names.
-      { file: 'local/a.mjs', start: 41, end: 41 },
-      // A binary carries no hunk, so it becomes a whole-file span rather than nothing at all.
-      { file: 'resources/logo.png', start: 1, end: Number.MAX_SAFE_INTEGER }
+    const spans = parseZeroContextSpans(patch)
+    expect(spans.hunks).toEqual([
+      { old: { start: 9, end: 10 }, new: { start: 9, end: 11 } },
+      { old: { start: 42, end: 42 }, new: null }
     ])
+    expect(spans.old).toEqual({ start: 9, end: 42 })
+    expect(spans.new).toEqual({ start: 9, end: 11 })
+  })
+
+  // Why: a binary, a mode change or a deletion has no hunk to place, and reading it as "nothing changed" is
+  // how a change nobody reviewed gets covered.
+  it('treats a patch with no hunk as the whole file', () => {
+    const spans = parseZeroContextSpans('diff --git a/logo.png b/logo.png\nBinary files differ\n')
+    expect(spans.hunks).toEqual([])
+    expect(spans.old).toEqual({ start: 1, end: Number.MAX_SAFE_INTEGER })
+    expect(spans.new).toEqual({ start: 1, end: Number.MAX_SAFE_INTEGER })
+  })
+
+  it('describes a span for a refusal message', () => {
+    expect(describeSpan({ start: 5, end: 5 })).toBe('5')
+    expect(describeSpan({ start: 5, end: 9 })).toBe('5-9')
+    expect(describeSpan(null)).toBe('—')
   })
 })
 
@@ -143,6 +194,8 @@ describe('what a commit after the verdict may touch', () => {
       finding({ id: 'b1', severity: 'BLOCKER', file: 'src/x.ts', line: 5, resolved: true })
     ]
   })
+  const deltaOf = (files) => ({ commits: [], files, mergeCommits: [] })
+  const file = (name, old, next) => ({ file: name, old, new: next, hunks: [] })
 
   it('collects the low-risk findings only, with their spans', () => {
     expect(LOW_RISK.has('MINOR')).toBe(true)
@@ -152,98 +205,193 @@ describe('what a commit after the verdict may touch', () => {
     ])
   })
 
-  it('covers a commit that touches a MINOR finding inside its range', () => {
-    const commits = [
-      {
-        sha: 'c1',
-        subject: 'fix the minor',
-        hunks: [{ file: 'local/thing.mjs', start: 10, end: 10 }]
-      }
-    ]
-    expect(deltaCoveredBy({ artifact: withMinors, commits })).toMatchObject({ covered: true })
+  it('covers a change that stays inside a MINOR finding on both sides', () => {
+    const delta = deltaOf([file('local/thing.mjs', { start: 10, end: 10 }, { start: 10, end: 10 })])
+    expect(deltaCoveredBy({ artifact: withMinors, delta })).toMatchObject({ covered: true })
   })
 
-  it('voids the verdict for another line in the same file, another file, or a resolved BLOCKER', () => {
-    for (const hunk of [
-      { file: 'local/thing.mjs', start: 20, end: 20 },
-      { file: 'src/x.ts', start: 5, end: 5 },
-      { file: 'resources/logo.png', start: 1, end: Number.MAX_SAFE_INTEGER }
+  // B1: the old side was ignored, so a 200-line deletion whose new-side span was one line read as covered.
+  it('refuses a deletion bigger than the finding that covers it', () => {
+    const delta = deltaOf([file('local/thing.mjs', { start: 10, end: 209 }, null)])
+    const coverage = deltaCoveredBy({ artifact: withMinors, delta })
+    expect(coverage.covered).toBe(false)
+    expect(coverage.uncovered[0]).toMatchObject({ file: 'local/thing.mjs', old: '10-209' })
+  })
+
+  it('refuses a replacement that grows past the finding on the new side', () => {
+    const delta = deltaOf([file('local/thing.mjs', { start: 10, end: 10 }, { start: 10, end: 40 })])
+    expect(deltaCoveredBy({ artifact: withMinors, delta }).covered).toBe(false)
+  })
+
+  it('refuses another file, another line, and a resolved BLOCKER’s file', () => {
+    for (const spare of [
+      file('local/thing.mjs', { start: 20, end: 20 }, { start: 20, end: 20 }),
+      file('src/x.ts', { start: 5, end: 5 }, { start: 5, end: 5 }),
+      file('resources/logo.png', { start: 1, end: Number.MAX_SAFE_INTEGER }, null)
     ]) {
-      const coverage = deltaCoveredBy({
-        artifact: withMinors,
-        commits: [{ sha: 'c2', subject: 'more', hunks: [hunk] }]
-      })
-      expect(coverage.covered).toBe(false)
-      expect(coverage.uncovered[0]).toMatchObject({ sha: 'c2', file: hunk.file })
+      expect(deltaCoveredBy({ artifact: withMinors, delta: deltaOf([spare]) }).covered).toBe(false)
     }
+  })
+
+  // Why a merge commit voids it: `git show` prints a combined diff, which omits every file identical to one
+  // parent, so a resolution that takes the other side's whole file shows as nothing at all.
+  it('refuses a delta that carries a merge commit', () => {
+    const coverage = deltaCoveredBy({
+      artifact: withMinors,
+      delta: { commits: [], files: [], mergeCommits: ['c'.repeat(40)] }
+    })
+    expect(coverage.covered).toBe(false)
+    expect(coverage.reason).toMatch(/merge commit/)
+  })
+
+  it('refuses a delta that could not be compared', () => {
+    expect(deltaCoveredBy({ artifact: withMinors, delta: null })).toMatchObject({
+      covered: false,
+      reason: expect.stringMatching(/could not be compared/)
+    })
+  })
+})
+
+describe('the delta between two revisions', () => {
+  it('is cumulative, in the reviewed revision’s coordinates', () => {
+    const created = repo()
+    const reviewed = created.commit('branch', { 'local/thing.mjs': lines(12) })
+    const first = created.commit('fix a', { 'local/thing.mjs': lines(12, { 5: 'first' }) })
+    const second = created.commit('fix b', {
+      'local/thing.mjs': lines(13, { 5: 'first', 6: 'extra' })
+    })
+    const delta = deltaSince({ from: reviewed, to: second, gitRun: gitOf(created) })
+    expect(delta.commits.map((commit) => commit.sha)).toEqual([second, first])
+    // One file, one span: two commits that each touched line 5-6 are one cumulative change, not two
+    // per-commit changes in coordinates a finding never named. Why the span is asserted by its ends rather
+    // than line by line: git groups neighbouring lines into one hunk, and which grouping it picks is not the
+    // property being tested — the cumulative single entry is.
+    expect(delta.files).toHaveLength(1)
+    expect(delta.files[0].file).toBe('local/thing.mjs')
+    expect(delta.files[0].old.start).toBe(5)
+    expect(delta.files[0].new.start).toBe(5)
+    expect(delta.files[0].new.end).toBeGreaterThanOrEqual(6)
+    expect(delta.mergeCommits).toEqual([])
+  })
+
+  it('names the merge commit a range carries', () => {
+    const created = repo()
+    const base = created.commit('base', { 'a.txt': 'a\n' })
+    created.git('checkout', '-q', '-b', 'side')
+    created.commit('side', { 'b.txt': 'b\n' })
+    created.git('checkout', '-q', 'main')
+    created.commit('main', { 'c.txt': 'c\n' })
+    created.git('merge', '--no-ff', '-m', 'merge side', 'side')
+    const delta = deltaSince({
+      from: base,
+      to: created.git('rev-parse', 'HEAD'),
+      gitRun: gitOf(created)
+    })
+    expect(delta.mergeCommits).toHaveLength(1)
   })
 })
 
 describe('the artifact that governs a head', () => {
-  const gitRun = (created) => (args) => created.git(...args)
-
   it('is the head’s own artifact, with no delta', () => {
     const created = repo()
-    const head = created.commit('base', { 'local/thing.mjs': 'one\ntwo\n' })
-    const stored = storeArtifact({
-      commonDir: join(created.dir, '.git'),
-      artifact: artifact({ head })
-    })
-    expect(stored).toBe(artifactPath(join(created.dir, '.git'), head))
-    expect(coveringArtifact({ commonDir: join(created.dir, '.git'), head })).toMatchObject({
-      covered: true,
-      delta: []
-    })
+    const head = created.commit('base', { 'local/thing.mjs': lines(12) })
+    storeArtifact({ commonDir: commonDirOf(created), artifact: artifact({ head }) })
+    expect(
+      coveringArtifact({ commonDir: commonDirOf(created), head, gitRun: gitOf(created) })
+    ).toMatchObject({ covered: true, delta: [], carried: false })
   })
 
-  // The case §6 exists for: a MINOR is fixed after the review, and re-reviewing the whole branch would cost
-  // more than the fix did.
+  // The case §6 exists for: a MINOR is fixed after the review, and re-reviewing the branch would cost more
+  // than the fix did.
   it('covers a later commit that only fixes a MINOR inside its range', () => {
     const created = repo()
-    const base = created.commit('base', { 'local/thing.mjs': lines(12) })
-    const reviewed = artifact({
-      head: base,
-      findings: [finding({ line: 5, resolved: true })]
-    })
+    const reviewed = created.commit('branch', { 'local/thing.mjs': lines(12) })
     const head = created.commit('fix the minor', { 'local/thing.mjs': lines(12, { 5: 'fixed' }) })
     const found = coveringArtifact({
-      commonDir: join(created.dir, '.git'),
+      commonDir: commonDirOf(created),
       head,
-      gitRun: gitRun(created),
-      artifacts: [reviewed]
+      gitRun: gitOf(created),
+      artifacts: [artifact({ head: reviewed, findings: [finding({ line: 5, resolved: true })] })]
     })
     expect(found.covered).toBe(true)
     expect(found.delta).toHaveLength(1)
   })
 
-  it('voids the verdict for a commit that touches a file no finding named', () => {
+  it('voids the verdict for a commit that touches a file no finding named, and names it', () => {
     const created = repo()
-    const base = created.commit('base', { 'local/thing.mjs': lines(12), 'src/other.ts': 'a\n' })
-    const reviewed = artifact({ head: base, findings: [finding({ line: 5 })] })
+    const reviewed = created.commit('branch', {
+      'local/thing.mjs': lines(12),
+      'src/other.ts': 'a\n'
+    })
     const head = created.commit('unrelated', { 'src/other.ts': 'b\n' })
     const found = coveringArtifact({
-      commonDir: join(created.dir, '.git'),
+      commonDir: commonDirOf(created),
       head,
-      gitRun: gitRun(created),
-      artifacts: [reviewed]
+      gitRun: gitOf(created),
+      artifacts: [artifact({ head: reviewed, findings: [finding({ line: 5 })] })]
     })
     expect(found.covered).toBe(false)
-    // Why the evidence: the refusal has to name the commit that voided the verdict.
-    expect(found.uncovered).toEqual([expect.objectContaining({ file: 'src/other.ts', lines: '1' })])
-    expect(found.artifact.head).toBe(base)
+    expect(found.uncovered).toEqual([expect.objectContaining({ file: 'src/other.ts' })])
+    expect(found.artifact.head).toBe(reviewed)
   })
 
-  it('finds no artifact when none was stored', () => {
+  // B3: `git log from..to` is empty when the head is BEHIND the reviewed revision, and an empty delta reads
+  // as "nothing changed" — so a stacked branch's parent was covered by its child's artifact.
+  it('refuses a head the reviewed revision does not descend from', () => {
     const created = repo()
-    const head = created.commit('base', { 'a.txt': 'a\n' })
-    expect(
-      coveringArtifact({ commonDir: join(created.dir, '.git'), head, artifacts: [] }).artifact
-    ).toBeNull()
+    const parent = created.commit('parent', { 'a.txt': 'a\n' })
+    created.git('checkout', '-q', '-b', 'child')
+    const child = created.commit('child', { 'b.txt': 'b\n' })
+    expect(isAncestor(gitOf(created), child, parent)).toBe(false)
+    const found = coveringArtifact({
+      commonDir: commonDirOf(created),
+      head: parent,
+      gitRun: gitOf(created),
+      artifacts: [artifact({ head: child })]
+    })
+    expect(found.covered).toBe(false)
+    expect(found.artifact).toBeNull()
+  })
+
+  // B4: falling back past the nearest ancestor let a newer blocked round be bypassed by an older clean one.
+  it('stops at the nearest reviewed ancestor, so a blocked round is not skipped', () => {
+    const created = repo()
+    const older = created.commit('branch', { 'local/thing.mjs': lines(12) })
+    const blocked = created.commit('fix a', { 'local/thing.mjs': lines(12, { 7: 'v2' }) })
+    const head = created.commit('fix b', { 'local/thing.mjs': lines(12, { 7: 'v3' }) })
+    const found = coveringArtifact({
+      commonDir: commonDirOf(created),
+      head,
+      gitRun: gitOf(created),
+      artifacts: [
+        artifact({
+          head: blocked,
+          verdict: 'blocked',
+          findings: [finding({ severity: 'MINOR', line: 5 })]
+        }),
+        artifact({ head: older, findings: [finding({ line: 7 })] })
+      ]
+    })
+    expect(found.artifact.head).toBe(blocked)
+    expect(found.covered).toBe(false)
+  })
+
+  it('honours a carry recorded by an unchanged rebase, and nothing else', () => {
+    const created = repo()
+    const commonDir = commonDirOf(created)
+    const reviewed = created.commit('branch', { 'local/thing.mjs': lines(12) })
+    const rebased = created.commit('rebased', { 'local/thing.mjs': lines(12, { 1: 'rebased' }) })
+    storeArtifact({ commonDir, artifact: artifact({ head: reviewed }) })
+    expect(coveringArtifact({ commonDir, head: rebased, gitRun: gitOf(created) }).covered).toBe(
+      false
+    )
+
+    recordCarry({ commonDir, from: reviewed, to: rebased, seam: 'range-diff: no difference' })
+    expect(readCarry(commonDir)[rebased]).toMatchObject({ from: reviewed })
+    expect(carryPath(commonDir)).toContain('orca-review-verdicts')
+    expect(coveringArtifact({ commonDir, head: rebased, gitRun: gitOf(created) })).toMatchObject({
+      covered: true,
+      carried: true
+    })
   })
 })
-
-function lines(count, overrides = {}) {
-  return Array.from({ length: count }, (_, index) => overrides[index + 1] ?? `line ${index + 1}`)
-    .join('\n')
-    .concat('\n')
-}

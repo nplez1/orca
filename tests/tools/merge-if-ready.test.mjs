@@ -8,12 +8,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { join } from 'node:path'
 import {
   DEFAULT_REQUIRED_CHECKS,
+  REPOSITORY,
   SHADOW_LIMIT,
   checkProblem,
   evaluateMerge,
   gatesFor,
   parseDoneMeans,
   recordShadowDecision,
+  reviewScopeProblem,
   shadowState
 } from '../../local/merge-if-ready.mjs'
 import { coveringArtifact, storeArtifact } from '../../local/review-verdict-artifact.mjs'
@@ -218,15 +220,35 @@ describe('the decision', () => {
     ])
   })
 
-  it('refuses a red base and unreadable base inputs', () => {
+  it('refuses a red base, one it cannot prove green, and unreadable base inputs', () => {
     expect(evaluateMerge(ready({ baseHealth: { status: 'red', red: true } })).refusals).toEqual([
       expect.stringContaining('the base is red')
     ])
+    // Why unknown refuses too: recording "base unknown" as a pass is the zero-checks mistake on the base.
+    expect(
+      evaluateMerge(ready({ baseHealth: { status: 'unknown', red: false } })).refusals
+    ).toEqual([expect.stringContaining('no green unit-gate and lint verdicts')])
     expect(
       evaluateMerge(
         ready({ baseInputs: { problems: ['cannot read local/unit-known-red.json at the base'] } })
       ).refusals
     ).toEqual([expect.stringContaining('base inputs: cannot read')])
+  })
+
+  // Why: `--match-head-commit` pins the head only, so a head that does not contain the base lands a tree
+  // nobody gated.
+  it('refuses a head that does not contain the base', () => {
+    const decision = evaluateMerge(
+      ready({ baseAncestry: { ok: false, reason: 'eeeeeeeeee is not an ancestor of dddddddddd' } })
+    )
+    expect(decision.refusals).toEqual([expect.stringContaining('does not contain the base')])
+  })
+
+  it('refuses an artifact whose review scope is not this pull request’s', () => {
+    const decision = evaluateMerge(
+      ready({ scope: { ok: false, reason: 'the review was formed against a parent branch' } })
+    )
+    expect(decision.refusals).toEqual([expect.stringContaining("artifact's review scope")])
   })
 
   it('refuses with no artifact, a blocked artifact, or an unresolved blocking finding', () => {
@@ -325,6 +347,18 @@ describe('shadow mode', () => {
     expect(shadowState({ commonDir: dir })).toMatchObject({ count: 1, enabled: true })
   })
 
+  // Why: a ticker re-deciding one pull request every two minutes would otherwise burn all ten on one PR,
+  // which is not what the ten merges are meant to measure.
+  it('counts one pull request and head once', () => {
+    const dir = commonDir()
+    for (let tick = 0; tick < 5; tick += 1) {
+      recordShadowDecision({ commonDir: dir, entry: { pr: 42, head: HEAD } })
+    }
+    expect(shadowState({ commonDir: dir })).toMatchObject({ count: 1, enabled: true })
+    recordShadowDecision({ commonDir: dir, entry: { pr: 42, head: 'f'.repeat(40) } })
+    expect(shadowState({ commonDir: dir }).count).toBe(2)
+  })
+
   it('stops shadowing after the limit, so the eleventh decision merges', () => {
     const dir = commonDir()
     for (let index = 0; index < SHADOW_LIMIT; index += 1) {
@@ -386,5 +420,48 @@ describe('a MINOR-only delta, end to end', () => {
     const decision = evaluateMerge(ready({ head, artifact: coverage.artifact, coverage }))
     expect(decision.merge).toBe(false)
     expect(decision.refusals).toEqual([expect.stringContaining('local/thing.mjs:9')])
+  })
+})
+
+describe('the review scope against the pull request', () => {
+  const gitOf = (created) => (args) => created.git(...args)
+
+  it('accepts a review formed at the point the branch leaves the base', () => {
+    const created = repo()
+    const fork = created.commit('main', { 'a.txt': 'a\n' })
+    created.git('checkout', '-q', '-b', 'feat')
+    const head = created.commit('feat', { 'b.txt': 'b\n' })
+    expect(
+      reviewScopeProblem({
+        artifact: artifact({ base: fork }),
+        base: fork,
+        head,
+        gitRun: gitOf(created)
+      })
+    ).toEqual({ ok: true })
+  })
+
+  it('refuses a review of a parent branch, whose diff would drag that branch in unreviewed', () => {
+    const created = repo()
+    const fork = created.commit('main', { 'a.txt': 'a\n' })
+    created.git('checkout', '-q', '-b', 'parent')
+    const parent = created.commit('parent', { 'p.txt': 'p\n' })
+    created.git('checkout', '-q', '-b', 'child')
+    const head = created.commit('child', { 'c.txt': 'c\n' })
+    const scope = reviewScopeProblem({
+      artifact: artifact({ base: parent }),
+      base: fork,
+      head,
+      gitRun: gitOf(created)
+    })
+    expect(scope.ok).toBe(false)
+    expect(scope.reason).toMatch(/ahead of .* merges unreviewed/)
+  })
+
+  it('refuses an artifact with no base recorded, and pins the repository', () => {
+    expect(
+      reviewScopeProblem({ artifact: artifact({ base: null }), base: 'x', head: 'y' })
+    ).toMatchObject({ ok: false })
+    expect(REPOSITORY).toBe('nplez1/orca')
   })
 })

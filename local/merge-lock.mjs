@@ -18,23 +18,13 @@
 // what is measured here.
 //
 //   node local/merge-lock.mjs --status
-//   node local/merge-lock.mjs --acquire --revision <sha>   # prints the holder on success
-//   node local/merge-lock.mjs --release
+//   node local/merge-lock.mjs --run -- gh pr merge 42 --merge --match-head-commit <sha>
 //   node local/merge-lock.mjs --rebase --previous-base origin/main --base origin/main
 //
 // Exit: 0 for a decision, 1 when the lock is held or the verdict was voided, 2 for a usage problem.
 
-import { execFileSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-  openSync,
-  closeSync
-} from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
@@ -79,22 +69,65 @@ function pidAlive(pid) {
 
 export function readLock(commonDir) {
   const path = lockPath(commonDir)
-  if (!existsSync(path)) {
+  let text
+  try {
+    text = readFileSync(path, 'utf8')
+  } catch {
+    // Why here and not a stat first: the lock can be released between the two calls, and an ENOENT from
+    // the mtime fallback would be a crash on the one path that has to stay calm.
     return null
   }
   try {
-    return JSON.parse(readFileSync(path, 'utf8'))
+    const holder = JSON.parse(text)
+    return holder && typeof holder === 'object' ? holder : damagedLock(path)
   } catch {
-    // A damaged lock is the one case where the file's mtime is all there is to go on.
-    return { pid: null, at: statSync(path).mtimeMs, damaged: true }
+    return damagedLock(path)
   }
 }
 
-/** Reclaim a lock whose holder is gone. Why before every acquire: a killed run leaves one behind. */
+function damagedLock(path) {
+  let at = 0
+  try {
+    at = statSync(path).mtimeMs
+  } catch {
+    // The file went away; no mtime is the same answer as an old one here.
+  }
+  return { pid: null, at, damaged: true }
+}
+
+/**
+ * Why `link` and not an exclusive create: `O_EXCL` creates the file empty and fills it afterwards, so a
+ * reader in that window sees no pid, judges the holder dead, and deletes a lock somebody just took. `link`
+ * publishes a complete file or fails with EEXIST, so there is no moment at which a live lock looks dead.
+ */
+function createLock(commonDir, holder) {
+  const temporary = join(mergeDir(commonDir), `merge.lock.${process.pid}.${holder.at.toString(36)}`)
+  writeFileSync(temporary, `${JSON.stringify(holder)}\n`)
+  try {
+    linkSync(temporary, lockPath(commonDir))
+    return true
+  } catch (error) {
+    if (error.code === 'EEXIST') {
+      return false
+    }
+    throw error
+  } finally {
+    rmSync(temporary, { force: true })
+  }
+}
+
+/**
+ * Reclaim a lock whose holder is gone, but only if it is still the one judged dead: two reclaimers of one
+ * stale lock must not let the second delete the first's fresh lock.
+ */
 export function reclaimIfStale(commonDir, options = {}) {
   const holder = readLock(commonDir)
   if (!holder || holderAlive(holder, options)) {
     return { reclaimed: false, holder }
+  }
+  const current = readLock(commonDir)
+  if (!current || current.pid !== holder.pid || Number(current.at) !== Number(holder.at)) {
+    return { reclaimed: false, holder: current }
   }
   rmSync(lockPath(commonDir), { force: true })
   return { reclaimed: true, holder }
@@ -110,31 +143,20 @@ export function acquireLock({
   revision = null,
   note = null,
   pid = process.pid,
-  now = Date.now(),
   waitMs = 0,
   pollMs = POLL_MS
 } = {}) {
   mkdirSync(mergeDir(commonDir), { recursive: true })
-  const deadline = now + Math.max(0, waitMs)
+  const deadline = Date.now() + Math.max(0, waitMs)
+  let reclaimed = false
   for (;;) {
-    const { holder } = reclaimIfStale(commonDir, { now })
-    if (!holderAlive(holder, { now })) {
-      try {
-        const fd = openSync(lockPath(commonDir), 'wx')
-        try {
-          writeFileSync(
-            fd,
-            `${JSON.stringify({ pid, revision, note, at: now, host: process.env.HOSTNAME ?? null })}\n`
-          )
-        } finally {
-          closeSync(fd)
-        }
-        return { ok: true, holder: readLock(commonDir), reclaimed: holder !== null }
-      } catch (error) {
-        if (error.code !== 'EEXIST') {
-          throw error
-        }
-      }
+    const holder = { pid, revision, note, at: Date.now(), host: process.env.HOSTNAME ?? null }
+    if (createLock(commonDir, holder)) {
+      return { ok: true, holder: readLock(commonDir), reclaimed }
+    }
+    if (reclaimIfStale(commonDir).reclaimed) {
+      reclaimed = true
+      continue
     }
     if (Date.now() + pollMs > deadline) {
       return { ok: false, holder: readLock(commonDir) }
@@ -279,6 +301,12 @@ function commonDir() {
   return git(['rev-parse', '--path-format=absolute', '--git-common-dir']).trim()
 }
 
+/**
+ * Why `--run <command>` and not `--acquire`/`--release`: a lock is held by a living process, and two CLI
+ * verbs that take and release it are two different processes — the acquiring one exits, its pid dies, and the
+ * next caller correctly reclaims from it. One verb that holds the lock for the length of the command it
+ * wraps is the only shape that means anything from a shell.
+ */
 function main() {
   const argv = process.argv.slice(2)
   const option = (flag) => {
@@ -291,33 +319,58 @@ function main() {
     console.log(JSON.stringify({ locked: Boolean(holder), holder }, null, 2))
     return
   }
-  if (argv.includes('--release')) {
-    const result = releaseLock({ commonDir: dir })
+  if (argv.includes('--clear-stale')) {
+    const result = reclaimIfStale(dir)
     console.log(JSON.stringify(result, null, 2))
-    process.exit(result.released ? 0 : 1)
+    process.exit(result.reclaimed ? 0 : 1)
   }
-  if (argv.includes('--acquire')) {
+  if (argv.includes('--run')) {
+    const command = argv.slice(argv.indexOf('--run') + 1).filter((value) => value !== '--')
+    if (command.length === 0) {
+      console.error('merge-lock: --run needs a command after it')
+      process.exit(2)
+    }
     const lock = acquireLock({
       commonDir: dir,
       revision: option('--revision'),
       note: option('--note'),
       waitMs: Number(option('--wait-ms') ?? 0)
     })
-    console.log(JSON.stringify(lock, null, 2))
-    process.exit(lock.ok ? 0 : 1)
+    if (!lock.ok) {
+      console.log(JSON.stringify(lock, null, 2))
+      process.exit(1)
+    }
+    let status = 1
+    try {
+      const result = spawnSync(command[0], command.slice(1), { stdio: 'inherit' })
+      status = result.status ?? 1
+    } finally {
+      releaseLock({ commonDir: dir })
+    }
+    process.exit(status)
   }
   if (argv.includes('--rebase')) {
+    const previousBase = option('--previous-base')
+    if (!previousBase) {
+      console.error(
+        'merge-lock: --rebase needs --previous-base, the base the verdict was formed against\n' +
+          '(--base defaults to origin/main, never to --previous-base: one ref on both sides always\n' +
+          ' resolves to the same SHA and reports "unchanged" without rebasing anything)'
+      )
+      process.exit(2)
+    }
     const result = rebaseOntoNewBase({
       git,
-      previousBase: option('--previous-base'),
-      baseRef: option('--base') ?? option('--previous-base')
+      previousBase,
+      baseRef: option('--base') ?? 'origin/main'
     })
     console.log(JSON.stringify(result, null, 2))
     process.exit(result.verdictKept ? 0 : 1)
   }
-  console.error(
-    'usage: node local/merge-lock.mjs --status | --release | --acquire [--revision <sha>] [--wait-ms N] | --rebase --previous-base <ref> [--base <ref>]'
-  )
+  console.error(`usage: node local/merge-lock.mjs --status
+       node local/merge-lock.mjs --clear-stale
+       node local/merge-lock.mjs --run [--revision <sha>] [--note <text>] [--wait-ms N] -- <command…>
+       node local/merge-lock.mjs --rebase --previous-base <ref> [--base origin/main]`)
   process.exit(2)
 }
 

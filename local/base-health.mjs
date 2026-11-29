@@ -50,14 +50,20 @@ export function repairsPath(commonDir) {
 
 export function readHold({ commonDir } = {}) {
   const path = holdPath(commonDir)
-  if (!existsSync(path)) {
+  let text
+  try {
+    text = readFileSync(path, 'utf8')
+  } catch {
     return { active: false }
   }
   try {
-    const hold = JSON.parse(readFileSync(path, 'utf8'))
-    return { active: true, ...hold }
+    const hold = JSON.parse(text)
+    // Why the spread first: a file carrying `active: false` is still a hold on disk, and reading it as no
+    // hold is the one mistake this flag must never make.
+    return hold && typeof hold === 'object'
+      ? { ...hold, active: true }
+      : { active: true, reason: 'the hold file is unreadable', source: 'unreadable' }
   } catch {
-    // A damaged hold is still a hold: the file exists, and reading it as absent would merge on a red base.
     return { active: true, reason: 'the hold file is unreadable', source: 'unreadable' }
   }
 }
@@ -122,29 +128,32 @@ export function failingIdentities(verdict) {
 }
 
 /**
- * The key one red base is filed under: the revision plus what failed on it. Why the identities and not
- * just the revision — a base that stays red for a different reason is a new repair, and one that is still
- * red for the same reason is the same item.
+ * The key one red base is filed under: a digest of what failed, and NOT the base revision.
+ *
+ * Why no revision: a docs-only commit on a still-red base carries the same governing verdict and the same
+ * failures, and keying on the revision filed a second item for the first one's bug. A different red set is
+ * a different repair, which the digest already says.
  */
-export function repairKey({ base, verdict, lintVerdict }) {
+export function repairKey({ verdict, lintVerdict }) {
   const evidence = [
     ...failingIdentities(verdict),
     ...(lintVerdict?.allPassed === false
       ? (lintVerdict.failed ?? []).map((step) => `lint:${step}`)
       : [])
   ].sort()
-  return `base-repair:${String(base).slice(0, 12)}:${createHash('sha256')
-    .update(evidence.join('\n'))
-    .digest('hex')
-    .slice(0, 8)}`
+  return `base-repair:${createHash('sha256').update(evidence.join('\n')).digest('hex').slice(0, 12)}`
 }
 
 /**
  * Red, green or unknown, and whether the base needs repairs.
  *
- * Why "unknown" is not red: no verdict is unproven, and a hold on every unrun base would stop the system
- * the first time nobody had run the suite. It is reported so the merge gate can refuse on its own terms
- * rather than inheriting a hold it cannot justify.
+ * Why green needs BOTH verdicts: a lint PASS with no unit verdict used to read as green, so a base that was
+ * held for a red suite cleared its own hold the moment it advanced to a revision carrying only a lint
+ * marker — with no evidence the suite had been repaired. Unknown does not clear a hold; only green does.
+ *
+ * Why a lint-red base with no unit verdict is red and not a crash: lint runs far more often than the suite,
+ * so that is the ordinary shape, and reading `verdict.exitCode` on a null verdict killed the tick before it
+ * could write the hold.
  */
 export function evaluateBaseHealth({
   base,
@@ -157,10 +166,10 @@ export function evaluateBaseHealth({
   const lintRed = lintVerdict ? lintVerdict.allPassed !== true : false
   const red = unitRed || lintRed
   if (!red) {
-    const status = verdict || lintVerdict ? 'green' : 'unknown'
+    const both = Boolean(verdict) && Boolean(lintVerdict)
     return {
       base,
-      status,
+      status: both ? 'green' : 'unknown',
       red: false,
       hold: { active: false },
       repair: null,
@@ -170,7 +179,7 @@ export function evaluateBaseHealth({
       }
     }
   }
-  const key = repairKey({ base, verdict, lintVerdict })
+  const key = repairKey({ verdict, lintVerdict })
   const failures = failingIdentities(verdict)
   const failedSteps = lintVerdict?.allPassed === false ? (lintVerdict.failed ?? []) : []
   const repair = {
@@ -197,10 +206,19 @@ export function evaluateBaseHealth({
       alreadyRaised: known,
       board: board === null ? 'unread' : 'read'
     },
-    evidence: { unit: `exit ${verdict.exitCode}`, lint: lintRed ? 'fail' : 'pass', failures }
+    evidence: {
+      unit: verdict ? `exit ${verdict.exitCode}` : 'no verdict',
+      lint: lintRed ? 'fail' : 'pass',
+      failures
+    }
   }
 }
 
+/**
+ * Why `hermes` is the default source for `--hold` and not `base-health`: the flag is the owner's stop reached
+ * through Hermes (§9, the global hold), and recording it as base-health's own meant the next green base tick
+ * cleared an owner decision.
+ */
 export function parseArgs(argv) {
   const options = {
     base: 'origin/main',
@@ -222,7 +240,15 @@ export function parseArgs(argv) {
       flag === '--board'
     ) {
       const value = argv[(index += 1)]
-      options[flag.slice(2)] = value ?? null
+      // Why a value is required: `--hold` with nothing after it used to fall through to a normal judgement
+      // and set no hold at all, which reads as “the stop was applied” in a shell history.
+      if (value === undefined || value.startsWith('--')) {
+        throw new Error(`${flag} needs a value`)
+      }
+      options[flag.slice(2)] = value
+      if (flag === '--hold' && !argv.includes('--source')) {
+        options.source = 'hermes'
+      }
     } else if (flag === '--help' || flag === '-h') {
       options.help = true
     } else {
@@ -248,6 +274,14 @@ function git(args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim()
 }
 
+/**
+ * The same reader without the trim, for text whose bytes are part of a fingerprint: `gate-unit` hashes the
+ * allowlist file as it is, so a trimmed read hashed a different string and no verdict was ever found.
+ */
+function gitUntrimmed(args) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+}
+
 function readBoard(path) {
   if (!path) {
     return null
@@ -261,8 +295,8 @@ function readBoard(path) {
 }
 
 /** The base's own recorded verdicts. Why governing: a docs-only commit on the base does not void them. */
-export function baseVerdicts({ base, commonDir, gitRun = git }) {
-  const allowlist = gitRun(['show', `${base}:local/unit-known-red.json`])
+export function baseVerdicts({ base, commonDir, gitRun = git, gitRaw = gitUntrimmed }) {
+  const allowlist = gitRaw(['show', `${base}:local/unit-known-red.json`])
   const cacheDir = resolvedGateCacheDir({ commonDir })
   const found = governingCachedVerdict({
     cacheDir,

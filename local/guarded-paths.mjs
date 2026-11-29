@@ -134,11 +134,17 @@ export function baseGateInputs({ base, gitRaw } = {}) {
     }
   }
   const allowlistText = allowlistAtHead(base, gitRaw)
-  const problems =
-    allowlistText === null
-      ? [`cannot read ${ALLOWLIST_PATH} at the base ${String(base).slice(0, 10)}`]
-      : []
-  return { allowlistText, gateInputs: gateInputsAtHead(base, gitRaw), problems }
+  const gateInputs = gateInputsAtHead(base, gitRaw)
+  const problems = []
+  if (allowlistText === null) {
+    problems.push(`cannot read ${ALLOWLIST_PATH} at the base ${String(base).slice(0, 10)}`)
+  }
+  // Why a problem and not silence: a null fingerprint makes the gate-1 lookup compare against nothing, which
+  // silently drops the check instead of refusing on it.
+  if (!gateInputs) {
+    problems.push(`cannot fingerprint the gate inputs at the base ${String(base).slice(0, 10)}`)
+  }
+  return { allowlistText, gateInputs, problems }
 }
 
 /**

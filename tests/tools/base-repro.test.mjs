@@ -131,4 +131,18 @@ describe('reading a recorded gate verdict as evidence', () => {
       problem: expect.stringContaining('no verdict')
     })
   })
+
+  // Why the head excludes the allowlisted reds: on a machine with known reds, counting them as head failures
+  // made every real branch defect a "mixed set" and answered flaky for ever.
+  it('drops the allowlisted reds for the head and keeps them for the base', () => {
+    const verdict = {
+      unexpected: [failure('src/a.test.ts', 'branch defect')],
+      known: [{ failure: failure('src/b.test.ts', 'known red'), entry: {} }],
+      flaky: []
+    }
+    expect([
+      ...evidenceFromVerdict(verdict, { source: 'head', includeKnown: false }).failed
+    ]).toEqual(['src/a.test.ts › branch defect'])
+    expect([...evidenceFromVerdict(verdict, { source: 'base' }).failed]).toHaveLength(2)
+  })
 })

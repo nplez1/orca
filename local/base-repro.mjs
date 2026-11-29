@@ -61,17 +61,24 @@ export function evidenceFromCases(
 }
 
 /**
- * A cached gate verdict as evidence. `unexpected` is the gate's blocking set and `known` its allowlisted
- * reds — both failed. `flaky` is a case that failed in the suite and passed in its isolated re-run, so it
- * is recorded as both failed and passed, which is exactly what the comparison calls flaky.
+ * A cached gate verdict as evidence.
+ *
+ * `unexpected` is the gate's blocking set. `known` — the allowlisted reds — is base evidence only: on the
+ * head a known red is exactly what the allowlist excuses, so counting it as a head failure made a real branch
+ * defect a "mixed set" and answered `flaky` for ever on a machine with known reds. `flaky` is a case that
+ * failed the suite and passed its isolated re-run, so it is both failed and passed, which is what the
+ * comparison calls flaky.
  */
-export function evidenceFromVerdict(verdict, { source } = {}) {
+export function evidenceFromVerdict(verdict, { source, includeKnown = true } = {}) {
   if (!verdict) {
-    return emptyEvidence(source, 'no verdict recorded for this revision')
+    return emptyEvidence(
+      source,
+      'no verdict recorded for this revision; record one with: orca-queue node local/gate-unit.mjs'
+    )
   }
   const failed = [
     ...(verdict.unexpected ?? []),
-    ...(verdict.known ?? []).map((item) => item.failure),
+    ...(includeKnown ? (verdict.known ?? []).map((item) => item.failure) : []),
     ...(verdict.flaky ?? [])
   ]
   return evidenceFromCases({ failures: failed, passes: verdict.flaky ?? [] }, { source })
@@ -257,14 +264,14 @@ function readJson(path) {
   }
 }
 
-function recordedEvidence({ revision, commonDir, allowlistText, source }) {
+function recordedEvidence({ revision, commonDir, allowlistText, source, includeKnown = true }) {
   const found = governingCachedVerdict({
     cacheDir: resolvedGateCacheDir({ commonDir }),
     revision,
     fingerprint: allowlistFingerprint(allowlistText),
     git: (args) => git(args)
   })
-  return evidenceFromVerdict(found?.verdict ?? null, { source })
+  return evidenceFromVerdict(found?.verdict ?? null, { source, includeKnown })
 }
 
 function main() {
@@ -289,11 +296,14 @@ function main() {
   const headEvidence = options.headReport
     ? evidenceFromReport(readJson(options.headReport), { manifest, source: options.headReport })
     : options.runHead
-      ? runHeadEvidence(options)
+      ? runHeadEvidence({ options, manifest })
       : recordedEvidence({
           revision: head,
           commonDir,
           allowlistText,
+          // Why the head excludes the allowlisted reds and the base keeps them: a known red is the base's
+          // accepted breakage, and counting it against the branch inverted the answer on this machine.
+          includeKnown: false,
           source: `verdict:${head.slice(0, 10)}`
         })
   const baseEvidence = options.baseReports.length
@@ -312,7 +322,11 @@ function main() {
   console.log(JSON.stringify({ mergeBase, head, ...decision }, null, 2))
 }
 
-function runHeadEvidence(options) {
+/**
+ * Why the allowlist comes from the merge-base and not from HEAD: the branch under test is the thing being
+ * judged, so a branch that widened the allowlist would remove its own failure from the evidence.
+ */
+function runHeadEvidence({ manifest }) {
   const dir = mkdtempSync(join(tmpdir(), 'orca-base-repro-'))
   const run = runSuite({
     reportPath: join(dir, 'report.json'),
@@ -324,9 +338,7 @@ function runHeadEvidence(options) {
   if (run.outcome !== 'complete') {
     return emptyEvidence('run:head', `the head suite ended as "${run.outcome}"`)
   }
-  const report = readJson(join(dir, 'report.json'))
-  const manifest = JSON.parse(git(['show', `HEAD:local/unit-known-red.json`]))
-  return evidenceFromReport(report, { manifest, source: 'run:head' })
+  return evidenceFromReport(readJson(join(dir, 'report.json')), { manifest, source: 'run:head' })
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

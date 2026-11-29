@@ -22,6 +22,7 @@ import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { BLOCKING, SEVERITIES } from './review-packets/verdict.mjs'
+import { REVIEWER } from './pr-body-claims.mjs'
 
 export const ARTIFACT_VERSION = 1
 export const VERDICT_DIR_NAME = 'orca-review-verdicts'
@@ -114,6 +115,19 @@ export function artifactProblem(artifact) {
   if (!artifact) {
     return 'no verdict artifact'
   }
+  // Why the reviewer is checked here: an artifact from any other model is a review, not the review §6 names —
+  // and the one place that decides who reviews is `pr-body-claims.mjs`, so the set is derived from it.
+  const accepted = new Set([
+    `${REVIEWER.provider}/${REVIEWER.alias}`,
+    `${REVIEWER.provider}-${REVIEWER.alias}`,
+    REVIEWER.name
+  ])
+  if (artifact.reviewer !== undefined && !accepted.has(String(artifact.reviewer))) {
+    return `the verdict artifact for ${String(artifact.head).slice(0, 10)} records the reviewer ${JSON.stringify(artifact.reviewer ?? null)}, and this gate accepts ${[...accepted].join(', ')}`
+  }
+  if (artifact.thinking !== undefined && String(artifact.thinking) !== REVIEWER.thinking) {
+    return `the verdict artifact for ${String(artifact.head).slice(0, 10)} ran at ${JSON.stringify(artifact.thinking ?? null)}, and the reviewer runs at ${REVIEWER.thinking}`
+  }
   if (artifact.verdict !== 'clean') {
     return `the verdict artifact for ${String(artifact.head).slice(0, 10)} is "${artifact.verdict}"`
   }
@@ -128,7 +142,15 @@ export function artifactProblem(artifact) {
 export function storeArtifact({ commonDir, artifact }) {
   mkdirSync(verdictDir(commonDir), { recursive: true })
   const path = artifactPath(commonDir, artifact.head)
-  writeFileSync(path, `${JSON.stringify(artifact, null, 2)}\n`)
+  // Why: a stored "blocked" is the round's own answer, and a later clean artifact for the same head can
+  // only come from a re-run that never happened. Overwriting it would erase the block silently.
+  const existing = readArtifact({ commonDir, revision: artifact.head })
+  if (existing?.verdict === 'blocked' && artifact.verdict === 'clean') {
+    throw new Error(
+      `a blocked artifact is already stored for ${artifact.head.slice(0, 10)}; a clean one for the same head would erase it`
+    )
+  }
+  writeFileSync(path, `${JSON.stringify(artifact, null, 2)}`)
   return path
 }
 
@@ -170,82 +192,112 @@ export function storedArtifacts(commonDir) {
 }
 
 /**
- * Every changed span in a zero-context patch, as `{ file, start, end }` on the new side.
+ * The changed spans of ONE file's zero-context patch: `{ old, new, hunks }`, each span `{ start, end }` or
+ * null when that side has no line in the hunk.
  *
- * Why `-U0` and not the default: a unified hunk carries three lines of context either side, so a one-line
- * fix to a finding at line 40 arrives as a hunk starting at 37 and no finding's range would ever contain
- * it. With zero context the span is the changed lines exactly.
+ * Why `-U0`: a unified hunk carries three lines of context either side, so a one-line fix to a finding at
+ * line 40 arrives as a hunk starting at 37 and no finding's range would contain it.
  *
- * Why a file section with no hunks becomes a whole-file span: a binary, a mode change, a pure rename or a
- * deletion is a change to that file the delta rule cannot place, and reading it as "nothing changed"
- * would cover a change nobody reviewed.
+ * Why both sides: a hunk's old side is what the review described and its new side is what lands. Reading
+ * only the new side let `@@ -5,200 +4,0 @@` — two hundred deleted lines — read as the single line 5.
+ *
+ * Why a patch with no hunks is the whole file on both sides: a binary, a mode change or a deletion is a
+ * change this rule cannot place, and reading it as "nothing changed" would cover a change nobody reviewed.
  */
-export function parseZeroContextHunks(patch) {
+export function parseZeroContextSpans(patch) {
   const hunks = []
-  let file = null
-  let sawHunk = false
-  const closeSection = () => {
-    if (file !== null && !sawHunk) {
-      hunks.push({ file, start: 1, end: Number.MAX_SAFE_INTEGER })
-    }
-  }
   for (const line of String(patch ?? '').split('\n')) {
-    const header = /^\+\+\+ (?:b\/)?(.+)$/.exec(line)
-    const section = /^diff --git a\/.* b\/(.+)$/.exec(line)
-    if (section) {
-      closeSection()
-      // Why the header path: a binary or mode-only change has a `diff --git` line and no `+++` line, and a
-      // section with no file would leave that change uncovered instead of whole-file.
-      file = section[1]
-      sawHunk = false
-      continue
-    }
-    if (header) {
-      file = header[1] === '/dev/null' ? file : header[1]
-      continue
-    }
-    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line)
-    if (hunk && file !== null) {
-      sawHunk = true
-      const start = Number(hunk[1])
-      const count = hunk[2] === undefined ? 1 : Number(hunk[2])
-      // Why +1 on an empty span: git writes `@@ -5 +4,0 @@` for a deleted fifth line, so the position the
-      // deletion lands on is start + 1.
-      hunks.push(
-        count === 0
-          ? { file, start: start + 1, end: start + 1 }
-          : { file, start, end: start + count - 1 }
-      )
+    const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line)
+    if (match) {
+      hunks.push({
+        old: spanOf(match[1], match[2] === undefined ? 1 : match[2]),
+        new: spanOf(match[3], match[4] === undefined ? 1 : match[4])
+      })
     }
   }
-  closeSection()
-  return hunks
+  if (hunks.length === 0) {
+    const whole = { start: 1, end: Number.MAX_SAFE_INTEGER }
+    return { old: whole, new: whole, hunks: [] }
+  }
+  return {
+    old: unionOf(hunks.map((hunk) => hunk.old)),
+    new: unionOf(hunks.map((hunk) => hunk.new)),
+    hunks
+  }
 }
 
-/** The commits and changed spans between two revisions, or null when git cannot answer the range. */
+/** Why null on a zero count: git writes `@@ -5 +4,0 @@` for a deleted fifth line, and that hunk has no new
+ *  side to compare against a finding's range. */
+function spanOf(start, count) {
+  const from = Number(start)
+  const length = Number(count)
+  return length === 0 ? null : { start: from, end: from + length - 1 }
+}
+
+function unionOf(spans) {
+  const present = spans.filter(Boolean)
+  if (present.length === 0) {
+    return null
+  }
+  return {
+    start: Math.min(...present.map((span) => span.start)),
+    end: Math.max(...present.map((span) => span.end))
+  }
+}
+
+/** `1-4`, or `—` for a side the hunk does not have. */
+export function describeSpan(span) {
+  if (!span) {
+    return '—'
+  }
+  return span.start === span.end ? String(span.start) : `${span.start}-${span.end}`
+}
+
+/**
+ * The cumulative change from a reviewed revision to a head: its commits, its merge commits, and per file the
+ * old side (in the reviewed revision's coordinates, which is what a finding names) and the new side.
+ *
+ * Why cumulative and not commit by commit: findings name lines in the reviewed revision, so a later commit's
+ * own coordinates mean nothing to them. Ten commits that each insert a line at line 5 are ten covered hunks
+ * in their own coordinates and one uncovered span here.
+ *
+ * Why the file list comes from `--name-only -z` and each patch from a per-file diff: a `diff --git` header
+ * quotes a path that needs it, and a section this reader failed to attribute would silently cover the
+ * change. The authoritative list also catches the file whose patch has no hunks at all.
+ */
 export function deltaSince({ from, to, gitRun = git }) {
   if (!from || !to || from === to) {
-    return []
+    return { commits: [], files: [], mergeCommits: [] }
   }
-  let log
+  let log, merges, names
   try {
     log = gitRun(['log', '--format=%H%x09%s', `${from}..${to}`])
+    merges = gitRun(['rev-list', '--merges', `${from}..${to}`])
+    names = gitRun(['diff', '--name-only', '-z', '--no-renames', from, to])
   } catch {
     return null
   }
-  return log
-    .split('\n')
+  const files = names
+    .split('\0')
     .filter(Boolean)
-    .map((line) => {
-      const [sha, subject = ''] = line.split('\t')
-      return {
-        sha,
-        subject,
-        hunks: parseZeroContextHunks(
-          gitRun(['show', '--format=', '--no-renames', '--unified=0', sha])
-        )
-      }
+    .map((file) => {
+      // Why `:(literal)` and not `--literal-pathspecs`: that is a GIT-level option and `git diff` rejects it
+      // as an argument ("usage: git diff"). The pathspec magic does the same job in the position it belongs,
+      // so a path containing a glob character is matched as the file name it is.
+      const patch = gitRun(['diff', '--no-renames', '-U0', from, to, '--', `:(literal)${file}`])
+      return { file, ...parseZeroContextSpans(patch) }
     })
+  return {
+    commits: log
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [sha, subject = ''] = line.split('\t')
+        return { sha, subject }
+      }),
+    files,
+    mergeCommits: merges.split('\n').filter(Boolean)
+  }
 }
 
 /** The files a fix may touch, and the spans inside them, from the low-risk findings only. */
@@ -264,62 +316,138 @@ export function lowRiskRanges(artifact) {
 }
 
 /**
- * Whether `commits` (from `deltaSince`) touch only what a MINOR/NIT finding named.
- * `covered: false` comes with the reasons, because a voided verdict has to say which commit voided it.
+ * Whether the cumulative delta touches only what a MINOR/NIT finding named. A refusal carries the file and
+ * the span that left the findings' ranges, because a voided verdict has to say what voided it.
+ *
+ * Why a merge commit voids it outright: `git show` prints a combined diff for a merge, which omits every
+ * file identical to one parent — a resolution that takes the other side's whole file shows as nothing.
  */
-export function deltaCoveredBy({ artifact, commits }) {
+export function deltaCoveredBy({ artifact, delta }) {
   const ranges = lowRiskRanges(artifact)
-  const uncovered = []
-  for (const commit of commits ?? []) {
-    for (const hunk of commit.hunks) {
-      const allowed = ranges.get(hunk.file) ?? []
-      const inside = allowed.some((range) => hunk.start >= range.start && hunk.end <= range.end)
-      if (!inside) {
-        uncovered.push({
-          sha: commit.sha,
-          subject: commit.subject,
-          file: hunk.file,
-          lines: `${hunk.start === hunk.end ? hunk.start : `${hunk.start}-${hunk.end}`}`
-        })
-      }
+  if (!delta) {
+    return {
+      covered: false,
+      commits: [],
+      uncovered: [],
+      reason: 'the commits since the reviewed head could not be compared'
     }
   }
-  return { covered: uncovered.length === 0, commits: commits ?? [], uncovered }
+  if (delta.mergeCommits.length > 0) {
+    return {
+      covered: false,
+      commits: delta.commits,
+      uncovered: [],
+      reason: `${delta.mergeCommits.length} merge commit(s) after the review, whose combined diff hides files`
+    }
+  }
+  const uncovered = []
+  for (const { file, old, new: next } of delta.files) {
+    const allowed = ranges.get(file) ?? []
+    const inside = allowed.some((range) => within(old, range) && within(next, range))
+    if (!inside) {
+      uncovered.push({
+        file,
+        lines: describeSpan(old ?? next),
+        old: describeSpan(old),
+        new: describeSpan(next)
+      })
+    }
+  }
+  return { covered: uncovered.length === 0, commits: delta.commits, uncovered, reason: null }
+}
+
+/** A side with no lines cannot leave a range, so only a present side is compared. */
+function within(span, range) {
+  return span === null || (span.start >= range.start && span.end <= range.end)
 }
 
 /**
- * The artifact that governs `head`: one recorded for it, or one whose reviewed head is followed only by
- * covered commits. Why the nearest first: an older artifact that still covers the head is the weaker
- * claim, so a later review's artifact wins.
+ * The artifact that governs `head`: one recorded for it, one a kept rebase carried onto it, or the nearest
+ * reviewed ancestor whose delta is covered.
  *
- * Why a non-covering artifact is returned rather than null: the reader needs the commit that voided it, and
- * "no artifact" and "an artifact this delta outgrew" are opposite answers to give an implementer. `covered`
- * is the field that decides; the artifact beside it is the evidence.
+ * Why only the NEAREST ancestor: falling back past one lets a newer blocked round be bypassed by an older
+ * clean one — the re-check says BLOCKER at a line, the next commit touches that line, and the older clean
+ * verdict still "covers" it.
+ *
+ * Why a non-covering artifact is returned rather than null: the reader needs the file and span that voided
+ * it, and "no artifact" and "an artifact this delta outgrew" are opposite answers to give an implementer.
+ * `covered` is the field that decides; the artifact beside it is the evidence.
  */
 export function coveringArtifact({ commonDir, head, gitRun = git, artifacts = null }) {
   const store = artifacts ?? storedArtifacts(commonDir)
+  const carried = carriedArtifact({ commonDir, head, store })
+  if (carried) {
+    return carried
+  }
   const exact = store.find((artifact) => artifact.head === head)
   if (exact) {
-    return { artifact: exact, delta: [], covered: true, uncovered: [] }
+    return { artifact: exact, delta: [], covered: true, uncovered: [], carried: false }
   }
-  const candidates = store
-    .filter((artifact) => artifact.head !== head)
+  const ancestors = store
+    .filter((artifact) => artifact.head !== head && isAncestor(gitRun, artifact.head, head))
     .sort((left, right) => commitTime(gitRun, right.head) - commitTime(gitRun, left.head))
-  let nearest = null
-  for (const artifact of candidates) {
-    const commits = deltaSince({ from: artifact.head, to: head, gitRun })
-    if (commits === null) {
-      continue
-    }
-    const coverage = deltaCoveredBy({ artifact, commits })
-    if (coverage.covered) {
-      return { artifact, delta: commits, ...coverage }
-    }
-    if (nearest === null || coverage.uncovered.length < nearest.uncovered.length) {
-      nearest = { artifact, delta: commits, ...coverage }
-    }
+  const nearest = ancestors[0]
+  if (!nearest) {
+    return { artifact: null, delta: null, covered: false, uncovered: [], carried: false }
   }
-  return nearest ?? { artifact: null, delta: null, covered: false, uncovered: [] }
+  const delta = deltaSince({ from: nearest.head, to: head, gitRun })
+  return {
+    artifact: nearest,
+    delta: delta?.commits ?? null,
+    ...deltaCoveredBy({ artifact: nearest, delta }),
+    carried: false
+  }
+}
+
+/** Why an ancestor check: `git log from..to` is empty when `to` is BEHIND `from`, and an empty delta reads as
+ *  "nothing changed", which would cover a stacked branch's head by its child's artifact. */
+export function isAncestor(gitRun, ancestor, descendant) {
+  if (!ancestor || !descendant) {
+    return false
+  }
+  if (ancestor === descendant) {
+    return true
+  }
+  try {
+    gitRun(['merge-base', '--is-ancestor', ancestor, descendant])
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Where a kept rebase records that a new head inherits an old artifact's verdict. */
+export function carryPath(commonDir) {
+  return join(verdictDir(commonDir), 'carry.json')
+}
+
+export function readCarry(commonDir) {
+  try {
+    return JSON.parse(readFileSync(carryPath(commonDir), 'utf8'))
+  } catch {
+    return {}
+  }
+}
+
+/** Why a record and not a re-key: the artifact names the revision that was reviewed, and rewriting that would
+ *  claim a review of a head nobody read. The seam the rebase proved travels with it. */
+export function recordCarry({ commonDir, from, to, seam, at = new Date().toISOString() }) {
+  const carry = readCarry(commonDir)
+  carry[to] = { from, seam, at }
+  mkdirSync(verdictDir(commonDir), { recursive: true })
+  writeFileSync(carryPath(commonDir), `${JSON.stringify(carry, null, 2)}\n`)
+  return carry[to]
+}
+
+function carriedArtifact({ commonDir, head, store }) {
+  const carry = readCarry(commonDir)[head]
+  if (!carry) {
+    return null
+  }
+  const artifact = store.find((candidate) => candidate.head === carry.from)
+  return artifact
+    ? { artifact, delta: [], covered: true, uncovered: [], carried: true, seam: carry.seam ?? null }
+    : null
 }
 
 function commitTime(gitRun, revision) {
@@ -379,7 +507,9 @@ function main() {
           head: revision,
           artifactHead: found.artifact?.head ?? null,
           covered: found.covered,
+          carried: found.carried ?? false,
           deltaCommits: (found.delta ?? []).length,
+          reason: found.reason ?? null,
           uncovered: found.uncovered
         },
         null,

@@ -31,14 +31,21 @@ import { pathToFileURL } from 'node:url'
 import { evaluateBaseHealth, baseVerdicts, readHold, readRepairs } from './base-health.mjs'
 import { changedPathsIn } from './fork-owned-paths.mjs'
 import { baseGateInputs, evaluateGuarded, reviewerChange } from './guarded-paths.mjs'
-import { mergeDir, acquireLock, releaseLock } from './merge-lock.mjs'
+import { mergeDir, acquireLock, releaseLock, rebaseOntoNewBase } from './merge-lock.mjs'
 import { lintGateProblem, needsFullUnitGate, unitGateVerdict } from './open-pr.mjs'
 import {
+  FULL_SHA,
   artifactProblem,
   coveringArtifact,
+  isAncestor,
   parseArtifact,
+  recordCarry,
   storeArtifact
 } from './review-verdict-artifact.mjs'
+
+/** The fork's own repository. Why pinned: this clone still has an `upstream` remote, so a bare `gh` can
+ *  resolve PR n on someone else's repository and then read their checks and merge their branch. */
+export const REPOSITORY = 'nplez1/orca'
 
 /** §10's default: the first ten merges are decisions that merge nothing. */
 export const SHADOW_LIMIT = 10
@@ -170,10 +177,16 @@ export function shadowPath(commonDir) {
 export function shadowState({ commonDir, limit = SHADOW_LIMIT } = {}) {
   const path = shadowPath(commonDir)
   const recorded = existsSync(path) ? safeJson(path) : null
-  const count = Number(recorded?.merges ?? 0)
+  // Why the guard: `NaN < limit` is false, so a damaged counter would end shadow mode silently.
+  const merges = Number(recorded?.merges)
+  const count = Number.isFinite(merges) && merges > 0 ? merges : 0
   return { enabled: count < limit, count, limit, log: recorded?.log ?? [] }
 }
 
+/**
+ * One entry per (pr, head): the counter exists to spend ten *distinct* merges in shadow, and a ticker that
+ * re-decides one pull request every two minutes would otherwise burn all ten on a single PR.
+ */
 export function recordShadowDecision({
   commonDir,
   entry,
@@ -181,6 +194,10 @@ export function recordShadowDecision({
   at = new Date().toISOString()
 }) {
   const state = shadowState({ commonDir, limit })
+  const key = `${String(entry.pr)}:${String(entry.head)}`
+  if (state.log.some((item) => `${String(item.pr)}:${String(item.head)}` === key)) {
+    return state
+  }
   const log = [...state.log, { ...entry, at }].slice(-limit)
   const next = { merges: state.count + 1, log }
   mkdirSync(mergeDir(commonDir), { recursive: true })
@@ -213,6 +230,8 @@ export function evaluateMerge({
   guarded = { disposition: null, forced: [], problems: [] },
   baseInputs = { problems: [] },
   baseHealth = { status: 'unknown', red: false },
+  baseAncestry = { ok: true },
+  scope = { ok: true },
   artifact = null,
   artifactProblemText = null,
   coverage = { covered: false, uncovered: [] },
@@ -252,10 +271,22 @@ export function evaluateMerge({
   } else {
     passes.push('disposition auto')
   }
+  // Why unknown refuses too: `base-health` reports unknown precisely so this gate can refuse on its own
+  // terms, and recording "base unknown" as a pass is the zero-checks mistake applied to the base.
   if (baseHealth?.red) {
     refusals.push(`the base is red (${baseHealth.status}), so nothing merges until it is repaired`)
+  } else if (baseHealth?.status !== 'green') {
+    refusals.push(
+      'the base has no green unit-gate and lint verdicts, so the tree this branch is measured against is unproven'
+    )
   } else {
-    passes.push(`base ${String(baseHealth?.status ?? 'unknown')}`)
+    passes.push('base green')
+  }
+  if (baseAncestry?.ok === false) {
+    refusals.push(`the head does not contain the base: ${String(baseAncestry.reason)}`)
+  }
+  if (scope?.ok === false) {
+    refusals.push(`the artifact's review scope is not this pull request's: ${String(scope.reason)}`)
   }
   for (const problem of baseInputs?.problems ?? []) {
     refusals.push(`base inputs: ${String(problem)}`)
@@ -271,16 +302,17 @@ export function evaluateMerge({
     if (!coverage?.covered) {
       const named = (coverage?.uncovered ?? [])
         .slice(0, 3)
-        .map((item) => `${String(item.sha).slice(0, 8)} ${String(item.file)}:${String(item.lines)}`)
+        .map((item) => `${String(item.file)}:${String(item.lines)}`)
         .join('; ')
+      const why = coverage?.reason ? ` (${String(coverage.reason)})` : ''
       refusals.push(
         named
           ? `commits since the reviewed head touch more than the MINOR/NIT findings' files and ranges: ${named}`
-          : `the commits since the reviewed head could not be compared with the MINOR/NIT findings, so the verdict does not cover this head`
+          : `the commits since the reviewed head could not be compared with the MINOR/NIT findings${why}, so the verdict does not cover this head`
       )
     } else if (artifact.head !== head) {
       passes.push(
-        `covered delta: ${(coverage?.delta ?? []).length} commit(s) since ${artifact.head.slice(0, 10)}`
+        `covered delta: ${(coverage?.delta ?? []).length} commit(s) since ${artifact.head.slice(0, 10)}${coverage?.carried ? ' (carried by an unchanged rebase)' : ''}`
       )
     }
   }
@@ -345,7 +377,7 @@ function show(revision, path) {
  * The reported checks, or why they could not be read. Why a problem and not an empty list: a `gh` that
  * failed and a head nobody reported on both look like "no checks", and only one of them is a fact about CI.
  */
-function safeChecks({ pr, checksFile }) {
+function safeChecks({ pr, checksFile, repo = REPOSITORY }) {
   if (checksFile) {
     const parsed = safeJson(checksFile)
     const checks = Array.isArray(parsed) ? parsed : parsed?.checks
@@ -356,23 +388,33 @@ function safeChecks({ pr, checksFile }) {
   try {
     const out = execFileSync(
       'gh',
-      ['pr', 'checks', String(pr), '--json', 'name,state,bucket,link'],
-      {
-        encoding: 'utf8',
-        maxBuffer: 16 * 1024 * 1024
-      }
+      // Why `workflow` is requested: a requirement may be written `Fork PR gates / lint`, and without the
+      // workflow field that spelling can never match anything.
+      ['pr', 'checks', String(pr), '--repo', repo, '--json', 'name,state,bucket,link,workflow'],
+      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
     )
     return { checks: JSON.parse(out), problem: null }
   } catch (error) {
     return {
       checks: [],
-      problem: `\`gh pr checks ${String(pr)}\` could not be read: ${String(error?.message ?? error).split('\n')[0]}`
+      problem: `\`gh pr checks ${String(pr)} --repo ${repo}\` could not be read: ${String(error?.message ?? error).split('\n')[0]}`
     }
   }
 }
 
 export function parseArgs(argv) {
-  const options = { base: 'origin/main', head: null, required: [], dryRun: false, enforce: false }
+  const options = {
+    base: 'origin/main',
+    head: null,
+    required: [],
+    dryRun: false,
+    enforce: false,
+    repo: REPOSITORY,
+    remote: 'origin',
+    noFetch: false,
+    rebase: false,
+    previousBase: null
+  }
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index]
     const value = argv[index + 1]
@@ -382,7 +424,10 @@ export function parseArgs(argv) {
       flag === '--head' ||
       flag === '--done-means' ||
       flag === '--checks-file' ||
-      flag === '--record-artifact'
+      flag === '--record-artifact' ||
+      flag === '--repo' ||
+      flag === '--remote' ||
+      flag === '--previous-base'
     ) {
       const key = flag.slice(2).replace(/-([a-z])/g, (_, char) => char.toUpperCase())
       options[key] = flag === '--pr' && Number.isFinite(Number(value)) ? Number(value) : value
@@ -392,6 +437,10 @@ export function parseArgs(argv) {
       index += 1
     } else if (flag === '--dry-run') {
       options.dryRun = true
+    } else if (flag === '--no-fetch') {
+      options.noFetch = true
+    } else if (flag === '--rebase') {
+      options.rebase = true
     } else if (flag === '--enforce') {
       options.enforce = true
     } else if (flag === '--help' || flag === '-h') {
@@ -407,7 +456,13 @@ export function usage() {
   return `Usage: node local/merge-if-ready.mjs --pr <n> --done-means <auto|pr-only> [options]
 
   --base <ref>            base branch tip (default origin/main)
+  --remote <name>         remote to fetch the base from (default origin; skip with --no-fetch)
   --head <sha>            the head to merge (default: the branch's HEAD)
+  --repo <owner/name>     the repository the PR lives in (default ${REPOSITORY})
+  --rebase --previous-base <ref>
+                          rebase onto the moved base, re-run the gates, carry the verdict when the
+                          series is unchanged, then exit
+  --no-fetch              do not refresh the base from the remote before deciding
   --require <name>        a check that must be present and green (repeatable; default ${DEFAULT_REQUIRED_CHECKS.join(', ')})
   --checks-file <json>    read the checks from a file instead of \`gh pr checks\`
   --enforce               allow the merge; without it this decides and merges nothing
@@ -418,6 +473,39 @@ verdict artifact covering this head (a commit touching more than the MINOR/NIT f
 voids it), gates 1 and 3 on this head, and every named CI check present and green — zero checks is not
 green. The first ${SHADOW_LIMIT} allowed merges are logged and merge nothing; \`--enforce\` does not skip that.
 `
+}
+
+/**
+ * The pull request's own scope against the artifact's: does the review start at or below the point this branch
+ * leaves the base? Why it matters: an artifact reviewed `parent..child` merges the child into main along with
+ * everything between main and the parent — reviewed nowhere — and every other check here passes.
+ */
+export function reviewScopeProblem({ artifact, base, head, gitRun = git }) {
+  if (!artifact) {
+    return { ok: true }
+  }
+  if (!FULL_SHA.test(String(artifact.base ?? ''))) {
+    return { ok: false, reason: 'the artifact records no base revision' }
+  }
+  let forkPoint
+  try {
+    forkPoint = gitRun(['merge-base', base, head]).trim()
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `the merge-base of the base and the head is unreadable (${error.message})`
+    }
+  }
+  // Why this direction: the reviewed range has to START at or below the point the branch leaves the base, or
+  // the commits between that point and the review's own base are merged with nobody having read them. A
+  // review of `parent..child` is exactly that case.
+  if (!isAncestor(gitRun, artifact.base, forkPoint)) {
+    return {
+      ok: false,
+      reason: `the review was formed against ${artifact.base.slice(0, 10)}, which is ahead of ${forkPoint.slice(0, 10)} where this branch leaves the base, so everything between them merges unreviewed`
+    }
+  }
+  return { ok: true }
 }
 
 function main() {
@@ -443,37 +531,48 @@ function main() {
     return
   }
   const head = options.head ? git(['rev-parse', options.head]) : git(['rev-parse', 'HEAD'])
-  const base = git(['rev-parse', options.base])
-  const changedPaths = changedPathsIn(`${base}...${head}`)
-  const reviewer = reviewerChange(
-    show(base, 'local/pr-body-claims.mjs'),
-    show(head, 'local/pr-body-claims.mjs')
-  )
-  const guarded = evaluateGuarded({ changedPaths, reviewer })
-  const baseInputs = baseGateInputs({ base })
-  const recorded = baseVerdicts({ base, commonDir })
-  const baseHealth = evaluateBaseHealth({
-    base,
-    verdict: recorded.verdict,
-    lintVerdict: recorded.lintVerdict,
-    repairs: readRepairs({ commonDir })
-  })
-  const coverage = coveringArtifact({ commonDir, head })
-  const gates = gatesFor({
-    head,
-    changedPaths,
-    allowlistText: baseInputs.allowlistText,
-    gateInputs: baseInputs.gateInputs,
-    commonDir
-  })
-  const read = options.pr
-    ? safeChecks({ pr: options.pr, checksFile: options.checksFile })
-    : { checks: [], problem: 'no pull request given, so CI cannot be green' }
-  const checks = read.checks
-  const shadow = shadowState({ commonDir })
-  const required = options.required.length ? options.required : DEFAULT_REQUIRED_CHECKS
-  const evaluate = (lock) =>
-    evaluateMerge({
+  const lock = options.enforce
+    ? acquireLock({ commonDir, revision: head, note: `pr ${options.pr ?? '?'}` })
+    : { ok: true }
+  try {
+    // Why everything is read under the lock: two items decided against the same base both merge otherwise,
+    // and the second lands a tree nobody gated. `--enforce` is the only mode that can merge, so it is the
+    // only one that pays for the lock.
+    const fetchProblem = refreshBase({ options, enabled: options.enforce && !options.noFetch })
+    const base = git(['rev-parse', options.base])
+    if (options.rebase) {
+      const result = rebaseHead({ commonDir, options, head })
+      console.log(JSON.stringify({ rebase: result, fetched: fetchProblem }, null, 2))
+      process.exit(result.verdictKept ? 0 : 1)
+    }
+    const changedPaths = changedPathsIn(`${base}...${head}`)
+    const reviewer = reviewerChange(
+      show(base, 'local/pr-body-claims.mjs'),
+      show(head, 'local/pr-body-claims.mjs')
+    )
+    const guarded = evaluateGuarded({ changedPaths, reviewer })
+    const baseInputs = baseGateInputs({ base })
+    const recorded = baseVerdicts({ base, commonDir })
+    const baseHealth = evaluateBaseHealth({
+      base,
+      verdict: recorded.verdict,
+      lintVerdict: recorded.lintVerdict,
+      repairs: readRepairs({ commonDir })
+    })
+    const coverage = coveringArtifact({ commonDir, head })
+    const gates = gatesFor({
+      head,
+      changedPaths,
+      allowlistText: baseInputs.allowlistText,
+      gateInputs: baseInputs.gateInputs,
+      commonDir
+    })
+    const read = options.pr
+      ? safeChecks({ pr: options.pr, checksFile: options.checksFile, repo: options.repo })
+      : { checks: [], problem: 'no pull request given, so CI cannot be green' }
+    const shadow = shadowState({ commonDir })
+    const required = options.required.length ? options.required : DEFAULT_REQUIRED_CHECKS
+    const decision = evaluateMerge({
       head,
       base,
       pr: options.pr ?? null,
@@ -482,44 +581,102 @@ function main() {
       guarded,
       baseInputs,
       baseHealth,
+      baseAncestry: {
+        ok: isAncestor((args) => git(args), base, head),
+        reason: `${base.slice(0, 10)} is not an ancestor of ${head.slice(0, 10)}`
+      },
+      scope: reviewScopeProblem({ artifact: coverage.artifact, base, head }),
       artifact: coverage.artifact,
       artifactProblemText: coverage.artifact ? artifactProblem(coverage.artifact) : null,
       coverage,
       gates,
-      checks,
-      checksProblem: read.problem,
+      checks: read.checks,
+      checksProblem: read.problem ?? fetchProblem,
       required,
       shadow,
       lock
     })
-  const lock = options.enforce
-    ? acquireLock({ commonDir, revision: head, note: `pr ${options.pr ?? '?'}` })
-    : { ok: true }
-  let decision
-  try {
-    decision = evaluate(lock)
-    if (decision.merge && options.enforce && !options.dryRun) {
+    const mergeNow = decision.merge && options.enforce && !options.dryRun
+    if (mergeNow) {
       execFileSync(
         'gh',
-        ['pr', 'merge', String(options.pr), '--merge', '--match-head-commit', head],
+        [
+          'pr',
+          'merge',
+          String(options.pr),
+          '--repo',
+          options.repo,
+          '--merge',
+          '--match-head-commit',
+          head
+        ],
         { stdio: 'inherit' }
       )
     }
+    if (decision.shadow) {
+      recordShadowDecision({
+        commonDir,
+        entry: { pr: decision.pr, head, refusals: decision.refusals, passes: decision.passes }
+      })
+    }
+    console.log(
+      JSON.stringify({ ...decision, merged: mergeNow, enforced: options.enforce }, null, 2)
+    )
+    process.exit(decision.merge || decision.shadow ? 0 : 1)
   } finally {
     if (lock.ok && options.enforce) {
       releaseLock({ commonDir })
     }
   }
-  const mergeNow = decision.merge && options.enforce && !options.dryRun
-  if (decision.shadow) {
-    recordShadowDecision({
+}
+
+/** Why a fetch: after a merge, `origin/main` in this clone is stale until somebody asks the remote. */
+function refreshBase({ options, enabled }) {
+  if (!enabled) {
+    return null
+  }
+  try {
+    git(['fetch', '--quiet', options.remote, options.base])
+    return null
+  } catch (error) {
+    return `\`git fetch ${options.remote} ${options.base}\` failed, so the base cannot be shown current: ${String(error?.message ?? error).split('\n')[0]}`
+  }
+}
+
+/**
+ * Rebase onto the moved base under the lock, re-run the gates on the new head, and carry the verdict when the
+ * series is unchanged. Why the carry is a record and not a re-key: the artifact names the revision that was
+ * reviewed, and rewriting that field would claim a review of a head nobody read.
+ */
+function rebaseHead({ commonDir, options, head }) {
+  if (!options.previousBase) {
+    throw new Error('--rebase needs --previous-base, the base the verdict was formed against')
+  }
+  const before = coveringArtifact({ commonDir, head })
+  const artifactHead = before.artifact?.head ?? null
+  const result = rebaseOntoNewBase({
+    git,
+    previousBase: options.previousBase,
+    baseRef: options.base,
+    rerun: ({ head: newHead, base }) =>
+      gatesFor({
+        head: newHead,
+        base,
+        changedPaths: changedPathsIn(`${base}...${newHead}`),
+        allowlistText: baseGateInputs({ base }).allowlistText,
+        gateInputs: baseGateInputs({ base }).gateInputs,
+        commonDir
+      })
+  })
+  if (result.verdictKept && artifactHead) {
+    recordCarry({
       commonDir,
-      entry: { pr: decision.pr, head, refusals: decision.refusals, passes: decision.passes }
+      from: artifactHead,
+      to: result.newHead,
+      seam: 'range-diff: no difference in the series'
     })
   }
-  const report = { ...decision, merged: mergeNow, enforced: options.enforce }
-  console.log(JSON.stringify(report, null, 2))
-  process.exit(decision.merge || decision.shadow ? 0 : 1)
+  return { ...result, artifactHead, carried: Boolean(result.verdictKept && artifactHead) }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

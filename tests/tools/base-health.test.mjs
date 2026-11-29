@@ -14,6 +14,7 @@ import {
   evaluateBaseHealth,
   failingIdentities,
   holdPath,
+  parseArgs,
   readHold,
   readRepairs,
   repairKey,
@@ -61,6 +62,19 @@ describe('judging the base', () => {
     expect(decision.repair.evidence.lintSteps).toEqual(['lint'])
   })
 
+  // Why: lint runs far more often than the suite, so a red lint with no suite verdict is the ordinary shape.
+  // Reading `verdict.exitCode` on the null crashed the tick before it could set the hold.
+  it('is red for a lint failure with no unit verdict at all', () => {
+    const decision = evaluateBaseHealth({
+      base: BASE,
+      verdict: null,
+      lintVerdict: { revision: BASE, allPassed: false, failed: ['lint'] }
+    })
+    expect(decision).toMatchObject({ red: true, status: 'red' })
+    expect(decision.evidence.unit).toBe('no verdict')
+    expect(decision.repair.raise).toBe(true)
+  })
+
   it('is green with no hold when both verdicts passed', () => {
     const decision = evaluateBaseHealth({
       base: BASE,
@@ -71,7 +85,27 @@ describe('judging the base', () => {
     expect(decision.hold.active).toBe(false)
   })
 
-  // Why not red: a hold on every base nobody has gated would stop the system on its first day.
+  // Why half the evidence is not green: a base held for a red suite used to clear its own hold as soon as it
+  // advanced to a revision carrying only a lint marker, with no evidence the suite had been repaired.
+  it('is unknown, not green, when only one kind of evidence is present — and does not clear the hold', () => {
+    expect(
+      evaluateBaseHealth({ base: BASE, verdict: null, lintVerdict: { allPassed: true } }).status
+    ).toBe('unknown')
+    expect(
+      evaluateBaseHealth({ base: BASE, verdict: greenVerdict, lintVerdict: null }).status
+    ).toBe('unknown')
+    const commonDir = tmp()
+    applyBaseHealth({
+      commonDir,
+      decision: evaluateBaseHealth({ base: BASE, verdict: redVerdict, lintVerdict: null })
+    })
+    applyBaseHealth({
+      commonDir,
+      decision: evaluateBaseHealth({ base: BASE, verdict: null, lintVerdict: { allPassed: true } })
+    })
+    expect(readHold({ commonDir }).active).toBe(true)
+  })
+
   it('is unknown, not red, when nothing was recorded', () => {
     expect(evaluateBaseHealth({ base: BASE, verdict: null, lintVerdict: null })).toMatchObject({
       status: 'unknown',
@@ -90,6 +124,20 @@ describe('one repair item per red base', () => {
       repairs: { [decision.repair.key]: { raisedAt: 'now' } }
     })
     expect(again.repair).toMatchObject({ raise: false, alreadyRaised: true })
+  })
+
+  // Why the key carries no revision: a docs-only commit on a still-red base carries the same governing verdict
+  // and the same failures, and keying on the revision filed a second item for the first one's bug.
+  it('files once for the same red set reached by a different base revision', () => {
+    const decision = evaluateBaseHealth({ base: BASE, verdict: redVerdict, lintVerdict: null })
+    const later = evaluateBaseHealth({
+      base: 'd'.repeat(40),
+      verdict: { ...redVerdict, revision: 'd'.repeat(40) },
+      lintVerdict: null,
+      repairs: { [decision.repair.key]: { raisedAt: 'now' } }
+    })
+    expect(later.repair.key).toBe(decision.repair.key)
+    expect(later.repair.raise).toBe(false)
   })
 
   it('files again when the base stays red for a different reason', () => {
@@ -114,10 +162,10 @@ describe('one repair item per red base', () => {
     expect(onBoard.repair).toMatchObject({ raise: false, board: 'read' })
   })
 
-  it('keys the item on the revision and the red set, not the clock', () => {
-    const key = repairKey({ base: BASE, verdict: redVerdict, lintVerdict: null })
-    expect(key).toMatch(/^base-repair:c{12}:[0-9a-f]{8}$/)
-    expect(repairKey({ base: BASE, verdict: redVerdict, lintVerdict: null })).toBe(key)
+  it('keys the item on the red set, not the clock', () => {
+    const key = repairKey({ verdict: redVerdict, lintVerdict: null })
+    expect(key).toMatch(/^base-repair:[0-9a-f]{12}$/)
+    expect(repairKey({ verdict: redVerdict, lintVerdict: null })).toBe(key)
     expect(failingIdentities(redVerdict)).toEqual(['src/a.test.ts › adds'])
   })
 })
@@ -148,13 +196,20 @@ describe('the global hold', () => {
     expect(readHold({ commonDir }).active).toBe(true)
   })
 
-  // Why: the file existing is the hold. A damaged one must not read as "no hold", which would merge on a
-  // base nobody can prove is green.
-  it('treats a damaged hold file as a hold', () => {
+  it('treats a disabled or damaged hold file as a hold', () => {
     const commonDir = tmp()
     writeHold({ commonDir, reason: 'x' })
+    writeFileSync(holdPath(commonDir), '{"active":false}')
+    expect(readHold({ commonDir }).active).toBe(true)
     writeFileSync(holdPath(commonDir), '{ not json')
     expect(readHold({ commonDir })).toMatchObject({ active: true, source: 'unreadable' })
+  })
+
+  it('records --hold under hermes unless a source is named, and refuses a missing value', () => {
+    const options = parseArgs(['--hold', 'the owner says stop'])
+    expect(options).toMatchObject({ hold: 'the owner says stop', source: 'hermes' })
+    expect(parseArgs(['--hold', 'x', '--source', 'ops']).source).toBe('ops')
+    expect(() => parseArgs(['--hold'])).toThrow(/needs a value/)
   })
 
   it('has a repairs ledger that starts empty and survives being read', () => {
@@ -187,7 +242,11 @@ describe('the global hold', () => {
 
     applyBaseHealth({
       commonDir,
-      decision: evaluateBaseHealth({ base: BASE, verdict: greenVerdict, lintVerdict: null })
+      decision: evaluateBaseHealth({
+        base: BASE,
+        verdict: greenVerdict,
+        lintVerdict: { revision: BASE, allPassed: true }
+      })
     })
     expect(readHold({ commonDir }).active).toBe(false)
   })
