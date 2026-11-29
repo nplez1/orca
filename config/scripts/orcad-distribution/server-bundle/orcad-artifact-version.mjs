@@ -3,10 +3,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   ORCAD_VERSION,
-  orcadArtifactFilenames,
-  readOrcadSpectrumClosureFilenames
+  orcadArtifactFilenames
 } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
 import { readOrcadMobileWebAssetFilenames } from './orcad-mobile-web-bundle.mjs'
+import { readOrcadSpectrumClosureFilenames } from './spectrum-closure-manifest.cjs'
 
 /** The runtime enters through `.runtime-node`'s executableSha256 string, never its bytes (design D2). */
 export function computeOrcadFullVersion(artifactDir, { target, agentBrowserFilename }) {

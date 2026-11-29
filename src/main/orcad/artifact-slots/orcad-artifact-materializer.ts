@@ -101,7 +101,7 @@ export async function assembleOrcadArtifact(args: {
   const mobileWebAssets = templateMobileWebAssets(manifest)
   const extraCommonFiles = [
     ...mobileWebAssets,
-    ...readOrcadSpectrumClosureFilenames(args.templateDir)
+    ...(await readOrcadSpectrumClosureFilenames(args.templateDir))
   ]
   const sources = artifactSources(args.templateDir, args.target, manifest, extraCommonFiles)
   const expected = expectedTemplateSha256(args.target, manifest, extraCommonFiles)

@@ -1,6 +1,6 @@
 /** Build, hash and install probe share this manifest; order determines the hash. Keep erasable-only TypeScript:
  * Node build scripts import via type stripping, which rejects enums, namespaces and parameter properties. */
-import { existsSync, readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 // Bun-era slots only: kept so a client can still launch one for rollback (design D7.1 R5).
@@ -379,10 +379,14 @@ export function orcadSpectrumClosureFilenames(manifestText: string): string[] {
   )
 }
 
-export function readOrcadSpectrumClosureFilenames(directory: string): string[] {
+export async function readOrcadSpectrumClosureFilenames(directory: string): Promise<string[]> {
   const path = join(directory, ...ORCAD_SPECTRUM_CLOSURE_MANIFEST.split('/'))
-  if (!existsSync(path)) {
-    throw new Error(`${directory} has no ${ORCAD_SPECTRUM_CLOSURE_MANIFEST}: was the slot built?`)
+  try {
+    return orcadSpectrumClosureFilenames(await readFile(path, 'utf8'))
+  } catch (error) {
+    if ((error as { code?: string }).code === 'ENOENT') {
+      throw new Error(`${directory} has no ${ORCAD_SPECTRUM_CLOSURE_MANIFEST}: was the slot built?`)
+    }
+    throw error
   }
-  return orcadSpectrumClosureFilenames(readFileSync(path, 'utf8'))
 }

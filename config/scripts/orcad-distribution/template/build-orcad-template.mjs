@@ -22,9 +22,9 @@ import {
   isOrcadExecutableArtifact,
   orcadNodePtySlotFiles,
   orcadTemplateCommonFilenames,
-  orcadTemplateTargetFilenames,
-  readOrcadSpectrumClosureFilenames
+  orcadTemplateTargetFilenames
 } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
+import { readOrcadSpectrumClosureFilenames } from '../server-bundle/spectrum-closure-manifest.cjs'
 import { orcadAgentBrowserNativeName } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-agent-browser-name.ts'
 import {
   COMPAT_SERVER_TARGET_BASES,
