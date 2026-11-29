@@ -1,7 +1,7 @@
 // One merge at a time, and the rebase that keeps a verdict. Real repositories: `range-diff` and `rebase`
 // are the subject, and a stubbed git would assert the stub.
 
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -103,6 +103,27 @@ describe('the merge lock', () => {
     const attempt = acquireLock({ commonDir: dir, pid: process.pid, waitMs: 1, pollMs: 1 })
     expect(attempt.ok).toBe(false)
     expect(Date.now() - start).toBeLessThan(5000)
+  })
+
+  // Why: a lock file with no `at` compared NaN to NaN, which reads as "a different holder", so neither the
+  // acquire path nor --clear-stale could ever remove it.
+  it('reclaims a damaged lock that names no time and no pid', () => {
+    const dir = tmp()
+    mkdirSync(join(dir, 'orca-merge'), { recursive: true })
+    writeFileSync(lockPath(dir), '{}\n')
+    expect(reclaimIfStale(dir).reclaimed).toBe(true)
+    expect(readLock(dir)).toBeNull()
+  })
+
+  // Why: the reclaim is serialised under its own guard, so a second reclaimer gets nothing rather than
+  // deleting the fresh lock the first one linked.
+  it('lets one reclaimer through and tells the other to wait', () => {
+    const dir = tmp()
+    acquireLock({ commonDir: dir, pid: 999_999_999 })
+    const first = reclaimIfStale(dir)
+    expect(first.reclaimed).toBe(true)
+    const second = reclaimIfStale(dir)
+    expect(second.reclaimed).toBe(false)
   })
 })
 

@@ -210,6 +210,15 @@ function git(args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim()
 }
 
+/**
+ * The same reader without the trim. Why it matters here: `allowlistFingerprint` keys the verdict cache by the
+ * allowlist's bytes, and a trimmed read hashed a different string than `gate-unit` did — so no verdict was
+ * ever found and every comparison answered could-not-run.
+ */
+function gitUntrimmed(args) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+}
+
 export function parseArgs(argv) {
   const options = {
     base: 'origin/main',
@@ -290,7 +299,7 @@ function main() {
   const baseTip = git(['rev-parse', options.base])
   const mergeBase = git(['merge-base', baseTip, head])
   const commonDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'])
-  const allowlistText = git(['show', `${mergeBase}:local/unit-known-red.json`])
+  const allowlistText = gitUntrimmed(['show', `${mergeBase}:local/unit-known-red.json`])
   const manifest = JSON.parse(allowlistText)
 
   const headEvidence = options.headReport
@@ -326,7 +335,7 @@ function main() {
  * Why the allowlist comes from the merge-base and not from HEAD: the branch under test is the thing being
  * judged, so a branch that widened the allowlist would remove its own failure from the evidence.
  */
-function runHeadEvidence({ manifest }) {
+function runHeadEvidence({ options, manifest }) {
   const dir = mkdtempSync(join(tmpdir(), 'orca-base-repro-'))
   const run = runSuite({
     reportPath: join(dir, 'report.json'),

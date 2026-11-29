@@ -2,7 +2,7 @@
 // by dispatch-guard, loop-step and merge-if-ready, so a hold that a green base cannot clear — or that a
 // script clears when Hermes set it — is the failure worth a fixture.
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -249,5 +249,39 @@ describe('the global hold', () => {
       })
     })
     expect(readHold({ commonDir }).active).toBe(false)
+  })
+
+  // N10: the key is the red set and the ledger outlived the repair, so a base that went red, was fixed, and
+  // went red again for the same reasons filed nothing the second time.
+  it('files again after a repair, because green clears the ledger', () => {
+    const commonDir = tmp()
+    const red = evaluateBaseHealth({ base: BASE, verdict: redVerdict, lintVerdict: null })
+    applyBaseHealth({ commonDir, decision: red })
+    expect(Object.keys(readRepairs({ commonDir }))).toEqual([red.repair.key])
+
+    applyBaseHealth({
+      commonDir,
+      decision: evaluateBaseHealth({
+        base: BASE,
+        verdict: greenVerdict,
+        lintVerdict: { allPassed: true }
+      })
+    })
+    expect(readRepairs({ commonDir })).toEqual({})
+
+    const again = evaluateBaseHealth({
+      base: BASE,
+      verdict: redVerdict,
+      lintVerdict: null,
+      repairs: readRepairs({ commonDir })
+    })
+    expect(again.repair.raise).toBe(true)
+  })
+
+  // N12: only ENOENT is "no hold"; a hold this process cannot read is still a hold.
+  it('fails closed when the hold path is unreadable for a reason other than absence', () => {
+    const commonDir = tmp()
+    mkdirSync(holdPath(commonDir), { recursive: true })
+    expect(readHold({ commonDir })).toMatchObject({ active: true, source: 'unreadable' })
   })
 })

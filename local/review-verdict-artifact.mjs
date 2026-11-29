@@ -284,7 +284,7 @@ export function deltaSince({ from, to, gitRun = git }) {
       // Why `:(literal)` and not `--literal-pathspecs`: that is a GIT-level option and `git diff` rejects it
       // as an argument ("usage: git diff"). The pathspec magic does the same job in the position it belongs,
       // so a path containing a glob character is matched as the file name it is.
-      const patch = gitRun(['diff', '--no-renames', '-U0', from, to, '--', `:(literal)${file}`])
+      const patch = gitRun(['diff', '--no-renames', '-U0', from, to, '--', `:(top,literal)${file}`])
       return { file, ...parseZeroContextSpans(patch) }
     })
   return {
@@ -319,6 +319,13 @@ export function lowRiskRanges(artifact) {
  * Whether the cumulative delta touches only what a MINOR/NIT finding named. A refusal carries the file and
  * the span that left the findings' ranges, because a voided verdict has to say what voided it.
  *
+ * Why per hunk: a file's hunks union into one span, so two fixes to two MINORs in one file (lines 10 and 40)
+ * read as one span from 10 to 40 and an insertion anywhere between them rode along.
+ *
+ * Why a side with no lines still counts: a pure insertion's OLD side is empty, and skipping it let an
+ * insertion 20 lines below the finding be covered — its anchor, the reviewed line it sits after, is what gets
+ * checked. A pure deletion's new side is skipped: its position is the old side's, already checked.
+ *
  * Why a merge commit voids it outright: `git show` prints a combined diff for a merge, which omits every
  * file identical to one parent — a resolution that takes the other side's whole file shows as nothing.
  */
@@ -341,19 +348,27 @@ export function deltaCoveredBy({ artifact, delta }) {
     }
   }
   const uncovered = []
-  for (const { file, old, new: next } of delta.files) {
+  for (const { file, old, new: next, hunks } of delta.files) {
     const allowed = ranges.get(file) ?? []
-    const inside = allowed.some((range) => within(old, range) && within(next, range))
-    if (!inside) {
+    // A file with no hunks is already a whole-file span on both sides, so it takes the same test.
+    const parts = hunks.length > 0 ? hunks : [{ old, new: next, oldAnchor: 1, newAnchor: 1 }]
+    const outside = parts.find((hunk) => !allowed.some((range) => withinHunk(hunk, range)))
+    if (outside) {
       uncovered.push({
         file,
         lines: describeSpan(old ?? next),
-        old: describeSpan(old),
-        new: describeSpan(next)
+        old: describeSpan(outside.old ?? next),
+        new: describeSpan(outside.new)
       })
     }
   }
   return { covered: uncovered.length === 0, commits: delta.commits, uncovered, reason: null }
+}
+
+/** The old side is always answered — by its span, or by the line a zero-count side sits at. */
+function withinHunk(hunk, range) {
+  const oldSpan = hunk.old ?? { start: hunk.oldAnchor, end: hunk.oldAnchor }
+  return within(oldSpan, range) && within(hunk.new, range)
 }
 
 /** A side with no lines cannot leave a range, so only a present side is compared. */
@@ -375,18 +390,39 @@ function within(span, range) {
  */
 export function coveringArtifact({ commonDir, head, gitRun = git, artifacts = null }) {
   const store = artifacts ?? storedArtifacts(commonDir)
-  const carried = carriedArtifact({ commonDir, head, store })
-  if (carried) {
-    return carried
-  }
+  // Why the exact artifact FIRST: a carry says "this head inherits that review", and a later review recorded
+  // for this very head is the newer word — consulting the carry first would let it override a block.
   const exact = store.find((artifact) => artifact.head === head)
   if (exact) {
     return { artifact: exact, delta: [], covered: true, uncovered: [], carried: false }
   }
-  const ancestors = store
-    .filter((artifact) => artifact.head !== head && isAncestor(gitRun, artifact.head, head))
-    .sort((left, right) => commitTime(gitRun, right.head) - commitTime(gitRun, left.head))
-  const nearest = ancestors[0]
+  const carried = carriedArtifact({ commonDir, head, store })
+  if (carried) {
+    return carried
+  }
+  const ancestors = store.filter(
+    (artifact) => artifact.head !== head && isAncestor(gitRun, artifact.head, head)
+  )
+  // Why the maximal set and not a sort: two reviewed heads can carry the same commit timestamp, and picking by
+  // time then let an older clean artifact precede a newer blocked one. A candidate that is an ancestor of
+  // another candidate is not the nearest by ancestry, whatever the clock says.
+  const maximal = ancestors.filter(
+    (artifact) =>
+      !ancestors.some(
+        (other) => other !== artifact && isAncestor(gitRun, artifact.head, other.head)
+      )
+  )
+  if (maximal.length > 1) {
+    return {
+      artifact: null,
+      delta: null,
+      covered: false,
+      uncovered: [],
+      carried: false,
+      reason: `${maximal.length} reviewed heads descend from each other in no order (${maximal.map((artifact) => artifact.head.slice(0, 8)).join(', ')}), so none of them is the nearest`
+    }
+  }
+  const nearest = maximal[0]
   if (!nearest) {
     return { artifact: null, delta: null, covered: false, uncovered: [], carried: false }
   }
@@ -448,14 +484,6 @@ function carriedArtifact({ commonDir, head, store }) {
   return artifact
     ? { artifact, delta: [], covered: true, uncovered: [], carried: true, seam: carry.seam ?? null }
     : null
-}
-
-function commitTime(gitRun, revision) {
-  try {
-    return Number(gitRun(['show', '-s', '--format=%ct', revision]).trim())
-  } catch {
-    return 0
-  }
 }
 
 function git(args) {

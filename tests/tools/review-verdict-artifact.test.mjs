@@ -250,6 +250,43 @@ describe('what a commit after the verdict may touch', () => {
       reason: expect.stringMatching(/could not be compared/)
     })
   })
+
+  // The N6 shape: a legitimate deletion inside the range plus an insertion 20 lines below it.
+  const hunk = (old, next, oldAnchor, newAnchor) => ({ old, new: next, oldAnchor, newAnchor })
+
+  it('refuses a pure insertion that sits outside the finding, beside a covered deletion', () => {
+    const delta = deltaOf([
+      {
+        file: 'local/thing.mjs',
+        old: { start: 10, end: 19 },
+        new: { start: 20, end: 20 },
+        hunks: [
+          hunk({ start: 10, end: 19 }, null, 10, 9),
+          // An insertion after reviewed line 29: no old lines at all, and its anchor is what is checked.
+          hunk(null, { start: 20, end: 20 }, 29, 20)
+        ]
+      }
+    ])
+    expect(deltaCoveredBy({ artifact: withMinors, delta }).covered).toBe(false)
+  })
+
+  it('covers two separate fixes to two MINORs in one file, per hunk', () => {
+    const twoMinors = artifact({
+      findings: [finding({ id: 'a', line: 10 }), finding({ id: 'b', line: 40 })]
+    })
+    const delta = deltaOf([
+      {
+        file: 'local/thing.mjs',
+        old: { start: 10, end: 40 },
+        new: { start: 10, end: 40 },
+        hunks: [
+          hunk({ start: 10, end: 10 }, { start: 10, end: 10 }, 10, 10),
+          hunk({ start: 40, end: 40 }, { start: 40, end: 40 }, 40, 40)
+        ]
+      }
+    ])
+    expect(deltaCoveredBy({ artifact: twoMinors, delta }).covered).toBe(true)
+  })
 })
 
 describe('the delta between two revisions', () => {
@@ -374,6 +411,41 @@ describe('the artifact that governs a head', () => {
     })
     expect(found.artifact.head).toBe(blocked)
     expect(found.covered).toBe(false)
+  })
+
+  // N2: consulting the carry first let a recorded seam outrank a block recorded later for that same head.
+  it('prefers a review of the head itself over a carry onto that head', () => {
+    const created = repo()
+    const commonDir = commonDirOf(created)
+    const reviewed = created.commit('branch', { 'a.txt': 'a\n' })
+    const head = created.commit('reviewed again', { 'b.txt': 'b\n' })
+    storeArtifact({ commonDir, artifact: artifact({ head: reviewed }) })
+    recordCarry({ commonDir, from: reviewed, to: head, seam: 'kept' })
+    storeArtifact({ commonDir, artifact: artifact({ head, verdict: 'blocked' }) })
+    const found = coveringArtifact({ commonDir, head, gitRun: gitOf(created) })
+    expect(found.artifact.verdict).toBe('blocked')
+    expect(found.carried).toBe(false)
+  })
+
+  // N7: a tie in commit time used to decide "nearest", so an older clean artifact could precede a blocked one.
+  it('refuses to guess the nearest review when two reviewed heads are unrelated by ancestry', () => {
+    const created = repo()
+    const root = created.commit('root', { 'a.txt': 'a\n' })
+    created.git('checkout', '-q', '-b', 'one')
+    const one = created.commit('one', { 'b.txt': 'b\n' })
+    created.git('checkout', '-q', 'main')
+    created.git('checkout', '-q', '-b', 'two')
+    const two = created.commit('two', { 'c.txt': 'c\n' })
+    created.git('merge', '--no-ff', '-m', 'join', 'one')
+    const head = created.git('rev-parse', 'HEAD')
+    const found = coveringArtifact({
+      commonDir: commonDirOf(created),
+      head,
+      gitRun: gitOf(created),
+      artifacts: [artifact({ head: one }), artifact({ head: two }), artifact({ head: root })]
+    })
+    expect(found.covered).toBe(false)
+    expect(found.reason).toMatch(/no order/)
   })
 
   it('honours a carry recorded by an unchanged rebase, and nothing else', () => {

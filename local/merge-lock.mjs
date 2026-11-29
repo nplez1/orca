@@ -25,7 +25,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process'
 import { linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
@@ -99,12 +99,16 @@ function damagedLock(path) {
  * Why `link` and not an exclusive create: `O_EXCL` creates the file empty and fills it afterwards, so a
  * reader in that window sees no pid, judges the holder dead, and deletes a lock somebody just took. `link`
  * publishes a complete file or fails with EEXIST, so there is no moment at which a live lock looks dead.
+ * Why a shared helper: the reclaim guard needs exactly the same primitive.
  */
-function createLock(commonDir, holder) {
-  const temporary = join(mergeDir(commonDir), `merge.lock.${process.pid}.${holder.at.toString(36)}`)
-  writeFileSync(temporary, `${JSON.stringify(holder)}\n`)
+function createExclusive(path, content) {
+  const temporary = join(
+    dirname(path),
+    `.${basename(path)}.${process.pid}.${Date.now().toString(36)}`
+  )
+  writeFileSync(temporary, content)
   try {
-    linkSync(temporary, lockPath(commonDir))
+    linkSync(temporary, path)
     return true
   } catch (error) {
     if (error.code === 'EEXIST') {
@@ -116,21 +120,57 @@ function createLock(commonDir, holder) {
   }
 }
 
+function createLock(commonDir, holder) {
+  return createExclusive(lockPath(commonDir), `${JSON.stringify(holder)}\n`)
+}
+
+function reclaimGuardPath(commonDir) {
+  return join(mergeDir(commonDir), 'merge.lock.reclaim')
+}
+
 /**
- * Reclaim a lock whose holder is gone, but only if it is still the one judged dead: two reclaimers of one
- * stale lock must not let the second delete the first's fresh lock.
+ * Reclaim a lock whose holder is gone.
+ *
+ * Why the reclaim takes its own guarded file: the re-read below used to be the whole defence, and two
+ * reclaimers could both pass it — A reads the stale lock, B reads it, B removes it and links a fresh one, A
+ * then removes B's fresh lock and links its own. Serialising the reclaim under a `link`ed guard closes that
+ * window; a guard left behind by a killed process expires like the lock itself.
  */
 export function reclaimIfStale(commonDir, options = {}) {
   const holder = readLock(commonDir)
   if (!holder || holderAlive(holder, options)) {
     return { reclaimed: false, holder }
   }
-  const current = readLock(commonDir)
-  if (!current || current.pid !== holder.pid || Number(current.at) !== Number(holder.at)) {
-    return { reclaimed: false, holder: current }
+  const guard = reclaimGuardPath(commonDir)
+  if (!createExclusive(guard, `${process.pid} ${Date.now()}`)) {
+    expireGuard(guard)
+    return { reclaimed: false, holder }
   }
-  rmSync(lockPath(commonDir), { force: true })
-  return { reclaimed: true, holder }
+  try {
+    const current = readLock(commonDir)
+    // Why the null-safe compare: a lock file carrying no `at` compares NaN to NaN, which is "different", so
+    // nothing could ever remove it.
+    if (!current || current.pid !== holder.pid || (current.at ?? null) !== (holder.at ?? null)) {
+      return { reclaimed: false, holder: current }
+    }
+    rmSync(lockPath(commonDir), { force: true })
+    return { reclaimed: true, holder }
+  } finally {
+    rmSync(guard, { force: true })
+  }
+}
+
+/** A guard older than this is a reclaimer that died mid-reclaim, not one still working. */
+const GUARD_TTL_MS = 60 * 1000
+
+function expireGuard(guard) {
+  try {
+    if (Date.now() - statSync(guard).mtimeMs > GUARD_TTL_MS) {
+      rmSync(guard, { force: true })
+    }
+  } catch {
+    // The guard is gone or unreadable; either way another reclaimer is not waiting on this call.
+  }
 }
 
 /**
@@ -152,7 +192,9 @@ export function acquireLock({
   for (;;) {
     const holder = { pid, revision, note, at: Date.now(), host: process.env.HOSTNAME ?? null }
     if (createLock(commonDir, holder)) {
-      return { ok: true, holder: readLock(commonDir), reclaimed }
+      // Why the created holder as the fallback: the lock can be released between the link and this read, and
+      // reporting `ok: true` with a null holder would tell the caller nobody holds what it just took.
+      return { ok: true, holder: readLock(commonDir) ?? holder, reclaimed }
     }
     if (reclaimIfStale(commonDir).reclaimed) {
       reclaimed = true
@@ -309,25 +351,31 @@ function commonDir() {
  */
 function main() {
   const argv = process.argv.slice(2)
+  // Why the split: `--run -- gh pr merge …` carries the wrapped command's own flags, so a `--status` or
+  // `--rebase` inside it must not be read as this script's verb.
+  const separator = argv.indexOf('--')
+  const own = separator === -1 ? argv : argv.slice(0, separator)
+  const wrapped = separator === -1 ? [] : argv.slice(separator + 1)
   const option = (flag) => {
-    const index = argv.indexOf(flag)
-    return index === -1 ? null : argv[index + 1]
+    const index = own.indexOf(flag)
+    return index === -1 ? null : own[index + 1]
   }
   const dir = commonDir()
-  if (argv.includes('--status')) {
+  if (own.includes('--status')) {
     const holder = readLock(dir)
     console.log(JSON.stringify({ locked: Boolean(holder), holder }, null, 2))
     return
   }
-  if (argv.includes('--clear-stale')) {
+  if (own.includes('--clear-stale')) {
     const result = reclaimIfStale(dir)
     console.log(JSON.stringify(result, null, 2))
     process.exit(result.reclaimed ? 0 : 1)
   }
-  if (argv.includes('--run')) {
-    const command = argv.slice(argv.indexOf('--run') + 1).filter((value) => value !== '--')
-    if (command.length === 0) {
-      console.error('merge-lock: --run needs a command after it')
+  if (own.includes('--run')) {
+    if (wrapped.length === 0) {
+      console.error(
+        'merge-lock: --run needs the command after a `--`, as in: --run -- gh pr merge 42 --merge'
+      )
       process.exit(2)
     }
     const lock = acquireLock({
@@ -342,14 +390,14 @@ function main() {
     }
     let status = 1
     try {
-      const result = spawnSync(command[0], command.slice(1), { stdio: 'inherit' })
+      const result = spawnSync(wrapped[0], wrapped.slice(1), { stdio: 'inherit' })
       status = result.status ?? 1
     } finally {
       releaseLock({ commonDir: dir })
     }
     process.exit(status)
   }
-  if (argv.includes('--rebase')) {
+  if (own.includes('--rebase')) {
     const previousBase = option('--previous-base')
     if (!previousBase) {
       console.error(

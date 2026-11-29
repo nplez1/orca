@@ -12,6 +12,7 @@ import {
   SHADOW_LIMIT,
   checkProblem,
   evaluateMerge,
+  fetchTarget,
   gatesFor,
   parseDoneMeans,
   recordShadowDecision,
@@ -463,5 +464,13 @@ describe('the review scope against the pull request', () => {
       reviewScopeProblem({ artifact: artifact({ base: null }), base: 'x', head: 'y' })
     ).toMatchObject({ ok: false })
     expect(REPOSITORY).toBe('nplez1/orca')
+  })
+
+  // N3: `git fetch origin origin/main` fails with "couldn't find remote ref", so every enforced run refused.
+  it('fetches the branch name, not the remote-tracking ref', () => {
+    expect(fetchTarget({ base: 'origin/main' })).toBe('main')
+    expect(fetchTarget({ base: 'origin/release/1.x' })).toBe('release/1.x')
+    expect(fetchTarget({ base: 'main' })).toBe('main')
+    expect(fetchTarget({ base: 'upstream/main', remote: 'upstream' })).toBe('main')
   })
 })

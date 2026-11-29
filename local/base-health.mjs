@@ -53,8 +53,16 @@ export function readHold({ commonDir } = {}) {
   let text
   try {
     text = readFileSync(path, 'utf8')
-  } catch {
-    return { active: false }
+  } catch (error) {
+    // Why only ENOENT is "no hold": EACCES, EISDIR and the rest mean a hold file exists that this process
+    // cannot read, and reading that as absent would merge on a stop nobody could see.
+    return error.code === 'ENOENT'
+      ? { active: false }
+      : {
+          active: true,
+          reason: `the hold file is unreadable (${error.code})`,
+          source: 'unreadable'
+        }
   }
   try {
     const hold = JSON.parse(text)
@@ -330,6 +338,9 @@ export function applyBaseHealth({ commonDir, decision, at = new Date().toISOStri
     }
   } else if (decision.status === 'green') {
     clearHold({ commonDir, source: HOLD_SOURCE })
+    // Why the ledger is cleared with the hold: the key is the red set, not the revision, so a base that goes
+    // red, is repaired, and goes red again for the same reasons would otherwise file nothing.
+    writeRepairs({ commonDir, repairs: {} })
     result.hold = readHold({ commonDir })
     return result
   }

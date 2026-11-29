@@ -531,19 +531,34 @@ function main() {
     return
   }
   const head = options.head ? git(['rev-parse', options.head]) : git(['rev-parse', 'HEAD'])
-  const lock = options.enforce
-    ? acquireLock({ commonDir, revision: head, note: `pr ${options.pr ?? '?'}` })
-    : { ok: true }
+  // Why the rebase takes the lock as well: it rewrites the branch, which is the same resource a merge holds.
+  const lock =
+    options.enforce || options.rebase
+      ? acquireLock({
+          commonDir,
+          revision: head,
+          note: options.rebase ? `rebase ${head.slice(0, 10)}` : `pr ${options.pr ?? '?'}`
+        })
+      : { ok: true }
   try {
     // Why everything is read under the lock: two items decided against the same base both merge otherwise,
     // and the second lands a tree nobody gated. `--enforce` is the only mode that can merge, so it is the
-    // only one that pays for the lock.
+    // only one that pays for the lock. Why the check before anything: a holder that beat us means our reads
+    // would be about a tree the other run is changing.
+    if (lock.ok === false) {
+      console.log(JSON.stringify({ decision: 'refuse', refuseReason: 'locked', lock }, null, 2))
+      process.exitCode = 1
+      return
+    }
     const fetchProblem = refreshBase({ options, enabled: options.enforce && !options.noFetch })
     const base = git(['rev-parse', options.base])
     if (options.rebase) {
       const result = rebaseHead({ commonDir, options, head })
       console.log(JSON.stringify({ rebase: result, fetched: fetchProblem }, null, 2))
-      process.exit(result.verdictKept ? 0 : 1)
+      // Why `exitCode` and not `process.exit`: exiting inside the `try` skips the `finally`, and the merge
+      // lock would be left behind for every run that reached here.
+      process.exitCode = result.verdictKept ? 0 : 1
+      return
     }
     const changedPaths = changedPathsIn(`${base}...${head}`)
     const reviewer = reviewerChange(
@@ -622,24 +637,36 @@ function main() {
     console.log(
       JSON.stringify({ ...decision, merged: mergeNow, enforced: options.enforce }, null, 2)
     )
-    process.exit(decision.merge || decision.shadow ? 0 : 1)
+    // Why `exitCode`: see the rebase branch above — a `process.exit` here leaks the lock.
+    process.exitCode = decision.merge || decision.shadow ? 0 : 1
   } finally {
-    if (lock.ok && options.enforce) {
+    if (lock.ok && (options.enforce || options.rebase)) {
       releaseLock({ commonDir })
     }
   }
 }
 
-/** Why a fetch: after a merge, `origin/main` in this clone is stale until somebody asks the remote. */
+/**
+ * Why the branch name and not the ref: `--base` defaults to `origin/main`, and `git fetch origin origin/main`
+ * fails with "couldn't find remote ref" — a refusal on every enforced run. Fetching `main` moves `origin/main`,
+ * which is the ref the caller's `--base` was resolved from.
+ */
+export function fetchTarget({ base, remote = 'origin' }) {
+  const prefix = `${remote}/`
+  return base.startsWith(prefix) ? base.slice(prefix.length) : base
+}
+
+/** Why a fetch at all: after a merge, `origin/main` in this clone is stale until somebody asks the remote. */
 function refreshBase({ options, enabled }) {
   if (!enabled) {
     return null
   }
+  const branch = fetchTarget({ base: options.base, remote: options.remote })
   try {
-    git(['fetch', '--quiet', options.remote, options.base])
+    git(['fetch', '--quiet', options.remote, branch])
     return null
   } catch (error) {
-    return `\`git fetch ${options.remote} ${options.base}\` failed, so the base cannot be shown current: ${String(error?.message ?? error).split('\n')[0]}`
+    return `\`git fetch ${options.remote} ${branch}\` failed, so the base cannot be shown current: ${String(error?.message ?? error).split('\n')[0]}`
   }
 }
 
@@ -647,28 +674,42 @@ function refreshBase({ options, enabled }) {
  * Rebase onto the moved base under the lock, re-run the gates on the new head, and carry the verdict when the
  * series is unchanged. Why the carry is a record and not a re-key: the artifact names the revision that was
  * reviewed, and rewriting that field would claim a review of a head nobody read.
+ *
+ * Why the carry requires a COVERING artifact and a real rebase: `coveringArtifact` returns a non-covering
+ * artifact on purpose (it is the evidence for the refusal), and carrying from one would turn an uncovered head
+ * into a reviewed one. `status === 'unchanged'` is not a rebase either — it returns the same head, so a carry
+ * there would certify that head by itself.
  */
 function rebaseHead({ commonDir, options, head }) {
   if (!options.previousBase) {
     throw new Error('--rebase needs --previous-base, the base the verdict was formed against')
   }
-  const before = coveringArtifact({ commonDir, head })
-  const artifactHead = before.artifact?.head ?? null
+  // Why: the rebase runs on the checked-out branch, so a `--head` naming another revision would carry that
+  // revision's verdict onto whatever happens to be checked out.
+  if (head !== git(['rev-parse', 'HEAD'])) {
+    throw new Error(
+      `--rebase runs on the checked-out branch, and --head names ${head.slice(0, 10)} rather than HEAD`
+    )
+  }
+  const before = coveringArtifact({ commonDir, head: git(['rev-parse', 'HEAD']) })
+  const artifactHead = before.covered ? (before.artifact?.head ?? null) : null
   const result = rebaseOntoNewBase({
     git,
     previousBase: options.previousBase,
     baseRef: options.base,
-    rerun: ({ head: newHead, base }) =>
-      gatesFor({
+    rerun: ({ head: newHead, base }) => {
+      const inputs = baseGateInputs({ base })
+      return gatesFor({
         head: newHead,
-        base,
         changedPaths: changedPathsIn(`${base}...${newHead}`),
-        allowlistText: baseGateInputs({ base }).allowlistText,
-        gateInputs: baseGateInputs({ base }).gateInputs,
+        allowlistText: inputs.allowlistText,
+        gateInputs: inputs.gateInputs,
         commonDir
       })
+    }
   })
-  if (result.verdictKept && artifactHead) {
+  const carried = Boolean(result.verdictKept && result.status === 'rebased' && artifactHead)
+  if (carried) {
     recordCarry({
       commonDir,
       from: artifactHead,
@@ -676,7 +717,7 @@ function rebaseHead({ commonDir, options, head }) {
       seam: 'range-diff: no difference in the series'
     })
   }
-  return { ...result, artifactHead, carried: Boolean(result.verdictKept && artifactHead) }
+  return { ...result, artifactHead, carried }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
