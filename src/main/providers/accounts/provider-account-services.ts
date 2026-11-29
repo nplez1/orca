@@ -4,7 +4,10 @@ import { readDeepInfraApiKey } from '../../deepinfra/deepinfra-api-key-store'
 import { readFireworksCredentials } from '../../fireworks/fireworks-credentials-store'
 import { readCopilotCredentials } from '../../copilot-credentials/copilot-credentials-store'
 import { refreshCopilotGhCredentials } from '../../rate-limits/copilot/copilot-gh-credentials'
-import { isUsageProviderDisabled } from '../../../shared/usage-provider-enablement'
+import {
+  isDisableableUsageProviderId,
+  isUsageProviderDisabled
+} from '../../../shared/usage-provider-enablement'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import type { Store } from '../../persistence/loading-store/store'
 import { RateLimitService } from '../../rate-limits/service/rate-limit-service'
@@ -35,6 +38,10 @@ export type ProviderAccountServices = {
   codexAccounts: CodexAccountService
   claudeRuntimeAuth: ClaudeRuntimeAuthService
   claudeAccounts: ClaudeAccountService
+}
+
+function meteredDisabledKey(disabled: readonly string[] | null | undefined): string {
+  return (disabled ?? []).filter(isDisableableUsageProviderId).sort().join(',')
 }
 
 export function createProviderAccountServices(
@@ -79,7 +86,11 @@ export function createProviderAccountServices(
     rateLimits,
     store.getSettings()
   )
+  let meteredDisabled = meteredDisabledKey(store.getSettings().disabledUsageProviders)
   store.onSettingsChanged((updates, settings) => {
+    const nextMeteredDisabled = meteredDisabledKey(settings.disabledUsageProviders)
+    const meteredDisabledChanged = nextMeteredDisabled !== meteredDisabled
+    meteredDisabled = nextMeteredDisabled
     void agentView.reconcile(settings)
     if (updates.claudeOAuthUsageEnabled === false) {
       rateLimits.discardClaudeOAuthUsage()
@@ -109,7 +120,7 @@ export function createProviderAccountServices(
     }
     // Why: enabling or disabling a provider must take effect without waiting for the
     // next poll window, and a re-enabled Grok needs its CLI auth re-read.
-    if ('disabledUsageProviders' in updates) {
+    if (meteredDisabledChanged) {
       rateLimits.initializeUsageProviderReads()
       // Why: the gh probe result is cached, so a re-enabled Copilot must not wait
       // for a restart before its next cycle sees the sign-in again.

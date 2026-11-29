@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { RuntimeAccountController as Controller } from './runtime-account-controller'
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn((provider: string) => ({
@@ -12,10 +13,26 @@ vi.mock('../../../../shared/app-lifecycle/app-environment', () => ({
 }))
 
 vi.mock('../../../managed-data-accounts/service', () => ({
-  getManagedDataAccountService: () => ({ list: mocks.list })
+  getManagedDataAccountService: () => ({ list: mocks.list, onChanged: () => () => {} })
 }))
 
 const { RuntimeAccountController } = await import('./runtime-account-controller')
+
+const emptyClaudeState = {
+  accounts: [],
+  activeAccountId: null,
+  activeAccountIdsByRuntime: { host: null, wsl: {} }
+}
+
+function servicesWithAccounts(): Parameters<Controller['setServices']>[0] {
+  const noRename = (): (() => void) => () => {}
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the four members readRuntimeAccountsSnapshot touches are exercised here.
+  return {
+    claudeAccounts: { listAccounts: () => emptyClaudeState, onAccountRenamed: noRename },
+    codexAccounts: { listAccounts: async () => emptyClaudeState, onAccountRenamed: noRename },
+    rateLimits: { getAccountRefreshGenerations: () => [], getState: async () => ({}) }
+  } as unknown as Parameters<Controller['setServices']>[0]
+}
 
 describe('RuntimeAccountController data accounts', () => {
   it('lists only the provider the pane asked for', () => {
@@ -33,5 +50,34 @@ describe('RuntimeAccountController data accounts', () => {
 
     expect(Object.keys(snapshot).sort()).toEqual(['devin', 'opencode'])
     expect(mocks.list.mock.calls).toEqual([['opencode'], ['devin']])
+  })
+
+  it('leaves both stores unread for a stream that shows no account-only provider', async () => {
+    mocks.list.mockClear()
+    const controller = new RuntimeAccountController()
+    controller.setServices(servicesWithAccounts())
+
+    const snapshot = await controller.getStreamSnapshot(false)
+
+    expect(snapshot).not.toHaveProperty('opencode')
+    expect(snapshot).not.toHaveProperty('devin')
+    expect(mocks.list).not.toHaveBeenCalled()
+  })
+
+  it('keeps both stores in the stream every other watcher gets', async () => {
+    mocks.list.mockClear()
+    const controller = new RuntimeAccountController()
+    controller.setServices(servicesWithAccounts())
+
+    const snapshot = await controller.getStreamSnapshot()
+
+    expect(Object.keys(snapshot).sort()).toEqual([
+      'claude',
+      'codex',
+      'devin',
+      'opencode',
+      'rateLimits'
+    ])
+    expect(mocks.list).toHaveBeenCalledTimes(2)
   })
 })

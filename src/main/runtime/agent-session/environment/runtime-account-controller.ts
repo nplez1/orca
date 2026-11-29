@@ -156,10 +156,10 @@ export class RuntimeAccountController {
     )
   }
 
-  async getStreamSnapshot(): Promise<AccountsSnapshot> {
+  async getStreamSnapshot(includeDataAccounts = true): Promise<AccountsSnapshot> {
     return this.withDisabledUsageProviders(
       await readRuntimeAccountsSnapshot(this.requireServices(), () =>
-        this.streamDataAccountsSnapshot()
+        includeDataAccounts ? this.streamDataAccountsSnapshot() : {}
       )
     )
   }
@@ -191,8 +191,6 @@ export class RuntimeAccountController {
     return snapshot
   }
 
-  // Why scoped: the pane asks only for the provider it is showing, so a provider
-  // the user switched off is never read off the host for a mounted sibling.
   dataAccountsSnapshot(
     provider?: ManagedDataAccountProvider
   ): Pick<AccountsSnapshot, 'opencode' | 'devin'> {

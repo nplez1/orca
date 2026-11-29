@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ManagedDataAccountsSection } from './ManagedDataAccountsSection'
 
@@ -34,12 +34,15 @@ describe('ManagedDataAccountsSection', () => {
     )
   })
 
-  it('reads its own provider back after a refresh', async () => {
+  it('reads its own provider back when the user refreshes', async () => {
     mocks.callRuntimeRpc.mockResolvedValue({ opencode: emptyState })
 
     render(<ManagedDataAccountsSection provider="opencode" target={{ kind: 'local' }} />)
 
     await waitFor(() => expect(mocks.callRuntimeRpc).toHaveBeenCalledTimes(1))
-    expect(mocks.callRuntimeRpc.mock.calls[0][2]).toEqual({ provider: 'opencode' })
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh accounts' }))
+
+    await waitFor(() => expect(mocks.callRuntimeRpc).toHaveBeenCalledTimes(2))
+    expect(mocks.callRuntimeRpc.mock.calls[1][2]).toEqual({ provider: 'opencode' })
   })
 })

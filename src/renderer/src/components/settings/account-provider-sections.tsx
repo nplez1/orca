@@ -37,7 +37,8 @@ export type AccountProviderSectionEntry = {
   id: AccountProviderId
   /** The provider's display name; also the off notice's subject and the switch label. */
   title: string
-  description: string
+  /** Per target, because what chats and the CLI share differs between a host and a WSL distro. */
+  description: string | ((context: AccountProviderSectionContext) => string)
   Icon: ProviderAccountsIcon
   searchEntries: () => SettingsSearchEntry[]
   switchLabel: string
@@ -119,10 +120,25 @@ export const getAccountProviderSections = createLocalizedCatalog(
       {
         id: 'antigravity',
         title: antigravityTitle,
-        description: translate(
-          'accounts.antigravity.description',
-          "Chats and agy in the terminal share agy's Google accounts. Chats can sign in with a Gemini API key or gcloud instead."
-        ),
+        description: ({ accountOwnerPlatform, accountRuntime }) => {
+          // Chats run on the host itself, never in a WSL distro.
+          const chats = accountRuntime.runtime !== 'wsl'
+          if (accountOwnerPlatform === 'win32' && accountRuntime.runtime === 'host') {
+            return translate(
+              'accounts.antigravity.descriptionWindows',
+              "Chats and agy in the terminal share agy's Google accounts. Switching applies to the host default agy credential. Chats can sign in with a Gemini API key or gcloud instead."
+            )
+          }
+          return chats
+            ? translate(
+                'accounts.antigravity.description',
+                "Chats and agy in the terminal share agy's Google accounts. Chats can sign in with a Gemini API key or gcloud instead."
+              )
+            : translate(
+                'accounts.antigravity.terminalDescription',
+                "Uses agy's own saved accounts. Switching applies to new agy sessions."
+              )
+        },
         Icon: AntigravityIcon,
         searchEntries: getAccountsAntigravitySearchEntries,
         ...switchCopy(antigravityTitle),

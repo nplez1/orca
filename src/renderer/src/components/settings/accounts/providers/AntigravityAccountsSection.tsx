@@ -155,28 +155,11 @@ export function AntigravityAccountsSection({
       ? (signIn.flow.flowId ?? 'another client')
       : 'idle'
   useOnLaterChange(signedInFlow, reread)
-  const description = windowsHost
-    ? t(
-        'accounts.antigravity.descriptionWindows',
-        "Chats and agy in the terminal share agy's Google accounts. Switching applies to the host default agy credential. Chats can sign in with a Gemini API key or gcloud instead."
-      )
-    : chats
-      ? t(
-          'accounts.antigravity.description',
-          "Chats and agy in the terminal share agy's Google accounts. Chats can sign in with a Gemini API key or gcloud instead."
-        )
-      : t(
-          'accounts.antigravity.terminalDescription',
-          "Uses agy's own saved accounts. Switching applies to new agy sessions."
-        )
 
   return (
-    // The pane's provider header owns this section's anchor and switch; the group keeps
-    // its own title because SettingsGroup renders the Refresh action only beside one.
     <div className="space-y-6">
       <SettingsGroup
         title={t('accounts.antigravity.fd47b5a5dd', 'Antigravity accounts')}
-        description={description}
         action={
           <Tooltip>
             <TooltipTrigger asChild>

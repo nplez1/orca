@@ -29,6 +29,12 @@ const emptyAccountsState = {
   activeAccountIdsByRuntime: { host: null, wsl: {} }
 }
 
+const mocks = vi.hoisted(() => ({ callRuntimeRpc: vi.fn() }))
+
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
+  callRuntimeRpc: mocks.callRuntimeRpc
+}))
+
 function installWindowApi(): void {
   Object.defineProperty(window, 'api', {
     configurable: true,
@@ -191,6 +197,37 @@ describe('AccountsPane sections', () => {
       ([id]) => id === switchlessId
     )?.[1]
     expect(declaredReason?.trim().length).toBeGreaterThan(0)
+  })
+
+  it('leaves nothing in the section stack outside a switch or a named exemption', async () => {
+    renderPane(DISABLEABLE_PROVIDER_IDS, true)
+    await waitFor(() => expect(document.querySelector('section[id^="accounts-"]')).not.toBeNull())
+
+    // A hand-written entry rooted in a plain element carries no <section>, so the rule
+    // above cannot see it; this one walks the stack itself.
+    const firstProviderSection = document.querySelector('section[id^="accounts-"]')
+    const stack = firstProviderSection?.parentElement
+    expect(stack).not.toBeNull()
+    expect(stack?.parentElement?.children.length).toBe(1)
+    const children = Array.from(stack?.children ?? [])
+    expect(children.length).toBeGreaterThan(0)
+    for (const child of children) {
+      const switchlessId = child.getAttribute('data-accounts-switchless-section')
+      const declared = Object.keys(ACCOUNTS_PANE_SWITCHLESS_SECTIONS).includes(switchlessId ?? '')
+      expect(child.querySelector('[id^="usage-provider-enabled-"]') !== null || declared).toBe(true)
+    }
+  })
+
+  it('asks for no switched-off provider when its sibling is on', async () => {
+    mocks.callRuntimeRpc.mockResolvedValue({ devin: { accounts: [], activeAccountId: null } })
+    renderPane(
+      DISABLEABLE_PROVIDER_IDS.filter((providerId) => providerId !== 'devin'),
+      false
+    )
+
+    await waitFor(() => expect(mocks.callRuntimeRpc).toHaveBeenCalled())
+    // One request, for the only provider on: the off one's store is never listed.
+    expect(mocks.callRuntimeRpc.mock.calls.map((call) => call[2])).toEqual([{ provider: 'devin' }])
   })
 
   it('mounts no provider body while every provider is off', async () => {

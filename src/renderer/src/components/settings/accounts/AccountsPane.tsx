@@ -254,31 +254,35 @@ export function AccountsPane({
       ? { kind: 'environment', environmentId: scopeEnvironmentId }
       : { kind: 'local' }
     // Keep remote watchers open for streamed usage after the initial snapshot; local watchers resolve once.
-    const watcher = watchProviderAccounts(owner, {
-      onSnapshot: (snapshot) => {
-        // Failed-provider rosters are substituted empty data; retain prior state and keep the loaded gate shut.
-        if (!snapshot.failedProviders?.includes('codex')) {
-          setCodexAccounts(snapshot.codex)
-          setCodexAccountsLoaded(true)
-        }
-        if (!snapshot.failedProviders?.includes('claude')) {
-          setClaudeAccounts(snapshot.claude)
-        }
-        if (scopeEnvironmentId) {
-          setOwnerUsage({ environmentId: scopeEnvironmentId, rateLimits: snapshot.rateLimits })
+    const watcher = watchProviderAccounts(
+      owner,
+      {
+        onSnapshot: (snapshot) => {
+          // Failed-provider rosters are substituted empty data; retain prior state and keep the loaded gate shut.
+          if (!snapshot.failedProviders?.includes('codex')) {
+            setCodexAccounts(snapshot.codex)
+            setCodexAccountsLoaded(true)
+          }
+          if (!snapshot.failedProviders?.includes('claude')) {
+            setClaudeAccounts(snapshot.claude)
+          }
+          if (scopeEnvironmentId) {
+            setOwnerUsage({ environmentId: scopeEnvironmentId, rateLimits: snapshot.rateLimits })
+          }
+        },
+        onClosedAfterSnapshot: () => setOwnerUsage(null),
+        onError: (error) => {
+          toast.error(
+            translate(
+              'auto.components.settings.AccountsPane.loadAccountsFailed',
+              'Could not load provider accounts.'
+            ),
+            { description: String((error as Error)?.message ?? error) }
+          )
         }
       },
-      onClosedAfterSnapshot: () => setOwnerUsage(null),
-      onError: (error) => {
-        toast.error(
-          translate(
-            'auto.components.settings.AccountsPane.loadAccountsFailed',
-            'Could not load provider accounts.'
-          ),
-          { description: String((error as Error)?.message ?? error) }
-        )
-      }
-    })
+      { includeDataAccounts: false }
+    )
     return () => {
       watcher.close()
     }

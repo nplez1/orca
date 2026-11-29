@@ -88,7 +88,11 @@ export function buildAccountsPaneSections(
           key={entry.id}
           providerId={entry.id}
           title={entry.title}
-          description={entry.description}
+          description={
+            typeof entry.description === 'function'
+              ? entry.description(accountContext)
+              : entry.description
+          }
           Icon={entry.Icon}
           switchLabel={entry.switchLabel}
           switchHint={entry.switchHint}
@@ -128,7 +132,7 @@ export function buildAccountsPaneSections(
   return descriptors
 }
 
-/** Accounts on a WSL host, one per computer, then every provider: all behind a switch. */
+/** Units on a WSL host, one per computer, and then every provider, each behind a switch. */
 export function AccountsPaneSections(input: AccountsPaneSectionsInput): ReactElement {
   return (
     <SettingsSectionStack

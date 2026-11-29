@@ -16,10 +16,10 @@ export type NpSettings = {
   /** Why: `git push --delete` has no server-side refusal to fall back on, so the delete dialog's
    *  remote-branch checkbox starts unchecked and only this setting can change that. */
   deleteRemoteBranchOnWorkspaceDelete: boolean
-  /** Providers the user switched off: Orca neither polls them nor reads their
-   *  local CLI/IDE credentials or their account store on the host. Covers metered
-   *  providers and the account-only ones (OpenCode, Devin, Antigravity) that share
-   *  the same switch. Absent/empty means every provider is enabled. */
+  /** Providers the user switched off. A metered one is neither polled nor read from
+   *  local CLI/IDE credentials; an account-only one (OpenCode, Devin, Antigravity) is
+   *  not loaded by AI Provider Accounts, where its accounts are managed. Absent/empty
+   *  means every provider is enabled. */
   disabledUsageProviders?: DisableableProviderId[]
   /** What clicking an Agent Dashboard card does. Defaults to opening the agent's workspace. */
   experimentalAgentDashboardCardClickAction?: AgentDashboardCardClickAction

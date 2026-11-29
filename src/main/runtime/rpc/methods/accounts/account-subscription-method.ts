@@ -1,4 +1,5 @@
 import { defineStreamingMethod } from '../../core'
+import { AccountsSubscribeParams } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import type { AccountsSnapshot } from '../../../agent-session/environment/runtime-account-controller'
 
 // Same-millisecond subscriptions must not evict each other's cleanup.
@@ -8,8 +9,8 @@ let accountsSubscriptionSeq = 0
 export const ACCOUNT_SUBSCRIPTION_METHOD = defineStreamingMethod({
   name: 'accounts.subscribe',
   permission: 'workspace',
-  params: null,
-  handler: async (_params, { runtime, connectionId, signal, caller }, emit) => {
+  params: AccountsSubscribeParams,
+  handler: async (params, { runtime, connectionId, signal, caller }, emit) => {
     if (signal?.aborted) {
       return
     }
@@ -50,7 +51,9 @@ export const ACCOUNT_SUBSCRIPTION_METHOD = defineStreamingMethod({
       } else {
         signal?.addEventListener('abort', release, { once: true })
         // Publish a snapshot immediately, then refresh stale data; reconnect must not force repeated provider fetches.
-        const snapshot = await runtime.getAccountsStreamSnapshot()
+        const snapshot = await runtime.getAccountsStreamSnapshot(
+          params.includeDataAccounts !== false
+        )
         if (active && !signal?.aborted) {
           emit({ type: 'ready', subscriptionId, snapshot: latest ?? snapshot })
           ready = true

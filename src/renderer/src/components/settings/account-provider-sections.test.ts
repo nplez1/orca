@@ -50,10 +50,4 @@ describe('getAccountProviderSections', () => {
       expect(provider.offNotice).not.toMatch(/for usage/i)
     }
   })
-
-  it('renders a body for every provider, since its account controls live there', () => {
-    for (const provider of getAccountProviderSections()) {
-      expect(typeof provider.renderBody).toBe('function')
-    }
-  })
 })

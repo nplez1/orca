@@ -93,7 +93,6 @@ export function ManagedDataAccountsSection({
 
   const command = `orca account add --agent ${provider}`
   return (
-    // Why no title: the pane's provider header already names this provider and owns the switch.
     <SettingsGroup>
       <div className="space-y-3 py-3">
         <code className="text-xs">{command}</code>

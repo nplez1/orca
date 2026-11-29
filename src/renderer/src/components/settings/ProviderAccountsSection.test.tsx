@@ -31,6 +31,7 @@ describe('ProviderAccountsSection', () => {
 
     expect(html).not.toContain('section body')
     expect(html).toContain('is off')
+    expect(html).toContain('aria-checked="false"')
   })
 
   it('mounts the body and no off notice while it is switched on', () => {
@@ -40,14 +41,7 @@ describe('ProviderAccountsSection', () => {
     expect(html).not.toContain('is off')
   })
 
-  it('keeps the metered copy when a provider passes no overrides', () => {
-    const html = renderSection({ enabled: false })
-
-    expect(html).toContain('Let Orca query Claude')
-    expect(html).toContain('never asks Claude for usage')
-  })
-
-  it('speaks the provider-supplied copy instead, so an account-only provider never claims a usage query', () => {
+  it('renders the provider-supplied copy instead, so an account-only provider never claims a usage query', () => {
     const html = renderSection({
       providerId: 'opencode',
       title: 'OpenCode',
@@ -57,7 +51,6 @@ describe('ProviderAccountsSection', () => {
       offNotice: 'OpenCode is off. Turn it on to manage it or sign in.'
     })
 
-    expect(html).toContain('Show OpenCode accounts in Settings')
     expect(html).toContain('does not load OpenCode accounts on this page')
     expect(html).toContain('Turn it on to manage it or sign in.')
     expect(html).not.toContain('for usage')

@@ -200,8 +200,7 @@ export function configureRuntimeServices(
     { claudeAccounts, codexAccounts, rateLimits },
     {
       // Why: a disabled Claude/Codex must not have its system-default identity read
-      // from ~/.claude or ~/.codex on every rate-limit state push. Metered ids only:
-      // an account-only provider's switch stops a pane read, not a rate-limit read.
+      // from ~/.claude or ~/.codex on every rate-limit state push.
       disabledUsageProviders: () =>
         new Set(
           normalizeDisabledUsageProviders(store.getSettings().disabledUsageProviders).filter(

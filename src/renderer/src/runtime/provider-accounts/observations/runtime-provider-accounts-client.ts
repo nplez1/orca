@@ -58,7 +58,8 @@ export function watchProviderAccounts(
     onError: (error: unknown) => void
     /** Remote only: the stream ended after its first snapshot, so later usage is unverifiable. */
     onClosedAfterSnapshot?: () => void
-  }
+  },
+  options: { includeDataAccounts?: boolean } = {}
 ): ProviderAccountsWatcher {
   if (target.kind === 'local') {
     let closed = false
@@ -127,6 +128,7 @@ export function watchProviderAccounts(
       {
         selector: target.environmentId,
         method: 'accounts.subscribe',
+        params: { includeDataAccounts: options.includeDataAccounts !== false },
         timeoutMs: REMOTE_ACCOUNTS_FIRST_SNAPSHOT_TIMEOUT_MS
       },
       {
