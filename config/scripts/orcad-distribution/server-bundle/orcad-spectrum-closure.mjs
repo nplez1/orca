@@ -19,7 +19,7 @@ function stagedFiles(outputDir, roots) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) {
         walk(path)
-      } else if (entry.isFile()) {
+      } else if (entry.isFile() && !entry.name.startsWith('.')) {
         files.add(relative(outputDir, path).split('\\').join('/'))
       }
     }
