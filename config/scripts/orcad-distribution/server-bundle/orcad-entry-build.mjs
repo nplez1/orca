@@ -62,7 +62,6 @@ export const ORCAD_EXTERNAL_MODULES = [
   'node-pty',
   '@parcel/watcher',
   'fsevents',
-  // Lazily loaded, and ESM with `import.meta`: this CJS bundle cannot take it.
   'spectrum-ts',
   'spectrum-ts/*'
 ]
