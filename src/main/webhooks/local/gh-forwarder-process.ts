@@ -21,6 +21,8 @@ export type GhForwarderChild = {
   onExit: (listener: (detail: { code: number | null; stderr: string | null }) => void) => void
   /** The child says it is streaming: `running` means this, never that a spawn returned. */
   onReady?: (listener: () => void) => void
+  /** Its pid, for diagnostics and for waiting on its process group in a test. */
+  pid?: number
   kill: () => void
 }
 
@@ -85,6 +87,9 @@ export function spawnGhWebhookForward(repo: string, url: string): GhForwarderChi
   const exits: ((detail: { code: number | null; stderr: string | null }) => void)[] = []
   const readies: (() => void)[] = []
   let ended = false
+  // A consumer that registers `onReady` after the line already arrived still hears it: stdout is read
+  // asynchronously, so the order is the extension's, not ours.
+  let readySeen = false
   child.stderr?.on('data', (chunk: Buffer) => {
     const text = chunk.toString('utf8')
     // The tail, not the head: a long-lived child's last word is the one that explains the death.
@@ -96,20 +101,24 @@ export function spawnGhWebhookForward(repo: string, url: string): GhForwarderChi
         .split('\n')
         .some((line) => READY_LINE.test(line) && !/error|fail/i.test(line))
       if (streaming) {
+        readySeen = true
         for (const ready of readies.splice(0)) {
           ready()
         }
       }
     }
   })
+  /** The last thing it said, kept so a consumer that registers after the death still hears it. */
+  let finalDetail: { code: number | null; stderr: string | null } | null = null
   const settle = (code: number | null): void => {
     if (ended) {
       return
     }
     ended = true
     const said = stderr ? redact(stderr, url) : null
+    finalDetail = { code, stderr: said }
     for (const listener of exits.splice(0)) {
-      listener({ code, stderr: said })
+      listener(finalDetail)
     }
   }
   // `close`, not `exit`: stderr has drained, so the reason survives. A spawn that never happened
@@ -121,13 +130,21 @@ export function spawnGhWebhookForward(repo: string, url: string): GhForwarderChi
   })
   return {
     onExit: (listener) => {
-      if (!ended) {
-        exits.push(listener)
+      // A death nobody was listening for yet is still a death: the caller hears it on registration.
+      if (ended && finalDetail) {
+        listener(finalDetail)
+        return
       }
+      exits.push(listener)
     },
     onReady: (listener) => {
+      if (readySeen) {
+        listener()
+        return
+      }
       readies.push(listener)
     },
+    ...(child.pid === undefined ? {} : { pid: child.pid }),
     kill: () => {
       ended = true
       exits.splice(0)
