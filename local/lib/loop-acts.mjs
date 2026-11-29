@@ -10,6 +10,7 @@ import {
   botItemSetLine,
   withRecord
 } from './bot-status-mail.mjs'
+import { VERDICT_FENCE } from '../review-packets/verdict.mjs'
 import { REVIEWER } from '../pr-body-claims.mjs'
 import { stopMail } from './stop-causes.mjs'
 
@@ -46,7 +47,7 @@ export function taskSpec({ item, decision, disposition }) {
  * `pr-body-claims.mjs`, and the packet inline because a reviewer that has to explore costs three times as
  * much and reads the wrong thing. The diff itself is the bot's to paste — this only states the contract.
  */
-export function reviewSpec({ item, head, base = 'main' }) {
+export function reviewSpec({ item, head, base = 'main', diff = null, changedFiles = [] }) {
   return [
     `# Review round for item #${item.number}: ${item.title}`,
     '',
@@ -56,10 +57,21 @@ export function reviewSpec({ item, head, base = 'main' }) {
     'Rules (§6, and AGENTS.md § PR gate 2):',
     '- Read-only. Do not edit code, run gates, push, or open or merge a PR.',
     '- Label every finding BLOCKER, SHOULD-FIX, MINOR or NIT, with its file and line.',
-    '- End with one verdict block: the head SHA, each finding with its severity and resolved flag,',
-    '  and the verdict.',
+    `- End with one verdict block, fenced as \`\`\`${VERDICT_FENCE}, holding JSON with the head SHA and a`,
+    '  findings list whose entries carry severity, file, title and a resolved flag.',
     `- The reviewer is ${REVIEWER.name} at thinking ${REVIEWER.thinking}; a different model is a decision,`,
-    '  not a substitution.'
+    '  not a substitution.',
+    '',
+    ...(changedFiles.length > 0
+      ? [
+          `Changed files (${String(changedFiles.length)}):`,
+          ...changedFiles.map((file) => `- ${file}`),
+          ''
+        ]
+      : []),
+    diff
+      ? ['```diff', diff.trimEnd(), '```', '']
+      : ['(The loop could not read the diff; read it from the branch.)', '']
   ]
     .filter((line) => line !== '')
     .join('\n')
@@ -85,7 +97,9 @@ export function dispatchArgv({ decision, item, options }) {
     '--json'
   ]
   if (decision.act === 'review') {
-    argv.push('--model', `${REVIEWER.provider}/${REVIEWER.alias}`, '--effort', REVIEWER.thinking)
+    // `--model` reaches the Claude CLI as an alias (`review-packets/run.mjs` passes the same value), so a
+    // `provider/model` id here would be an opaque string the CLI cannot resolve.
+    argv.push('--model', REVIEWER.alias, '--effort', REVIEWER.thinking)
   }
   return argv
 }
@@ -199,6 +213,6 @@ export function evidenceFor(item, state) {
       ? `verdict R${String(state.verdict.rounds)} on ${String(state.verdict.head).slice(0, 10)}`
       : null,
     ...(state.openFindings > 0 ? [`${String(state.openFindings)} non-minor finding(s) open`] : []),
-    ...(state.changedFiles ?? []).slice(0, 5).map((file) => `guarded path touched: ${file}`)
+    ...(state.guarded ?? []).slice(0, 5).map((file) => `guarded path touched: ${file}`)
   ].filter(Boolean)
 }

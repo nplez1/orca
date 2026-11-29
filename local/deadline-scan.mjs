@@ -44,7 +44,7 @@ import {
   scan
 } from './lib/deadline-rows.mjs'
 import { readHold, readJson, unwrapCliResult } from './lib/marker-files.mjs'
-import { workerFacts } from './lib/loop-records.mjs'
+import { parseItemList, workerFacts } from './lib/loop-records.mjs'
 
 export {
   DEFAULTS,
@@ -55,6 +55,7 @@ export {
   readSent,
   recordSent,
   scan,
+  sentKey,
   wakerKind
 } from './lib/deadline-rows.mjs'
 
@@ -129,9 +130,11 @@ export function parseArgs(argv) {
     } else if (arg === '--stamp') {
       options.stamp = value()
     } else if (arg === '--code') {
-      number('repeatMinutes')
-      options.thresholds.repeatMinutes = DEFAULTS.repeatMinutes
-      options.code = Number(argv[index])
+      const parsed = Number(value())
+      if (!Number.isInteger(parsed)) {
+        throw new Error('--code takes the exit code the precheck returned')
+      }
+      options.code = parsed
     } else if (arg === '--expect') {
       // Why replace rather than append: `--expect x` means "watch x", and a list that silently also watches
       // the defaults would alarm about a precheck this host does not run.
@@ -227,7 +230,7 @@ function readBoard(orca, bot, { limit = 100, maxPages = 5 } = {}) {
       '--json',
       ...(cursor ? ['--cursor', cursor] : [])
     ])
-    items.push(...(Array.isArray(listed?.items) ? listed.items : []))
+    items.push(...parseItemList(JSON.stringify(listed)).items)
     cursor = typeof listed?.nextCursor === 'string' ? listed.nextCursor : null
     if (!cursor) {
       return { items, truncated: false }
@@ -312,9 +315,12 @@ function main() {
     failures.push(couldNot('read the board', error))
   }
   let bot = null
+  let botUnknown = false
   try {
     bot = readBot(options.orca, options.bot)
   } catch (error) {
+    // An unreadable roster says nothing about whether the bot exists, so the row is not allowed to fire.
+    botUnknown = true
     failures.push(couldNot('read bot liveness', error))
   }
   // An unreadable worker map is not "no workers": the rows say so themselves.
@@ -329,6 +335,7 @@ function main() {
     ...scan({
       items,
       bot,
+      botUnknown,
       workers,
       stamps: readStamps(stampDir),
       expectBot: options.bot,
@@ -381,7 +388,11 @@ function main() {
     })
     spawnSync(sent.argv[0], sent.argv.slice(1), { input: sent.body, encoding: 'utf8' })
   }
+  for (const failure of failures) {
+    console.log(`⚠ ${failure}`)
+  }
   const byNumber = new Map(items.map((item) => [item.number, item]))
+  const delivered = []
   for (const finding of due) {
     const mail = findingMail({
       finding,
@@ -403,17 +414,16 @@ function main() {
       encoding: 'utf8'
     })
     if (result.status !== 0) {
-      // §3 fact 5: an error is the finding, and the exit stays 0 so the automation is not skipped silently.
-      failures.push(
-        `could not mail "${mail.subject}": ${result.stderr?.trim() || String(result.status)}`
+      // §3 fact 5: an error is the finding, and the exit stays 0 so the automation is not skipped
+      // silently. It is *not* recorded as sent, so the next tick tries again rather than staying quiet.
+      console.log(
+        `⚠ could not mail "${mail.subject}": ${result.stderr?.trim() || String(result.status)}`
       )
       continue
     }
-    if (finding.item === null || !byNumber.has(finding.item)) {
-      continue
-    }
+    delivered.push(finding)
   }
-  recordSent({ dir: loopDir, findings: due })
+  recordSent({ dir: loopDir, findings: delivered })
   return 0
 }
 

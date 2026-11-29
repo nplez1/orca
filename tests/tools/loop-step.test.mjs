@@ -25,7 +25,6 @@ import {
   workerFacts
 } from '../../local/lib/loop-records.mjs'
 import { parseIssueRef, parsePrRef } from '../../local/lib/gh-reads.mjs'
-import { readHold } from '../../local/lib/marker-files.mjs'
 import { VERDICT_FENCE } from '../../local/review-packets/verdict.mjs'
 import {
   dispatchArgv,
@@ -233,8 +232,16 @@ it('calls a worker dead only when the record and the host agree it is over', () 
     seek: 'dispatch:b'
   })
 
+  // `exited` is what the host says about a worker it released, so on its own it is not death: the item's
+  // record has to say the worker is gone, and it must have left no report.
   const exited = workerFacts({ shown: { liveness: 'exited', lastObservedAt: NOW }, link, now: NOW })
-  expect(exited.dead).toBe(true)
+  expect(exited.dead).toBe(false)
+  const finished = workerFacts({
+    shown: { liveness: 'exited', lastObservedAt: NOW },
+    link: { ...link, state: 'completed', report: { subject: 'done', body: null } },
+    now: NOW
+  })
+  expect(finished.dead).toBe(false)
 
   const stopped = workerFacts({
     shown: { liveness: 'unverifiable', lastObservedAt: NOW },
@@ -245,7 +252,7 @@ it('calls a worker dead only when the record and the host agree it is over', () 
 
   // A chat-mode worker with no hook stream has no lastObservedAt: silence is not inferred from its start.
   const unread = workerFacts({ shown: null, link, now: NOW })
-  expect(unread).toMatchObject({ livenessChecked: false, silentMinutes: 0, dead: false })
+  expect(unread).toMatchObject({ livenessChecked: false, silentMinutes: null, dead: false })
 })
 
 it('turns check states into one CI word, and does not read a cancelled check as green', () => {
@@ -355,7 +362,8 @@ it('dispatches without --item, because the host refuses that flag to a botless s
 it("dispatches a review to §6's reviewer, with the effort §6 names", () => {
   const options = { orca: 'orca-np', agent: 'claude', worktree: 'new-child' }
   const argv = dispatchArgv({ decision: { act: 'review' }, item: { number: 12 }, options })
-  expect(argv[argv.indexOf('--model') + 1]).toBe('claude/opus')
+  // `--model` is the CLI's own alias, exactly as review-packets/run.mjs passes it.
+  expect(argv[argv.indexOf('--model') + 1]).toBe('opus')
   expect(argv[argv.indexOf('--effort') + 1]).toBe('high')
 })
 
@@ -522,18 +530,6 @@ it('reads every page the board offers, and reports a board it could not finish',
 
 // ------------------------------------------------------------------ the tick's guards
 
-it('reads an ambiguous hold file as held, because the brake is the safe reading', () => {
-  const dir = tempDir()
-  const path = join(dir, 'hold.json')
-  expect(readHold(path)).toBe(false)
-  for (const text of ['{}', 'null', '{"held":"true"}', '{"held":true}', '{"held":']) {
-    writeFileSync(path, text)
-    expect(readHold(path), text).toBe(true)
-  }
-  writeFileSync(path, '{"held":false}')
-  expect(readHold(path)).toBe(false)
-})
-
 it('takes the tick lock once, and reclaims one a dead tick left behind', () => {
   const dir = tempDir()
   const lock = takeLock(dir, NOW)
@@ -605,10 +601,12 @@ function stubTick(dir, board) {
   writeFileSync(
     cli,
     `#!/bin/bash
+echo "$2" >> '${dir}/calls.log'
 case "$2" in
   item) cat '${dir}/board.json' ;;
   send) { printf '%s\\n' "$*"; cat; printf -- '---\\n'; } >> '${dir}/send.log'; echo '{"ok":true,"result":{}}' ;;
   worker-start) { printf '%s\\n' "$*"; cat; } > '${dir}/worker.log'; echo '{"ok":true,"result":{"dispatchId":"dispatch:new"}}' ;;
+  worker-stop) echo '{"ok":true,"result":{}}' ;;
   worker-show) cat '${dir}/worker.json' ;;
   *) echo '{"ok":false,"error":{"code":"unexpected","message":"unexpected call"}}'; exit 1 ;;
 esac
@@ -657,6 +655,11 @@ it('dispatches a stalled worker once, without --item, and mails the link it cann
     ['local/loop-step.mjs', '--orca', cli, '--act', '--loop-dir', loop, '--bot', 'Hermes'],
     { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8' }
   )
+
+  // §4 asks for a confirmed stop before the one re-dispatch, so the stop comes first in the call order.
+  const calls = readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n')
+  expect(calls.indexOf('worker-stop')).toBeGreaterThan(-1)
+  expect(calls.indexOf('worker-stop')).toBeLessThan(calls.indexOf('worker-start'))
 
   const worker = readFileSync(join(dir, 'worker.log'), 'utf8')
   expect(worker).toContain('orchestration worker-start --spec-file -')

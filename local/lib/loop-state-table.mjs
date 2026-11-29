@@ -58,6 +58,7 @@ export const STATE_TABLE = [
     act: 'fix',
     status: 'working',
     stage: 'fix',
+    spends: true,
     guard: (s) =>
       s.status === 'working' &&
       (s.stage === 'fix' || s.stage === 'planned') &&
@@ -74,6 +75,7 @@ export const STATE_TABLE = [
     act: 'review',
     status: 'working',
     stage: 'review',
+    spends: true,
     guard: (s) =>
       s.status === 'working' &&
       (s.stage === 'fix' || s.stage === 'planned') &&
@@ -135,6 +137,7 @@ export const STATE_TABLE = [
     act: 'open-pr',
     status: 'working',
     stage: 'pr-open',
+    spends: true,
     guard: (s) => s.stage === 'gates' && s.gates?.verdict === 'pass',
     // §4: pr-open, or `merging` directly when the disposition is `auto` — same PR, handed on.
     also: (s) => (s.disposition === 'auto' ? ['hand off to merge-if-ready'] : []),
@@ -149,6 +152,7 @@ export const STATE_TABLE = [
     act: 'fix',
     status: 'working',
     stage: 'gates',
+    spends: true,
     guard: (s) =>
       s.stage === 'gates' &&
       s.gates?.verdict === 'fail' &&
@@ -178,6 +182,7 @@ export const STATE_TABLE = [
     event: 'CI green, verdict covers the head',
     actor: 'merge-if-ready',
     act: (s) => (s.disposition === 'auto' ? 'merge' : 'close'),
+    spends: true,
     status: (s) => (s.disposition === 'auto' ? 'working' : 'done'),
     stage: (s) => (s.disposition === 'auto' ? 'merging' : 'pr-open'),
     guard: (s) =>
@@ -186,6 +191,7 @@ export const STATE_TABLE = [
       s.verdict?.coversHead === true &&
       s.mergeHold !== true &&
       s.base?.moved !== true &&
+      s.base?.conflict !== true &&
       (s.base?.conflictCount ?? 0) < 2 &&
       (s.disposition === 'auto' || s.disposition === 'pr-only'),
     note: (s) =>
@@ -202,6 +208,7 @@ export const STATE_TABLE = [
     act: 'fix',
     status: 'working',
     stage: 'pr-open',
+    spends: true,
     guard: (s) => s.stage === 'pr-open' && s.ci === 'red' && s.base?.moved !== true,
     note: (s) =>
       `CI is red on ${shortHead(s.head)}${(s.ciFailing ?? []).length > 0 ? `: ${s.ciFailing.join(', ')}` : ''}`
@@ -215,6 +222,7 @@ export const STATE_TABLE = [
     act: 'rebase',
     status: 'working',
     stage: 'pr-open',
+    spends: true,
     recheck: ['gates', 'review-coverage'],
     guard: (s) =>
       s.stage === 'pr-open' &&
@@ -280,11 +288,16 @@ export const STATE_TABLE = [
       Boolean(s.worker) &&
       !s.worker?.ask &&
       s.worker?.dead !== true &&
-      (s.worker?.silentMinutes ?? 0) > WORKER_SILENCE_MINUTES &&
+      s.worker?.liveness !== 'waiting' &&
+      typeof s.worker?.silentMinutes === 'number' &&
+      s.worker.silentMinutes > WORKER_SILENCE_MINUTES &&
       s.worker?.livenessChecked === true &&
       (s.worker?.redispatches ?? 0) < 1,
+    // §4 asks for "a terminal liveness check and a confirmed stop" before the one re-dispatch, so the act
+    // stops the worker first (`local/loop-step.mjs` actOn) and only then starts its replacement.
+    spends: true,
     note: (s) =>
-      `worker silent ${String(s.worker?.silentMinutes)} min with liveness read; one re-dispatch is allowed (§4)`
+      `worker silent ${String(s.worker?.silentMinutes)} min with liveness read; stop it, then re-dispatch once (§4)`
   },
   {
     id: 'any-worker-asks-reversible',
@@ -423,9 +436,10 @@ const STATE_ROWS = ordered('state')
  * more (an irreversible ask means spend already stopped, but the question is the thing to raise; a stall
  * re-dispatch and a fix are both new turns).
  */
-const BUDGET_PRIORITY = 35
-const BEFORE_BUDGET = ANY_ROWS.filter((row) => (row.priority ?? 0) <= BUDGET_PRIORITY)
-const AFTER_BUDGET = ANY_ROWS.filter((row) => (row.priority ?? 0) > BUDGET_PRIORITY)
+const ALL_ROWS = [...ANY_ROWS, ...STATE_ROWS]
+/** A row that spends: it starts a worker, opens or merges a PR, or rebases one (§10's budgets are about spend). */
+const FREE_ROWS = ALL_ROWS.filter((row) => row.spends !== true)
+const SPENDING_ROWS = ALL_ROWS.filter((row) => row.spends === true)
 
 function stopDecision(cause, state) {
   return {
@@ -471,26 +485,22 @@ function nothing(state) {
  * watching every other one.
  */
 export function nextAction(state) {
-  for (const row of BEFORE_BUDGET) {
+  // A row that spends nothing always gets its answer first: ending an item, reporting a merge, raising a
+  // stop. Only spend is budgeted, so only spend waits for the cap check.
+  for (const row of FREE_ROWS) {
     if (row.guard(state)) {
       return decide(row, state)
     }
   }
-  // §7: while a stop is unanswered, nothing merges, the branch is not reset, and *spend stops* — so no
-  // stage row may dispatch a worker on top of an open question.
+  // §7: while a stop is unanswered, nothing merges, the branch is not reset, and *spend stops*.
   if (state?.status === 'needs_you') {
     return { ...nothing(state), note: 'a stop is unanswered, so spend stops until it is (§7)' }
   }
   // §10's budget before any row that would spend more: a spent cap is stop 4, not one more attempt.
-  if (stopCauseFor(state) === 4) {
+  if (causeFires(4, state)) {
     return stopDecision(4, state)
   }
-  for (const row of AFTER_BUDGET) {
-    if (row.guard(state)) {
-      return decide(row, state)
-    }
-  }
-  for (const row of STATE_ROWS) {
+  for (const row of SPENDING_ROWS) {
     if (row.guard(state)) {
       return decide(row, state)
     }

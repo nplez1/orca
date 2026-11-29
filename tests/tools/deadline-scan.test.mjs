@@ -1,13 +1,15 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
+import { readHold } from '../../local/lib/marker-files.mjs'
 import {
   DEFAULTS,
   EXPECTED_PRECHECKS,
   dueFindings,
   SCAN_ROWS,
-  scan
+  scan,
+  sentKey
 } from '../../local/lib/deadline-rows.mjs'
 import {
   findingMail,
@@ -299,18 +301,18 @@ it('reports a finding under the global hold without asking for a transition (§4
 })
 
 it('stays quiet about the same finding inside its repeat window', () => {
-  const finding = { row: 'bot-paused', item: null }
-  const sent = { 'bot-paused:-': NOW - 10 * MINUTE }
+  const finding = { row: 'bot-paused', item: null, detail: 'the bot is paused' }
+  const sent = { [sentKey(finding)]: NOW - 10 * MINUTE }
   expect(dueFindings({ findings: [finding], sent, now: NOW, thresholds: DEFAULTS })).toEqual([])
   expect(
     dueFindings({ findings: [finding], sent: {}, now: NOW, thresholds: DEFAULTS })
   ).toHaveLength(1)
   // A row with its own longer interval (the 3-day resurface) is not re-mailed every 3 hours.
-  const resurface = { row: 'needs-you-resurface', item: 4 }
+  const resurface = { row: 'needs-you-resurface', item: 4, detail: 'needs-you for 4 day(s)' }
   expect(
     dueFindings({
       findings: [resurface],
-      sent: { 'needs-you-resurface:4': NOW - DAY },
+      sent: { [sentKey(resurface)]: NOW - DAY },
       now: NOW,
       thresholds: DEFAULTS
     })
@@ -331,8 +333,21 @@ it('round-trips a heartbeat stamp through the file a precheck writes', () => {
 it('records what was mailed, so the next tick can stay quiet', () => {
   const dir = tempDir()
   mkdirSync(dir, { recursive: true })
-  recordSent({ dir, findings: [{ row: 'bot-paused', item: null }], now: NOW })
-  expect(readSent(dir)['bot-paused:-']).toBe(NOW)
+  const finding = { row: 'bot-paused', item: null, detail: 'the bot is paused' }
+  recordSent({ dir, findings: [finding], now: NOW })
+  expect(readSent(dir)[sentKey(finding)]).toBe(NOW)
+  // The key names the finding's own subject, so two prechecks do not silence each other.
+  const a = {
+    row: 'stale-precheck-heartbeat',
+    item: null,
+    detail: 'precheck "a" has never stamped'
+  }
+  const b = {
+    row: 'stale-precheck-heartbeat',
+    item: null,
+    detail: 'precheck "b" has never stamped'
+  }
+  expect(sentKey(a)).not.toBe(sentKey(b))
 })
 
 it("reads §10's numbers as the defaults it reports", () => {
@@ -348,4 +363,16 @@ it('replaces the expected-precheck list rather than appending to it', () => {
   expect(parseArgs(['--expect', 'nightly-sweep']).expect).toEqual(['nightly-sweep'])
   expect(parseArgs([]).expect).toEqual(EXPECTED_PRECHECKS)
   expect(parseArgs(['--stamp', 'x', '--code', '7'])).toMatchObject({ stamp: 'x', code: 7 })
+})
+
+it('reads an ambiguous hold file as held, because the brake is the safe reading', () => {
+  const dir = tempDir()
+  const path = join(dir, 'hold.json')
+  expect(readHold(path)).toBe(false)
+  for (const text of ['{}', 'null', '{"held":"true"}', '{"held":true}', '{"held":']) {
+    writeFileSync(path, text)
+    expect(readHold(path), text).toBe(true)
+  }
+  writeFileSync(path, '{"held":false}')
+  expect(readHold(path)).toBe(false)
 })

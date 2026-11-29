@@ -26,13 +26,10 @@
 // Exit: 0 for a report or a completed tick, 2 for a usage problem. A tick that cannot read one item
 // reports it and keeps going: a ticker that dies on one item stops watching every other one.
 
-import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
-import { promisify } from 'node:util'
-import { resolvedGateCacheDir } from './gate-verdict-cache.mjs'
 import { DEFAULT_ORCA, statusMail, withRecord } from './lib/bot-status-mail.mjs'
 import {
   dispatchArgv,
@@ -43,32 +40,28 @@ import {
   runWithInput,
   taskSpec
 } from './lib/loop-acts.mjs'
-import { readIssue, readPullRequest } from './lib/gh-reads.mjs'
+import {
+  changedFilesAgainst,
+  diffForReview,
+  gitCommonDir,
+  gitHead,
+  readBoard,
+  readWorkerFor,
+  stateForItem
+} from './lib/loop-inputs.mjs'
 import {
   alreadyActed,
   appendEvent,
-  artifactFor,
-  buildState,
-  ciState,
-  countCaps,
-  dispositionFor,
-  issueLinkOf,
-  itemHead,
   markerPath,
-  parseItemList,
-  parseWorkerShow,
-  pullRequestOf,
   readEventLog,
-  readGateMarkers,
   readHold,
   readJson,
-  stageOf,
-  storeVerdictAnswer,
-  workerFacts
+  storeHeadReport,
+  storeVerdictAnswer
 } from './lib/loop-records.mjs'
+// The tick's contract with its readers, exported so a caller (and the tests) can reach them from here.
+export { changedFilesAgainst, gitCommonDir, gitHead, readBoard, readWorkerFor, stateForItem }
 import { WORKER_SILENCE_MINUTES, nextAction } from './lib/loop-state-table.mjs'
-
-const execFileAsync = promisify(execFile)
 
 /** §10's numbers, and the few this file owns because §10 does not name them. */
 export const DEFAULTS = {
@@ -96,6 +89,10 @@ export function usage() {
   --run-gates     run local/gate-unit.mjs and local/gate-lint.mjs (queued) instead of naming them
   --record-verdict <file> --head <sha> --item <n>
                   parse a reviewer answer and store its verdict artifact by head SHA (§6)
+  --record-head --item <n> --head <sha> --cheap-checks pass|fail [--failing <a,b>]
+                  the session's own report: the head it left and what its cheap checks said (§4)
+  --pr-body-file <path>
+                  the body for local/open-pr.mjs, written by the session; without it the PR is handed on
 
 Also: --orca <path>, --agent <agent>, --worktree <selector>, --log <path>, --loop-dir <path>, --help`
 }
@@ -113,6 +110,10 @@ export function parseArgs(argv) {
     log: null,
     loopDir: null,
     recordVerdict: null,
+    recordHead: false,
+    cheapChecks: null,
+    failing: [],
+    prBody: null,
     head: null,
     help: false
   }
@@ -147,6 +148,14 @@ export function parseArgs(argv) {
       options.loopDir = value()
     } else if (arg === '--record-verdict') {
       options.recordVerdict = value()
+    } else if (arg === '--record-head') {
+      options.recordHead = true
+    } else if (arg === '--cheap-checks') {
+      options.cheapChecks = value()
+    } else if (arg === '--failing') {
+      options.failing = value().split(',')
+    } else if (arg === '--pr-body-file') {
+      options.prBody = value()
     } else if (arg === '--head') {
       options.head = value()
     } else if (arg === '--help' || arg === '-h') {
@@ -156,6 +165,14 @@ export function parseArgs(argv) {
     }
   }
   requireItemNumber(options, '--item')
+  if (options.recordHead) {
+    if (!options.head || options.item === null || !options.cheapChecks) {
+      throw new Error('--record-head needs --item, --head and --cheap-checks pass|fail')
+    }
+    if (!['pass', 'fail'].includes(options.cheapChecks)) {
+      throw new Error(`--cheap-checks takes pass or fail, got ${String(options.cheapChecks)}`)
+    }
+  }
   if (options.recordVerdict) {
     if (!options.head) {
       throw new Error(
@@ -177,189 +194,6 @@ function requireItemNumber(options, flag) {
 }
 
 // -------------------------------------------------------------------- process plumbing
-
-async function orcaJson(orca, args) {
-  try {
-    const { stdout } = await execFileAsync(orca, args, { encoding: 'utf8', maxBuffer: 1 << 26 })
-    return JSON.parse(stdout)
-  } catch (error) {
-    // A refused call exits 1 but still carries its reason as the JSON envelope on stdout.
-    const stdout = typeof error?.stdout === 'string' ? error.stdout.trim() : ''
-    if (!stdout) {
-      throw error
-    }
-    return JSON.parse(stdout)
-  }
-}
-
-export async function readBoard(options) {
-  const items = []
-  let cursor = null
-  for (let page = 0; page < DEFAULTS.maxPages; page += 1) {
-    const args = [
-      'bot',
-      'item',
-      'list',
-      '--bot',
-      options.bot,
-      '--all',
-      '--limit',
-      String(DEFAULTS.limit),
-      '--json'
-    ]
-    if (cursor) {
-      args.push('--cursor', cursor)
-    }
-    const listed = parseItemList(JSON.stringify(await orcaJson(options.orca, args)))
-    items.push(...listed.items)
-    cursor = listed.nextCursor
-    if (!cursor) {
-      return { items, truncated: false }
-    }
-  }
-  // Never silently: a board cut off at the page bound is a report, not a clean board (§12).
-  return { items, truncated: true }
-}
-
-function gitCommonDir() {
-  return execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
-    encoding: 'utf8'
-  }).trim()
-}
-
-export function gitHead() {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  } catch {
-    return null
-  }
-}
-
-/** The files a revision changes against the fork base, or null when git cannot answer (§5 refuses a guess). */
-export function changedFilesAgainst(revision, base = 'origin/main') {
-  if (!revision) {
-    return null
-  }
-  try {
-    const out = execFileSync('git', ['diff', '--name-only', `${base}...${revision}`], {
-      encoding: 'utf8',
-      maxBuffer: 1 << 24
-    })
-    return out.split('\n').filter(Boolean)
-  } catch {
-    return null
-  }
-}
-
-/** The linked worker's own records: silence, liveness, and the park that is healthy rather than stalled. */
-export async function readWorkerFor(orca, item, now) {
-  const dispatch = (item.links ?? []).findLast((link) => link?.kind === 'dispatch')
-  if (!dispatch) {
-    return null
-  }
-  const ref = dispatch.latest ?? dispatch.ref
-  try {
-    const shown = parseWorkerShow(
-      JSON.stringify(
-        await orcaJson(orca, ['orchestration', 'worker-show', '--dispatch', ref, '--json'])
-      )
-    )
-    return { ...workerFacts({ shown, link: dispatch, now }), ref }
-  } catch {
-    // An unreadable worker is not evidence of success or failure, so nothing about it is asserted.
-    return {
-      liveness: 'unverifiable',
-      dead: false,
-      silentMinutes: 0,
-      livenessChecked: false,
-      seek: ref,
-      ask: null
-    }
-  }
-}
-
-/** One item's state, assembled from the records rather than from anything this process believes. */
-export async function stateForItem({ item, options, context }) {
-  const { commonDir, loopDir, events, hold, mergeHold, now } = context
-  const head = itemHead(events, item.number) ?? options.head ?? null
-  if (!head) {
-    return { state: null, disposition: null, head: null }
-  }
-  const pr = pullRequestOf(item.links)
-  const live = pr ? readPullRequest(pr.ref) : null
-  const artifact = artifactFor({ dir: loopDir, events, number: item.number }) ?? null
-  const changed = changedFilesAgainst(head)
-  const sinceArtifact =
-    artifact?.head && artifact.head !== head ? changedFilesAgainst(head, artifact.head) : changed
-  const baseRepro = readJson(markerPath(loopDir, 'base-repro', `${String(head).slice(0, 12)}.json`))
-  const baseReproVerdict = baseRepro?.verdict ?? null
-  const gates = readGateMarkers({
-    commonDir,
-    cacheDir: resolvedGateCacheDir({ commonDir, gitDir: null, root: process.cwd() }),
-    allowlistPath: join(process.cwd(), 'local/unit-known-red.json'),
-    head
-  })
-  const merge = pr ? readJson(markerPath(loopDir, 'merge', String(pr.number))) : null
-  const baseHealth = readJson(markerPath(loopDir, 'base-health.json')) ?? { red: false }
-  const issue = issueLinkOf(item.links)
-  const issueRead = issue ? readIssue(issue.ref) : null
-  const disposition = dispositionFor({ doneMeans: item.doneMeans, changedFiles: changed })
-  const state = buildState({
-    item,
-    stage: stageOf({ item, artifact, gates, pr: live ?? pr, merge }),
-    head: {
-      sha: head,
-      reported: Boolean(artifact),
-      // A head with no artifact has no cheap-check verdict: "not run" is not "passed".
-      cheapChecks: artifact ? 'pass' : null
-    },
-    artifact,
-    changedSinceArtifact: sinceArtifact,
-    gates: gates
-      ? {
-          ...gates,
-          baseRepro: baseReproVerdict,
-          fixable: baseReproVerdict !== 'reproduces' && baseReproVerdict !== 'could-not-run'
-        }
-      : null,
-    caps: countCaps(events, item.number, now),
-    disposition: disposition.disposition,
-    hold,
-    mergeHold,
-    issue: issueState(issueRead),
-    ci: live?.checks ? ciState(live.checks) : null,
-    ciFailing: (live?.checks ?? [])
-      .filter((check) => String(check.state ?? '').toUpperCase() === 'FAILURE')
-      .map((check) => String(check.name ?? 'a check')),
-    base: {
-      // GitHub's own two words: BEHIND is "the base moved", DIRTY is "it conflicts" (§4's rows).
-      moved: live?.mergeStateStatus === 'BEHIND',
-      conflict: live?.mergeStateStatus === 'DIRTY',
-      conflictCount: (events ?? []).filter(
-        (row) => row?.item === item.number && row.conflict === true
-      ).length
-    },
-    worker: await readWorkerFor(options.orca, item, now),
-    merged: live?.state === 'merged' || pr?.state === 'merged',
-    baseRed: baseHealth.red === true
-  })
-  // §4's stall row allows exactly one re-dispatch, and the count comes from the log rather than links.
-  if (state.worker) {
-    state.worker = { ...state.worker, redispatches: state.caps.workerRetries ?? 0 }
-  }
-  return { state, disposition, head }
-}
-
-function issueState(read) {
-  if (!read) {
-    return 'open'
-  }
-  if (read.state === 'closed') {
-    return 'closed'
-  }
-  const pipeline = ['agent:auto', 'agent:pr']
-  return read.labels.some((label) => pipeline.includes(label)) ? 'open' : 'unlabelled'
-}
 
 // -------------------------------------------------------------------- the tick
 
@@ -432,52 +266,9 @@ function errorMessage(error) {
   return error instanceof Error ? error.message : String(error)
 }
 
-async function actOn({ item, state, decision, mail, disposition, head }, { options, context }) {
-  const artefacts = []
-  if (mail) {
-    const sent = statusMail({
-      to: item.owner?.name ?? options.bot,
-      item: item.number,
-      subject: mail.subject,
-      body: mail.body,
-      orca: options.orca
-    })
-    await runWithInput(sent.argv, sent.body)
-  }
-  if (DISPATCHABLE.has(decision.act)) {
-    const argv = dispatchArgv({ decision, item, options })
-    const spec =
-      decision.act === 'review'
-        ? reviewSpec({ item, head: state.head })
-        : taskSpec({ item, decision, disposition })
-    const sent = await runWithInput(argv, spec)
-    artefacts.push(linkLine({ dispatchId: dispatchIdOf(sent.stdout), number: item.number }))
-    if (artefacts.at(-1)) {
-      // The link the platform refuses a botless script, mailed to the bot that may make it.
-      const link = statusMail({
-        to: item.owner?.name ?? options.bot,
-        item: item.number,
-        subject: `#${item.number} link the dispatch`,
-        body: withRecord(
-          `The dispatch for ${decision.row} started as ${dispatchIdOf(sent.stdout) ?? '(no id in the receipt)'}.`,
-          [artefacts.at(-1)]
-        ),
-        orca: options.orca
-      })
-      await runWithInput(link.argv, link.body)
-    }
-  }
-  if (decision.act === 'gates' && options.runGates) {
-    for (const script of ['local/gate-unit.mjs', 'local/gate-lint.mjs']) {
-      // A red gate is the normal case, so its non-zero exit is a result and not a thrown tick.
-      try {
-        await runWithInput(['orca-queue', 'node', script], '')
-      } catch (error) {
-        console.log(`⚠ ${script}: ${errorMessage(error)}`)
-      }
-    }
-  }
-  appendEvent(context.logPath, {
+async function actOn({ item, state, decision, mail, head }, { options, context }) {
+  const owner = item.owner?.name ?? options.bot
+  const row = {
     at: new Date(context.now).toISOString(),
     item: item.number,
     row: decision.row,
@@ -489,8 +280,102 @@ async function actOn({ item, state, decision, mail, disposition, head }, { optio
     note: decision.note,
     head,
     disposition: state.disposition,
-    conflict: state.base?.conflict === true
+    conflict: state.base?.conflict === true,
+    baseRefOid: state.base?.baseRefOid ?? null,
+    option: decision.option?.spec ?? null
+  }
+  // Recorded before the acts: a tick that dies mid-act must not re-dispatch on the next one, and the
+  // attempt has to count against §10's caps even when the command failed.
+  appendEvent(context.logPath, row)
+  try {
+    await perform({ item, state, decision, mail, head, owner, options })
+  } catch (error) {
+    // A failed act is not spent: the outcome row says so, and the next tick retries it.
+    appendEvent(context.logPath, { ...row, ok: false, failed: errorMessage(error) })
+    throw error
+  }
+}
+
+async function perform({ item, state, decision, mail, head, owner, options }) {
+  if (mail) {
+    const sent = statusMail({
+      to: owner,
+      item: item.number,
+      subject: mail.subject,
+      body: mail.body,
+      orca: options.orca
+    })
+    await runWithInput(sent.argv, sent.body)
+  }
+  if (DISPATCHABLE.has(decision.act)) {
+    await dispatch({ item, state, decision, head, owner, options })
+  }
+  if (decision.act === 'open-pr') {
+    await openPullRequest({ item, options })
+  }
+  if (decision.act === 'gates' && options.runGates) {
+    for (const script of ['local/gate-unit.mjs', 'local/gate-lint.mjs']) {
+      // A red gate is the normal case, so its non-zero exit is a result, not a thrown tick.
+      try {
+        await runWithInput(['orca-queue', 'node', script], '')
+      } catch (error) {
+        console.log(`⚠ ${script}: ${errorMessage(error)}`)
+      }
+    }
+  }
+}
+
+/**
+ * §4's one re-dispatch asks for "a terminal liveness check and a confirmed stop" before it, so a silent
+ * worker is stopped first — the stop is what makes the second worker safe, and its failure is the finding.
+ */
+async function dispatch({ item, state, decision, head, owner, options }) {
+  const worker = state.worker
+  if (decision.act === 'dispatch' && worker?.ref && !worker.stopConfirmed) {
+    await runWithInput(
+      [options.orca, 'orchestration', 'worker-stop', '--dispatch', worker.ref, '--json'],
+      ''
+    )
+  }
+  const spec =
+    decision.act === 'review'
+      ? reviewSpec({
+          item,
+          head: state.head,
+          diff: diffForReview(head),
+          changedFiles: changedFilesAgainst(head) ?? []
+        })
+      : taskSpec({ item, decision, disposition: state.disposition })
+  const sent = await runWithInput(dispatchArgv({ decision, item, options }), spec)
+  const link = linkLine({ dispatchId: dispatchIdOf(sent.stdout), number: item.number })
+  if (!link) {
+    return
+  }
+  // The link the platform refuses a botless script (§3 fact 1), mailed to the bot that may make it.
+  const mail = statusMail({
+    to: owner,
+    item: item.number,
+    subject: `#${item.number} link the dispatch`,
+    body: withRecord(`The dispatch for ${decision.row} started as ${dispatchIdOf(sent.stdout)}.`, [
+      link
+    ]),
+    orca: options.orca
   })
+  await runWithInput(mail.argv, mail.body)
+}
+
+/** §9 says `loop-step` opens the PR; the body is the session's, so it is passed in, never composed here. */
+async function openPullRequest({ item, options }) {
+  if (!options.prBody) {
+    console.log(
+      `⚠ #${String(item.number)}: gates are green; run local/open-pr.mjs with the session's body`
+    )
+    return
+  }
+  await runWithInput(
+    [process.execPath, 'local/open-pr.mjs', '--title', item.title, '--body-file', options.prBody],
+    ''
+  )
 }
 
 function dispatchIdOf(stdout) {
@@ -553,6 +438,34 @@ async function main() {
     process.stdout.write(usage())
     return 0
   }
+  if (options.recordHead) {
+    const dir = options.loopDir ?? join(gitCommonDir(), 'orca-loop')
+    const report = storeHeadReport({
+      dir,
+      number: options.item,
+      head: options.head,
+      cheapChecks: options.cheapChecks,
+      failing: options.failing
+    })
+    // The report is the head the loop acts on, so it is also the item's recorded advance.
+    appendEvent(options.log ?? join(dir, 'events.jsonl'), {
+      at: new Date().toISOString(),
+      item: options.item,
+      row: 'head-reported',
+      act: 'record',
+      actor: 'the session',
+      status: null,
+      stage: 'fix',
+      stop: null,
+      note: `cheap checks ${report.cheapChecks}`,
+      head: report.head,
+      disposition: null
+    })
+    console.log(
+      `recorded ${String(options.item)} at ${report.head}: cheap checks ${report.cheapChecks}`
+    )
+    return 0
+  }
   if (options.recordVerdict) {
     const stored = storeVerdictAnswer({
       dir: options.loopDir ?? join(gitCommonDir(), 'orca-loop'),
@@ -573,7 +486,9 @@ async function main() {
     return 0
   }
   const loopDir = options.loopDir ?? join(gitCommonDir(), 'orca-loop')
-  const lock = options.act ? takeLock(loopDir, Date.now()) : null
+  // `--run-gates` queues two suites (~25 min), so its lock deadline is sized to that, not to a tick.
+  const lockMinutes = options.runGates ? 60 : DEFAULTS.lockMinutes
+  const lock = options.act ? takeLock(loopDir, Date.now(), { lockMinutes }) : null
   if (options.act && !lock) {
     console.log('another tick holds the lock; nothing to do')
     return 0
@@ -598,7 +513,9 @@ async function main() {
     }
     return 0
   } finally {
-    if (lock) {
+    // Only a lock this process still holds is released: a tick that overran its deadline has been
+    // reclaimed by another one, and deleting that tick's lock would let a third run start.
+    if (lock && readJson(lock)?.pid === process.pid) {
       rmSync(lock, { force: true })
     }
   }

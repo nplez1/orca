@@ -83,8 +83,11 @@ export function parseWorkerShow(text) {
   }
 }
 
-/** The link states that mean the worker will not run again (`bot-items-link-join.ts`). */
-export const DEAD_LINK_STATES = new Set(['stopped', 'failed', 'missing', 'completed'])
+/**
+ * The link states that mean the worker will not run again (`bot-items-link-join.ts`). `completed` is not
+ * one of them: it means the work finished, which is the item's advance, not stop 6.
+ */
+export const DEAD_LINK_STATES = new Set(['stopped', 'failed', 'missing'])
 
 /**
  * One linked worker as the loop needs it. Why the link state *and* the host verdict: the item's link says
@@ -92,18 +95,27 @@ export const DEAD_LINK_STATES = new Set(['stopped', 'failed', 'missing', 'comple
  * still there (`live`, `exited`, `unverifiable`). Death needs both to agree it is over.
  */
 export function workerFacts({ shown, link, now, ask = null }) {
-  const lastObservedAt = shown?.lastObservedAt ?? link?.startedAt ?? null
-  const dead =
-    shown?.liveness === 'exited' ||
-    (shown?.state === 'exited' && DEAD_LINK_STATES.has(String(link?.state))) ||
-    (DEAD_LINK_STATES.has(String(link?.state)) && shown?.liveness !== 'live')
+  const lastObservedAt = shown?.lastObservedAt ?? null
+  const settled = DEAD_LINK_STATES.has(String(link?.state))
   return {
     liveness: shown?.waiting ? 'waiting' : (shown?.liveness ?? 'unverifiable'),
-    dead,
-    silentMinutes: lastObservedAt ? Math.max(0, Math.round((now - lastObservedAt) / 60_000)) : 0,
+    /**
+     * §7 cause 6 is "no progress past the deadline, liveness confirmed", so death needs both halves: the
+     * item's own record says the worker is gone, and it left no report. `exited` alone is what the host
+     * says about a worker it released after a successful run.
+     */
+    dead: settled && !link?.report,
+    /** A stop the loop has to make itself before re-dispatching (§4: "a confirmed stop"). */
+    stopConfirmed: String(link?.state) === 'stopped',
+    /**
+     * Silence needs a timestamp that dates activity. A chat-mode worker has no hook stream and no
+     * `lastObservedAt`, and its start is not evidence that it went quiet — so silence is unknown, not old.
+     */
+    silentMinutes: lastObservedAt ? Math.max(0, Math.round((now - lastObservedAt) / 60_000)) : null,
     // A worker never read is not evidence of a stall: `livenessChecked` is false until worker-show answered.
     livenessChecked: Boolean(shown),
     seek: link?.latest ?? link?.ref ?? null,
+    ref: link?.latest ?? link?.ref ?? null,
     ask
   }
 }
@@ -125,7 +137,13 @@ export function ciState(checks) {
   ) {
     return 'red'
   }
-  if (states.some((state) => ['PENDING', 'IN_PROGRESS', 'QUEUED', 'EXPECTED'].includes(state))) {
+  if (
+    states.some((state) =>
+      ['PENDING', 'IN_PROGRESS', 'QUEUED', 'EXPECTED', 'WAITING', 'REQUESTED', 'STALE'].includes(
+        state
+      )
+    )
+  ) {
     return 'pending'
   }
   return 'green'
@@ -135,7 +153,8 @@ export function ciState(checks) {
 export function pullRequestOf(links) {
   for (const link of (Array.isArray(links) ? links : []).toReversed()) {
     if (link?.pr?.shown && (link.kind === 'pr' || link.kind === 'dispatch')) {
-      return { ...link.pr, ref: link.ref }
+      // A dispatch link's own ref is `dispatch:<id>`; the PR's ref is the one that resolves to a repo.
+      return { ...link.pr, ref: link.pr.ref ?? link.ref }
     }
   }
   return null
@@ -235,8 +254,15 @@ export function countCaps(events, number, now = Date.now()) {
   const rows = (Array.isArray(events) ? events : []).filter((row) => row?.item === number)
   const dayStart = now - (now % 86_400_000)
   const starts = (row) => ['dispatch', 'fix', 'review'].includes(row.act)
+  // Stop 4's "raise the cap" answer is what un-spends a budget; without it an answer leaves the item stuck.
+  const raised = rows.filter(
+    (row) => row.row === 'any-owner-answer' && row.option === 'raise'
+  ).length
   return {
-    gateAttempts: rows.filter((row) => row.row === 'gates-fail-fixable').length,
+    gateAttempts: Math.max(
+      0,
+      rows.filter((row) => row.row === 'gates-fail-fixable').length - raised
+    ),
     workerTurns: rows.filter(starts).length,
     // One re-dispatch is allowed per item (§4), and it counts from the log, not from the links.
     workerRetries: rows.filter((row) => row.row === 'any-worker-stalled').length,
@@ -246,14 +272,54 @@ export function countCaps(events, number, now = Date.now()) {
   }
 }
 
-/** The same decision twice is one transition: an item's row is spent once per head. */
+/**
+ * The same decision twice is one transition: an item's row is spent once per head. A row recorded as
+ * failed is not spent — the act did not happen, and the caps count the attempt, so a crash loop still
+ * reaches stop 4 rather than retrying for ever.
+ */
 export function alreadyActed(events, { item, row, head }) {
   return (Array.isArray(events) ? events : []).some(
-    (entry) => entry?.item === item && entry.row === row && entry.head === head
+    (entry) =>
+      entry?.item === item && entry.row === row && entry.head === head && entry.ok !== false
   )
 }
 
 export { markerPath, readHold, readJson, unwrapCliResult } from './marker-files.mjs'
+
+/**
+ * §4's "head reported, cheap checks pass" needs a producer, and the only process that knows it is the
+ * session that ran them. So it writes one marker: `<loop>/head/<item>.json` =
+ * `{ head, cheapChecks: pass|fail, failing: string[], at }`, via
+ * `loop-step --record-head --item <n> --head <sha> --cheap-checks pass|fail`. Without it the two
+ * in-progress rows are unreachable, and the loop has no head for an item with no PR yet.
+ */
+export function headReportPath(dir, number) {
+  return markerPath(dir, 'head', `${String(number)}.json`)
+}
+
+export function readHeadReport(dir, number) {
+  const parsed = readJson(headReportPath(dir, number))
+  return parsed && typeof parsed.head === 'string' && parsed.head ? parsed : null
+}
+
+export function storeHeadReport({
+  dir,
+  number,
+  head,
+  cheapChecks,
+  failing = [],
+  now = new Date()
+}) {
+  const report = {
+    head,
+    cheapChecks: cheapChecks === 'pass' ? 'pass' : 'fail',
+    failing: (Array.isArray(failing) ? failing : String(failing ?? '').split(',')).filter(Boolean),
+    at: now.toISOString()
+  }
+  mkdirSync(join(dir, 'head'), { recursive: true })
+  writeFileSync(headReportPath(dir, number), `${JSON.stringify(report, null, 2)}\n`)
+  return report
+}
 
 export function reviewArtifactPath(dir, head) {
   return markerPath(dir, 'review', `${String(head).slice(0, 12)}.json`)
@@ -332,14 +398,20 @@ function unitMarkerExists(cacheDir, head) {
  * spends the gate budget — the failure mode this loop exists to avoid.
  */
 export function readGateMarkers({ commonDir, cacheDir, allowlistPath, head }) {
-  const lintMarker = readJson(join(commonDir, 'orca-lint', `${head.slice(0, 12)}.json`))
-  if (!lintMarker && !unitMarkerExists(cacheDir, head)) {
-    return null
-  }
   const lint = lintVerdictProblem({ commonDir, revision: head })
   const unit = unitVerdictProblem({ cacheDir, revision: head, allowlistPath })
+  if (lint === null && unit === null) {
+    return { verdict: 'pass', unit: 'pass', lint: 'pass', failing: [], problem: null }
+  }
+  const lintMarker = readJson(join(commonDir, 'orca-lint', `${head.slice(0, 12)}.json`))
+  /**
+   * Why `partial` and not `fail`: one gate failed *for this head* only when this head has its marker. A
+   * lint PASS beside a unit suite that has not run is not a fixable gate failure — dispatching a worker at
+   * it is how an ordinary `src/` diff spends the gate budget on a suite nobody ran.
+   */
+  const ranForThisHead = Boolean(lintMarker) || unitMarkerExists(cacheDir, head)
   return {
-    verdict: lint === null && unit === null ? 'pass' : 'fail',
+    verdict: ranForThisHead ? 'fail' : 'partial',
     unit: unit ? 'fail' : 'pass',
     lint: lint ? 'fail' : 'pass',
     failing: (lintMarker?.failed ?? []).map(String),

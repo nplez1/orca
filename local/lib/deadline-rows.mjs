@@ -205,8 +205,8 @@ export const SCAN_ROWS = [
     id: 'bot-missing',
     subject: 'the bot this scans for is not on the roster',
     minutes: () => null,
-    detect: ({ bot, expectBot }) =>
-      bot === null
+    detect: ({ bot, botUnknown, expectBot }) =>
+      bot === null && botUnknown !== true
         ? [
             {
               row: 'bot-missing',
@@ -382,15 +382,20 @@ export function readSent(dir) {
   return readJson(join(dir, 'deadline-sent.json')) ?? {}
 }
 
+/** A finding's identity: the row, the item, and the detail's subject (a precheck name, a worker ref). */
+export function sentKey(finding) {
+  return `${finding.row}:${String(finding.item ?? '-')}:${String(finding.detail ?? '')}`
+}
+
 /**
- * Why a key and not a queue: a finding is identified by (row, item), and one already mailed inside its
- * quiet period is the same news. `repeatMinutes` comes from the row when it has its own interval.
+ * Why a key and not a queue: one already mailed inside its quiet period is the same news. `repeatMinutes`
+ * comes from the row when it has its own interval.
  */
 export function dueFindings({ findings, sent, now, thresholds = DEFAULTS }) {
   return findings.filter((finding) => {
     const row = SCAN_ROWS.find((entry) => entry.id === finding.row)
     const quiet = row?.repeatMinutes ? row.repeatMinutes(thresholds) : thresholds.repeatMinutes
-    const last = Number(sent[`${finding.row}:${String(finding.item ?? '-')}`] ?? 0)
+    const last = Number(sent[sentKey(finding)] ?? 0)
     return !(last > 0 && now - last < quiet * 60_000)
   })
 }
@@ -401,7 +406,7 @@ export function recordSent({ dir, findings, now = Date.now() }) {
   }
   const sent = readSent(dir)
   for (const finding of findings) {
-    sent[`${finding.row}:${String(finding.item ?? '-')}`] = now
+    sent[sentKey(finding)] = now
   }
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'deadline-sent.json'), `${JSON.stringify(sent, null, 2)}\n`)
