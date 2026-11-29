@@ -60,6 +60,9 @@
         "forwardingShared_one": "Events for {{repo}} are forwarded on this computer (shared with {{count}} other bot)",
         "forwardingShared_other": "Events for {{repo}} are forwarded on this computer (shared with {{count}} other bots)"
       }
+    },
+    "photon": {
+      "connect": "Connect Photon"
     }
   },
   "jira": {
