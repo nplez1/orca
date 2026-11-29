@@ -1,0 +1,345 @@
+// The claim store: one claim per issue, the ledger the caps are counted from, and the finished marker that
+// keeps a completed issue out of the next poll. Split from the CLI (`dispatch-guard-cli.mjs`) so that the state
+// machine and the reporting can be read — and tested — separately.
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  appendLine,
+  leaseExpiresAt,
+  leaseLiveAt,
+  leaseState,
+  listRecords,
+  newToken,
+  readHold,
+  readRecord,
+  removeRecord,
+  releaseLease,
+  takeLease,
+  withLock,
+  writeRecord
+} from './bot-state.mjs'
+import {
+  DEFAULT_LEASE_MINUTES,
+  DISPATCH_CAPS,
+  STARTS_WINDOW_MS,
+  bodyDigest,
+  decideDispatch,
+  dispatchTemplate,
+  dispositionFor,
+  isPipelineStamped,
+  normaliseBody,
+  startsSince,
+  turnsTaken
+} from './dispatch-policy.mjs'
+
+export function guardDir(root) {
+  return join(root, 'dispatch-guard')
+}
+
+export function claimPath(root, issue) {
+  return join(guardDir(root), 'claims', `${issue}.json`)
+}
+
+export function snapshotPath(root, issue) {
+  return join(guardDir(root), 'snapshots', `${issue}.json`)
+}
+
+export function completedPath(root, issue) {
+  return join(guardDir(root), 'completed', `${issue}.json`)
+}
+
+export function ledgerPath(root) {
+  return join(guardDir(root), 'starts.jsonl')
+}
+
+export function mutexPath(root) {
+  return join(guardDir(root), 'mutex')
+}
+
+/** Claims are leases, so a claim whose worker died stops counting against the concurrency cap. */
+export function liveClaimRecords(root, now) {
+  return listRecords(join(guardDir(root), 'claims'))
+    .map((path) => readRecord(path))
+    .filter((record) => record && leaseLiveAt(record, now))
+}
+
+export function readLedger(root) {
+  let text
+  try {
+    text = readFileSync(ledgerPath(root), 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return []
+    }
+    throw error
+  }
+  return text
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => {
+      try {
+        return JSON.parse(line)
+      } catch {
+        return null
+      }
+    })
+    .filter(Boolean)
+}
+
+export function readCompleted(root, issue) {
+  return readRecord(completedPath(root, issue))
+}
+
+/**
+ * The snapshot is taken once per labelling event and never re-taken without `--new-event`: that is what makes
+ * a later edit harmless. `stamped` is sticky across a re-snapshot, because provenance is a property of who
+ * filed the issue, not of the text at the moment it is read.
+ */
+function resolveSnapshot({
+  root,
+  issue,
+  body,
+  title,
+  labels,
+  disposition,
+  eventId,
+  newEvent,
+  now
+}) {
+  const path = snapshotPath(root, issue)
+  const stored = readRecord(path)
+  const stamped = isPipelineStamped(body) || stored?.stamped === true
+  if (body === null && title === null) {
+    return { snapshot: stored, problem: stored ? null : 'no-body', stamped }
+  }
+  const text = normaliseBody(body ?? stored?.body ?? '')
+  const candidate = {
+    issue,
+    body: text,
+    digest: bodyDigest(text),
+    title: title ?? stored?.title ?? '',
+    labels,
+    disposition,
+    stamped,
+    eventId,
+    takenAt: new Date(now).toISOString()
+  }
+  if (!stored) {
+    return { snapshot: writeRecord(path, candidate), problem: null, stamped }
+  }
+  const sameText = stored.digest === candidate.digest
+  const sameDisposition = stored.disposition === candidate.disposition
+  const sameTitle = (stored.title ?? '') === candidate.title
+  if (sameText && sameDisposition && sameTitle) {
+    if (stamped && stored.stamped !== true) {
+      writeRecord(path, { ...stored, stamped: true })
+    }
+    return { snapshot: { ...stored, stamped }, problem: null, stamped }
+  }
+  if (!newEvent) {
+    return { snapshot: stored, problem: 'snapshot-changed', stamped }
+  }
+  return { snapshot: writeRecord(path, candidate), problem: null, stamped }
+}
+
+export function claimIssue({
+  root,
+  issue,
+  labels = [],
+  title = null,
+  body = null,
+  eventId = '',
+  now = Date.now(),
+  leaseMinutes = DEFAULT_LEASE_MINUTES,
+  newEvent = false,
+  caps = DISPATCH_CAPS
+} = {}) {
+  return withLock(mutexPath(root), (handle) => {
+    // Snapshot first, decide second. A cap refusal must still record the body it saw, or the poll's later
+    // claim snapshots whatever the issue says by then — the exact edit the snapshot exists to stop.
+    const claimedDisposition = dispositionFor(labels)
+    const resolved = resolveSnapshot({
+      root,
+      issue,
+      body,
+      title,
+      labels,
+      disposition: claimedDisposition,
+      eventId,
+      newEvent,
+      now
+    })
+    const snapshot = resolved.snapshot
+    const disposition = snapshot?.disposition ?? claimedDisposition
+    // A new label event is what re-arms a finished issue (§5), so it clears the marker before the decision.
+    const completed = newEvent ? null : readRecord(completedPath(root, issue))
+    const hold = readHold(root)
+    const claim = readRecord(claimPath(root, issue))
+    const ledger = readLedger(root)
+    const measured = {
+      liveClaims: liveClaimRecords(root, now).length,
+      turnsTaken: turnsTaken(ledger, issue),
+      startsToday: startsSince(ledger, now - STARTS_WINDOW_MS),
+      hold: hold ? { by: hold.by, reason: hold.reason, at: hold.at } : null,
+      stamped: resolved.stamped
+    }
+    const decision = decideDispatch({
+      labels,
+      held: Boolean(hold),
+      stamped: resolved.stamped,
+      completed,
+      claim,
+      liveClaims: measured.liveClaims,
+      turnsTaken: measured.turnsTaken,
+      startsToday: measured.startsToday,
+      now,
+      caps
+    })
+    if (decision.action !== 'claimed') {
+      return { ...decision, disposition, measured, caps }
+    }
+    if (resolved.problem) {
+      return { action: 'refuse', reason: resolved.problem, disposition, measured, caps }
+    }
+    if (!handle.held()) {
+      // Displaced past the stale window: another guard holds the mutex, so this decision is stale.
+      return { action: 'nothing', reason: 'mutex-displaced', disposition, measured, caps }
+    }
+
+    const attempt = (claim?.attempt ?? 0) + 1
+    const claimId = `${issue}-${now}-${attempt}`
+    const record = {
+      issue,
+      claimId,
+      token: claimId,
+      attempt,
+      labels,
+      disposition,
+      title: snapshot.title,
+      snapshotDigest: snapshot.digest,
+      snapshotTakenAt: snapshot.takenAt,
+      claimedAt: new Date(now).toISOString(),
+      leaseExpiresAt: leaseExpiresAt(now, leaseMinutes),
+      leaseMinutes,
+      history: [
+        ...(claim?.history ?? []).slice(-9),
+        ...(claim
+          ? [
+              {
+                claimId: claim.claimId,
+                claimedAt: claim.claimedAt,
+                outcome: leaseLiveAt(claim, now) ? 'superseded' : 'lease-expired'
+              }
+            ]
+          : [])
+      ]
+    }
+    // `takeLease` is the claim's own exclusion test, independent of the mutex: an existing expired claim is
+    // stolen only if it is the claim this caller judged dead.
+    if (!takeLease(claimPath(root, issue), record, { now })) {
+      return { action: 'nothing', reason: 'already-claimed', disposition, measured, caps }
+    }
+    try {
+      appendLine(ledgerPath(root), {
+        issue,
+        claimId,
+        startedAt: record.claimedAt,
+        disposition,
+        attempt
+      })
+    } catch (error) {
+      // No phantom claim without a spent turn, and no spent turn without a claim.
+      releaseLease(claimPath(root, issue), claimId)
+      throw error
+    }
+    removeRecord(completedPath(root, issue))
+    return {
+      action: 'claimed',
+      reason: 'claimed',
+      disposition,
+      claim: record,
+      snapshot,
+      template: dispatchTemplate({ snapshot, claimId }),
+      measured,
+      caps
+    }
+  })
+}
+
+/**
+ * A live worker's lease outlives its start: without this, a turn past `DEFAULT_LEASE_MINUTES` is re-dispatched
+ * onto the same branch and stops counting against the concurrency cap at the same moment.
+ */
+export function renewClaim({
+  root,
+  issue,
+  claimId = '',
+  leaseMinutes = null,
+  now = Date.now()
+} = {}) {
+  return withLock(mutexPath(root), () => {
+    const claim = readRecord(claimPath(root, issue))
+    if (!claim || !leaseLiveAt(claim, now)) {
+      return { action: 'nothing', reason: 'no-live-claim' }
+    }
+    if (claimId && claim.claimId !== claimId) {
+      return { action: 'nothing', reason: 'stale-renew', claim }
+    }
+    // Renewed for the duration it was claimed with unless the caller says otherwise: a long worker should not
+    // silently shorten its own lease and be re-dispatched.
+    const minutes = leaseMinutes ?? claim.leaseMinutes ?? DEFAULT_LEASE_MINUTES
+    const renewed = {
+      ...claim,
+      leaseExpiresAt: leaseExpiresAt(now, minutes),
+      leaseMinutes: minutes
+    }
+    writeRecord(claimPath(root, issue), renewed)
+    return { action: 'renewed', claim: renewed }
+  })
+}
+
+const TERMINAL_OUTCOMES = new Set(['done', 'abandoned', 'parked'])
+
+/**
+ * Fenced by `claimId`: a worker whose lease expired and was picked up by another must not delete its
+ * successor's claim. A terminal outcome leaves a marker, so the poll cannot dispatch the same snapshot twice —
+ * only a new label event can (§5: a new snapshot needs a new event).
+ */
+export function releaseClaim({
+  root,
+  issue,
+  claimId = '',
+  outcome = 'done',
+  now = Date.now()
+} = {}) {
+  return withLock(mutexPath(root), () => {
+    const claim = readRecord(claimPath(root, issue))
+    if (!claim) {
+      return { action: 'nothing', reason: 'no-claim' }
+    }
+    if (claimId && claim.claimId !== claimId) {
+      return { action: 'nothing', reason: 'stale-release', claim }
+    }
+    releaseLease(claimPath(root, issue), claim.claimId)
+    appendLine(ledgerPath(root), {
+      issue,
+      claimId: claim.claimId,
+      startedAt: claim.claimedAt,
+      releasedAt: new Date(now).toISOString(),
+      outcome,
+      release: true
+    })
+    if (TERMINAL_OUTCOMES.has(outcome)) {
+      writeRecord(completedPath(root, issue), {
+        issue,
+        claimId: claim.claimId,
+        outcome,
+        snapshotDigest: claim.snapshotDigest,
+        at: new Date(now).toISOString()
+      })
+    }
+    return { action: 'released', claim }
+  })
+}
+
+export { appendFileSync, leaseState, mkdirSync, newToken, removeRecord, writeFileSync, writeRecord }

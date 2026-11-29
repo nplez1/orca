@@ -1,6 +1,7 @@
-// The middle design is three behaviours that only make sense together, so each is pinned separately and
-// then once as a sequence: a lease so two producers cannot double-mail, an unacked record that stays
-// eligible so a dead turn loses nothing, and a backoff so a persistent finding is not mailed every tick.
+// The middle design is three behaviours that only make sense together, so each is pinned separately and then
+// once as a sequence: a lease so two producers cannot double-mail, an unacked record that stays eligible so a
+// dead turn loses nothing, and a backoff so a persistent finding is not mailed every tick. The first review
+// found the failed-mail path, the ack lost to a concurrent send, and the permanent ack; each has a test here.
 //
 //   node --test local/finding-ack.test.mjs
 import assert from 'node:assert/strict'
@@ -19,7 +20,9 @@ import {
   findingLeasePath,
   findingMailArgs,
   findingRecordPath,
-  nextEligibleAt
+  nextEligibleAt,
+  readOutbox,
+  reopenFinding
 } from './finding-ack.mjs'
 import { readRecord, takeLease } from './lib/bot-state.mjs'
 
@@ -30,13 +33,12 @@ function workspace() {
   return { root, stateRoot: root }
 }
 
-/** A runner that records the argv it was given and answers success, so the mail is asserted not spawned. */
+/** A runner that records the argv it was given and answers what the caller asks, so no mail is spawned. */
 function recordingRunner(results = []) {
   const calls = []
   const runner = (program, args) => {
     calls.push({ program, args })
-    const next = results.shift()
-    return next ?? { status: 0, stdout: '', stderr: '' }
+    return results.shift() ?? { status: 0, stdout: '', stderr: '' }
   }
   runner.calls = calls
   return runner
@@ -82,9 +84,21 @@ test('a fresh finding sends at once; a sent one waits out its backoff', () => {
   })
 })
 
+test('a first mail that failed waits its interval instead of being retried every tick', () => {
+  const now = Date.parse('2026-11-29T00:00:00.000Z')
+  const failed = { attempts: 0, nextEligibleAt: new Date(now + 15 * MINUTE).toISOString() }
+  assert.deepEqual(
+    [decideSend(failed, now).action, decideSend(failed, now).reason],
+    ['skip', 'backoff']
+  )
+  assert.equal(decideSend(failed, now + 16 * MINUTE).action, 'send')
+})
+
 test('an acked finding is never sent again', () => {
-  const decision = decideSend({ attempts: 3, ackedAt: '2026-11-29T00:00:00.000Z' })
-  assert.deepEqual(decision, { action: 'skip', reason: 'acked' })
+  assert.deepEqual(decideSend({ attempts: 3, ackedAt: '2026-11-29T00:00:00.000Z' }), {
+    action: 'skip',
+    reason: 'acked'
+  })
 })
 
 test('a configured attempt ceiling stops a finding that is never acked', () => {
@@ -141,7 +155,6 @@ test('one mail, then silence, then one more after the backoff — nothing is los
   assert.equal(runner.calls.length, 2)
   assert.equal(retried.nextEligibleAt, new Date(now + 16 * MINUTE + 30 * MINUTE).toISOString())
 
-  // Now a bot records the item and acks: the finding is closed for good.
   ackFinding({ root, key: first.key, item: 57 })
   const afterAck = deliverFinding(finding, { root, stateRoot, now: now + 4 * 3600_000, runner })
   assert.deepEqual([afterAck.action, afterAck.reason], ['skip', 'acked'])
@@ -151,7 +164,9 @@ test('one mail, then silence, then one more after the backoff — nothing is los
 test('the mail is a status to the one dispatcher, never a question', () => {
   const args = findingMailArgs(
     { kind: 'gate-red', subject: 'pr-1234', summary: 'x' },
-    { key: 'gate-red:pr-1234' }
+    {
+      key: 'gate-red:pr-1234'
+    }
   )
   assert.deepEqual(args.slice(0, 7), [
     'orchestration',
@@ -171,7 +186,6 @@ test('two producers noticing the same finding at once send one mail', () => {
   const { root, stateRoot } = workspace()
   const now = Date.parse('2026-11-29T00:00:00.000Z')
   const key = findingKey({ kind: 'gate-red', subject: 'pr-1234' })
-  // A live lease is what a producer mid-mail holds; the second producer must stand down, not mail twice.
   assert.equal(
     takeLease(
       findingLeasePath(root, key),
@@ -222,7 +236,81 @@ test('a failed mail consumes no attempt, waits one base interval, and stays loud
   const record = readRecord(findingRecordPath(root, failed.key))
   assert.equal(record.attempts, 0, 'a mail that never arrived is not an attempt')
   assert.equal(record.nextEligibleAt, new Date(now + 15 * MINUTE).toISOString())
-  assert.match(record.lastError, /not signed in/)
+
+  // The point of the field: the next tick does not hammer a dead channel.
+  const again = deliverFinding(
+    { kind: 'gate-red', subject: 'pr-1234', summary: 'x' },
+    { root, stateRoot, now: now + 2 * MINUTE, runner }
+  )
+  assert.deepEqual([again.action, again.reason], ['skip', 'backoff'])
+  assert.equal(runner.calls.length, 1)
+})
+
+test('an ack that lands while a mail is in flight survives the send', () => {
+  const { root, stateRoot } = workspace()
+  const now = Date.parse('2026-11-29T00:00:00.000Z')
+  const key = findingKey({ kind: 'gate-red', subject: 'pr-1234' })
+  // The runner is the concurrency: a bot's turn acks while the mail is being delivered.
+  const runner = () => {
+    ackFinding({ root, key, item: 57 })
+    return { status: 0, stdout: '', stderr: '' }
+  }
+  const sent = deliverFinding(
+    { kind: 'gate-red', subject: 'pr-1234', summary: 'x' },
+    { root, stateRoot, now, runner }
+  )
+  assert.equal(sent.delivered, true)
+  const record = readRecord(findingRecordPath(root, key))
+  assert.ok(record.ackedAt, 'the ack was not overwritten by the send record')
+  assert.equal(record.item, 57)
+  assert.deepEqual(
+    [
+      deliverFinding(
+        { kind: 'gate-red', subject: 'pr-1234', summary: 'x' },
+        { root, stateRoot, now: now + 3600_000, runner }
+      ).reason
+    ],
+    ['acked']
+  )
+})
+
+test('a finding acked before a producer gets its lease is not sent at all', () => {
+  const { root, stateRoot } = workspace()
+  const now = Date.parse('2026-11-29T00:00:00.000Z')
+  const key = findingKey({ kind: 'refusal:held', subject: 'issue-42' })
+  ackFinding({ root, key, note: 'hold released before the tick' })
+  const runner = recordingRunner()
+  const skipped = deliverFinding(
+    { kind: 'refusal:held', subject: 'issue-42', summary: 'x' },
+    { root, stateRoot, now, runner }
+  )
+  assert.deepEqual([skipped.action, skipped.reason], ['skip', 'acked'])
+  assert.equal(runner.calls.length, 0)
+})
+
+test('reopening an acked finding lets it mail again, which a fixed-then-broken key needs', () => {
+  const { root, stateRoot } = workspace()
+  const now = Date.parse('2026-11-29T00:00:00.000Z')
+  const finding = { kind: 'gate-red', subject: 'pr-1234', summary: 'lint failed' }
+  const runner = recordingRunner()
+  const first = deliverFinding(finding, { root, stateRoot, now, runner })
+  ackFinding({ root, key: first.key, item: 57 })
+  assert.equal(reopenFinding({ root, key: first.key, reason: 'red again' }).action, 'reopened')
+
+  const again = deliverFinding(finding, { root, stateRoot, now: now + MINUTE, runner })
+  assert.equal(again.delivered, true, 'the reopened key is sent like a first attempt')
+  assert.equal(again.attempt, 1)
+  assert.equal(runner.calls.length, 2)
+})
+
+test('an ack is a record, not a dismissal: it needs the item or a note', () => {
+  const { root } = workspace()
+  assert.throws(() => ackFinding({ root, key: 'gate-red:pr-1234' }), /needs --item .* or --note/)
+  assert.equal(
+    ackFinding({ root, key: 'gate-red:pr-1234', note: 'duplicate of PR 1200' }).action,
+    'acked'
+  )
+  assert.equal(readOutbox(root).length, 1)
 })
 
 test('the dry run reports the mail it would send and records nothing', () => {
@@ -234,23 +322,6 @@ test('the dry run reports the mail it would send and records nothing', () => {
   assert.equal(dry.delivered, false)
   assert.equal(dry.dryRun, true)
   assert.equal(readRecord(findingRecordPath(root, dry.key)), null)
-})
-
-test('an ack for a key nothing sent still suppresses the finding it describes', () => {
-  const { root } = workspace()
-  ackFinding({
-    root,
-    key: 'gate-red:pr-1234',
-    by: 'workflow-monitor',
-    note: 'fixed before the tick'
-  })
-  const runner = recordingRunner()
-  const skipped = deliverFinding(
-    { kind: 'gate-red', subject: 'pr-1234', summary: 'x' },
-    { root, stateRoot: root, runner }
-  )
-  assert.deepEqual([skipped.action, skipped.reason], ['skip', 'acked'])
-  assert.equal(runner.calls.length, 0)
 })
 
 test('the record holds what a bot needs to act, and is readable from disk', () => {
