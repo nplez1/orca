@@ -908,7 +908,6 @@
     "bots.photon.spectrumConnect",
     "bots.photon.spectrumConnectFailed",
     "bots.photon.spectrumLead",
-    "bots.photon.spectrumNoAccount",
     "bots.photon.spectrumPasteSecret",
     "bots.photon.spectrumProjectId",
     "bots.photon.spectrumProjectIdHint",

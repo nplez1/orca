@@ -54,24 +54,7 @@
   },
   "bots": {
     "photon": {
-      "accountKey": "Account key",
-      "cannotStoreKey": "This computer has no keyring to seal a key with, so it is not written: the key lasts this session.",
-      "connect": "Connect Photon",
-      "connectBot": "Connect {{bot}} to Photon",
-      "connectFailed": "Could not connect Photon on this computer.",
-      "createFailed": "Photon could not give {{bot}} a number.",
-      "description": "Optional. The Photon account your bots’ iMessage numbers come from. Orca needs no account for it.",
-      "descriptionOnHost": "Optional. The Photon account the bots on {{host}} get their iMessage numbers from.",
-      "giveNumber": "Connect and give it a number",
-      "notYetAnywhere": "{{bot}} has nothing in Photon yet. Connecting makes it its own Photon agent, with its own key and its own number; Orca makes none of that until you ask.",
-      "organizationId": "Photon organization ID",
-      "organizationIdHint": "From your Photon dashboard. Photon assigns the numbers; Orca asks it for one when a bot needs a line.",
-      "ownerHandle": "Your phone number or Apple ID",
-      "ownerHandleHint": "Required: you are the first person on {{bot}}’s list, and the only one who can text it until you add others. Photon assigns the number, so nobody buys one.",
-      "setupNote": "Texting a bot needs an iMessage number, and Photon assigns it. Connect your own Photon account once on this computer; no Orca account is involved.",
-      "spectrumNoAccount": "A Spectrum project you already run needs no Photon account here: the project’s own id and secret are enough for this bot.",
-      "spectrumUseExisting": "Use an existing Spectrum project",
-      "storesKey": "Keep the key on this computer, sealed by its keyring. Otherwise it lasts this session."
+      "connect": "Connect Photon"
     }
   },
   "jira": {

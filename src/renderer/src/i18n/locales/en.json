@@ -30979,8 +30979,6 @@
       }
     },
     "photon": {
-      "spectrumUseExisting": "Use an existing Spectrum project",
-      "spectrumNoAccount": "A Spectrum project you already run needs no Photon account here: the project’s own id and secret are enough for this bot.",
       "spectrumLead": "Point {{bot}} at a Spectrum project you already run. Nothing is created and no number is assigned here: its lines, and who may reach them, stay in Spectrum.",
       "spectrumProjectId": "Spectrum project ID",
       "spectrumProjectIdPlaceholder": "pho_prj_…",

@@ -30,12 +30,12 @@ export function PhotonChannelSettings({
       description={
         hostName
           ? t(
-              'bots.photon.descriptionOnHost',
+              'bots.photon.spectrumDescriptionOnHost',
               'Optional. Bots on {{host}} answer on Spectrum projects you already run, each one connected in its own Connectors settings.',
               { host: hostName }
             )
           : t(
-              'bots.photon.description',
+              'bots.photon.spectrumDescription',
               'Optional. Bots answer on Spectrum projects you already run, each one connected in its own Connectors settings.'
             )
       }

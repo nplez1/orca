@@ -331,7 +331,7 @@ export function BotPhotonCard({
         <div className="space-y-3">
           <p className="text-xs leading-5 text-muted-foreground">
             {t(
-              'bots.photon.spectrumNoAccount',
+              'bots.photon.spectrumConnectIntro',
               'A Spectrum project you already run is all this bot needs: the project’s own id and its secret. Photon makes nothing for it, and no account is needed here.'
             )}
           </p>
