@@ -25,6 +25,15 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'bot item comment': { text: "--text <text>          The comment's text" },
   'bot item link': { ref: '--ref <ref>            A worker, PR, URL or file to link' },
   'bot item list': { cursor: '--cursor <c>           Cursor printed with the previous page' },
+  'bot update': {
+    name: '--name <name>         What Orca shows for this bot',
+    agent: '--agent <agent>       The agent its chats run on',
+    model: '--model <id>          The model a new chat of it starts on',
+    effort: '--effort <level>      Reasoning effort for that model',
+    'permission-mode':
+      '--permission-mode <mode> ask|accept-edits|auto|full-access, or default to follow the chat setting'
+  },
+  'bot rm': { yes: '--yes                  Confirm deleting the bot' },
   'agent list': {
     state: '--state <state>        Only agents in this state: working, blocked, waiting or done'
   },

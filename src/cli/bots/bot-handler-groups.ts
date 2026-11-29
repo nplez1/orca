@@ -7,6 +7,11 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('./bot.js')).BOT_HANDLERS
   },
   {
+    name: 'bot-lifecycle',
+    keys: ['bot pause', 'bot resume', 'bot update', 'bot rm'],
+    load: async () => (await import('./bot-lifecycle.js')).BOT_LIFECYCLE_HANDLERS
+  },
+  {
     name: 'bot-ask',
     keys: ['bot ask'],
     load: async () => (await import('./fork-bot-ask.js')).BOT_ASK_HANDLERS

@@ -6807,3 +6807,87 @@ because a silent 17 s hole in the weights outlives the reason it was made.
 The anchors are the file and its two `it(...)` titles. A future edit that puts an `await` back inside
 either body re-creates the exposure this entry removes, charged to the 30 s project default rather than to
 a budget sized for the graph.
+
+### `local(bots)`: a CLI surface for a bot's own lifecycle
+
+Anchor: the new `src/cli/bots/bot-lifecycle.ts`, registered as the `bot-lifecycle` group in
+`src/cli/bots/bot-handler-groups.ts`; the new `src/cli/specs/bot-lifecycle.ts`, spread into
+`src/cli/specs/index.ts` beside `BOT_COMMAND_SPECS`; the `bot update` / `bot rm` rows in
+`src/cli/discovery/command-scoped-flag-help.ts`. Test: `src/cli/bots/bot-lifecycle.test.ts`. The RPC is
+untouched: `bots.update` (`BotUpdate.updates`) and `bots.delete` already did the work.
+
+The specs are their own module rather than more entries in `src/cli/specs/bot.ts`, which is upstream's
+and 268 lines against the 300-line `max-lines` ceiling — four specs put it over, and a fork-owned module
+is one less hunk to resolve on every sync.
+
+`orca bot` could ask a bot a question, read its chats and propose a new one, but a bot's own record was
+reachable only from Orca's window: nothing in the CLI could pause one, rename it, change its agent or
+permission, or remove it. A headless owner had no way to stop a bot working. Four commands close that,
+and each writes the `bots.update` / `bots.delete` the desktop writes, with the differences told below.
+
+- `orca bot pause <name>` sends `bots.update { paused: true }` and says what the pause holds. Its output
+  and its help text both state the contract, because it is the part nobody can see: its chats keep the
+  mail they get — unread, delivered when it is resumed (`src/main/bots/bot-paused-mail.ts`) — its runs
+  are skipped at the claim, and an ask it never read is dropped at the pause. Both also say what it does
+  not stop: a run or turn already started finishes.
+- `orca bot resume <name>` sends `{ paused: false }` on every call, unlike a UI that sends it only on a
+  seen transition. That mirrors the host's own reason (`updateBot` in
+  `src/main/runtime/rpc/methods/bots.ts`): a pause still being saved reads as unpaused, and a resume
+  skipped for that reason leaves the mail held forever. Because it is written blind, its message names what
+  it wrote and what happens next — “is running; any mail it held is being delivered” — rather than a
+  pause state it cannot see.
+- `orca bot rm <name> --yes` sends `bots.delete { deleteFolder: false }`, which is what Delete bot… does
+  (`src/renderer/src/components/bots/use-delete-bot.ts`): the folder, with its soul and memory, stays on
+  disk. Without `--yes` it refuses with `confirmation_required` and names what goes — the bot, its
+  automations, its linked accounts here, and its home out of Orca’s workspace list, which
+  `bots.delete` removes whether or not the files stay.
+- `orca bot update <name> [--name --agent --model --effort --permission-mode]` sends only the fields its
+  flags name, with one exception it has to make: `launch` is one value on the RPC, so `--model` or
+  `--effort` writes the listing’s launch back with the change merged in, and a launch a desktop edited
+  or cleared in between is overwritten. `--agent`, `--model` and `--effort` go through
+  `getBotAgentSetupEdit` / `applyBotAgentSetupEdit` (`src/cli/automations/automation-bot-create.ts`),
+  the same merge `orca automations create --bot` uses, so “a launch belongs to its agent” is written
+  once: with `--agent` another agent’s launch does not ride across (`--agent` naming a different agent
+  sends `launch: null`, while naming the one it runs keeps that agent’s launch). `--permission-mode
+  default` clears the override (`null`), and an empty `--name` or `--permission-mode` is refused rather
+  than read as absent. One race is left open by the RPC’s shape, not just by the launch write: the agent
+  is read from the same listing, so a desktop that changed the agent in between gets the old agent’s
+  launch written under the new one.
+
+**What it does not promise.**
+
+- **The hold is the host's, not the CLI's.** The commands report behaviour, not a count: `bots.update`
+  answers with the bot alone, so nothing says how many messages are waiting. If `bot-paused-mail.ts`
+  ever changes, the sentence these commands print is what goes stale.
+- **An ask already waiting is dropped at the pause, not held.** `dropUnreadBotRequests(runtime, botId,
+  'paused')` runs in the `bots.update` handler and tells each sender; only chat mail waits for the
+  resume. The help text says so rather than implying `pause` is lossless.
+- **Pause does not stop anything in flight.** The skip is at the claim —
+  `resolveBotAutomationRunTarget` (`src/main/automations/bot-run-target.ts`) and the paused checks in
+  the Look around and Tidy-up runners — so a run or turn already started finishes.
+- **`rm` never deletes the folder.** There is no `--delete-folder` here, on purpose: the folder is the
+  bot's soul and memory, and the desktop keeps it. A person who wants it gone removes it themselves,
+  under this build's bots root — `<userData>/bots` for any profile that is not one of `appData/orca`,
+  `appData/orca-dev`, `~/.orca`, `XDG/Orca` or a `~/.orca-<8 hex>` shared-home root (`botsRootFolder` in
+  `src/main/bots/bot-home.ts`), and this fork's packaged `Application Support/orca-np` is one of the
+  others. So the commands name the folder and never a path: the `~/.orca/bots/<folder>` the rest of the
+  CLI prints is upstream's layout, and following it here would point an owner at an official install's
+  bot of the same name.
+- **Nothing here checks who is asking.** The CLI is the owner's surface by convention: the host gates
+  `permissionMode`, `members` and the Slack fields against a bot caller
+  (`ownerOnly` in `src/main/runtime/rpc/methods/bots.ts`), but `paused`, `name`, `agent`, `launch` and
+  `bots.delete` are open to any caller the workspace permission admits. A bot with a shell could
+  therefore resume itself, or `rm --yes` another bot. Gating them is host logic, which this patch
+  deliberately does not add; it is written down here so the surface is not mistaken for authorisation.
+- **`--permission-mode` is not filtered per agent.** All four modes are accepted and saved; which of
+  them an agent honours is the desktop's and the host's business, not this flag's.
+- **`--name` renames the record, not the folder.** `bot.folder` is reserved at create
+  (`BotSchema` in `src/shared/bots/bot-record-schemas.ts`), so a renamed bot keeps the folder it was
+  made with, and its home path does not move.
+
+Verified: `pnpm check:changed` (24 checks) and `pnpm tc`, plus
+`pnpm test src/cli/bots/bot-lifecycle.test.ts` — one test for the state machine this closes, since its
+failure is silent: pause, mail held, resume, mail delivered, against a fake host that keeps state per
+bot id, so a resume aimed at another bot reds instead of passing. It also writes a resume for a bot that
+reads as running, which is the case the unconditional write exists for. A regression in the pair of
+writes leaves mail unread with nothing reporting it.
