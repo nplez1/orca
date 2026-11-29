@@ -30996,6 +30996,8 @@
       "spectrumAnswersOn": "Answers on your own Spectrum project “{{slug}}”. Its lines, and who may reach them, stay in Spectrum.",
       "spectrumAnswersOnId": "Answers on your own Spectrum project {{projectId}}. Its lines, and who may reach them, stay in Spectrum.",
       "spectrumSecretMissing": "Its project secret is not on this computer any more, because it was kept for one session only. Nothing reaches this bot until you paste it again.",
+      "spectrumSecretRefused": "Spectrum refused the project secret Orca has for this bot, so nothing reaches it. Paste the project’s current secret from its Settings page in Spectrum.",
+      "spectrumSecretGone": "Spectrum has no project {{projectId}} any more, so nothing reaches this bot. Paste the project id and secret it should read again.",
       "spectrumRow": "Answers on your own Spectrum project."
     }
   },

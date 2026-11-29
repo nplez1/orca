@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { probePhotonSpectrumProject, type PhotonSpectrumFetch } from './photon-spectrum-project'
+import {
+  photonSpectrumSecretRejection,
+  probePhotonSpectrumProject,
+  type PhotonSpectrumFetch
+} from './photon-spectrum-project'
 
 const pair = { projectId: 'pho_prj_1', projectSecret: 'pho_sk_project_secret' }
 
@@ -103,5 +107,64 @@ describe('probing a Spectrum project with its own pair', () => {
     await expect(probePhotonSpectrumProject({ ...pair, fetchImpl })).rejects.toThrow(
       /answered project pho_prj_2/
     )
+  })
+})
+
+/** The probe's answer, as a running channel reads it: which refusal, or none at all. */
+async function rejectionOf(fetchImpl: PhotonSpectrumFetch): Promise<string | null> {
+  try {
+    await probePhotonSpectrumProject({ ...pair, fetchImpl })
+    return null
+  } catch (error) {
+    return photonSpectrumSecretRejection(error)
+  }
+}
+
+describe('telling a refused pair from a failure worth retrying', () => {
+  it('names a rejected secret, which no retry can repair', async () => {
+    expect(
+      await rejectionOf(
+        spectrumAnswering({ '/projects/pho_prj_1/': new Response('', { status: 401 }) })
+      )
+    ).toBe('refused')
+    expect(
+      await rejectionOf(
+        spectrumAnswering({ '/projects/pho_prj_1/': new Response('', { status: 403 }) })
+      )
+    ).toBe('refused')
+  })
+
+  it('names a project Spectrum no longer has, which is a different repair', async () => {
+    expect(
+      await rejectionOf(
+        spectrumAnswering({ '/projects/pho_prj_1/': new Response('', { status: 404 }) })
+      )
+    ).toBe('gone')
+  })
+
+  it('names nothing for a server or network failure, which the channel retries', async () => {
+    expect(
+      await rejectionOf(
+        spectrumAnswering({ '/projects/pho_prj_1/': new Response('', { status: 500 }) })
+      )
+    ).toBeNull()
+    expect(
+      await rejectionOf(async () => {
+        throw new Error('getaddrinfo ENOTFOUND spectrum.photon.codes')
+      })
+    ).toBeNull()
+  })
+
+  it('names nothing for an answer it cannot read, which is this build’s limit and not a refusal', async () => {
+    expect(
+      await rejectionOf(
+        spectrumAnswering({
+          '/projects/pho_prj_1/': new Response('{"nonsense":true}', {
+            status: 200,
+            headers: { 'content-type': 'application/json' }
+          })
+        })
+      )
+    ).toBeNull()
   })
 })

@@ -6,6 +6,7 @@
 // The read is the cheapest call that answers "is this pair real": the same one `Spectrum()` makes at
 // startup, and the only one that answers with the project's slug, which is all the record needs from it.
 import { z } from 'zod'
+import type { PhotonSpectrumSecretRejection } from '../../../shared/rpc-contract/bots-photon-params'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 /** Where a Spectrum project's own settings live, and the host the pair authenticates against. */
@@ -59,6 +60,32 @@ const SpectrumPlatformsResponse = lazyZodSchema(() =>
 )
 
 export type PhotonSpectrumFetch = (input: string, init: RequestInit) => Promise<Response>
+
+/**
+ * A pair Spectrum will not accept any more, thrown by the probe: it refuses the secret, or it has no such
+ * project. Everything else the probe can fail with — an unreachable host, a 500, a body this build cannot
+ * read — is transient, and the difference is what a running channel has to act on rather than log.
+ */
+export class PhotonSpectrumSecretRejected extends Error {
+  constructor(
+    readonly rejection: PhotonSpectrumSecretRejection,
+    message: string
+  ) {
+    super(message)
+    this.name = 'PhotonSpectrumSecretRejected'
+  }
+}
+
+/**
+ * Whether a failed read was Spectrum refusing the pair, which no retry can repair — or null, which means
+ * try again. The caller's own failure cannot answer it: the SDK's stream reconnects for ever instead of
+ * surfacing a refusal, and a send fails the same way whether the credential or the connection is at fault.
+ */
+export function photonSpectrumSecretRejection(
+  error: unknown
+): PhotonSpectrumSecretRejection | null {
+  return error instanceof PhotonSpectrumSecretRejected ? error.rejection : null
+}
 
 /** The Basic header the pair is sent as. Never logged, and never part of an error message. */
 function basicAuth(projectId: string, projectSecret: string): string {
@@ -134,12 +161,14 @@ export async function probePhotonSpectrumProject(input: {
     )
   }
   if (response.status === 401 || response.status === 403) {
-    throw new Error(
+    throw new PhotonSpectrumSecretRejected(
+      'refused',
       `Spectrum refused that project id and project secret. Paste both from the project’s Settings page: the id starts with pho_prj_, and the secret is the project’s own rather than an account service key.`
     )
   }
   if (response.status === 404) {
-    throw new Error(
+    throw new PhotonSpectrumSecretRejected(
+      'gone',
       `Spectrum has no project ${input.projectId}. Check the id on the project’s Settings page: it is the project’s own id, not the organization’s.`
     )
   }

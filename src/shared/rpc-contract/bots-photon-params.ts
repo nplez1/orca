@@ -95,6 +95,11 @@ export type PhotonReleaseBotInput = z.infer<typeof PhotonReleaseBotParams>
 export type PhotonDeleteProjectInput = z.infer<typeof PhotonDeleteProjectParams>
 export type PhotonSpectrumConnectInput = z.infer<typeof PhotonSpectrumConnectParams>
 
+/** Why Spectrum no longer accepts the pair a bot reads with, which is a paste to repair rather than a
+ *  retry: it refuses that secret, or it has no such project any more — deleted, or the id renamed. The two
+ *  are different repairs, so they are different states rather than one "it did not work". */
+export type PhotonSpectrumSecretRejection = 'refused' | 'gone'
+
 /** What the channel looks like right now, for a settings card or `orca bot connectors`. */
 export type PhotonChannelStatus = {
   connected: boolean
@@ -126,6 +131,12 @@ export type PhotonChannelStatus = {
      *  nothing until the project is connected again. Always false for an account-provisioned bot, whose
      *  project key is what it reads with. */
     secretMissing: boolean
+    /** Spectrum refused the secret this bot is stored with — rotated in its dashboard, revoked, or its
+     *  project deleted — so the channel reads nothing until the project's pair is pasted again. A distinct
+     *  state from `secretMissing`, which is a secret no longer on this computer at all, and never set for a
+     *  transient failure: only a credential Spectrum refused turns it on. Cleared by a connect the project
+     *  accepts, and by releasing the channel. Always null for an account-provisioned bot. */
+    secretRejected: PhotonSpectrumSecretRejection | null
     /** Messages from handles this bot has no assignment for. Non-zero means the assignment list here
      *  has drifted from the provider's, and `bots.photon.reconcile` is the repair. */
     unknownSenderCount: number
