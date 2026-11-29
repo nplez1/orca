@@ -49,7 +49,6 @@ export class LocalWebhookHostService extends WebhookHostService {
     return this.local.servesLocally(rule)
   }
 
-  /** The local GitHub route's switch lives beside the ingress it drives: asked of this computer here. */
   override ghForwardState(): Promise<GhForwardHostState> {
     return this.local.forwardState()
   }
