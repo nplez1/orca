@@ -20,7 +20,6 @@ import { structuredChatUnavailableOnPlatform } from '../../../../../../shared/ag
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { useOnLaterChange } from './use-on-later-change'
 import { useAntigravityAccountRun } from './use-antigravity-account-run'
-import { ACCOUNTS_SECTION_IDS } from '../accounts-search'
 import {
   AntigravityAgyAccountRows,
   type AntigravityAccountAction
@@ -172,9 +171,11 @@ export function AntigravityAccountsSection({
         )
 
   return (
-    <div id={ACCOUNTS_SECTION_IDS.antigravity} className="scroll-mt-6 space-y-6">
+    // The pane's provider header owns this section's anchor and switch; the group keeps
+    // its own title because SettingsGroup renders the Refresh action only beside one.
+    <div className="space-y-6">
       <SettingsGroup
-        title={t('accounts.antigravity.title', 'Antigravity')}
+        title={t('accounts.antigravity.fd47b5a5dd', 'Antigravity accounts')}
         description={description}
         action={
           <Tooltip>

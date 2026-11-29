@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { openAppHttpLinkFromAnchor } from '../../lib/browser/navigation/app-http-link-open'
-import type { DisableableUsageProviderId } from '../../../../shared/usage-provider-enablement'
+import type { DisableableProviderId } from '../../../../shared/usage-provider-enablement'
 import { useTranslate } from '@/i18n/use-translate'
 import { Badge } from '../ui/badge'
 import { Switch } from '../ui/switch'
@@ -38,6 +38,9 @@ export function ProviderHeaderLink({
  * The switch leads the row so it is read before the provider name, and the
  * provider's own controls are not mounted while it is off — so no pane-triggered
  * credential read can run for a provider the user switched off.
+ *
+ * A provider without usage metering passes its own copy: the defaults promise that
+ * Orca never asks it for usage, which is only true of a metered provider.
  */
 export function ProviderAccountsSection({
   providerId,
@@ -47,9 +50,12 @@ export function ProviderAccountsSection({
   headerAction,
   enabled,
   onEnabledChange,
+  switchLabel,
+  switchHint,
+  offNotice,
   children
 }: {
-  providerId: DisableableUsageProviderId
+  providerId: DisableableProviderId
   /** The provider's own display name, also used as the off notice's subject. */
   title: string
   description: string
@@ -57,30 +63,46 @@ export function ProviderAccountsSection({
   headerAction?: ReactNode
   enabled: boolean
   onEnabledChange: (enabled: boolean) => void
+  /** Accessible name of the switch; defaults to the metered "Let Orca query …". */
+  switchLabel?: string
+  switchHint?: string
+  /** Replaces the default off paragraph under the header. */
+  offNotice?: string
   children: ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const switchId = `usage-provider-enabled-${providerId}`
-  const switchLabel = t(
-    'auto.components.settings.ProviderUsageEnableSwitch.8e832829e7',
-    'Let Orca query {{value0}}',
-    { value0: title }
-  )
+  const switchLabelText =
+    switchLabel ??
+    t(
+      'auto.components.settings.ProviderUsageEnableSwitch.8e832829e7',
+      'Let Orca query {{value0}}',
+      { value0: title }
+    )
   // Why: the consequence of switching a provider off no longer fits under a
   // per-provider paragraph, so it stays one hover away on the control that causes it.
-  const switchHint = t(
-    'auto.components.settings.ProviderUsageEnableSwitch.e3340ac4e1',
-    'When off, Orca never asks {{value0}} for usage and never reads its sign-in from software installed on this computer.',
-    { value0: title }
-  )
+  const switchHintText =
+    switchHint ??
+    t(
+      'auto.components.settings.ProviderUsageEnableSwitch.e3340ac4e1',
+      'When off, Orca never asks {{value0}} for usage and never reads its sign-in from software installed on this computer.',
+      { value0: title }
+    )
+  const offNoticeText =
+    offNotice ??
+    t(
+      'auto.components.settings.ProviderUsageEnableSwitch.e9b8e0fc2e',
+      '{{value0}} is off. Orca will not query it or read its sign-in from software installed on this computer.',
+      { value0: title }
+    )
   return (
     <section id={`accounts-${providerId}`} className="space-y-4 scroll-mt-6">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <Switch
             id={switchId}
-            aria-label={switchLabel}
-            title={switchHint}
+            aria-label={switchLabelText}
+            title={switchHintText}
             checked={enabled}
             onCheckedChange={onEnabledChange}
             className="mt-0.5"
@@ -104,11 +126,7 @@ export function ProviderAccountsSection({
         children
       ) : (
         <p className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-          {t(
-            'auto.components.settings.ProviderUsageEnableSwitch.e9b8e0fc2e',
-            '{{value0}} is off. Orca will not query it or read its sign-in from software installed on this computer.',
-            { value0: title }
-          )}
+          {offNoticeText}
         </p>
       )}
     </section>

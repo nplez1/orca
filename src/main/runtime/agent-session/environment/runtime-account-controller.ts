@@ -191,12 +191,23 @@ export class RuntimeAccountController {
     return snapshot
   }
 
-  dataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
+  // Why scoped: the pane asks only for the provider it is showing, so a provider
+  // the user switched off is never read off the host for a mounted sibling.
+  dataAccountsSnapshot(
+    provider?: ManagedDataAccountProvider
+  ): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
     if (!hasAppEnvironment()) {
       return {}
     }
     const service = getManagedDataAccountService()
-    return { opencode: service.list('opencode'), devin: service.list('devin') }
+    const providers: readonly ManagedDataAccountProvider[] = provider
+      ? [provider]
+      : ['opencode', 'devin']
+    const snapshot: Pick<AccountsSnapshot, 'opencode' | 'devin'> = {}
+    for (const each of providers) {
+      snapshot[each] = service.list(each)
+    }
+    return snapshot
   }
 
   addDataFromHome(

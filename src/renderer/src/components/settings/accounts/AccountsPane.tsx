@@ -19,13 +19,9 @@ import {
   getProviderAccountsOwnerKey,
   watchProviderAccounts
 } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import {
-  getAccountsAntigravitySearchEntries,
-  getAccountsLocationSearchEntries
-} from './accounts-search'
+import { getAccountsLocationSearchEntries } from './accounts-search'
 import { getRemoteAccountsPaneScope } from '../../provider-accounts/provider-account-scope'
 import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostScopeControl'
-import { SettingsSectionStack } from '../section-layout/SettingsSectionStack'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { getCodexAccountAuthWarning } from './codex/codex-account-auth-warning'
 import { getCodexConfigSyncWarning } from './codex/codex-config-sync-warning'
@@ -50,14 +46,16 @@ import { createAccountsPaneRunners } from './accounts-pane-account-actions'
 import { renderAccountsLocationSection } from './scope/accounts-pane-location-section'
 import { isSystemDefaultActive } from './scope/system-default-lanes'
 import { useUsageHostSettings } from './usage/use-usage-host-settings'
-import { ManagedDataAccountsSection } from './providers/ManagedDataAccountsSection'
-import { AntigravityAccountsSection } from './providers/AntigravityAccountsSection'
 import { useUsageProviderEnablement } from '../use-usage-provider-enablement'
 import {
   getProviderAccountsSections,
   type ProviderAccountsSectionContext
 } from '../provider-accounts-sections'
-import { ProviderAccountsSection } from '../ProviderAccountsSection'
+import {
+  getAccountProviderSections,
+  type AccountProviderSectionContext
+} from '../account-provider-sections'
+import { AccountsPaneSections } from './AccountsPaneSections'
 import { useAccountsPaneCredentialSections } from '../accounts-pane-credential-sections'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 
@@ -374,54 +372,38 @@ export function AccountsPane({
     usageCredentialHost,
     usageHostSettings
   }
-  const visibleSections = [
-    !searchQuery || /opencode|devin|account/i.test(searchQuery) ? (
-      <div key={accountOwnerKey} className="space-y-8">
-        <ManagedDataAccountsSection provider="opencode" target={accountOwner} />
-        <ManagedDataAccountsSection provider="devin" target={accountOwner} />
-      </div>
-    ) : null,
+  const accountContext: AccountProviderSectionContext = {
+    accountOwner,
+    accountOwnerKey,
+    accountOwnerPlatform,
+    accountRuntime,
+    accountRuntimeSentenceLabel
+  }
+  const shownAccountSections = getAccountProviderSections().filter((provider) =>
+    matchesSettingsSearch(searchQuery, provider.searchEntries())
+  )
+  // Null when this host keeps accounts in one place, or the search hides the choice.
+  const locationSection =
     wslSupportedPlatform &&
     !isRemoteAccountScope &&
     !wslHostDistro &&
     matchesSettingsSearch(searchQuery, getAccountsLocationSearchEntries())
       ? renderAccountsLocationSection(model, t)
-      : null,
-    // Why outside the switchable catalog: native agy accounts are not a metered usage provider.
-    matchesSettingsSearch(searchQuery, getAccountsAntigravitySearchEntries()) ? (
-      <AntigravityAccountsSection
-        key={`antigravity:${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
-        owner={accountOwner}
-        target={{ runtime: accountRuntime.runtime, wslDistro: accountRuntime.wslDistro }}
-        label={accountRuntimeSentenceLabel}
-        ownerPlatform={accountOwnerPlatform}
-      />
-    ) : null,
-    ...shownProviderSections.map((provider) => (
-      <ProviderAccountsSection
-        key={provider.id}
-        providerId={provider.id}
-        title={provider.title}
-        description={
-          typeof provider.description === 'function'
-            ? provider.description(providerContext)
-            : provider.description
-        }
-        Icon={provider.Icon}
-        headerAction={provider.headerAction?.(providerContext)}
-        enabled={!disabledUsageProviders.includes(provider.id)}
-        onEnabledChange={(enabled) => setUsageProviderEnabled(provider.id, enabled)}
-      >
-        {provider.renderBody?.(providerContext)}
-      </ProviderAccountsSection>
-    ))
-  ]
+      : null
 
   return (
     <div className="space-y-8">
       {renderAccountsRemovalDialogs(model, removeCodexTarget, removeClaudeTarget, t)}
       <AccountRenameDialog model={model} target={renameTarget} />
-      <SettingsSectionStack sections={visibleSections} />
+      <AccountsPaneSections
+        accountSections={shownAccountSections}
+        meteredSections={shownProviderSections}
+        accountContext={accountContext}
+        providerContext={providerContext}
+        disabledProviders={disabledUsageProviders}
+        onProviderEnabledChange={setUsageProviderEnabled}
+        locationSection={locationSection}
+      />
     </div>
   )
 }

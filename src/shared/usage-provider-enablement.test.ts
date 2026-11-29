@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ACCOUNT_PROVIDER_IDS,
+  DISABLEABLE_PROVIDER_IDS,
+  USAGE_PROVIDER_IDS,
+  isDisableableProviderId,
+  isDisableableUsageProviderId,
   isUsageProviderDisabled,
   normalizeDisabledUsageProviders,
   withUsageProviderDisabled
@@ -47,5 +52,26 @@ describe('isUsageProviderDisabled', () => {
     expect(isUsageProviderDisabled(['claude'], 'cursor')).toBe(false)
     expect(isUsageProviderDisabled(undefined, 'cursor')).toBe(false)
     expect(isUsageProviderDisabled(null, 'cursor')).toBe(false)
+  })
+})
+
+describe('account-only providers in the same persisted set', () => {
+  it('round-trips their ids in canonical order after the metered ones', () => {
+    expect(normalizeDisabledUsageProviders(['antigravity', 'claude', 'devin', 'opencode'])).toEqual(
+      ['claude', 'opencode', 'devin', 'antigravity']
+    )
+    expect(withUsageProviderDisabled(['claude'], 'devin', true)).toEqual(['claude', 'devin'])
+    expect(isUsageProviderDisabled(['devin'], 'devin')).toBe(true)
+  })
+
+  it('keeps them out of the metered id space the rate-limit service polls', () => {
+    // Why: they are not metered, so they must not widen USAGE_PROVIDER_IDS and its
+    // parity guards — only the persisted set they share with the switch.
+    for (const providerId of ACCOUNT_PROVIDER_IDS) {
+      expect(USAGE_PROVIDER_IDS).not.toContain(providerId)
+      expect(isDisableableUsageProviderId(providerId)).toBe(false)
+      expect(isDisableableProviderId(providerId)).toBe(true)
+      expect(DISABLEABLE_PROVIDER_IDS).toContain(providerId)
+    }
   })
 })

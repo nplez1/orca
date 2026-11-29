@@ -5,6 +5,10 @@ import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
 import { getMuseStatusBarToggleSearchEntry } from '../appearance/appearance-status-bar-muse-toggle-search'
+import {
+  getAccountsDevinManagedSearchEntries,
+  getAccountsOpenCodeManagedSearchEntries
+} from './accounts-managed-data-search'
 
 export const ACCOUNTS_SECTION_IDS = {
   codex: 'accounts-codex',
@@ -376,6 +380,8 @@ export const getAccountsPaneSearchEntries = createLocalizedCatalog((): SettingsS
   ...getAccountsFireworksSearchEntries(),
   ...getAccountsCopilotSearchEntries(),
   ...getAccountsGrokSearchEntries(),
+  ...getAccountsOpenCodeManagedSearchEntries(),
+  ...getAccountsDevinManagedSearchEntries(),
   ...getAccountsAntigravitySearchEntries(),
   ...getAccountsCursorSearchEntries(),
   ...getAccountsZcodePlanSearchEntries(),

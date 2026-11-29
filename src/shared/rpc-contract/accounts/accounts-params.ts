@@ -17,6 +17,12 @@ export const SelectDataAccountParams = lazyZodSchema(() =>
     accountId: z.uuid().nullable()
   })
 )
+/** Scopes the read to one provider; absent keeps listing both, as older callers expect. */
+export const ListDataAccountsParams = lazyZodSchema(() =>
+  z.object({
+    provider: z.enum(['opencode', 'devin']).optional()
+  })
+)
 export const RemoveDataAccountParams = lazyZodSchema(() =>
   ManagedDataAccountProviderParams.extend({
     accountId: z.uuid()

@@ -31,6 +31,20 @@ export const USAGE_PROVIDER_IDS = [
 
 export type DisableableUsageProviderId = (typeof USAGE_PROVIDER_IDS)[number]
 
+/**
+ * Providers with a section in AI Provider Accounts but no usage meter: their
+ * section manages accounts on the host rather than reporting a quota. They take
+ * the same off switch, so a provider id can be switched off without being metered.
+ */
+export const ACCOUNT_PROVIDER_IDS = ['opencode', 'devin', 'antigravity'] as const
+
+export type AccountProviderId = (typeof ACCOUNT_PROVIDER_IDS)[number]
+
+/** Every provider id the persisted disabled set can hold. */
+export const DISABLEABLE_PROVIDER_IDS = [...USAGE_PROVIDER_IDS, ...ACCOUNT_PROVIDER_IDS] as const
+
+export type DisableableProviderId = (typeof DISABLEABLE_PROVIDER_IDS)[number]
+
 // Why: a metered provider missing from this list would ship with a status-bar meter and
 // no way to switch it off — the shape of the bug this set exists to prevent.
 type MissingSwitchableProvider = Exclude<ProviderRateLimits['provider'], DisableableUsageProviderId>
@@ -39,43 +53,48 @@ const everyMeteredProviderIsSwitchable: [MissingSwitchableProvider] extends [nev
 void everyMeteredProviderIsSwitchable
 
 const USAGE_PROVIDER_ID_SET: ReadonlySet<string> = new Set(USAGE_PROVIDER_IDS)
+const DISABLEABLE_PROVIDER_ID_SET: ReadonlySet<string> = new Set(DISABLEABLE_PROVIDER_IDS)
 
 export function isDisableableUsageProviderId(value: unknown): value is DisableableUsageProviderId {
   return typeof value === 'string' && USAGE_PROVIDER_ID_SET.has(value)
 }
 
+export function isDisableableProviderId(value: unknown): value is DisableableProviderId {
+  return typeof value === 'string' && DISABLEABLE_PROVIDER_ID_SET.has(value)
+}
+
 /** Drops unknown ids and duplicates from a stored or hand-edited profile value. */
-export function normalizeDisabledUsageProviders(value: unknown): DisableableUsageProviderId[] {
+export function normalizeDisabledUsageProviders(value: unknown): DisableableProviderId[] {
   if (!Array.isArray(value)) {
     return []
   }
-  const disabled = new Set<DisableableUsageProviderId>()
+  const disabled = new Set<DisableableProviderId>()
   for (const entry of value) {
-    if (isDisableableUsageProviderId(entry)) {
+    if (isDisableableProviderId(entry)) {
       disabled.add(entry)
     }
   }
   // Canonical order keeps persisted profiles byte-stable across toggles.
-  return USAGE_PROVIDER_IDS.filter((providerId) => disabled.has(providerId))
+  return DISABLEABLE_PROVIDER_IDS.filter((providerId) => disabled.has(providerId))
 }
 
 export function isUsageProviderDisabled(
   disabled: readonly string[] | null | undefined,
-  providerId: DisableableUsageProviderId
+  providerId: DisableableProviderId
 ): boolean {
   return disabled?.includes(providerId) ?? false
 }
 
 export function withUsageProviderDisabled(
-  disabled: readonly DisableableUsageProviderId[] | null | undefined,
-  providerId: DisableableUsageProviderId,
+  disabled: readonly DisableableProviderId[] | null | undefined,
+  providerId: DisableableProviderId,
   providerDisabled: boolean
-): DisableableUsageProviderId[] {
+): DisableableProviderId[] {
   const next = new Set(disabled ?? [])
   if (providerDisabled) {
     next.add(providerId)
   } else {
     next.delete(providerId)
   }
-  return USAGE_PROVIDER_IDS.filter((id) => next.has(id))
+  return DISABLEABLE_PROVIDER_IDS.filter((id) => next.has(id))
 }

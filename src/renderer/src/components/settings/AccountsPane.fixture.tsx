@@ -1,5 +1,5 @@
 import { defineFixture } from '../../component-fixtures/component-fixture'
-import type { DisableableUsageProviderId } from '../../../../shared/usage-provider-enablement'
+import type { DisableableProviderId } from '../../../../shared/usage-provider-enablement'
 import { useAppStore } from '../../store'
 import { AccountsPane } from './accounts/AccountsPane'
 import { LOCAL_SETTINGS_HOST_SCOPE } from './host-scope/settings-host-scope'
@@ -9,7 +9,7 @@ import { LOCAL_SETTINGS_HOST_SCOPE } from './host-scope/settings-host-scope'
 function FixtureAccountsPane({
   disabled
 }: {
-  disabled: DisableableUsageProviderId[]
+  disabled: DisableableProviderId[]
 }): React.JSX.Element | null {
   const settings = useAppStore((state) => state.settings)
   if (!settings) {
@@ -35,4 +35,11 @@ export const everyProviderEnabled = defineFixture({
 export const threeProvidersSwitchedOff = defineFixture({
   width: 820,
   render: () => <FixtureAccountsPane disabled={['claude', 'cursor', 'zcode']} />
+})
+
+// Why: the account-only providers have no meter, so their off state is the one a new
+// session checks first — no body, no host read, and the notice says how to turn it back on.
+export const accountProvidersSwitchedOff = defineFixture({
+  width: 820,
+  render: () => <FixtureAccountsPane disabled={['opencode', 'devin', 'antigravity']} />
 })

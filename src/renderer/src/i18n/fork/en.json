@@ -747,7 +747,12 @@
             },
             "a0995731bd": "DeepInfra Usage",
             "19a4d6e725": "Configure DeepInfra usage tracking with an API key. DeepInfra publishes only the account balance, not usage history.",
-            "2d16811a7f": "deepinfra"
+            "2d16811a7f": "deepinfra",
+            "managedOpenCode": "OpenCode accounts",
+            "managedOpenCodeDescription": "Select which managed OpenCode account new agent launches use on the Orca host.",
+            "managedKeyword": "managed",
+            "managedDevin": "Devin accounts",
+            "managedDevinDescription": "Select which managed Devin account new agent launches use on the Orca host."
           }
         },
         "advanced": {
@@ -819,7 +824,10 @@
         "ProviderAccountsSection": {
           "off": "Off",
           "kimiTitle": "Kimi",
-          "kimiDescription": "Usage comes from the Kimi Code sign-in already on this computer; there is nothing to set up here."
+          "kimiDescription": "Usage comes from the Kimi Code sign-in already on this computer; there is nothing to set up here.",
+          "accountSwitchLabel": "Show {{value0}} accounts in Settings",
+          "accountSwitchHint": "When off, Orca does not load {{value0}} accounts on this page. Agents and saved accounts are unaffected.",
+          "accountOffNotice": "{{value0}} is off. Orca does not load its accounts on this page. Turn it on to manage it or sign in."
         },
         "provider": {
           "accounts": {
