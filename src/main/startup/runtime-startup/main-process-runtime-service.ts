@@ -43,7 +43,10 @@ import {
 } from '../agent-accounts/codex-launch-preparation'
 import { resolveHostAgentBaseEnvironment } from '../../runtime/agent-session/environment/structured-agent-shell-environment'
 import type { RuntimeDesktopWindowStatus } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { normalizeDisabledUsageProviders } from '../../../shared/usage-provider-enablement'
+import {
+  isDisableableUsageProviderId,
+  normalizeDisabledUsageProviders
+} from '../../../shared/usage-provider-enablement'
 import { BotShareClient } from '../../bots/sharing/bot-share-client'
 import { skillPackageDownloadOrigins } from '../../skills/runtime-transfer/skill-client-mediated-transfer'
 import { join } from 'node:path'
@@ -199,7 +202,11 @@ export function configureRuntimeServices(
       // Why: a disabled Claude/Codex must not have its system-default identity read
       // from ~/.claude or ~/.codex on every rate-limit state push.
       disabledUsageProviders: () =>
-        new Set(normalizeDisabledUsageProviders(store.getSettings().disabledUsageProviders))
+        new Set(
+          normalizeDisabledUsageProviders(store.getSettings().disabledUsageProviders).filter(
+            isDisableableUsageProviderId
+          )
+        )
     }
   )
   installWslOrcadAccountShim(store)

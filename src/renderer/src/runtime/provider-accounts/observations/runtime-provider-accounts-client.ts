@@ -58,7 +58,8 @@ export function watchProviderAccounts(
     onError: (error: unknown) => void
     /** Remote only: the stream ended after its first snapshot, so later usage is unverifiable. */
     onClosedAfterSnapshot?: () => void
-  }
+  },
+  options: { includeDataAccounts?: boolean } = {}
 ): ProviderAccountsWatcher {
   if (target.kind === 'local') {
     let closed = false
@@ -127,6 +128,7 @@ export function watchProviderAccounts(
       {
         selector: target.environmentId,
         method: 'accounts.subscribe',
+        params: { includeDataAccounts: options.includeDataAccounts !== false },
         timeoutMs: REMOTE_ACCOUNTS_FIRST_SNAPSHOT_TIMEOUT_MS
       },
       {
@@ -181,6 +183,13 @@ export function watchProviderAccounts(
       unsubscribe?.()
     }
   }
+}
+
+export function watchProviderAccountsWithoutDataAccounts(
+  target: RuntimeClientTarget,
+  handlers: Parameters<typeof watchProviderAccounts>[1]
+): ProviderAccountsWatcher {
+  return watchProviderAccounts(target, handlers, { includeDataAccounts: false })
 }
 
 // One-shot account snapshot for status-bar switcher menus.

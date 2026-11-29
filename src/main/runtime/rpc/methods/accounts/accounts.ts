@@ -16,6 +16,7 @@ import {
   AddCodexFromHomeParams,
   ConsumeCodexResetCreditParams,
   ListAccountsParams,
+  ListDataAccountsParams,
   RemoveAccountParams,
   SelectAccountParams,
   SelectClaudeAccountParams,
@@ -103,8 +104,8 @@ const ACCOUNT_METHOD_DEFINITIONS = [
   defineMethod({
     name: 'accounts.listData',
     permission: 'workspace',
-    params: null,
-    handler: async (_, { runtime }) => runtime.getDataAccountsSnapshot()
+    params: ListDataAccountsParams,
+    handler: async (params, { runtime }) => runtime.getDataAccountsSnapshot(params.provider)
   }),
   defineMethod({
     name: 'accounts.addDataFromHome',

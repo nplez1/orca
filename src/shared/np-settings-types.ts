@@ -1,5 +1,5 @@
 import type { SessionSummaryAiSettings } from './session-summary-ai-types'
-import type { DisableableUsageProviderId } from './usage-provider-enablement'
+import type { DisableableProviderId } from './usage-provider-enablement'
 import type { AgentDashboardCardClickAction } from './ui-chrome/ui-chrome-types'
 import type { JiraBoardSelection } from './jira/jira-types'
 import type { OrcaWorkspaceLayoutSettings } from './worktree/paths/orca-workspace-layout'
@@ -16,9 +16,11 @@ export type NpSettings = {
   /** Why: `git push --delete` has no server-side refusal to fall back on, so the delete dialog's
    *  remote-branch checkbox starts unchecked and only this setting can change that. */
   deleteRemoteBranchOnWorkspaceDelete: boolean
-  /** Usage providers the user switched off: Orca neither polls them nor reads their
-   *  local CLI/IDE credentials. Absent/empty means every provider is enabled. */
-  disabledUsageProviders?: DisableableUsageProviderId[]
+  /** Providers the user switched off. A metered one is neither polled nor read from
+   *  local CLI/IDE credentials; an account-only one (OpenCode, Devin, Antigravity) is
+   *  not loaded by AI Provider Accounts, where its accounts are managed. Absent/empty
+   *  means every provider is enabled. */
+  disabledUsageProviders?: DisableableProviderId[]
   /** What clicking an Agent Dashboard card does. Defaults to opening the agent's workspace. */
   experimentalAgentDashboardCardClickAction?: AgentDashboardCardClickAction
   /** Which agent and model fold a session summary on view. Separate from source-control AI so summary cost is tunable on its own. */

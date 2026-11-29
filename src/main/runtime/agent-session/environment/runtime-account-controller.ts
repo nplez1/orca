@@ -156,10 +156,10 @@ export class RuntimeAccountController {
     )
   }
 
-  async getStreamSnapshot(): Promise<AccountsSnapshot> {
+  async getStreamSnapshot(includeDataAccounts = true): Promise<AccountsSnapshot> {
     return this.withDisabledUsageProviders(
       await readRuntimeAccountsSnapshot(this.requireServices(), () =>
-        this.streamDataAccountsSnapshot()
+        includeDataAccounts ? this.streamDataAccountsSnapshot() : {}
       )
     )
   }
@@ -191,12 +191,21 @@ export class RuntimeAccountController {
     return snapshot
   }
 
-  dataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
+  dataAccountsSnapshot(
+    provider?: ManagedDataAccountProvider
+  ): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
     if (!hasAppEnvironment()) {
       return {}
     }
     const service = getManagedDataAccountService()
-    return { opencode: service.list('opencode'), devin: service.list('devin') }
+    const providers: readonly ManagedDataAccountProvider[] = provider
+      ? [provider]
+      : ['opencode', 'devin']
+    const snapshot: Pick<AccountsSnapshot, 'opencode' | 'devin'> = {}
+    for (const each of providers) {
+      snapshot[each] = service.list(each)
+    }
+    return snapshot
   }
 
   addDataFromHome(
@@ -349,12 +358,16 @@ export class RuntimeAccountController {
     return this.requireServices().codexAccounts.addAccountFromHome(sourceHome, target)
   }
 
-  onChanged(listener: (snapshot: AccountsSnapshot) => void): () => void {
+  onChanged(
+    listener: (snapshot: AccountsSnapshot) => void,
+    includeDataAccounts = true
+  ): () => void {
     return subscribeRuntimeAccountChanges(
       this.requireServices(),
       {
-        stream: () => this.getStreamSnapshot(),
-        dataAccounts: () => this.streamDataAccountsSnapshot()
+        stream: () => this.getStreamSnapshot(includeDataAccounts),
+        dataAccounts: () =>
+          includeDataAccounts ? this.streamDataAccountsSnapshot() : ({} as const)
       },
       listener
     )

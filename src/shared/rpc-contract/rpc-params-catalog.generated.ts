@@ -80,6 +80,7 @@ import {
 } from '../remote-runtime/relay/mobile-relay-credential-contract'
 import { MobileRelayHostWorktreesParamsSchema } from '../remote-runtime/relay/mobile-relay-hosts-contract'
 import {
+  AccountsSubscribeParams,
   AccountsUnsubscribeParams,
   AddClaudeFromConfigDirParams,
   AddCodexFromHomeParams,
@@ -92,6 +93,7 @@ import {
   HostAccountSignInStartParams,
   HostAccountSignInWaitParams,
   ListAccountsParams,
+  ListDataAccountsParams,
   RemoveAccountParams,
   RemoveDataAccountParams,
   RenameAccountParams,
@@ -1208,7 +1210,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.hostSignInSubmitCode': HostAccountSignInCodeParams,
   'accounts.hostSignInWait': HostAccountSignInWaitParams,
   'accounts.list': ListAccountsParams,
-  'accounts.listData': null,
+  'accounts.listData': ListDataAccountsParams,
   'accounts.minimaxClearApiKey': null,
   'accounts.minimaxClearSessionCookie': null,
   'accounts.minimaxCredentialsStatus': null,
@@ -1224,7 +1226,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.selectCodexForTarget': SelectCodexAccountForTargetParams,
   'accounts.selectData': SelectDataAccountParams,
   'accounts.setHostLaunchEnv': HostAccountLaunchEnvParams,
-  'accounts.subscribe': null,
+  'accounts.subscribe': AccountsSubscribeParams,
   'accounts.unsubscribe': AccountsUnsubscribeParams,
   'accounts.zcodePlanClearApiKey': null,
   'accounts.zcodePlanCredentialsStatus': null,

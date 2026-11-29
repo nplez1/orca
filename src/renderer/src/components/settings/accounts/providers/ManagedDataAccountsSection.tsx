@@ -40,9 +40,14 @@ export function ManagedDataAccountsSection({
     const requestTarget: RuntimeClientTarget = environmentId
       ? { kind: 'environment', environmentId }
       : { kind: 'local' }
-    void callRuntimeRpc<Snapshot>(requestTarget, 'accounts.listData', undefined, {
-      signal: controller.signal
-    })
+    void callRuntimeRpc<Snapshot>(
+      requestTarget,
+      'accounts.listData',
+      { provider },
+      {
+        signal: controller.signal
+      }
+    )
       .then((snapshot) => {
         if (!controller.signal.aborted) {
           setState(snapshot[provider] ?? null)
@@ -60,7 +65,7 @@ export function ManagedDataAccountsSection({
     setBusy(true)
     setError(null)
     try {
-      const snapshot = await callRuntimeRpc<Snapshot>(target, 'accounts.listData')
+      const snapshot = await callRuntimeRpc<Snapshot>(target, 'accounts.listData', { provider })
       setState(snapshot[provider] ?? null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -88,17 +93,7 @@ export function ManagedDataAccountsSection({
 
   const command = `orca account add --agent ${provider}`
   return (
-    <SettingsGroup
-      title={
-        provider === 'opencode'
-          ? t('auto.lib.agent.catalog.e7a4ca5103', 'OpenCode')
-          : t('auto.lib.agent.catalog.fc80296033', 'Devin')
-      }
-      description={t(
-        'accounts.managedData.description',
-        'Add accounts by running this command in a terminal on the Orca host. Selection applies to new explicit agent launches on that host; direct SSH relay and Windows-hosted WSL launches use their own credentials.'
-      )}
-    >
+    <SettingsGroup>
       <div className="space-y-3 py-3">
         <code className="text-xs">{command}</code>
         <div className="flex gap-2">
