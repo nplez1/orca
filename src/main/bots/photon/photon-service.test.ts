@@ -91,6 +91,15 @@ function serviceWith(
     createApp: createSpectrumApp,
     log: () => {}
   })
+  const streams = new PhotonStreams({
+    store,
+    cursors,
+    inbound,
+    sendPath,
+    io,
+    peerChannels: spectrum,
+    log: () => {}
+  })
   const runtime = new PhotonService({
     store,
     api,
@@ -102,20 +111,12 @@ function serviceWith(
     teardown: new PhotonTeardown({ api, store, log: () => {}, sleep: async () => {} }),
     inbound,
     sendPath,
-    streams: new PhotonStreams({
-      store,
-      cursors,
-      inbound,
-      sendPath,
-      io,
-      peerChannels: spectrum,
-      log: () => {}
-    }),
+    streams,
     // No Spectrum project is connected here, and the fake server speaks the Beta API only.
     spectrum,
     spectrumSecrets
   })
-  return { runtime, store, threads, outbox, inbox, spectrum, spectrumSecrets }
+  return { runtime, store, streams, threads, outbox, inbox, spectrum, spectrumSecrets }
 }
 
 const service = () => serviceWith(io)
@@ -292,6 +293,28 @@ describe('the channel', () => {
     })
     expect(deleted.terminal).toBe(true)
     expect(await store.bot('b1')).toBeNull()
+  })
+
+  it('records a deleted bot’s release after a restart with no key, and refuses an explicit one', async () => {
+    const first = service()
+    await first.runtime.connect({
+      organizationId: 'org_1',
+      accountKey: 'pho_ask_1',
+      storesKey: false
+    })
+    await first.runtime.createBot({ botId: 'b1', botName: 'Scout', handle: '+15551230000' })
+    // The restart: the session key is gone and only the stored account record is left.
+    const restarted = service()
+
+    // An explicit release that cannot authenticate released nothing, so it writes no tombstone — the one
+    // state that keeps the card's release button, `reconcile` and the Spectrum connect reachable.
+    await expect(restarted.runtime.releaseBot('b1')).rejects.toThrow(/not connected/)
+    expect(await restarted.store.bot('b1')).toMatchObject({ released: false })
+
+    // A bot being deleted must never survive as a live stream, key or no key.
+    await expect(restarted.runtime.deleteBot('b1')).rejects.toThrow(/not connected/)
+    expect(await restarted.store.bot('b1')).toMatchObject({ released: true })
+    expect(restarted.streams.status('b1')).toBeNull()
   })
 
   it('refuses to admit anybody to a bot it does not have a channel for', async () => {

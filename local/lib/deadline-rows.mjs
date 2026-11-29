@@ -62,7 +62,9 @@ export const SCAN_ROWS = [
     detect: ({ items, workers, thresholds }) =>
       items.flatMap((item) => {
         const worker = workers.get(item.number)
-        if (!worker || worker.ask || worker.livenessChecked !== true) {
+        // A worker that finished (link settled `completed`, or it left a report) is silent because it is over,
+        // so silence is not a stall — the same exclusion `any-worker-stalled` carries in the state table.
+        if (!worker || worker.ask || worker.finished === true || worker.livenessChecked !== true) {
           return []
         }
         // A parked worker is healthy, not stalled (worker-show's own note); a dead one is stop 6.

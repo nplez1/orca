@@ -26,7 +26,7 @@ import {
 } from '../../local/lib/loop-records.mjs'
 import { parseIssueRef, parsePrRef } from '../../local/lib/gh-reads.mjs'
 import { VERDICT_FENCE } from '../../local/review-packets/verdict.mjs'
-import { stubTick } from './loop-step-tick-fixture.mjs'
+import { stubTick, tickEnv } from './loop-step-tick-fixture.mjs'
 import {
   dispatchArgv,
   linkLine,
@@ -613,7 +613,7 @@ it('dispatches a stalled worker once, without --item, and mails the link it cann
   execFileSync(
     process.execPath,
     ['local/loop-step.mjs', '--orca', cli, '--act', '--loop-dir', loop, '--bot', 'Hermes'],
-    { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8' }
+    { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8', env: tickEnv(loop) }
   )
 
   // §4 asks for a confirmed stop before the one re-dispatch, so the stop comes first in the call order.

@@ -125,7 +125,28 @@ function resolveSnapshot({
     const titleDiffers = title !== null && (stored.title ?? '') !== title
     const labelDiffers = disposition !== null && stored.disposition !== disposition
     const differs = titleDiffers || labelDiffers
-    return { snapshot: stored, problem: differs && !newEvent ? 'snapshot-changed' : null, stamped }
+    if (!differs) {
+      return { snapshot: stored, problem: null, stamped }
+    }
+    if (!newEvent) {
+      return { snapshot: stored, problem: 'snapshot-changed', stamped }
+    }
+    // A new labelling may carry no body — an edit that only changed the label — so the snapshot is re-stamped
+    // with the event's own disposition instead of the stored one. Left alone, the dispatch template went out
+    // naming the label the issue just lost (`auto` for a re-label to `agent:pr`).
+    return {
+      snapshot: writeRecord(path, {
+        ...stored,
+        disposition: disposition ?? stored.disposition,
+        title: title ?? stored.title,
+        labels,
+        stamped,
+        eventId,
+        takenAt: new Date(now).toISOString()
+      }),
+      problem: null,
+      stamped
+    }
   }
   if (stored && disposition === null) {
     // No label in hand (a poll that lost its event) is not a re-label: keep the disposition of record.
@@ -189,12 +210,13 @@ export function claimIssue({
       now
     })
     const snapshot = resolved.snapshot
-    // §5: an empty label list is a poll that lost its event, so the snapshot's disposition stands; a
-    // non-empty list with no agent label is a withdrawn one, and it refuses rather than inheriting `auto`.
+    // §5: the disposition of record is the *event's* — an empty label list is a poll that lost its event, so
+    // only then does the snapshot's stand; a non-empty list with no agent label is a withdrawn one, and it
+    // refuses rather than inheriting `auto`. Inheriting the snapshot over a label the event names read a
+    // re-label to `agent:pr` as the stored `auto`: it dispatched the merged template and skipped the
+    // stamped-auto refusal, which is judged on `pr-only`.
     const disposition =
-      labels.length > 0 && claimedDisposition === null
-        ? null
-        : (snapshot?.disposition ?? claimedDisposition)
+      claimedDisposition ?? (labels.length > 0 ? null : (snapshot?.disposition ?? null))
     // A new label event is what re-arms a finished issue (§5), so it clears the marker before the decision —
     // a hold or a cap refusing this tick must not swallow the event. An event carrying no agent label is not
     // a labelling, so it re-arms nothing.

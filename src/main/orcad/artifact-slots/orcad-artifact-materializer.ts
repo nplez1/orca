@@ -18,7 +18,8 @@ import {
   orcadArtifactFilenames,
   orcadTemplateCommonFilenames,
   orcadTemplatePackagedRipgrep,
-  orcadTemplateTargetFilenames
+  orcadTemplateTargetFilenames,
+  readOrcadSpectrumClosureFilenames
 } from '../../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
 import {
   pinnedNodeRuntimeAsset,
@@ -98,8 +99,12 @@ export async function assembleOrcadArtifact(args: {
   const trust = args.trustVerificationRecord === true
   const manifest = args.manifest ?? (await readTemplateManifest(args.templateDir))
   const mobileWebAssets = templateMobileWebAssets(manifest)
-  const sources = artifactSources(args.templateDir, args.target, manifest, mobileWebAssets)
-  const expected = expectedTemplateSha256(args.target, manifest, mobileWebAssets)
+  const extraCommonFiles = [
+    ...mobileWebAssets,
+    ...readOrcadSpectrumClosureFilenames(args.templateDir)
+  ]
+  const sources = artifactSources(args.templateDir, args.target, manifest, extraCommonFiles)
+  const expected = expectedTemplateSha256(args.target, manifest, extraCommonFiles)
   const targetRoot = join(args.cacheRoot, args.target)
   const nowMs = (args.now ?? Date.now)()
   const record = trust ? await readOrcadArtifactVerificationRecord(targetRoot) : null
@@ -167,7 +172,7 @@ function artifactSources(
   templateDir: string,
   target: NodeRuntimeTarget,
   manifest: OrcadTemplateManifest,
-  mobileWebAssets: readonly string[]
+  extraCommonFiles: readonly string[]
 ): ArtifactSource[] {
   const targetDir = join(templateDir, ORCAD_TEMPLATE_TARGETS_DIR, target)
   const targetManifest = manifest.targets[target]
@@ -179,8 +184,8 @@ function artifactSources(
     target,
     targetManifest.packagedRipgrep
   )
-  const targetFiles = new Set(orcadTemplateTargetFilenames(target))
-  const required = orcadArtifactFilenames(target, mobileWebAssets).map((filename) => ({
+  const targetFiles = new Set(orcadTemplateTargetFilenames(target, extraCommonFiles))
+  const required = orcadArtifactFilenames(target, extraCommonFiles).map((filename) => ({
     filename,
     path: join(
       filename === packagedRipgrep
@@ -211,21 +216,21 @@ function artifactSources(
 function expectedTemplateSha256(
   target: NodeRuntimeTarget,
   manifest: OrcadTemplateManifest,
-  mobileWebAssets: readonly string[]
+  extraCommonFiles: readonly string[]
 ): Map<string, ExpectedSha256> {
   const targetManifest = manifest.targets[target]
   if (!targetManifest) {
     throw new OrcadHostUnsupportedError(`Packaged orcad template does not support ${target}`)
   }
   const expected = new Map<string, ExpectedSha256>()
-  for (const filename of orcadTemplateCommonFilenames(mobileWebAssets)) {
+  for (const filename of orcadTemplateCommonFilenames(extraCommonFiles)) {
     const sha256 = manifest.commonSha256[filename]
     if (!sha256) {
       throw new Error(`Packaged orcad template manifest omits ${filename}`)
     }
     expected.set(filename, { sha256, label: `orcad template ${filename}` })
   }
-  for (const filename of orcadTemplateTargetFilenames(target)) {
+  for (const filename of orcadTemplateTargetFilenames(target, extraCommonFiles)) {
     const sha256 = targetManifest.files[filename]
     if (!sha256) {
       throw new Error(`Packaged orcad template manifest omits ${target} ${filename}`)

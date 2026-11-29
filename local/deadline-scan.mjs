@@ -261,6 +261,7 @@ function readWorkers(orca, items) {
         'worker-show',
         '--dispatch',
         link.latest ?? link.ref,
+        '--full',
         '--json'
       ])
       const parsed = {
@@ -379,21 +380,40 @@ function main() {
     return 0
   }
   // §3 fact 5: an error is the finding, and a finding nobody is told about is the silent skip this
-  // scanner exists to expose — so the failures are mailed to the alert bot as well.
-  for (const failure of failures) {
+  // scanner exists to expose — so the failures are mailed to the alert bot as well, through the same quiet
+  // period the rows get: a board this host cannot read is one mail, not one per tick.
+  const failureFindings = failures.map(scanFailure)
+  const dueFailureKeys = new Set(
+    dueFindings({
+      findings: failureFindings,
+      sent: readSent(loopDir),
+      now: Date.now(),
+      thresholds: options.thresholds
+    }).map((finding) => finding.key)
+  )
+  const delivered = []
+  for (const finding of failureFindings) {
+    if (!dueFailureKeys.has(finding.key)) {
+      continue
+    }
     const sent = statusMail({
       to: options.alertBot,
       subject: 'deadline-scan: the scan could not finish',
-      body: `${failure}\n`,
+      body: `${finding.detail}\n`,
       orca: options.orca
     })
-    spawnSync(sent.argv[0], sent.argv.slice(1), { input: sent.body, encoding: 'utf8' })
+    const result = spawnSync(sent.argv[0], sent.argv.slice(1), {
+      input: sent.body,
+      encoding: 'utf8'
+    })
+    if (result.status === 0) {
+      delivered.push(finding)
+    }
   }
   for (const failure of failures) {
     console.log(`⚠ ${failure}`)
   }
   const byNumber = new Map(items.map((item) => [item.number, item]))
-  const delivered = []
   for (const finding of due) {
     const mail = findingMail({
       finding,
@@ -430,6 +450,14 @@ function main() {
 
 function couldNot(what, error) {
   return `could not ${what}: ${error instanceof Error ? error.message : String(error)}`
+}
+
+/**
+ * A scan failure as a finding, so it goes through the same quiet period as the rows. The key is the whole
+ * message because a failure has no row and no item: two different unreadable reads are two findings.
+ */
+function scanFailure(detail) {
+  return { row: 'scan-failure', item: null, key: detail, detail, stop: null }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

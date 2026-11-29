@@ -8,7 +8,8 @@ import {
   ORCAD_SERVER_TARGET_FILENAME,
   ORCAD_VERSION,
   orcadArtifactFilenames,
-  orcadMobileWebAssetFilenames
+  orcadMobileWebAssetFilenames,
+  readOrcadSpectrumClosureFilenames
 } from '../../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
 import {
   COMPAT_SERVER_TARGETS,
@@ -42,10 +43,12 @@ export async function listOrcadArtifactFilenames(directory: string): Promise<str
     target.split('-')[1] ?? '',
     target.endsWith('-musl') ? 'musl' : 'glibc'
   )
-  const filenames = orcadArtifactFilenames(
-    target,
-    orcadMobileWebAssetFilenames(await readFile(join(directory, ORCAD_MOBILE_WEB_MANIFEST), 'utf8'))
-  )
+  const filenames = orcadArtifactFilenames(target, [
+    ...orcadMobileWebAssetFilenames(
+      await readFile(join(directory, ORCAD_MOBILE_WEB_MANIFEST), 'utf8')
+    ),
+    ...readOrcadSpectrumClosureFilenames(directory)
+  ])
   if (existsSync(join(directory, browser))) {
     filenames.push(browser)
   }

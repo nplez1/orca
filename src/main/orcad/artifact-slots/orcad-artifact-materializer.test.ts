@@ -22,6 +22,7 @@ import {
   ORCAD_MOBILE_WEB_MANIFEST,
   ORCAD_NODE_RUNTIME_MARKER_FILENAME,
   ORCAD_SERVER_TARGET_FILENAME,
+  ORCAD_SPECTRUM_CLOSURE_MANIFEST,
   ORCAD_TEMPLATE_MANIFEST_FILENAME,
   ORCAD_TEMPLATE_TARGETS_DIR,
   orcadRipgrepArtifact,
@@ -43,6 +44,7 @@ import {
 
 const TARGET = 'linux-x64-glibc' as const
 const PAGE_ASSETS = ['out/mobile-web/index.html']
+const CLOSURE_FILES = ['node_modules/spectrum-ts/package.json']
 const fileReads = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -110,13 +112,23 @@ function createTemplate(target: NodeRuntimeTarget = TARGET): {
   const templateDir = join(root, 'template')
   const cacheRoot = join(root, 'cache')
   const commonSha256: Record<string, string> = {}
-  for (const filename of orcadTemplateCommonFilenames(PAGE_ASSETS)) {
+  const closureFiles = [...CLOSURE_FILES, ORCAD_SPECTRUM_CLOSURE_MANIFEST]
+  for (const filename of CLOSURE_FILES) {
     write(join(templateDir, filename), commonContents(filename))
+  }
+  write(
+    join(templateDir, ORCAD_SPECTRUM_CLOSURE_MANIFEST),
+    JSON.stringify({ files: CLOSURE_FILES })
+  )
+  for (const filename of orcadTemplateCommonFilenames([...PAGE_ASSETS, ...closureFiles])) {
+    if (!closureFiles.includes(filename)) {
+      write(join(templateDir, filename), commonContents(filename))
+    }
     commonSha256[filename] = sha256(join(templateDir, filename))
   }
   const targetDir = join(templateDir, ORCAD_TEMPLATE_TARGETS_DIR, target)
   const files: Record<string, string> = {}
-  for (const filename of orcadTemplateTargetFilenames(target)) {
+  for (const filename of orcadTemplateTargetFilenames(target, closureFiles)) {
     write(join(targetDir, filename), targetContents(target, filename))
     files[filename] = sha256(join(targetDir, filename))
   }

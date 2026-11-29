@@ -221,6 +221,22 @@ function collectPackagedRuntimePackages(
   const packages = new Map()
   const flattenedPackages = new Map()
   const visitingPackageDirs = new Set()
+  const placedFrom = (destination, packageName) => {
+    const segments = packageName.split('/')
+    let dir = destination
+    for (;;) {
+      const candidate = dir === '' ? join(...segments) : join(dir, 'node_modules', ...segments)
+      const placed = packages.get(candidate)
+      if (placed) {
+        return placed
+      }
+      if (dir === '') {
+        return null
+      }
+      const marker = dir.lastIndexOf('node_modules/')
+      dir = marker === -1 ? '' : dir.slice(0, marker).replace(/\/+$/, '')
+    }
+  }
   const visit = (packageName, fromDir = rootDir, parentDestination = '') => {
     if (packageName === 'electron') {
       return
@@ -236,7 +252,7 @@ function collectPackagedRuntimePackages(
       }
       throw error
     }
-    if (visitingPackageDirs.has(packageInfo.packageDir)) {
+    if (placedFrom(parentDestination, packageInfo.name)?.packageDir === packageInfo.packageDir) {
       return
     }
     const segments = packageInfo.name.split('/')
@@ -246,7 +262,7 @@ function collectPackagedRuntimePackages(
       place(packageInfo, join(...segments))
       return
     }
-    if (flattened.packageDir === packageInfo.packageDir || !parentDestination) {
+    if (!parentDestination) {
       return
     }
     const nestedDestination = join(parentDestination, 'node_modules', ...segments)
@@ -257,13 +273,18 @@ function collectPackagedRuntimePackages(
   }
   const place = (packageInfo, destination) => {
     packages.set(destination, { packageName: packageInfo.name, packageDir: packageInfo.packageDir })
-    visitingPackageDirs.add(packageInfo.packageDir)
+    const entering = !visitingPackageDirs.has(packageInfo.packageDir)
+    if (entering) {
+      visitingPackageDirs.add(packageInfo.packageDir)
+    }
     try {
       for (const dependencyName of packageInfo.dependencies) {
         visit(dependencyName, packageInfo.packageDir, destination)
       }
     } finally {
-      visitingPackageDirs.delete(packageInfo.packageDir)
+      if (entering) {
+        visitingPackageDirs.delete(packageInfo.packageDir)
+      }
     }
   }
 

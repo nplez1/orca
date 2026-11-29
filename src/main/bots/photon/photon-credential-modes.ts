@@ -331,7 +331,7 @@ export async function connectPhotonSpectrum(
 }
 
 /**
-/** What letting go of a Spectrum channel needs. The outbox is a slice rather than the class: a release
+ * What letting go of a Spectrum channel needs. The outbox is a slice rather than the class: a release
  *  only ever asks it to forget. */
 export type PhotonSpectrumReleaseDeps = {
   store: PhotonStore

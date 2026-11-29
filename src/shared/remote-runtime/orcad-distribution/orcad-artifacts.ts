@@ -1,5 +1,8 @@
 /** Build, hash and install probe share this manifest; order determines the hash. Keep erasable-only TypeScript:
  * Node build scripts import via type stripping, which rejects enums, namespaces and parameter properties. */
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 // Bun-era slots only: kept so a client can still launch one for rollback (design D7.1 R5).
 export const ORCAD_BUN_RUNTIME_FILENAME = 'bun-runtime'
 export const ORCAD_WINDOWS_BUN_RUNTIME_FILENAME = 'bun-runtime.exe'
@@ -110,6 +113,8 @@ export const ORCAD_EMOJI_SHORTCODE_DATASET =
   'node_modules/emojibase-data/en/shortcodes/emojibase.json'
 // linear-sdk.ts loads it through createRequire, which the server bundle cannot follow.
 export const ORCAD_LINEAR_SDK_ENTRY = 'node_modules/@linear/sdk/index.js'
+
+export const ORCAD_SPECTRUM_CLOSURE_MANIFEST = 'node_modules/.spectrum-closure.json'
 
 export const ORCAD_VERSION = '0.1.0'
 export const ORCAD_LAUNCHER_FILENAME = 'orcad.js'
@@ -305,10 +310,9 @@ export const ORCAD_TEMPLATE_TARGETS_DIR = 'targets'
 /** Written last by the installer; its absence means a torn install. */
 export const ORCAD_INSTALL_COMPLETE_FILENAME = '.install-complete'
 
-/** Slot files in hash order for <os>-<arch>[-<libc>]; mobileWebAssets comes from the slot’s own page manifest. */
 export function orcadArtifactFilenames(
   target: string,
-  mobileWebAssets: readonly string[]
+  extraCommonFiles: readonly string[]
 ): string[] {
   const filenames = ORCAD_ARTIFACTS.filter((artifact) => !artifact.optional).map(
     (artifact) => artifact.filename
@@ -323,12 +327,12 @@ export function orcadArtifactFilenames(
   } else {
     filenames.push(ORCAD_PROVIDER_EXEC_FILENAME)
   }
-  filenames.push(...mobileWebAssets)
+  filenames.push(...extraCommonFiles)
   return filenames
 }
 
 /** Files shared by every template target; the rest live under `targets/<target>/`. */
-export function orcadTemplateCommonFilenames(mobileWebAssets: readonly string[]): string[] {
+export function orcadTemplateCommonFilenames(extraCommonFiles: readonly string[]): string[] {
   const filenames = ORCAD_ARTIFACTS.filter(
     (artifact) =>
       !artifact.optional &&
@@ -336,12 +340,49 @@ export function orcadTemplateCommonFilenames(mobileWebAssets: readonly string[])
       artifact.filename !== ORCAD_NODE_RUNTIME_MARKER_FILENAME &&
       artifact.filename !== ORCAD_PARCEL_WATCHER_NATIVE
   ).map((artifact) => artifact.filename)
-  filenames.push(...mobileWebAssets)
+  filenames.push(...extraCommonFiles)
   return filenames
 }
 
 /** Files stored under the template's `targets/<target>/`, at their slot-relative paths. */
-export function orcadTemplateTargetFilenames(target: string): string[] {
-  const common = new Set(orcadTemplateCommonFilenames([]))
-  return orcadArtifactFilenames(target, []).filter((filename) => !common.has(filename))
+export function orcadTemplateTargetFilenames(
+  target: string,
+  extraCommonFiles: readonly string[]
+): string[] {
+  const common = new Set(orcadTemplateCommonFilenames(extraCommonFiles))
+  return orcadArtifactFilenames(target, extraCommonFiles).filter(
+    (filename) => !common.has(filename)
+  )
+}
+
+function isOrcadSpectrumClosurePath(path: unknown): path is string {
+  return (
+    typeof path === 'string' &&
+    path.startsWith('node_modules/') &&
+    !path.split('/').some((segment) => segment === '.' || segment === '..' || segment === '')
+  )
+}
+
+export function orcadSpectrumClosureFilenames(manifestText: string): string[] {
+  const manifest: unknown = JSON.parse(manifestText)
+  const files =
+    manifest && typeof manifest === 'object' && 'files' in manifest ? manifest.files : undefined
+  if (!Array.isArray(files) || files.length === 0) {
+    throw new Error(`${ORCAD_SPECTRUM_CLOSURE_MANIFEST} lists no files`)
+  }
+  const unsafe = files.find((file) => !isOrcadSpectrumClosurePath(file))
+  if (unsafe !== undefined) {
+    throw new Error(`${ORCAD_SPECTRUM_CLOSURE_MANIFEST} names an unsafe path: ${String(unsafe)}`)
+  }
+  return [...new Set([...(files as string[]), ORCAD_SPECTRUM_CLOSURE_MANIFEST])].sort(
+    compareCodeUnits
+  )
+}
+
+export function readOrcadSpectrumClosureFilenames(directory: string): string[] {
+  const path = join(directory, ...ORCAD_SPECTRUM_CLOSURE_MANIFEST.split('/'))
+  if (!existsSync(path)) {
+    throw new Error(`${directory} has no ${ORCAD_SPECTRUM_CLOSURE_MANIFEST}: was the slot built?`)
+  }
+  return orcadSpectrumClosureFilenames(readFileSync(path, 'utf8'))
 }

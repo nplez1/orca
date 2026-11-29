@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { appendEvent, readEventLog, storeHeadReport } from '../../local/lib/loop-records.mjs'
 import { gitHead } from '../../local/loop-step.mjs'
-import { stubTick } from './loop-step-tick-fixture.mjs'
+import { stubTick, tickEnv } from './loop-step-tick-fixture.mjs'
 
 // The tick's own record of an act in flight (`<loop>/intent/<item>.json`): a tick that dies mid-act must be
 // resumed, never repeated — a second worker for one head is the defect this file exists to catch.
@@ -27,12 +27,12 @@ function runTick(cli, loop) {
   return execFileSync(
     process.execPath,
     ['local/loop-step.mjs', '--orca', cli, '--act', '--loop-dir', loop, '--bot', 'Hermes'],
-    { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8' }
+    { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8', env: tickEnv(loop) }
   )
 }
 
-/** The board a stalled-worker tick acts on: one item whose dispatch link has gone quiet for 25 minutes. */
-function stalledBoard() {
+/** The board a stalled-worker tick acts on: one item whose dispatch link has gone quiet. */
+function stalledBoard({ linkState = 'working' } = {}) {
   return {
     botName: 'Hermes',
     items: [
@@ -49,7 +49,7 @@ function stalledBoard() {
           {
             kind: 'dispatch',
             ref: 'dispatch:abc',
-            state: 'working',
+            state: linkState,
             startedAt: Date.now() - 30 * 60_000
           }
         ]
@@ -95,6 +95,52 @@ it('resumes the act a tick that died after worker-start left in flight, never a 
   expect(sends).toContain('bot item link 12 dispatch:new')
   expect(sends).not.toContain('bot item comment 12')
 
+  expect(readEventLog(join(loop, 'events.jsonl')).at(-1)).toMatchObject({
+    item: 12,
+    row: 'any-worker-stalled',
+    ok: true
+  })
+  expect(existsSync(join(loop, 'intent', '12.json'))).toBe(false)
+})
+
+it('resumes the owed link when the stop the same tick made already settled the old worker', () => {
+  const dir = tempDir()
+  const head = gitHead()
+  const loop = join(dir, 'loop')
+  appendEvent(join(loop, 'events.jsonl'), {
+    item: 12,
+    head,
+    row: 'in-progress-head-clean',
+    act: 'review'
+  })
+  // The two facts §4's own row cannot survive: the confirmed stop settled the link (`stopped`, no report), and
+  // the failed link mail already logged an `ok:false` row, which spends the one re-dispatch.
+  appendEvent(join(loop, 'events.jsonl'), {
+    item: 12,
+    head,
+    row: 'any-worker-stalled',
+    act: 'dispatch',
+    ok: false
+  })
+  mkdirSync(join(loop, 'intent'), { recursive: true })
+  writeFileSync(
+    join(loop, 'intent', '12.json'),
+    JSON.stringify({
+      item: 12,
+      row: 'any-worker-stalled',
+      act: 'dispatch',
+      head,
+      at: new Date().toISOString(),
+      started: true,
+      dispatchId: 'dispatch:new',
+      mailed: true
+    })
+  )
+  runTick(stubTick(dir, stalledBoard({ linkState: 'stopped' })), loop)
+
+  const calls = readFileSync(join(dir, 'calls.log'), 'utf8')
+  expect(calls).not.toContain('worker-start')
+  expect(readFileSync(join(dir, 'send.log'), 'utf8')).toContain('bot item link 12 dispatch:new')
   expect(readEventLog(join(loop, 'events.jsonl')).at(-1)).toMatchObject({
     item: 12,
     row: 'any-worker-stalled',

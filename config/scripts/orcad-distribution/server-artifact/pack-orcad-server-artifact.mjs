@@ -25,7 +25,8 @@ import {
   isOrcadExecutableArtifact,
   orcadNodeRuntimeExecutable,
   orcadTemplateCommonFilenames,
-  orcadTemplateTargetFilenames
+  orcadTemplateTargetFilenames,
+  readOrcadSpectrumClosureFilenames
 } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
 import { ORCAD_LOCAL_SERVE_SELECTION_ENTRY } from '../../../../src/shared/remote-runtime/serve-supervisor/orcad-local-serve-selection.ts'
 import {
@@ -87,8 +88,8 @@ function stageSlot(templateDir, target, slotDir) {
   const mobileWebAssets = Object.keys(manifest.commonSha256).filter((name) =>
     name.startsWith('out/mobile-web/')
   )
-  const common = orcadTemplateCommonFilenames([])
-  const commonFiles = [...new Set([...common, ...mobileWebAssets])]
+  const extraCommonFiles = [...mobileWebAssets, ...readOrcadSpectrumClosureFilenames(templateDir)]
+  const commonFiles = orcadTemplateCommonFilenames(extraCommonFiles)
   for (const filename of commonFiles) {
     const expected = manifest.commonSha256[filename]
     if (!expected) {
@@ -101,7 +102,7 @@ function stageSlot(templateDir, target, slotDir) {
       isOrcadExecutableArtifact(filename)
     )
   }
-  for (const filename of orcadTemplateTargetFilenames(target)) {
+  for (const filename of orcadTemplateTargetFilenames(target, extraCommonFiles)) {
     const expected = targetManifest.files?.[filename]
     if (!expected) {
       throw new Error(`Template manifest omits ${target} ${filename}`)

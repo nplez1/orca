@@ -145,7 +145,7 @@ export const BOT_PHOTON_DELETE_METHOD = defineMethod({
   handler: async ({ botId }, context) => {
     ownerOnly(context, 'Only the owner can release a bot’s iMessage channel.')
     await requireChannel({ botId }, context, { releasedOk: true })
-    return photonChannel(context.runtime).deleteBot(botId)
+    return photonChannel(context.runtime).releaseBot(botId)
   }
 })
 

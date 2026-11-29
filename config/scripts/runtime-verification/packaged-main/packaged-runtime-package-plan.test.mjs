@@ -1,7 +1,18 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join, sep } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const { collectPackagedRuntimePackages, packagedRuntimeClosureResources } = createRequire(
@@ -11,18 +22,70 @@ const { collectPackagedRuntimePackages, packagedRuntimeClosureResources } = crea
 /** A package whose `dependencies` are what the plan walks; nothing else on disk is read. */
 function writePackage(dir, name, dependencies = []) {
   mkdirSync(dir, { recursive: true })
+  const version = '1.0.0'
   writeFileSync(
     join(dir, 'package.json'),
     JSON.stringify({
       name,
-      version: '1.0.0',
-      dependencies: Object.fromEntries(dependencies.map((dependency) => [dependency, '1.0.0']))
+      version,
+      main: 'index.js',
+      dependencies: Object.fromEntries(dependencies.map((dependency) => [dependency, version]))
     })
   )
+  // Resolution is the check, so every package needs an entry point Node can find.
+  writeFileSync(join(dir, 'index.js'), `module.exports = ${JSON.stringify({ name, version })}\n`)
   return dir
 }
 
 const slashed = (path) => path.split(sep).join('/')
+
+/**
+ * Stages the plan the way orcad does and asks Node to resolve every dependency from where the plan put
+ * its dependent: the one check a placement bug cannot pass, because the resolver is Node's own. Returns
+ * the edges that do not resolve to the version the dependent was built against.
+ */
+function stagedResolutionFailures(roots, fixtureDir) {
+  const path = realpathSync(mkdtempSync(join(tmpdir(), 'orca-staged-closure-')))
+  try {
+    return resolutionFailures(roots, fixtureDir, path)
+  } finally {
+    rmSync(path, { recursive: true, force: true })
+  }
+}
+
+function resolutionFailures(roots, fixtureDir, path) {
+  const plan = packagedRuntimeClosureResources(roots, 'linux', fixtureDir)
+  for (const entry of plan) {
+    cpSync(entry.from, join(path, entry.to), { recursive: true, dereference: true })
+  }
+  const failures = []
+  const versionAt = (packageJsonPath) => JSON.parse(readFileSync(packageJsonPath, 'utf8')).version
+  for (const entry of plan) {
+    const staged = createRequire(join(path, entry.to, 'package.json'))
+    const source = createRequire(join(entry.from, 'package.json'))
+    const manifest = JSON.parse(readFileSync(join(path, entry.to, 'package.json'), 'utf8'))
+    for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+      let shipped
+      let wanted
+      try {
+        shipped = versionAt(staged.resolve(`${dependency}/package.json`))
+      } catch (error) {
+        failures.push(`${entry.to} -> ${dependency}: ${error.code}`)
+        continue
+      }
+      try {
+        wanted = versionAt(source.resolve(`${dependency}/package.json`))
+      } catch (error) {
+        failures.push(`${entry.to} -> ${dependency}: source ${error.code}`)
+        continue
+      }
+      if (shipped !== wanted) {
+        failures.push(`${entry.to} -> ${dependency}: ships ${shipped}, not ${wanted}`)
+      }
+    }
+  }
+  return failures
+}
 
 describe('collectPackagedRuntimePackages', () => {
   let fixtureDir
@@ -116,5 +179,127 @@ describe('collectPackagedRuntimePackages', () => {
     expect(placed.get('b/node_modules/a')).toBe(a2)
     expect(placed.get('a')).toBe(a1)
     expect(plan.filter(([, info]) => info.packageDir === a2)).toHaveLength(1)
+  })
+})
+
+describe('a cycle the flat copy cannot serve', () => {
+  let fixtureDir
+
+  afterEach(() => {
+    rmSync(fixtureDir, { recursive: true, force: true })
+  })
+
+  it('nests the chain’s copy under a dependent the flat copy would satisfy', () => {
+    // fixture-c is first seen under the nested a2, so it is placed beside the flat copy — where the only
+    // `fixture-a` reachable is a1, the version it was not built against.
+    fixtureDir = realpathSync(mkdtempSync(join(tmpdir(), 'orca-runtime-back-edge-')))
+    const nodeModules = join(fixtureDir, 'node_modules')
+    const roots = ['fixture-p']
+    writePackage(join(nodeModules, 'fixture-p'), 'fixture-p', ['fixture-a', 'fixture-n'])
+    writePackage(join(nodeModules, 'fixture-a'), 'fixture-a')
+    writePackage(join(nodeModules, 'fixture-n'), 'fixture-n', ['fixture-a'])
+    const a2 = writePackage(
+      join(nodeModules, 'fixture-n', 'node_modules', 'fixture-a'),
+      'fixture-a',
+      ['fixture-c']
+    )
+    writePackage(
+      join(nodeModules, 'fixture-n', 'node_modules', 'fixture-a', 'node_modules', 'fixture-c'),
+      'fixture-c',
+      ['fixture-a']
+    )
+
+    const plan = collectPackagedRuntimePackages('linux', roots, fixtureDir)
+    const placed = new Map(
+      plan.map(([destination, info]) => [slashed(destination), info.packageDir])
+    )
+    expect(placed.get('fixture-a')).toBe(realpathSync(join(nodeModules, 'fixture-a')))
+    expect(placed.get('fixture-n/node_modules/fixture-a')).toBe(a2)
+    // The chain copy is unreachable from where fixture-c landed, so it goes under it rather than
+    // letting the back-edge pick up the flat a1.
+    expect(placed.get('fixture-c/node_modules/fixture-a')).toBe(a2)
+    expect(stagedResolutionFailures(roots, fixtureDir)).toEqual([])
+  })
+
+  it('resolves a dependent that a parent shadows, from the copy that parent resolves', () => {
+    // fixture-mid2 is nested under a2, so its back-edge to `fixture-a` climbs to its parent's nested copy
+    // rather than the flat a1, and must not be given a copy of its own.
+    fixtureDir = realpathSync(mkdtempSync(join(tmpdir(), 'orca-runtime-shadow-')))
+    const nodeModules = join(fixtureDir, 'node_modules')
+    const roots = ['fixture-a', 'fixture-mid', 'fixture-n']
+    writePackage(join(nodeModules, 'fixture-a'), 'fixture-a')
+    writePackage(join(nodeModules, 'fixture-mid'), 'fixture-mid', ['fixture-a'])
+    writePackage(join(nodeModules, 'fixture-n'), 'fixture-n', ['fixture-a'])
+    const a2 = writePackage(
+      join(nodeModules, 'fixture-n', 'node_modules', 'fixture-a'),
+      'fixture-a',
+      ['fixture-mid']
+    )
+    const mid2 = writePackage(
+      join(nodeModules, 'fixture-n', 'node_modules', 'fixture-a', 'node_modules', 'fixture-mid'),
+      'fixture-mid',
+      ['fixture-a']
+    )
+
+    const plan = collectPackagedRuntimePackages('linux', roots, fixtureDir)
+    const placed = new Map(
+      plan.map(([destination, info]) => [slashed(destination), info.packageDir])
+    )
+    expect(placed.get('fixture-n/node_modules/fixture-a')).toBe(a2)
+    expect(placed.get('fixture-n/node_modules/fixture-a/node_modules/fixture-mid')).toBe(mid2)
+    // Its own parent carries the copy it resolves, so no third `fixture-a` is placed under it.
+    expect(
+      placed.get('fixture-n/node_modules/fixture-a/node_modules/fixture-mid/node_modules/fixture-a')
+    ).toBeUndefined()
+    expect(stagedResolutionFailures(roots, fixtureDir)).toEqual([])
+  })
+})
+
+describe('a staged orcad closure', () => {
+  const projectDir = join(import.meta.dirname, '../../../..')
+  const slotDir = join(projectDir, 'out', 'orcad')
+  // A local build is the only place a staged closure exists; CI builds no slot.
+  const onBuiltSlot = existsSync(join(slotDir, 'node_modules', 'spectrum-ts')) ? it : it.skip
+
+  /** Node's own rule: every ancestor's node_modules, nearest first. */
+  const resolves = (dir, dependency) => {
+    let at = dir
+    for (;;) {
+      if (existsSync(join(at, 'node_modules', ...dependency.split('/'), 'package.json'))) {
+        return true
+      }
+      if (at === dirname(at)) {
+        return false
+      }
+      at = dirname(at)
+    }
+  }
+
+  const packageManifests = (dir) => {
+    const found = []
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) {
+        continue
+      }
+      const path = join(dir, entry.name)
+      if (existsSync(join(path, 'package.json'))) {
+        found.push(path)
+      }
+      found.push(...packageManifests(path))
+    }
+    return found
+  }
+
+  onBuiltSlot('resolves every dependency from where the build placed it', () => {
+    const failures = []
+    for (const dir of packageManifests(join(slotDir, 'node_modules'))) {
+      const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+      for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+        if (!resolves(dir, dependency)) {
+          failures.push(`${slashed(dir.slice(slotDir.length + 1))} -> ${dependency}`)
+        }
+      }
+    }
+    expect(failures).toEqual([])
   })
 })

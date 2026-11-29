@@ -209,6 +209,26 @@ test('the snapshot ignores line-ending and trailing-space noise, which is not an
   assert.equal(event.action, 'claimed', 'a CRLF payload is the same body')
 })
 
+test('a re-label with no body decides on the event, not the snapshot it inherits', () => {
+  const { root } = workspace()
+  const now = Date.parse('2026-11-29T00:00:00.000Z')
+  claim(root, { now, labels: ['agent:auto'], title: 'a title', leaseMinutes: 1 })
+  // The poll carries the new label and no body, which is what a re-label looks like from the event payload.
+  const relabelled = claimIssue({
+    root,
+    issue: 42,
+    labels: ['agent:pr'],
+    title: 'a title',
+    body: null,
+    now: now + 120_000,
+    newEvent: true
+  })
+  assert.equal(relabelled.action, 'claimed')
+  // Inheriting the stored `auto` claimed it as auto and dispatched the merged template from a pr-only label.
+  assert.equal(relabelled.disposition, 'pr-only')
+  assert.equal(readRecord(snapshotPath(root, 42)).disposition, 'pr-only')
+})
+
 test('a re-label that changes the disposition is a new event too', () => {
   const { root } = workspace()
   const now = Date.parse('2026-11-29T00:00:00.000Z')
@@ -307,7 +327,7 @@ test('a poll that lost its label event is decided on the snapshot, not on the la
   )
 })
 
-test('a stamped issue re-armed by a pr-only caller with no body is still refused auto', () => {
+test('a stamped issue re-armed by a pr-only caller with no body is decided as pr-only, not auto', () => {
   const { root } = workspace()
   const now = Date.parse('2026-11-29T00:00:00.000Z')
   assert.equal(
@@ -321,7 +341,10 @@ test('a stamped issue re-armed by a pr-only caller with no body is still refused
     title: null,
     newEvent: true
   })
-  assert.deepEqual([demoted.action, demoted.reason], ['refuse', 'pipeline-stamped-auto'])
+  // The stamped-auto refusal is judged on the disposition of record. Inheriting the stored `auto` decided this
+  // pr-only re-label as `auto` — dispatching the merged template over a label that asks for the opposite.
+  assert.deepEqual([demoted.action, demoted.disposition], ['claimed', 'pr-only'])
+  assert.match(demoted.template, /Disposition: `pr-only`/)
 })
 
 // --- the claim, the lease, and the finished marker --------------------------------------------------

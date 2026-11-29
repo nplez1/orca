@@ -244,9 +244,6 @@ export function BotPhotonCard({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const { view, reload } = usePhotonChannel(bot.hostId)
-  // Which way in the owner is taking when the account is not connected: Photon's own numbers, or a project
-  // they already run. A Spectrum bot needs no account at all, so the second choice cannot be behind the
-  // first — that was the dead end this replaces.
   if (view.status === 'loading' || view.status === 'unavailable') {
     return null
   }

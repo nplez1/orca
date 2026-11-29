@@ -43,6 +43,15 @@ import {
 import { mergeDir } from './merge-lock.mjs'
 
 export const HOLD_SOURCE = 'base-health'
+
+/**
+ * Whether the flag on disk is this script's own — a red base — rather than an owner's stop. Why it lives here:
+ * `applyBaseHealth` is the only writer of that flag, so the reader that asks "is the base red" must ask it of
+ * the flag rather than of a marker nothing writes.
+ */
+export function baseHoldIsRed(hold = null) {
+  return hold?.source === HOLD_SOURCE
+}
 /** A board item in one of these states is history, not an open repair. */
 const CLOSED_ITEM_STATUSES = new Set([
   'done',

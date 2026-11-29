@@ -28,7 +28,6 @@ import {
   assertPhotonBotHasNoSpectrumChannel,
   connectPhotonSpectrum,
   photonSendCredential,
-  releasePhotonSpectrumChannel,
   startPhotonChannels,
   type PhotonSpectrumConnectResult,
   type PhotonSpectrumProjectProbe
@@ -38,7 +37,7 @@ import type { PhotonSpectrumSecrets } from './photon-spectrum-secrets'
 import { photonConnectorRow, type PhotonBotConnectorRow } from './photon-runtime'
 import { assertPhotonKeyCanBeStored, photonCanSealSecrets as photonSeals } from './photon-secrets'
 import type { PhotonStore } from './photon-store'
-import { credentialOrReleased, markPhotonReleased } from './photon-release-record'
+import { deletePhotonBot, releasePhotonBot } from './photon-release-actions'
 import type {
   PhotonTeardown,
   PhotonProjectDeletionOutcome,
@@ -210,22 +209,15 @@ export class PhotonService {
     return { released: true }
   }
 
-  /** Deleting a bot releases its numbers and revokes its key, for a bot on an Orca-provisioned project.
-   *  A bot on the owner's own Spectrum project has neither: Orca stops reading and forgets the sealed
-   *  secret, and the project, its lines and its secret stay exactly as the owner left them. It never
-   *  deletes the Photon project. */
+  /** The owner's explicit release: it authenticates first, so a release that cannot reach the account
+   *  writes no tombstone. See `releasePhotonBot` for what each credential mode releases. */
+  async releaseBot(botId: string): Promise<PhotonReleaseOutcome> {
+    return releasePhotonBot(this.deps, botId)
+  }
+
+  /** A bot being deleted, which must never survive as a live stream — key or no key. */
   async deleteBot(botId: string): Promise<PhotonReleaseOutcome> {
-    const spectrumRelease = await releasePhotonSpectrumChannel(this.deps, botId)
-    if (spectrumRelease) {
-      return spectrumRelease
-    }
-    // Stop first, and record the release even when the key is gone: a bot that is going must not keep
-    // reading or be reopened by startAll. Inside the queue, a `member.add` in flight cannot write
-    // `released: false` back over it.
-    this.deps.streams.stop(botId)
-    const account = await credentialOrReleased(this.deps.store, botId)
-    await markPhotonReleased(this.deps.store, botId)
-    return this.deps.teardown.releaseBot({ botId, account })
+    return deletePhotonBot(this.deps, botId)
   }
 
   /** The one irreversible step, behind an explicit confirmation naming the slug that will be burned. */

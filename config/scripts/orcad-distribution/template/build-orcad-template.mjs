@@ -22,7 +22,8 @@ import {
   isOrcadExecutableArtifact,
   orcadNodePtySlotFiles,
   orcadTemplateCommonFilenames,
-  orcadTemplateTargetFilenames
+  orcadTemplateTargetFilenames,
+  readOrcadSpectrumClosureFilenames
 } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
 import { orcadAgentBrowserNativeName } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-agent-browser-name.ts'
 import {
@@ -85,10 +86,10 @@ function buildTargetPackage(target) {
   return packageDir
 }
 
-function stageTarget(target, packageDir) {
+function stageTarget(target, packageDir, extraCommonFiles) {
   const destination = join(outputDir, ORCAD_TEMPLATE_TARGETS_DIR, target)
   const files = {}
-  for (const filename of orcadTemplateTargetFilenames(target)) {
+  for (const filename of orcadTemplateTargetFilenames(target, extraCommonFiles)) {
     const staged = join(destination, ...filename.split('/'))
     copy(join(packageDir, ...filename.split('/')), staged, isOrcadExecutableArtifact(filename))
     files[filename] = sha256(staged)
@@ -124,7 +125,7 @@ export function requestedTemplateTargets(argv = process.argv) {
 }
 
 // Compat target reuses base package with slot addons/runtime marker swapped; omit missing slots so rung B reports unavailable.
-function stageCompatTarget(compat, basePackageDir) {
+function stageCompatTarget(compat, basePackageDir, extraCommonFiles) {
   const problems = findSlotProblems(readManifest(ORCAD_PREBUILDS_DIR), ORCAD_PREBUILDS_DIR, [
     compat
   ])
@@ -150,12 +151,15 @@ function stageCompatTarget(compat, basePackageDir) {
     ]
   ])
   // Why fatal: the base binary would pass every check here and fail only on a compat host.
-  const gaps = findCompatAddonGaps(orcadTemplateTargetFilenames(compat), slotFiles)
+  const gaps = findCompatAddonGaps(
+    orcadTemplateTargetFilenames(compat, extraCommonFiles),
+    slotFiles
+  )
   if (gaps.length > 0) {
     throw new Error(`compat target ${compat} would ship base-target addons: ${gaps.join(', ')}`)
   }
   const files = {}
-  for (const filename of orcadTemplateTargetFilenames(compat)) {
+  for (const filename of orcadTemplateTargetFilenames(compat, extraCommonFiles)) {
     const staged = join(destination, ...filename.split('/'))
     if (filename === ORCAD_SERVER_TARGET_FILENAME) {
       mkdirSync(dirname(staged), { recursive: true })
@@ -197,10 +201,11 @@ async function main() {
   rmSync(outputDir, { recursive: true, force: true })
   mkdirSync(outputDir, { recursive: true })
   const [firstTarget] = templateTargets
-  // Every package carries the same page: its manifest is a common file, checked byte for byte below.
-  const commonArtifacts = orcadTemplateCommonFilenames(
-    readOrcadMobileWebAssetFilenames(packages[firstTarget])
-  )
+  const extraCommonFiles = [
+    ...readOrcadMobileWebAssetFilenames(packages[firstTarget]),
+    ...readOrcadSpectrumClosureFilenames(packages[firstTarget])
+  ]
+  const commonArtifacts = orcadTemplateCommonFilenames(extraCommonFiles)
   for (const filename of commonArtifacts) {
     const source = join(packages[firstTarget], ...filename.split('/'))
     // Why check every target: the template keeps one copy, so a per-target difference would ship wrong bytes.
@@ -212,13 +217,20 @@ async function main() {
     copy(source, join(outputDir, ...filename.split('/')), isOrcadExecutableArtifact(filename))
   }
   const targets = Object.fromEntries(
-    templateTargets.map((target) => [target, stageTarget(target, packages[target])])
+    templateTargets.map((target) => [
+      target,
+      stageTarget(target, packages[target], extraCommonFiles)
+    ])
   )
   // A partial CI template stages a compat target only beside its base target.
   for (const compat of COMPAT_SERVER_TARGETS.filter((candidate) =>
     templateTargets.includes(COMPAT_SERVER_TARGET_BASES[candidate])
   )) {
-    const staged = stageCompatTarget(compat, packages[COMPAT_SERVER_TARGET_BASES[compat]])
+    const staged = stageCompatTarget(
+      compat,
+      packages[COMPAT_SERVER_TARGET_BASES[compat]],
+      extraCommonFiles
+    )
     if (staged) {
       targets[compat] = staged
     }

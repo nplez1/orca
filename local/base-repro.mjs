@@ -206,6 +206,29 @@ function verdict(decision, reason, { head = null, baseSets = [], classified = []
   }
 }
 
+export function recordedBaseRepro({ head, base = 'origin/main' } = {}) {
+  const mergeBase = git(['merge-base', git(['rev-parse', base]), git(['rev-parse', head])])
+  const commonDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'])
+  // The allowlist from the merge-base, for the reason the CLI reads it there: the branch being judged must
+  // not be able to widen its own allowlist.
+  const allowlistText = gitUntrimmed(['show', `${mergeBase}:local/unit-known-red.json`])
+  const recorded = (revision, includeKnown) =>
+    evidenceFromVerdict(
+      governingCachedVerdict({
+        cacheDir: resolvedGateCacheDir({ commonDir }),
+        revision,
+        fingerprint: allowlistFingerprint(allowlistText),
+        git: (args) => git(args)
+      })?.verdict ?? null,
+      { source: `verdict:${revision.slice(0, 10)}`, includeKnown }
+    )
+  // Why the head excludes the allowlisted reds and the base keeps them — the CLI's own rule, same reason.
+  return compareFailureIdentities({
+    head: recorded(head, false),
+    base: [recorded(mergeBase, true)]
+  }).decision
+}
+
 function git(args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim()
 }

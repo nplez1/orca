@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { promisify } from 'node:util'
 import { resolvedGateCacheDir } from '../gate-verdict-cache.mjs'
+import { recordedBaseRepro } from '../base-repro.mjs'
+import { baseHoldIsRed } from '../base-health.mjs'
 import { readIssue, readPullRequest } from './gh-reads.mjs'
 import {
   artifactFor,
@@ -14,15 +16,14 @@ import {
   ciState,
   countCaps,
   dispositionFor,
+  gateArtifactFor,
   issueLinkOf,
   itemHead,
-  markerPath,
   parseItemList,
   parseWorkerShow,
   pullRequestOf,
   readGateMarkers,
   readHeadReport,
-  readJson,
   stageOf,
   workerFacts
 } from './loop-records.mjs'
@@ -105,6 +106,17 @@ export function changedFilesAgainst(revision, base = 'origin/main') {
   }
 }
 
+/** Every base a conflict was logged against, once each: the conflict count's own source. */
+export function conflictBases(events, number) {
+  return [
+    ...new Set(
+      (Array.isArray(events) ? events : [])
+        .filter((row) => row?.item === number && row.conflict)
+        .map((row) => String(row.baseRefOid ?? 'unknown'))
+    )
+  ]
+}
+
 /** The linked worker's own records: silence, liveness, and the park that is healthy rather than stalled. */
 export async function readWorkerFor(orca, item, now) {
   const dispatch = (item.links ?? []).findLast((link) => link?.kind === 'dispatch')
@@ -139,6 +151,15 @@ export async function readWorkerFor(orca, item, now) {
   }
 }
 
+/** base-repro's answer, or null when git or the recorded verdicts cannot give one (which is not "does not"). */
+function recordedBaseReproOrNull(head) {
+  try {
+    return recordedBaseRepro({ head })
+  } catch {
+    return null
+  }
+}
+
 /** One item's state, assembled from the records rather than from anything this process believes. */
 export async function stateForItem({ item, options, context }) {
   const { commonDir, loopDir, events, hold, mergeHold, now } = context
@@ -152,27 +173,30 @@ export async function stateForItem({ item, options, context }) {
   if (!head) {
     return { state: null, disposition: null, head: null }
   }
-  const artifact = artifactFor({ dir: loopDir, events, number: item.number }) ?? null
+  const artifact =
+    artifactFor({ dir: loopDir, events, number: item.number }) ??
+    gateArtifactFor({ commonDir, events, number: item.number })
   const changed = changedFilesAgainst(head)
   const sinceArtifact =
     artifact?.head && artifact.head !== head ? changedFilesAgainst(head, artifact.head) : changed
-  const baseRepro = readJson(markerPath(loopDir, 'base-repro', `${String(head).slice(0, 12)}.json`))
-  const baseReproVerdict = baseRepro?.verdict ?? null
+  // base-repro answers from the recorded gate verdicts, not from a marker: nothing writes one, and the
+  // verdicts per revision are the answer its own doc says it reads. An unreadable answer is null, which the
+  // rows read as "not known", never as "does not reproduce".
+  const baseReproVerdict = recordedBaseReproOrNull(head)
   const gates = readGateMarkers({
     commonDir,
     cacheDir: resolvedGateCacheDir({ commonDir, gitDir: null, root: process.cwd() }),
     allowlistPath: join(process.cwd(), 'local/unit-known-red.json'),
     head
   })
-  // The marker is `merge/<pr>.json`; read without the suffix, a merge is never detected.
-  const merge = pr ? readJson(markerPath(loopDir, 'merge', `${String(pr.number)}.json`)) : null
-  const baseHealth = readJson(markerPath(loopDir, 'base-health.json')) ?? { red: false }
+  // No merge marker is read: nothing writes `merge/<pr>.json`, so the `merging` stage had no producer and the
+  // PR's own state (open → merged) is the truth the rows already read.
   const issue = issueLinkOf(item.links)
   const issueRead = issue ? readIssue(issue.ref) : null
   const disposition = dispositionFor({ doneMeans: item.doneMeans, changedFiles: changed })
   const state = buildState({
     item,
-    stage: stageOf({ item, artifact, gates, pr: live ?? pr, merge }),
+    stage: stageOf({ item, artifact, gates, pr: live ?? pr }),
     head: {
       sha: head,
       // §4's "head reported" is the session's own report, and its cheap-check verdict is the one it ran.
@@ -207,15 +231,16 @@ export async function stateForItem({ item, options, context }) {
       // GitHub's own two words: BEHIND is "the base moved", DIRTY is "it conflicts" (§4's rows).
       moved: live?.mergeStateStatus === 'BEHIND',
       conflict: live?.mergeStateStatus === 'DIRTY',
-      conflictCount: new Set(
-        (events ?? [])
-          .filter((row) => row?.item === item.number && row.conflict)
-          .map((row) => String(row.baseRefOid ?? 'unknown'))
-      ).size
+      // The bases already counted, so the first-conflict row can tell a base it has not acted on from a
+      // rebase that left the same conflict in place.
+      conflictBases: conflictBases(events, item.number),
+      conflictCount: conflictBases(events, item.number).length
     },
     worker: await readWorkerFor(options.orca, item, now),
     merged: live?.state === 'merged' || pr?.state === 'merged',
-    baseRed: baseHealth.red === true,
+    // The one writer of a red-base decision is `applyBaseHealth`, and what it writes is the hold flag, so the
+    // flag's own source is the fact. §4's hold row answers first while it stands; this names why it was set.
+    baseRed: baseHoldIsRed(context.holdRecord),
     guarded: disposition.guarded
   })
   // §4's stall row allows exactly one re-dispatch, and the count comes from the log rather than links.

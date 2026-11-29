@@ -10,7 +10,8 @@ const {
   orcadMobileWebAssetFilenames,
   orcadTemplateCommonFilenames,
   orcadTemplatePackagedRipgrep,
-  orcadTemplateTargetFilenames
+  orcadTemplateTargetFilenames,
+  readOrcadSpectrumClosureFilenames
 } = require('../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts')
 const {
   COMPAT_SERVER_TARGETS,
@@ -98,7 +99,7 @@ function requireContent(path, expected, label) {
   }
 }
 
-function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion) {
+function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, extraCommonFiles) {
   const targetManifest = requireRecord(value, `${target} manifest`)
   const files = requireRecord(targetManifest.files, `${target} files`)
   const packagedRipgrep = orcadTemplatePackagedRipgrep(
@@ -106,7 +107,7 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion) {
     target,
     targetManifest.packagedRipgrep
   )
-  const expectedFiles = orcadTemplateTargetFilenames(target)
+  const expectedFiles = orcadTemplateTargetFilenames(target, extraCommonFiles)
   requireExactNames(Object.keys(files), expectedFiles, `${target} manifest inventory`)
   const hasBrowserName = Object.hasOwn(targetManifest, 'browserName')
   const hasBrowserSha256 = Object.hasOwn(targetManifest, 'browserSha256')
@@ -172,9 +173,11 @@ function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARG
     requireSha256(commonSha256[ORCAD_MOBILE_WEB_MANIFEST], `${ORCAD_MOBILE_WEB_MANIFEST} checksum`),
     ORCAD_MOBILE_WEB_MANIFEST
   )
-  const commonFilenames = orcadTemplateCommonFilenames(
-    orcadMobileWebAssetFilenames(readFileSync(pageManifest, 'utf8'))
-  )
+  const extraCommonFiles = [
+    ...orcadMobileWebAssetFilenames(readFileSync(pageManifest, 'utf8')),
+    ...readOrcadSpectrumClosureFilenames(templateDir)
+  ]
+  const commonFilenames = orcadTemplateCommonFilenames(extraCommonFiles)
   requireExactNames(Object.keys(commonSha256), commonFilenames, 'common manifest inventory')
   for (const filename of commonFilenames) {
     verifyFile(
@@ -197,7 +200,14 @@ function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARG
     'target directory inventory'
   )
   for (const target of expectedTargets) {
-    verifyTarget(resourcesDir, templateDir, target, manifestTargets[target], manifest.schemaVersion)
+    verifyTarget(
+      resourcesDir,
+      templateDir,
+      target,
+      manifestTargets[target],
+      manifest.schemaVersion,
+      extraCommonFiles
+    )
   }
   console.log(
     `[verify-packaged-orcad-template] OK — verified ${expectedTargets.length} Node targets`

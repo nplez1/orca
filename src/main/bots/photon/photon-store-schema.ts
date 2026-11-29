@@ -105,9 +105,6 @@ export const StoredRecord = lazyZodSchema(() =>
   z.object({
     account: PhotonAccount.optional(),
     bots: z.array(PhotonBotRecord).default([])
-    /** Released account records whose bot was then pointed at the owner's own Spectrum project, kept
-     *  whole because the record is what a project deletion names: without it the slug and the capacity
-     *  are stranded. One per bot, read only by a deletion, so it never describes the bot's channel. */
   })
 )
 export type StoredRecord = z.infer<typeof StoredRecord>

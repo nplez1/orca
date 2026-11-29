@@ -2,6 +2,15 @@ import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
+ * The child environment for a tick under test, with its own bot-system state root. Why: `readHold` falls back to
+ * `~/.orca-np/bot-system/hold.json`, so a global hold set on this machine makes `any-hold` win and fails these
+ * tests for a reason that has nothing to do with the code — the state root has to be the test's own.
+ */
+export function tickEnv(loopDir) {
+  return { ...process.env, ORCA_BOT_STATE_ROOT: join(loopDir, 'bot-system') }
+}
+
+/**
  * A stand-in for `orca-np` answering the calls a tick makes, recording what it was asked. Why a real
  * subprocess: the dispatch and the mail are argv this code builds, and a stub is the only way to assert
  * them without a bot — and the last time this test was missing, a stdin option that hangs on the real CLI

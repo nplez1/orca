@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -38,6 +39,61 @@ function tempDir() {
   const dir = mkdtempSync(join(tmpdir(), 'orca-deadline-scan-'))
   dirs.push(dir)
   return dir
+}
+
+/**
+ * A stand-in for `orca-np`. Why a real subprocess: `--full` and the mail argv are what the scanner builds, and
+ * the stub answers `lastObservedAt` only when `--full` is passed — a stub that always answered it would pass
+ * the very regression the `--full` test exists for.
+ */
+function stubScan(dir, { boardOk = true } = {}) {
+  writeFileSync(
+    join(dir, 'board.json'),
+    JSON.stringify({
+      ok: true,
+      result: {
+        botName: 'workflow-monitor',
+        items: [
+          {
+            number: 1,
+            status: 'in_progress',
+            lastActivityAt: NOW - 30 * MINUTE,
+            links: [{ kind: 'dispatch', ref: 'dispatch:abc', state: 'working' }]
+          }
+        ]
+      }
+    })
+  )
+  writeFileSync(
+    join(dir, 'worker.json'),
+    JSON.stringify({
+      ok: true,
+      result: {
+        dispatch: { id: 'dispatch:abc', status: 'running' },
+        worker: { state: 'working' },
+        projection: {
+          liveness: { verdict: 'live' },
+          evidence: { lastObservedAt: NOW - 40 * MINUTE }
+        }
+      }
+    })
+  )
+  const cli = join(dir, 'orca-scan.sh')
+  writeFileSync(
+    cli,
+    `#!/bin/bash
+printf '%s\\n' "$*" >> '${dir}/calls.log'
+case "$2" in
+  item) ${boardOk ? `cat '${dir}/board.json'` : `echo '{"ok":false,"error":{"code":"unavailable","message":"the board is not answering"}}'; exit 1`} ;;
+  list) echo '{"ok":true,"result":{"bots":[{"name":"workflow-monitor","paused":false,"lastActivityAt":${String(NOW - 30 * MINUTE)}}]}}' ;;
+  worker-show) case "$*" in *--full*) cat '${dir}/worker.json' ;; *) echo '{"ok":true,"result":{"worker":{"state":"working"}}}' ;; esac ;;
+  send) { printf '%s\\n' "$*"; cat; printf -- '---\\n'; } >> '${dir}/send.log'; echo '{"ok":true,"result":{}}' ;;
+  *) echo '{"ok":false,"error":{"code":"unexpected","message":"unexpected call"}}'; exit 1 ;;
+esac
+`
+  )
+  chmodSync(cli, 0o755)
+  return cli
 }
 
 // ------------------------------------------------------------------ deadline-scan (§10, §3 fact 5)
@@ -244,6 +300,75 @@ it('raises stop 6 for a worker that is over, and nothing for one that is merely 
   expect(silent.stop).toBeNull()
   // The same worker, so the key is what separates the two: a silence mail must not mute stop 6.
   expect(sentKey(silent)).not.toBe(sentKey(finding))
+})
+
+it('never calls a finished worker stalled, because silence after it finished is not a stall', () => {
+  const quietBot = { name: 'workflow-monitor', paused: false }
+  expect(
+    scan(
+      board({
+        bot: quietBot,
+        items: [item()],
+        workers: new Map([[1, stalled({ finished: true, silentMinutes: 300 })]])
+      })
+    )
+  ).toEqual([])
+  // The same worker without the flag is the stall the row exists for: `finished` is the only difference.
+  expect(
+    scan(board({ bot: quietBot, items: [item()], workers: new Map([[1, stalled()]]) })).map(
+      (entry) => entry.row
+    )
+  ).toContain('worker-stalled')
+})
+
+it('asks worker-show for --full, without which a silent worker has no timestamp to be silent by', () => {
+  const dir = tempDir()
+  const loop = join(dir, 'loop')
+  const cli = stubScan(dir, { boardOk: true })
+  const out = execFileSync(
+    process.execPath,
+    [
+      'local/deadline-scan.mjs',
+      '--orca',
+      cli,
+      '--loop-dir',
+      loop,
+      '--expect',
+      'gh-precheck',
+      '--json'
+    ],
+    {
+      cwd: new URL('../..', import.meta.url).pathname,
+      encoding: 'utf8',
+      env: { ...process.env, ORCA_BOT_STATE_ROOT: join(dir, 'bot-system') }
+    }
+  )
+  expect(readFileSync(join(dir, 'calls.log'), 'utf8')).toContain(
+    'worker-show --dispatch dispatch:abc --full'
+  )
+  // The finding is the point: the stub answers `lastObservedAt` only when --full is passed, as the CLI does.
+  expect(JSON.parse(out).findings.map((entry) => entry.row)).toContain('worker-stalled')
+})
+
+it('mails a scan failure through the same quiet period, so one broken read is one mail', () => {
+  const dir = tempDir()
+  const loop = join(dir, 'loop')
+  const cli = stubScan(dir, { boardOk: false })
+  const tick = () =>
+    execFileSync(
+      process.execPath,
+      ['local/deadline-scan.mjs', '--orca', cli, '--loop-dir', loop, '--send'],
+      {
+        cwd: new URL('../..', import.meta.url).pathname,
+        encoding: 'utf8',
+        env: { ...process.env, ORCA_BOT_STATE_ROOT: join(dir, 'bot-system') }
+      }
+    )
+  tick()
+  tick()
+  const sends = readFileSync(join(dir, 'send.log'), 'utf8')
+  expect(sends).toContain('deadline-scan: the scan could not finish')
+  expect(sends.match(/deadline-scan: the scan could not finish/g)).toHaveLength(1)
 })
 
 it('never calls a parked or unread worker stalled: waiting is healthy, and unread is not evidence', () => {

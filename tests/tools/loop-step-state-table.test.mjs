@@ -28,7 +28,7 @@ function state(overrides = {}) {
     disposition: 'auto',
     claim: { taken: true },
     ci: null,
-    base: { moved: false, conflict: false, conflictCount: 0 },
+    base: { moved: false, conflict: false, conflictBases: [], conflictCount: 0 },
     worker: null,
     reviewer: { failures: 0 },
     issue: 'open',
@@ -112,6 +112,11 @@ const CASES = {
     ci: 'pending',
     base: { moved: true, conflict: false, conflictCount: 0 }
   }),
+  'pr-open-conflict-first': state({
+    stage: 'pr-open',
+    ci: 'green',
+    base: { moved: false, conflict: true, conflictBases: [], conflictCount: 0 }
+  }),
   'pr-open-conflict-second': state({
     stage: 'pr-open',
     base: { moved: true, conflict: true, conflictCount: 2 }
@@ -163,6 +168,7 @@ const EXPECTED = {
   'pr-open-ci-green': { act: 'merge', status: 'working', stage: 'merging' },
   'pr-open-ci-red': { act: 'fix', status: 'working', stage: 'pr-open' },
   'pr-open-base-moved': { act: 'rebase', status: 'working', stage: 'pr-open' },
+  'pr-open-conflict-first': { act: 'rebase', status: 'working', stage: 'pr-open' },
   'pr-open-conflict-second': { act: 'stop', status: 'needs_you', stop: 5 },
   'merging-merged': { act: 'done', status: 'done', stage: 'merged' },
   'merged-base-red': { act: 'base-red', status: null, hold: true },
@@ -177,7 +183,7 @@ const EXPECTED = {
 it('has one case and one expectation per row of §4', () => {
   expect(STATE_TABLE.map((row) => row.id).sort()).toEqual(Object.keys(CASES).sort())
   expect(STATE_TABLE.map((row) => row.id).sort()).toEqual(Object.keys(EXPECTED).sort())
-  expect(STATE_TABLE).toHaveLength(21)
+  expect(STATE_TABLE).toHaveLength(22)
 })
 
 for (const row of STATE_TABLE) {

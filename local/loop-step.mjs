@@ -61,7 +61,7 @@ import {
 import { readHold, resolveStateRoot, writeRecord } from './lib/bot-state.mjs'
 // The tick's contract with its readers, exported so a caller (and the tests) can reach them from here.
 export { changedFilesAgainst, gitCommonDir, gitHead, readBoard, readWorkerFor, stateForItem }
-import { WORKER_SILENCE_MINUTES, nextAction } from './lib/loop-state-table.mjs'
+import { WORKER_SILENCE_MINUTES, decisionForRow, nextAction } from './lib/loop-state-table.mjs'
 
 /** §10's numbers, and the few this file owns because §10 does not name them. */
 export const DEFAULTS = {
@@ -206,7 +206,8 @@ export async function planeResults(options) {
   const commonDir = gitCommonDir()
   const loopDir = options.loopDir ?? join(commonDir, 'orca-loop')
   const logPath = options.log ?? markerPath(loopDir, 'events.jsonl')
-  const hold = readHold(resolveStateRoot()) !== null
+  const holdRecord = readHold(resolveStateRoot())
+  const hold = holdRecord !== null
   const context = {
     commonDir,
     loopDir,
@@ -214,6 +215,8 @@ export async function planeResults(options) {
     head: gitHead(),
     events: readEventLog(logPath),
     hold,
+    // The flag's own record, so a reader can tell a red base from an owner's stop without a second file.
+    holdRecord,
     // One flag brakes both: base-health's red base sets the same file a Hermes hold sets.
     mergeHold: hold,
     now
@@ -238,6 +241,15 @@ export async function planeResults(options) {
       const { state, disposition, head } = await stateForItem({ item, options, context })
       if (!state) {
         failures.push(`#${String(item.number)}: no head recorded for it, so nothing can be decided`)
+        continue
+      }
+      // The intent a dead tick left is resumed before the table is consulted. Why it cannot come after: a
+      // re-dispatch's own confirmed stop settles the old link, so the worker reads dead and the row may not
+      // fire again — and its failed-link `ok:false` row already spends the one retry. Replaying the row by id
+      // is what sends the link mail that is still owed without starting a second worker.
+      const resumed = resumeIntent({ item, state, disposition, head, context })
+      if (resumed) {
+        results.push(resumed)
         continue
       }
       const decision = nextAction(state)
@@ -266,6 +278,30 @@ export async function planeResults(options) {
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * The act an intent says already happened, replayed. Only a dispatch is resumed: `started` is written by the
+ * dispatch and nowhere else, and the flag is what makes the replay safe (no second `worker-start`).
+ */
+function resumeIntent({ item, state, disposition, head, context }) {
+  const intent = readIntent(context.loopDir, item.number)
+  if (intent?.started !== true || !DISPATCHABLE.has(intent.act) || !intent.row) {
+    return null
+  }
+  const decision = decisionForRow(intent.row, state)
+  if (!decision) {
+    return null
+  }
+  const mail = intent.mailed
+    ? null
+    : mailFor({
+        decision,
+        item,
+        expectedVersion: item.version ?? null,
+        evidence: evidenceFor(item, state)
+      })
+  return { item, state, decision, mail, disposition, head: intent.head ?? head }
 }
 
 async function actOn({ item, state, decision, mail, head }, { options, context }) {

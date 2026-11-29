@@ -23,6 +23,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { lintVerdictProblem, unitVerdictProblem } from '../gate-verdict-cache.mjs'
+import { readArtifact } from '../review-verdict-artifact.mjs'
 import { parseVerdict } from '../review-packets/verdict.mjs'
 import { storedStatus } from './bot-status-mail.mjs'
 import { markerPath, readJson, unwrapCliResult } from './marker-files.mjs'
@@ -396,9 +397,11 @@ function unitMarkerExists(cacheDir, head) {
  * marker" reported as a failure dispatches a fix worker against a head nobody gated, twice, and then
  * spends the gate budget — the failure mode this loop exists to avoid.
  */
-export function readGateMarkers({ commonDir, cacheDir, allowlistPath, head }) {
-  const lint = lintVerdictProblem({ commonDir, revision: head })
-  const unit = unitVerdictProblem({ cacheDir, revision: head, allowlistPath })
+export function readGateMarkers({ commonDir, cacheDir, allowlistPath, head, git = null }) {
+  // A caller with its own tree passes its own reader: both verdict walks run `git` in the caller's cwd.
+  const read = git ? { git } : {}
+  const lint = lintVerdictProblem({ commonDir, revision: head, ...read })
+  const unit = unitVerdictProblem({ cacheDir, revision: head, allowlistPath, ...read })
   if (lint === null && unit === null) {
     return { verdict: 'pass', unit: 'pass', lint: 'pass', failing: [], problem: null }
   }
@@ -475,6 +478,29 @@ export function artifactFor({ dir, events, number }) {
   return null
 }
 
+/**
+ * The same verdict from the merge gate's own store. Why the loop reads both: one reviewer's answer has two
+ * writers — `loop-step --record-verdict` here, `review-verdict-artifact.mjs --record` there — and two stores
+ * that do not see each other made a recorded verdict invisible to whichever side read second. Normalised to
+ * this store's shape (`head`, `findings`, `coveredHeads`); a `blocked` verdict keeps its unresolved findings,
+ * so the loop cannot read a block as a clean review.
+ */
+export function gateArtifactFor({ commonDir, events, number }) {
+  if (!commonDir) {
+    return null
+  }
+  const reviewed = (Array.isArray(events) ? events : []).filter(
+    (row) => row?.item === number && typeof row.head === 'string' && row.head
+  )
+  for (const row of reviewed.toReversed()) {
+    const artifact = readArtifact({ commonDir, revision: row.head })
+    if (artifact) {
+      return { ...artifact, rounds: 1, roundHeads: [artifact.head], coveredHeads: [] }
+    }
+  }
+  return null
+}
+
 /** One item's state: exactly the record `nextAction` reads, and nothing the records do not hold. */
 export function buildState({
   item,
@@ -490,7 +516,7 @@ export function buildState({
   issue = 'open',
   ci = null,
   ciFailing = [],
-  base = { moved: false, conflict: false, conflictCount: 0 },
+  base = { moved: false, conflict: false, conflictBases: [], conflictCount: 0 },
   worker = null,
   reviewer = { failures: 0 },
   answer = null,

@@ -234,6 +234,31 @@ export const STATE_TABLE = [
       'the base moved; rebase by script, re-run the gates, keep the verdict iff range-diff is empty'
   },
   {
+    id: 'pr-open-conflict-first',
+    scope: 'state',
+    state: 'pr-open',
+    event: 'textual conflict on a base not yet counted',
+    actor: 'merge-lock',
+    act: 'rebase',
+    status: 'working',
+    stage: 'pr-open',
+    spends: true,
+    recheck: ['gates', 'review-coverage'],
+    /**
+     * Why this row exists: cause 5 counts *bases* a conflict was logged against, and only an act logs one. With
+     * no first-conflict row a DIRTY PR matched nothing — green or pending CI, both the merge and the rebase rows
+     * exclude a conflict — so the count never left zero and stop 5 was unreachable. The base test keeps a rebase
+     * that left the same conflict in place from firing again on the same base.
+     */
+    guard: (s) =>
+      s.stage === 'pr-open' &&
+      s.base?.conflict === true &&
+      (s.base?.conflictCount ?? 0) < 2 &&
+      !(s.base?.conflictBases ?? []).includes(String(s.base?.baseRefOid ?? 'unknown')),
+    note: () =>
+      'the PR is CONFLICTING; rebase by script, then re-run the gates and the review coverage'
+  },
+  {
     id: 'pr-open-conflict-second',
     scope: 'state',
     state: 'pr-open',
@@ -274,7 +299,7 @@ export const STATE_TABLE = [
     hold: true,
     guard: (s) => s.stage === 'merged' && s.baseRed === true && s.merged === true,
     note: () =>
-      'the base went red after this merged: a repair finding on the monitor, and the one hold flag set — the repair waits for local/base-health.mjs --release-hold'
+      'the base went red after this merged: a repair finding on the monitor, and the one hold flag set — the repair waits for the base to go green, since a `--release-hold` only opens a window until the next base-health tick on the still-red base sets it again'
   },
   {
     id: 'any-worker-stalled',
@@ -513,3 +538,13 @@ export function nextAction(state) {
 
 /** §4's own claim, checkable: the number of rows a test must cover. */
 export const STATE_TABLE_ROWS = STATE_TABLE.length
+
+/**
+ * One row's decision, by id. Why it is exported: a resumed intent replays the row that took the decision, and
+ * re-matching the table cannot — a re-dispatch's own confirmed stop settles the old link, so `workerFacts`
+ * reports the worker dead and `any-worker-stalled` is not allowed to fire on a dead one.
+ */
+export function decisionForRow(id, state) {
+  const row = STATE_TABLE.find((entry) => entry.id === id)
+  return row ? decide(row, state) : null
+}
