@@ -1,6 +1,7 @@
 // `orca bot connectors`: per service, the tool a bot uses, who it acts as, whether it is signed in on
 // this computer, and whether Orca Cloud wakes it there; with the workspaces it is in, as refs.
 import { botLinearWorkspaces, botSlackApps, type Bot } from '../bot-types'
+import type { PhotonSpectrumSecretRejection } from '../rpc-contract/bots-photon-params'
 import { CONNECTOR_OFFER_NAMES, type ConnectorOfferSource } from './bot-connector-offer'
 import type { GoogleAccountView, GoogleServiceReadiness } from '../google/google-connect-types'
 import { GOOGLE_SERVICE_INFO } from '../google/google-scopes'
@@ -141,6 +142,7 @@ export type BotPhotonConnector = {
   handles: string[]
   mode?: 'account' | 'spectrum'
   secretMissing?: boolean
+  secretRejected?: PhotonSpectrumSecretRejection | null
 }
 
 /** What Orca Cloud says a bot can act through; Slack is listed once its app is installed. */
@@ -216,6 +218,20 @@ function photonService(photon: BotPhotonConnector): BotConnectorService {
         actsAs: 'bot',
         signedIn: false,
         gap: 'Its Spectrum project secret is not on this computer any more. Ask your owner to connect the project again in Orca.',
+        detail,
+        wakes: false
+      }
+    }
+    if (photon.secretRejected) {
+      return {
+        source: 'photon',
+        tool: 'iMessage',
+        actsAs: 'bot',
+        signedIn: false,
+        gap:
+          photon.secretRejected === 'gone'
+            ? 'Spectrum has no project for this bot any more. Ask your owner to connect the project it should read again in Orca.'
+            : 'Spectrum refused the project secret Orca has for this bot. Ask your owner to paste the project’s current secret again in Orca.',
         detail,
         wakes: false
       }

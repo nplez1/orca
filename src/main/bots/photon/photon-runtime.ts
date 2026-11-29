@@ -6,7 +6,10 @@ import { randomUUID } from 'node:crypto'
 import { io } from 'socket.io-client'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotRequestPerson } from '../../../shared/bots/bot-acts-for'
-import type { PhotonChannelStatus } from '../../../shared/rpc-contract/bots-photon-params'
+import type {
+  PhotonChannelStatus,
+  PhotonSpectrumSecretRejection
+} from '../../../shared/rpc-contract/bots-photon-params'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { runtimeBotChats, startBotSession } from '../bot-chat-session'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -181,6 +184,10 @@ export type PhotonBotConnectorRow = {
   /** A bot on the owner's own project whose secret is not on this computer: session-only, and gone after
    *  a restart. It answers nothing until it is pasted again, so a listing must not say it is connected. */
   secretMissing?: boolean
+  /** Spectrum refuses the secret this bot is stored with, which is also a paste to repair rather than a
+   *  retry — a different one from `secretMissing`, and a different sentence: `refused` is a secret that is
+   *  no longer accepted, `gone` a project Spectrum does not have. */
+  secretRejected?: PhotonSpectrumSecretRejection | null
 }
 
 /** What `orca bot connectors` says about one bot's channel, or null when the channel has no complete
@@ -240,6 +247,10 @@ export async function photonChannelStatus(
             record.mode === 'spectrum'
               ? !(await service.spectrumSecretPresent(record.botId))
               : false,
+          // Spectrum refused this bot's stored pair: the channel reads nothing until the project is
+          // connected again, and a retry cannot change that.
+          secretRejected:
+            record.mode === 'spectrum' ? service.spectrumSecretRejected(record.botId) : null,
           unknownSenderCount: record.unknownSenderCount,
           parkedMessageCount: record.parkedMessageCount,
           lastParkedReason: record.lastParkedReason ?? null,

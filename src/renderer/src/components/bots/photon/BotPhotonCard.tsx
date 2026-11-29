@@ -278,6 +278,10 @@ export function BotPhotonCard({
   const unfinished =
     line !== undefined && !line.released && !ownProject && line.completedThrough !== 'assignment'
   const notReceiving = line?.stream === 'deaf' || line?.stream === 'stopped'
+  // Two ways a Spectrum secret needs the owner: absent from this computer, or no longer accepted. Both
+  // leave the channel reading nothing, so both are "Needs you" rather than a healthy line.
+  const secretNeedsPasting =
+    ownProject && (line?.secretMissing === true || line?.secretRejected != null)
   const description = !connected
     ? t('bots.photon.notConnected', 'Not set up yet: Photon provides the number.')
     : line === undefined
@@ -305,7 +309,7 @@ export function BotPhotonCard({
         connected && line && !line.released
           ? unfinished
             ? { label: t('bots.photon.needsYou', 'Needs you'), tone: 'attention' }
-            : ownProject && line.secretMissing
+            : secretNeedsPasting
               ? { label: t('bots.photon.needsYou', 'Needs you'), tone: 'attention' }
               : notReceiving
                 ? { label: t('bots.photon.notReceiving', 'Not receiving'), tone: 'attention' }

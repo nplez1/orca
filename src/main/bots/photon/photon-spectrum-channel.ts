@@ -104,6 +104,10 @@ export type PhotonSpectrumChannelDeps = {
   startSeq: number
   /** The inbound handler, which is the one the Socket.IO stream feeds: one pipeline, not two. */
   onMessage: (message: PhotonInboundMessage, seq: number) => Promise<void>
+  /** Told when the stream ended on its own, with the error when it ended wrong. What to make of that — a
+   *  service blip to restart, or a credential Spectrum refused — is the registry's call, not this
+   *  channel's: a channel only knows that nothing is reading any more. */
+  onEnded?: (error: unknown) => void
   log?: (message: string, ...rest: unknown[]) => void
 }
 
@@ -176,6 +180,7 @@ export class PhotonSpectrumChannel {
   }
 
   private async read(): Promise<void> {
+    let failure: unknown = null
     try {
       for await (const [space, message] of this.deps.app.messages) {
         if (this.state === 'stopped') {
@@ -196,6 +201,7 @@ export class PhotonSpectrumChannel {
         }
       }
     } catch (error) {
+      failure = error
       this.log('[photon] a Spectrum stream ended with an error', error)
     } finally {
       if (this.state === 'live') {
@@ -206,6 +212,11 @@ export class PhotonSpectrumChannel {
           'on project',
           this.deps.projectId
         )
+        // Only a stream that ended wrong: one the SDK closed cleanly is a reconnect, not a credential to
+        // check.
+        if (failure !== null) {
+          this.deps.onEnded?.(failure)
+        }
       }
     }
   }

@@ -72,7 +72,21 @@ export function PhotonSpectrumLine({
           )}
         </p>
       ) : null}
-      {editing || line.secretMissing ? (
+      {line.secretRejected ? (
+        <p role="alert" className="text-xs text-destructive">
+          {line.secretRejected === 'gone'
+            ? t(
+                'bots.photon.spectrumSecretGone',
+                'Spectrum has no project {{projectId}} any more, so nothing reaches this bot. Paste the project id and secret it should read again.',
+                { projectId: line.projectId }
+              )
+            : t(
+                'bots.photon.spectrumSecretRefused',
+                'Spectrum refused the project secret Orca has for this bot, so nothing reaches it. Paste the project’s current secret from its Settings page in Spectrum.'
+              )}
+        </p>
+      ) : null}
+      {editing || line.secretMissing || line.secretRejected ? (
         <PhotonSpectrumConnectForm
           bot={bot}
           canSeal={canSeal}
@@ -84,16 +98,19 @@ export function PhotonSpectrumLine({
           }}
           {...(editing ? { onCancel: () => setEditing(false) } : {})}
         />
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
+      ) : null}
+      {/* Letting go stays reachable while the secret needs pasting: for a project Spectrum no longer has,
+          re-pasting the id is not the only thing an owner may want, and a form with no way out is a trap. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {editing || line.secretMissing || line.secretRejected ? null : (
           <Button size="xs" variant="outline" disabled={busy} onClick={() => setEditing(true)}>
             {t('bots.photon.spectrumReplaceSecret', 'Replace the project secret')}
           </Button>
-          <Button size="xs" variant="ghost" disabled={busy} onClick={() => setConfirmRelease(true)}>
-            {t('bots.photon.spectrumRelease', 'Stop reading this project')}
-          </Button>
-        </div>
-      )}
+        )}
+        <Button size="xs" variant="ghost" disabled={busy} onClick={() => setConfirmRelease(true)}>
+          {t('bots.photon.spectrumRelease', 'Stop reading this project')}
+        </Button>
+      </div>
       {error ? (
         <p role="alert" className="text-xs text-destructive">
           {error}

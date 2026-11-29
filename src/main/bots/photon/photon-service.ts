@@ -24,6 +24,7 @@ import {
 } from './photon-credentials'
 import type { PhotonStreamStatus } from './photon-stream'
 import type { PhotonStreams } from './photon-streams'
+import type { PhotonSpectrumSecretRejection } from '../../../shared/rpc-contract/bots-photon-params'
 import {
   assertPhotonBotHasNoSpectrumChannel,
   connectPhotonSpectrum,
@@ -270,6 +271,14 @@ export class PhotonService {
     return (await this.deps.spectrumSecrets.secret(botId)) !== null
   }
 
+  /** Whether Spectrum refuses the secret this bot is stored with — rotated in its dashboard, revoked, or
+   *  its project deleted — which is the one channel failure a paste repairs. Null when it does not: a
+   *  transient failure never sets it, so a bot whose project is briefly unreachable still reads connected
+   *  while it retries. */
+  spectrumSecretRejected(botId: string): PhotonSpectrumSecretRejection | null {
+    return this.deps.spectrum.secretRejected(botId)
+  }
+
   /** The bot's record as `orca bot connectors` needs it: a bot with no number is not connected, unless it
    *  answers on a Spectrum project, where nobody texts a number Orca assigned because Orca assigned none.
    *  A Spectrum bot whose secret was session-only and is gone after a restart is not connected either, and
@@ -279,7 +288,11 @@ export class PhotonService {
     if (row?.mode !== 'spectrum') {
       return row
     }
-    return { ...row, secretMissing: !(await this.spectrumSecretPresent(botId)) }
+    return {
+      ...row,
+      secretMissing: !(await this.spectrumSecretPresent(botId)),
+      secretRejected: this.spectrumSecretRejected(botId)
+    }
   }
 
   /** Whether this bot has a channel at all, which is what a bot delete checks before releasing one. */

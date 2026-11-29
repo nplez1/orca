@@ -15,6 +15,7 @@ import { PhotonSendPath } from './photon-send'
 import { photonChannelStatus } from './photon-runtime'
 import { PhotonService } from './photon-service'
 import { PhotonSpectrumChannels, type PhotonSpectrumChannelsDeps } from './photon-spectrum-channels'
+import { PhotonSpectrumSecretRejected, type PhotonSpectrumProject } from './photon-spectrum-project'
 import { PhotonSpectrumSecrets } from './photon-spectrum-secrets'
 import { PhotonStreams } from './photon-streams'
 import { PhotonStore } from './photon-store'
@@ -57,11 +58,21 @@ const io: PhotonIoFactory = () => {
   throw new Error('the service tests do not open a stream')
 }
 
-/** The service over this test's stores: the socket transport and the SDK client are what a caller varies. */
+/** The service over this test's stores: the socket transport, the SDK client and the project probe are what
+ *  a caller varies. The probe is what tells a refused pair from a transient failure, so a test that meets
+ *  either injects one rather than reading Spectrum. */
 function serviceWith(
   io: PhotonIoFactory,
   createSpectrumApp: PhotonSpectrumChannelsDeps['createApp'] = () =>
-    Promise.reject(new Error('the service tests open no Spectrum stream'))
+    Promise.reject(new Error('the service tests open no Spectrum stream')),
+  probeSpectrum: (input: {
+    projectId: string
+    projectSecret: string
+  }) => Promise<PhotonSpectrumProject> = async ({ projectId }) => ({
+    projectId,
+    name: 'My project',
+    slug: 'my-project'
+  })
 ) {
   const store = new PhotonStore(userDataPath)
   const api = new PhotonApi({ baseUrl: server.baseUrl })
@@ -89,6 +100,7 @@ function serviceWith(
     inbox,
     sendPath,
     createApp: createSpectrumApp,
+    probeSecret: probeSpectrum,
     log: () => {}
   })
   const streams = new PhotonStreams({
@@ -114,7 +126,8 @@ function serviceWith(
     streams,
     // No Spectrum project is connected here, and the fake server speaks the Beta API only.
     spectrum,
-    spectrumSecrets
+    spectrumSecrets,
+    probeSpectrum
   })
   return { runtime, store, streams, threads, outbox, inbox, spectrum, spectrumSecrets }
 }
@@ -553,6 +566,112 @@ describe('a bot answering on its own Spectrum project', () => {
     // The peer tick is not awaited by the stream tick — one hung SDK start must not hold the clock — so the
     // restart it drives lands a turn later rather than before the tick answers.
     await vi.waitFor(() => expect(opened).toHaveLength(2))
+  })
+
+  it('reports a secret Spectrum refused, where a listing and the card both read it', async () => {
+    const streaming = serviceWith(
+      io,
+      () => Promise.reject(new Error('Spectrum() would not open the project')),
+      async () => {
+        throw new PhotonSpectrumSecretRejected(
+          'refused',
+          'Spectrum refused that project id and project secret.'
+        )
+      }
+    )
+    await streaming.store.putBot({
+      mode: 'spectrum',
+      botId: 'b1',
+      projectId: 'pho_prj_1',
+      slug: 'my-project',
+      createdAt: 1
+    })
+    // Stored, and stored secret or not, the channel is what meets the refusal: the state is about
+    // Spectrum's answer, not about this computer's disk.
+    await streaming.spectrumSecrets.put('b1', {
+      projectId: 'pho_prj_1',
+      secret: 'pho_sk_project_secret'
+    })
+
+    await streaming.spectrum.start('b1')
+
+    expect(await streaming.runtime.statusFor('b1')).toMatchObject({
+      mode: 'spectrum',
+      secretMissing: false,
+      secretRejected: 'refused'
+    })
+    expect(
+      botConnectorServices(
+        botForRow,
+        { gh: 'signed-in', linear: false },
+        undefined,
+        (await streaming.runtime.statusFor('b1')) ?? undefined
+      ).find((entry) => entry.source === 'photon')
+    ).toMatchObject({ signedIn: false, gap: expect.stringMatching(/refused the project secret/) })
+    // The same state on the payload the settings card reads, because a card that only ever builds its row
+    // from `statusFor` would miss it.
+    expect((await photonChannelStatus(streaming.runtime, ['b1'])).bots[0]).toMatchObject({
+      secretRejected: 'refused',
+      secretMissing: false
+    })
+  })
+
+  it('clears the refusal when the project is connected again with a secret Spectrum accepts', async () => {
+    let accepted = false
+    const streaming = serviceWith(
+      io,
+      async () => {
+        if (!accepted) {
+          throw new Error('Spectrum() would not open the project')
+        }
+        return {
+          messages: {
+            [Symbol.asyncIterator]: () => ({
+              next: () => Promise.resolve({ done: true, value: undefined })
+            })
+          },
+          send: async () => undefined,
+          stop: async () => undefined
+        }
+      },
+      async ({ projectId }) => {
+        if (!accepted) {
+          throw new PhotonSpectrumSecretRejected(
+            'refused',
+            'Spectrum refused that project id and project secret.'
+          )
+        }
+        return { projectId, name: 'My project', slug: 'my-project' }
+      }
+    )
+    await streaming.store.putBot({
+      mode: 'spectrum',
+      botId: 'b1',
+      projectId: 'pho_prj_1',
+      slug: 'my-project',
+      createdAt: 1
+    })
+    await streaming.spectrumSecrets.put('b1', {
+      projectId: 'pho_prj_1',
+      secret: 'pho_sk_rotated_away'
+    })
+    await streaming.spectrum.start('b1')
+    expect(streaming.runtime.spectrumSecretRejected('b1')).toBe('refused')
+
+    // A rotated secret is applied by connecting the project again, which is the repair the state asks for.
+    accepted = true
+    await streaming.runtime.connectSpectrum({
+      botId: 'b1',
+      projectId: 'pho_prj_1',
+      projectSecret: 'pho_sk_project_secret',
+      storesSecret: true
+    })
+
+    expect(streaming.runtime.spectrumSecretRejected('b1')).toBeNull()
+    expect(await streaming.runtime.statusFor('b1')).toMatchObject({
+      secretMissing: false,
+      secretRejected: null
+    })
   })
 })
 
