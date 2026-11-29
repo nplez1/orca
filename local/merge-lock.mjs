@@ -1,0 +1,326 @@
+#!/usr/bin/env node
+// One merge at a time, and what a rebase onto a moved base does to a verdict.
+//
+// Why a lock at all: two items can each be ready against the same base, and merging both from one
+// decision each races on the branch protection and on `main` itself — the second merge is decided against
+// a tree that no longer exists. The lock is a file in the repository's shared git dir, so it serialises
+// every worktree and every process, which is what "one dispatcher" needs to mean for merges.
+//
+// Why the rebase is here rather than the item's own branch work: a clean rebase onto the new base is the
+// only case where a verdict survives a moved base. `git range-diff` answers whether the series still says
+// the same thing — every patch pair unchanged — and a series that does keeps its review. The gates are
+// re-run anyway, against the new base, and bot spec §9 says that re-run does not spend either of the
+// item's two gate attempts: the base moving is not the branch's fault.
+//
+// Why "range-diff is empty" is checked as "carries no difference": for an unchanged series `git
+// range-diff` prints one `=` row per patch, so an empty output only happens when the range is empty. The
+// property the spec wants is that no row marks a change (`!`, `<`, `>` or an unmatched `-`), and that is
+// what is measured here.
+//
+//   node local/merge-lock.mjs --status
+//   node local/merge-lock.mjs --acquire --revision <sha>   # prints the holder on success
+//   node local/merge-lock.mjs --release
+//   node local/merge-lock.mjs --rebase --previous-base origin/main --base origin/main
+//
+// Exit: 0 for a decision, 1 when the lock is held or the verdict was voided, 2 for a usage problem.
+
+import { execFileSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  openSync,
+  closeSync
+} from 'node:fs'
+import { join, resolve } from 'node:path'
+import process from 'node:process'
+import { pathToFileURL } from 'node:url'
+
+export const MERGE_DIR_NAME = 'orca-merge'
+/** A holder that has not released in this long is presumed dead; the merge it guarded is over. */
+export const LOCK_TTL_MS = 30 * 60 * 1000
+/** The rebase-triggered gate re-run spends none of the item's two gate attempts (bot spec §9). */
+export const REBASE_RECHECK_ATTEMPTS_CHARGED = 0
+const POLL_MS = 250
+
+export function mergeDir(commonDir) {
+  return join(commonDir, MERGE_DIR_NAME)
+}
+
+export function lockPath(commonDir) {
+  return join(mergeDir(commonDir), 'merge.lock')
+}
+
+/** A pid that is gone cannot be holding anything, and `kill(pid, 0)` is the only question asked. */
+export function holderAlive(
+  holder,
+  { now = Date.now(), ttlMs = LOCK_TTL_MS, alive = pidAlive } = {}
+) {
+  if (!holder || typeof holder.pid !== 'number') {
+    return false
+  }
+  if (Number(holder.at) && now - Number(holder.at) > ttlMs) {
+    return false
+  }
+  return alive(holder.pid)
+}
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
+}
+
+export function readLock(commonDir) {
+  const path = lockPath(commonDir)
+  if (!existsSync(path)) {
+    return null
+  }
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    // A damaged lock is the one case where the file's mtime is all there is to go on.
+    return { pid: null, at: statSync(path).mtimeMs, damaged: true }
+  }
+}
+
+/** Reclaim a lock whose holder is gone. Why before every acquire: a killed run leaves one behind. */
+export function reclaimIfStale(commonDir, options = {}) {
+  const holder = readLock(commonDir)
+  if (!holder || holderAlive(holder, options)) {
+    return { reclaimed: false, holder }
+  }
+  rmSync(lockPath(commonDir), { force: true })
+  return { reclaimed: true, holder }
+}
+
+/**
+ * Take the merge lock. `ok: false` comes with the holder, because the caller has to say who it is waiting
+ * on. `waitMs` blocks in the calling process rather than polling from a tick: this is a command, and a
+ * command that returns "busy" to be retried by a scheduler spends a whole turn to learn nothing.
+ */
+export function acquireLock({
+  commonDir,
+  revision = null,
+  note = null,
+  pid = process.pid,
+  now = Date.now(),
+  waitMs = 0,
+  pollMs = POLL_MS
+} = {}) {
+  mkdirSync(mergeDir(commonDir), { recursive: true })
+  const deadline = now + Math.max(0, waitMs)
+  for (;;) {
+    const { holder } = reclaimIfStale(commonDir, { now })
+    if (!holderAlive(holder, { now })) {
+      try {
+        const fd = openSync(lockPath(commonDir), 'wx')
+        try {
+          writeFileSync(
+            fd,
+            `${JSON.stringify({ pid, revision, note, at: now, host: process.env.HOSTNAME ?? null })}\n`
+          )
+        } finally {
+          closeSync(fd)
+        }
+        return { ok: true, holder: readLock(commonDir), reclaimed: holder !== null }
+      } catch (error) {
+        if (error.code !== 'EEXIST') {
+          throw error
+        }
+      }
+    }
+    if (Date.now() + pollMs > deadline) {
+      return { ok: false, holder: readLock(commonDir) }
+    }
+    sleep(pollMs)
+  }
+}
+
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+export function releaseLock({ commonDir, pid = process.pid } = {}) {
+  const holder = readLock(commonDir)
+  if (!holder) {
+    return { released: false, holder: null }
+  }
+  // Why the pid check: a run that lost its lock to a reclaim must not release the new holder's lock.
+  if (holder.pid !== null && holder.pid !== pid) {
+    return { released: false, holder }
+  }
+  rmSync(lockPath(commonDir), { force: true })
+  return { released: true, holder }
+}
+
+/**
+ * One `range-diff` row per patch pair. `=` is the same patch; `!` is a rewritten one; `<`/`>` and a `-`
+ * side are dropped or added patches. Anything the pattern does not read is treated as a change, because a
+ * format this reader cannot parse is not evidence that nothing changed.
+ */
+export function rangeDiffUnchanged(output) {
+  const rows = String(output ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const mismatched = []
+  for (const row of rows) {
+    const match = /^\d+:\s+[0-9a-f]+\s+(=|!|<|>)\s+(?:\d+:|-:)/.exec(row)
+    if (!match || match[1] !== '=') {
+      mismatched.push(row)
+    }
+  }
+  return { unchanged: mismatched.length === 0, rows: rows.length, mismatched }
+}
+
+/**
+ * Rebase the checked-out branch onto `baseRef` after the base moved, and say whether the verdict survives.
+ *
+ * Why the previous base is an argument: the verdict was formed against that base, and the range-diff has
+ * to compare the same series before and after — which needs both bases, not just the new one.
+ *
+ * Why the gates are re-run here rather than left to the caller: the merged result is a tree nobody gated,
+ * whatever the series says, so a rebase without a re-run would hand `merge-if-ready` a verdict about a
+ * tree that no longer exists. `rerun` is the caller's own gate function — `local/merge-if-ready.mjs` passes
+ * `gatesFor` — and its answer travels in `gates`. The `attemptsCharged: 0` is the other half of §9's rule: a
+ * base that moved is not the branch's fault, so this re-run spends none of the item's two gate attempts.
+ */
+export function rebaseOntoNewBase({
+  git,
+  previousBase,
+  baseRef = previousBase,
+  headRef = 'HEAD',
+  rerun = null
+}) {
+  const oldBase = git(['rev-parse', previousBase]).trim()
+  const newBase = git(['rev-parse', baseRef]).trim()
+  const oldHead = git(['rev-parse', headRef]).trim()
+  if (oldBase === newBase) {
+    return {
+      status: 'unchanged',
+      oldBase,
+      newBase,
+      oldHead,
+      newHead: oldHead,
+      verdictKept: true,
+      rerunGates: false,
+      attemptsCharged: 0,
+      rangeDiff: ''
+    }
+  }
+  try {
+    git(['rebase', newBase])
+  } catch (error) {
+    // Why a best-effort abort: a conflict leaves the tree mid-rebase, and the caller's next step reads
+    // HEAD. A failed abort means the tree is still conflicted, which the status reports.
+    let aborted = true
+    try {
+      git(['rebase', '--abort'])
+    } catch {
+      aborted = false
+    }
+    return {
+      status: 'conflict',
+      oldBase,
+      newBase,
+      oldHead,
+      newHead: oldHead,
+      verdictKept: false,
+      rerunGates: false,
+      attemptsCharged: 0,
+      aborted,
+      reason: String(error?.message ?? error).split('\n')[0]
+    }
+  }
+  const newHead = git(['rev-parse', headRef]).trim()
+  const rangeDiff = git(['range-diff', `${oldBase}..${oldHead}`, `${newBase}..${newHead}`])
+  const judged = rangeDiffUnchanged(rangeDiff)
+  return {
+    status: 'rebased',
+    oldBase,
+    newBase,
+    oldHead,
+    newHead,
+    verdictKept: judged.unchanged,
+    // Why always: the merged result is a tree nobody gated, whatever the series says.
+    rerunGates: true,
+    attemptsCharged: REBASE_RECHECK_ATTEMPTS_CHARGED,
+    gates: rerun ? rerun({ head: newHead, base: newBase, verdictKept: judged.unchanged }) : null,
+    rangeDiff,
+    mismatched: judged.mismatched
+  }
+}
+
+/** Runs `body` under the lock, releasing it even when `body` throws. */
+export function withMergeLock(options, body) {
+  const lock = acquireLock(options)
+  if (!lock.ok) {
+    return { ok: false, holder: lock.holder }
+  }
+  try {
+    return { ok: true, ...body() }
+  } finally {
+    releaseLock({ commonDir: options.commonDir, pid: options.pid ?? process.pid })
+  }
+}
+
+function git(args) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+}
+
+function commonDir() {
+  return git(['rev-parse', '--path-format=absolute', '--git-common-dir']).trim()
+}
+
+function main() {
+  const argv = process.argv.slice(2)
+  const option = (flag) => {
+    const index = argv.indexOf(flag)
+    return index === -1 ? null : argv[index + 1]
+  }
+  const dir = commonDir()
+  if (argv.includes('--status')) {
+    const holder = readLock(dir)
+    console.log(JSON.stringify({ locked: Boolean(holder), holder }, null, 2))
+    return
+  }
+  if (argv.includes('--release')) {
+    const result = releaseLock({ commonDir: dir })
+    console.log(JSON.stringify(result, null, 2))
+    process.exit(result.released ? 0 : 1)
+  }
+  if (argv.includes('--acquire')) {
+    const lock = acquireLock({
+      commonDir: dir,
+      revision: option('--revision'),
+      note: option('--note'),
+      waitMs: Number(option('--wait-ms') ?? 0)
+    })
+    console.log(JSON.stringify(lock, null, 2))
+    process.exit(lock.ok ? 0 : 1)
+  }
+  if (argv.includes('--rebase')) {
+    const result = rebaseOntoNewBase({
+      git,
+      previousBase: option('--previous-base'),
+      baseRef: option('--base') ?? option('--previous-base')
+    })
+    console.log(JSON.stringify(result, null, 2))
+    process.exit(result.verdictKept ? 0 : 1)
+  }
+  console.error(
+    'usage: node local/merge-lock.mjs --status | --release | --acquire [--revision <sha>] [--wait-ms N] | --rebase --previous-base <ref> [--base <ref>]'
+  )
+  process.exit(2)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main()
+}
