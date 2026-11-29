@@ -24,7 +24,7 @@ export const ACCOUNT_SUBSCRIPTION_METHOD = defineStreamingMethod({
       } else {
         latest = snapshot
       }
-    })
+    }, params.includeDataAccounts !== false)
     // A paired client watching keeps polls running without a window; the host's own renderer follows window focus.
     const releaseUsageViewer =
       caller?.kind === 'paired-device' ? runtime.getUsageRateLimits()?.addUsageViewer() : undefined

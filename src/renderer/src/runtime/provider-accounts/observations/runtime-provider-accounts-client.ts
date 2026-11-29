@@ -185,6 +185,13 @@ export function watchProviderAccounts(
   }
 }
 
+export function watchProviderAccountsWithoutDataAccounts(
+  target: RuntimeClientTarget,
+  handlers: Parameters<typeof watchProviderAccounts>[1]
+): ProviderAccountsWatcher {
+  return watchProviderAccounts(target, handlers, { includeDataAccounts: false })
+}
+
 // One-shot account snapshot for status-bar switcher menus.
 export function fetchProviderAccountsSnapshot(
   target: RuntimeClientTarget

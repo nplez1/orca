@@ -24,13 +24,22 @@ const emptyClaudeState = {
   activeAccountIdsByRuntime: { host: null, wsl: {} }
 }
 
-function servicesWithAccounts(): Parameters<Controller['setServices']>[0] {
+function servicesWithAccounts(
+  onUsageListener?: (listener: (usage?: unknown) => void) => void
+): Parameters<Controller['setServices']>[0] {
   const noRename = (): (() => void) => () => {}
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the four members readRuntimeAccountsSnapshot touches are exercised here.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the members readRuntimeAccountsSnapshot and the change subscription touch are exercised here.
   return {
     claudeAccounts: { listAccounts: () => emptyClaudeState, onAccountRenamed: noRename },
     codexAccounts: { listAccounts: async () => emptyClaudeState, onAccountRenamed: noRename },
-    rateLimits: { getAccountRefreshGenerations: () => [], getState: async () => ({}) }
+    rateLimits: {
+      getAccountRefreshGenerations: () => [],
+      getState: async () => ({}),
+      onStateChange: (listener: (usage?: unknown) => void) => {
+        onUsageListener?.(listener)
+        return () => {}
+      }
+    }
   } as unknown as Parameters<Controller['setServices']>[0]
 }
 
@@ -79,5 +88,20 @@ describe('RuntimeAccountController data accounts', () => {
       'rateLimits'
     ])
     expect(mocks.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves both stores unread on the pushes after a scoped stream opens', async () => {
+    mocks.list.mockClear()
+    const controller = new RuntimeAccountController()
+    let usagePushes: ((usage?: unknown) => void)[] = []
+    controller.setServices(servicesWithAccounts((listener) => usagePushes.push(listener)))
+    const listener = vi.fn()
+    controller.onChanged(listener, false)
+
+    usagePushes[0]?.()
+
+    await vi.waitFor(() => expect(listener).toHaveBeenCalled())
+    expect(mocks.list).not.toHaveBeenCalled()
+    expect(listener.mock.calls[0][0]).not.toHaveProperty('devin')
   })
 })

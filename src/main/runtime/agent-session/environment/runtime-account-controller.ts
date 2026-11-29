@@ -358,12 +358,16 @@ export class RuntimeAccountController {
     return this.requireServices().codexAccounts.addAccountFromHome(sourceHome, target)
   }
 
-  onChanged(listener: (snapshot: AccountsSnapshot) => void): () => void {
+  onChanged(
+    listener: (snapshot: AccountsSnapshot) => void,
+    includeDataAccounts = true
+  ): () => void {
     return subscribeRuntimeAccountChanges(
       this.requireServices(),
       {
-        stream: () => this.getStreamSnapshot(),
-        dataAccounts: () => this.streamDataAccountsSnapshot()
+        stream: () => this.getStreamSnapshot(includeDataAccounts),
+        dataAccounts: () =>
+          includeDataAccounts ? this.streamDataAccountsSnapshot() : ({} as const)
       },
       listener
     )
