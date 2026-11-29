@@ -131,8 +131,15 @@ describe('a switch that cannot work', () => {
 
   it('refuses a repo list that is not owner/name, before it can fail the store schema', async () => {
     const subject = forwarding()
-    await subject.set(BOT_A, true, ['  nplez1/orca  ', 'github.invalid/x/y', 'nplez1/orca'])
-    // Trimmed, folded-unique, and the three-part path is refused rather than stored.
+    // A list the caller named is refused outright: silently widening it to the bot's workspaces, or
+    // dropping the bad entry, would forward repositories nobody asked for.
+    await expect(
+      subject.set(BOT_A, true, ['  nplez1/orca  ', 'github.invalid/x/y', 'nplez1/orca'])
+    ).rejects.toThrow('invalid_repos')
+    expect(store.subscriptions()).toEqual([])
+
+    // Surrounding space is not an invalid repo: it is trimmed, then stored once.
+    await subject.set(BOT_A, true, ['  nplez1/orca  ', 'nplez1/orca'])
     expect(store.subscriptions()).toMatchObject([{ botId: BOT_A, repos: ['nplez1/orca'] }])
   })
 })

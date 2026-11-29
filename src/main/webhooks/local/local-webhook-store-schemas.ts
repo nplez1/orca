@@ -85,14 +85,30 @@ export const LocalIntent = lazyZodSchema(() =>
 )
 export type LocalIntent = z.infer<typeof LocalIntent>
 
+/**
+ * One bot's switch, kept only if it reads: a row a newer build wrote costs that row, never every
+ * other bot's switch, and never the hooks and calls beside it.
+ */
+const Subscriptions = lazyZodSchema(() =>
+  z.array(z.unknown()).transform((rows) =>
+    rows.flatMap((row) => {
+      const parsed = LocalSubscription.safeParse(row)
+      if (!parsed.success) {
+        console.warn('[webhooks] dropping an unreadable forwarding subscription')
+        return []
+      }
+      return [parsed.data]
+    })
+  )
+)
+
 export const StoredStore = lazyZodSchema(() =>
   z.object({
     hooks: z.array(LocalHook),
     calls: z.array(LocalCall),
     intents: z.array(LocalIntent).default([]),
     ingress: LocalIngress.nullable().default(null).catch(null),
-    // Auxiliary records never discard the hooks and calls beside them: a bad row is dropped, not the file.
-    subscriptions: z.array(LocalSubscription).default([]).catch([]),
+    subscriptions: Subscriptions.default([]),
     forwarding: LocalForwarding.default({ matched: 0, unmatched: 0, at: 0 }).catch({
       matched: 0,
       unmatched: 0,

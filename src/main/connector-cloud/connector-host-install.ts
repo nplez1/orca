@@ -10,7 +10,7 @@ import { botAccessSeenFile, createBotAccessRequestWatch } from '../bots/bot-acce
 import { notifyBotCouldNotFinish, runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
 import { readGhSignIn } from '../bots/bot-local-sign-ins'
 import { botRepoFullNames } from '../webhooks/local/gh-forward-bot-repos'
-import { ensureGhWebhookExtension } from '../webhooks/local/gh-forwarder-supervisor'
+import { ensureGhWebhookExtension } from '../webhooks/local/gh-forwarder-process'
 import { LocalWebhooks } from '../webhooks/local/local-webhook-provider'
 import { LocalWebhookHostService } from '../webhooks/local/local-webhook-host'
 import { installComposioUpkeep } from '../runtime/rpc/methods/bots-composio-upkeep'

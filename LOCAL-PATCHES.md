@@ -5889,13 +5889,15 @@ the same `deliver` an ordinary local hook uses: its own row, its own `webhooks/c
 its own `webhook-calls/<callId>.untrusted.json` written by the run path, its own caps. Nothing about the
 run path knows fan-out exists. A delivery nothing matched answers `200` and increments the store's
 `forwarding.unmatched`, so a pipe wired to the wrong repo is visible in the row instead of looking like a
-working switch; `matched` counts the rest. Both numbers are shown in the row. The `200` body's `callId`
-names the **delivery**, not a call — the first of the many; `gh webhook forward` reads neither.
+working switch; `matched` counts everything at least one rule took, including a rule that then refused it
+on its own cap. Both numbers are shown in the row. The `200` body's `callId` names the **delivery**, not a
+call — the first of the many; `gh webhook forward` reads neither.
 
 **Where the fan-out cannot reach, it says so.** It matches this computer's hooks only, so a `webhook.call`
 rule whose hook Orca Cloud holds is never offered a forwarded delivery. `forwardState` therefore counts
-those rules for the subscribing bots (`cloudRules`), and the row states it. Including them would mean
-asking the cloud to admit a call from a URL it does not own — a different route, not a filter.
+those rules (`cloudRules`) and the row states it — the count is per host, not per bot, and the copy says
+so. Including them would mean asking the cloud to admit a call from a URL it does not own — a different
+route, not a filter.
 
 **Reference-counted, or it breaks the other way.** `GhForwarderSupervisor.reconcile(subscribers)` takes a
 repo → bot count and only starts or stops what changed, so a second subscriber never restarts the first
@@ -5908,25 +5910,41 @@ owner can tell "unlucky" from "will not work". `running` means the child **said*
 stderr line, or `GH_FORWARD_READY_MS` of silence), never that a spawn returned; a spawn that throws or
 emits `error` with no `exit` is a death and restarts, and `close` rather than `exit` is what settles it, so
 the child's last words survive. `stop()` — and, on the desktop, the committed quit path
-(`stopMainProcessConnectorOnQuit`) — kills every child's **process group**
-(`signalProcessTree` → `forceTerminateProcessTree`), because `gh webhook` runs the extension as its own
-child and a signal to `gh` alone leaves the forwarder posting into the next launch's ingress. A forwarder
-whose ingress has no URL yet waits and is retried by the next reconcile rather than forwarding into
-nothing. It streams the curated set (`pull_request`, `issues`, `issue_comment`, `check_run`,
-`check_suite`, `workflow_run`, `push`, `release`), not `*`.
+(`stopMainProcessConnectorOnQuit`) — kills the child's **process group**
+(`detached` on POSIX only, then `signalProcessTree`, with `forceTerminateProcessTree` after
+`KILL_GRACE_MS` when the group has not gone), because `gh webhook` runs the extension as its own child and
+a signal to `gh` alone leaves the forwarder posting into the next launch's ingress. A forwarder whose
+ingress has no URL yet waits and is retried by the next reconcile rather than forwarding into nothing. It
+streams the curated set (`pull_request`, `issues`, `issue_comment`, `check_run`, `check_suite`,
+`workflow_run`, `push`, `release`), not `*`.
 
 **What it deliberately does not promise, stated in the row's own copy.** **No replay**: a delivery made
 while forwarding is off, starting, or down is gone, so the scheduled `gh`-precheck sweep stays behind every
 event rule. A curated event set, not everything. **One `gh` account** — the forwarder uses the active
 `gh auth` account, two accounts on one host would be a second transport rather than a setting, and an
-account switch does not restart a running child (the panel's `restarts` count is what shows a child that
-keeps failing). And the transport, not the rules: an automation still declares its own `where=` filters.
-A rule with **no** filters matches every forwarded event, which is the one thing the copy warns about,
-since turning the switch on can hand an unfiltered rule a bot's whole `push` traffic up to the cap.
+account switch does not restart a running child (`gh auth switch` keeps the token the child started with).
+And the transport, not the rules: an automation still declares its own `where=` filters. A rule with **no**
+filters matches every forwarded event, which is the one thing the copy warns about, since turning the switch
+on can hand an unfiltered rule a bot's whole `push` traffic up to the cap.
 
 **The token is in `gh`'s argv, and that is inherent to `--url`.** Anything that can read your process
 list as you can read the ingress URL; the token is not in the panel's state, not in `/state`, and the
 supervisor redacts the URL from a child's stderr before `detail` reaches the row or a paired client.
+
+**One switch's request can outlive the call that made it.** The first switch on a computer installs the
+extension, which is ~140 s of work, so `webhooks.forwardSet` is given a 180 s deadline on the client and
+the install itself is shared by every switch that asks while it runs. A per-bot attempt number decides the
+write: a switch-off, a second toggle, or the bot disappearing while the install runs finishes first and the
+late write is dropped. A named repo list is refused whole if any entry is not `owner/name`
+(`invalid_repos`), rather than quietly forwarded as the bot's workspace repos.
+
+**Two records tolerate a bad row, and say so.** A `subscriptions` row that does not parse — a newer
+build's `source`, say — is dropped with a warning and costs only that bot's switch; the hooks, the calls and
+the other bots' switches are kept. A malformed `ingress` record reads as none, which costs the token and so
+the forwarder URL on its next start: that is the lesser harm, but it is a cost, not a no-op.
+
+The switch's copy is deliberately narrow: **"Forwarded** GitHub events reach this bot's webhook rules only
+while this is on" — `github.*` triggers and a rule's own hook URL are untouched by it.
 
 **Anchors.** Fork-owned additions are `gh-forward-event-rules.ts`, `gh-forwarder-supervisor.ts`,
 `gh-forward-bot-repos.ts`, `local-webhook-forwarding.ts`, `local-webhook-admission.ts` and
@@ -5948,13 +5966,15 @@ supervisor redacts the URL from a child's stderr before `detail` reaches the row
 that moves it needs the full unit gate. The renderer row is `BotGhEventForwardingRow.tsx` plus
 `lib/gh-event-forwarding.ts` (a `createConnectorHostState` read, so the whole host picture arrives once and
 "shared with N other bots" is not a second call); its fixtures are
-`bots/BotConnectorsPanel:ghEventsForwarded` and `:ghEventsSignedOut`, shot in both themes.
+`bots/BotConnectorsPanel:ghEventsForwarded` and `:ghEventsSignedOut`, plus `:none` for the empty list, shot
+in both themes.
 
 **Not exercised:** `gh webhook forward` against a real repository. It needs the owner's GitHub account, so
 the supervisor is proven with an injected child factory and the ingress with a real loopback POST; the
-`gh` invocation itself (flag spelling, `--events` accepting a comma list, the readiness line, and the
-process-group kill on a real `gh`+extension pair) is unproven until an owner turns the switch on. The two
-things that would tell us first are the row's `restarts` count and `detail` line.
+flags (`--repo`, `--events` as a comma list, `--url`) and the readiness line are checked against the
+extension's own `--help` and a stub `gh` on PATH, not against a live hook. If the switch is wrong, the
+row's `detail` line is what says why; `restarts` and the attempt count are in `forwardState` for a reader
+that wants them, not in the row.
 
 Tests: `gh-forward-event-rules.test.ts` (a delivery matching only the subscribed rule whose filters hold,
 the same two subscriptions taking the other delivery, repo comparison folded, a body with no repository,
@@ -5968,15 +5988,18 @@ when the last subscriber leaves), `local-webhook-forwarding.test.ts` (two bots s
 signed out, no repos — a repo list trimmed and validated before it can fail the store's own schema, a
 deleted bot's switch pruned, a workspaces subscription following the bot without undoing a switch-off, and
 the ingress minted once and outliving its switches), `local-webhook-store.test.ts` (an older file with no
-forwarding records loading with its hooks intact, and a malformed subscription row costing that row only),
-and `local-webhook-provider.test.ts` (one forwarded delivery becoming exactly one run and one
+forwarding records loading with its hooks intact, and one unreadable subscription row costing that row and
+nothing else), `gh-forwarder-spawn.test.ts` (the real adapter against a stub `gh` on PATH: readiness only on
+its own streaming line, a spawn that never ran settling with its reason, the ingress URL redacted out of
+what a child says, and a kill that ends the child without reporting a death), and
+`local-webhook-provider.test.ts` (one forwarded delivery becoming exactly one run and one
 `.untrusted.json` for a subscribed rule, an unsubscribed repo answering 200 without a run and counted as
 unmatched, switching off leaving no repo to forward, and a deleted hook's URL still a 404 while an ingress
 exists).
 
-The real `gh` invocation is unproven end to end: `--repo`, `--events` and `--url` match the extension's
-source and the installer path is exercised only against this machine's `gh`, but no test spawns it. That
-is stated in the row's own copy and here rather than claimed green.
+The real `gh` invocation against a live webhook is unproven end to end: the adapter is exercised against a
+stub `gh` on PATH (readiness, an `error` with no exit, the redacted URL, a kill that ends the child), not
+against a repository. That is stated here rather than claimed green.
 
 ### `local(bots)`: iMessage, so a bot can be texted where Hermes already is
 

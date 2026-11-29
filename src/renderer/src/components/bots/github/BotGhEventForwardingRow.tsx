@@ -59,10 +59,16 @@ function stateLine(repo: GhForwardRepoState): string | null {
     case 'starting':
       return translate('bots.github.events.starting', 'Starting the forwarder…')
     case 'restarting':
-    case 'failed':
       return repo.detail
         ? translate('bots.github.events.restartingWhy', 'Restarting: {{why}}', { why: repo.detail })
         : translate('bots.github.events.restarting', 'Restarting…')
+    case 'failed':
+      // Past the ladder: it keeps trying, but this is no longer "unlucky".
+      return repo.detail
+        ? translate('bots.github.events.failedWhy', 'Not working, still retrying: {{why}}', {
+            why: repo.detail
+          })
+        : translate('bots.github.events.failedRetrying', 'Not working; it keeps retrying.')
     case 'waiting':
       return translate(
         'bots.github.events.waiting',
@@ -248,7 +254,7 @@ export function BotGhEventForwardingRow({
           <p className="text-muted-foreground">
             {t(
               'bots.github.events.off',
-              'GitHub events reach no automation here until this is on. Once it is, the bot’s webhook rules receive them, so a rule with no filters takes every forwarded event.'
+              'Forwarded GitHub events reach this bot’s webhook rules only while this is on. Once it is, a rule with no filters takes every forwarded event.'
             )}
           </p>
         ) : null}
@@ -276,11 +282,11 @@ export function BotGhEventForwardingRow({
           <p className="text-muted-foreground">
             {t(
               'bots.github.events.cloudRules',
-              '{{count}} of this bot’s webhook rules run on Orca Cloud, which these events cannot reach.',
+              '{{count}} of the webhook rules on this computer run on Orca Cloud, which these events cannot reach.',
               {
                 count: ready.state.cloudRules,
                 defaultValue_one:
-                  '{{count}} of this bot’s webhook rules runs on Orca Cloud, which these events cannot reach.'
+                  '{{count}} of the webhook rules on this computer runs on Orca Cloud, which these events cannot reach.'
               }
             )}
           </p>

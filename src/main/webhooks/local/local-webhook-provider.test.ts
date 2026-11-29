@@ -626,6 +626,8 @@ describe('a host with both kinds of hook', () => {
     const webhooks = local({
       botRepos: () => ['nplez1/orca'],
       ghSignIn: async () => 'signed-in',
+      // Never the real installer: a test must not install anything on the machine running it.
+      ensureForwarderExtension: async () => true,
       spawnForwarder: () => ({ onExit: () => {}, kill: () => {} })
     })
     const hookId = await minted(webhooks)

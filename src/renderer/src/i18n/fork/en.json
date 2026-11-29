@@ -1704,10 +1704,11 @@
         "workflowsMissing": "This installation has no Workflows: write, so a push that changes .github/workflows is refused. Grant it on GitHub, then Refresh."
       },
       "events": {
-        "repoNotForwarding": "Events for {{repo}} are not being forwarded right now",
         "starting": "Starting the forwarder…",
         "restartingWhy": "Restarting: {{why}}",
         "restarting": "Restarting…",
+        "failedWhy": "Not working, still retrying: {{why}}",
+        "failedRetrying": "Not working; it keeps retrying.",
         "waiting": "Waiting for this computer’s webhook listener.",
         "stopped": "Stopped; it restarts on the next change.",
         "noRepos": "{{name}} has not worked in a GitHub repository yet, so there is nothing to forward.",
@@ -1717,7 +1718,7 @@
         "ghMissing": "Install the GitHub CLI (<code>gh</code>) on this computer, then run <code>gh auth login</code>.",
         "ghSignedOut": "gh is signed out on this computer. Ask your owner to run <code>gh auth login</code> here.",
         "noForwarder": "Forwarding starts on the next change: no repo this bot works in has a forwarder yet.",
-        "off": "GitHub events reach no automation here until this is on. Once it is, the bot’s webhook rules receive them, so a rule with no filters takes every forwarded event.",
+        "off": "Forwarded GitHub events reach this bot’s webhook rules only while this is on. Once it is, a rule with no filters takes every forwarded event.",
         "noReplay": "Not replayed: an event that arrives while forwarding is off, starting or down is lost, so keep a scheduled <code>gh</code> check behind it.",
         "switchLabel": "Forward this bot’s GitHub events through gh on this computer",
         "repoNotForwarding": "Events for {{repo}} are not being forwarded right now",
@@ -1726,8 +1727,8 @@
         "ghMissingLine": "Install the GitHub CLI (gh) on this computer, then run gh auth login.",
         "ghSignedOutLine": "gh is signed out on this computer, so this switch cannot be turned on here.",
         "counts": "This computer has taken {{matched}} forwarded deliveries; {{unmatched}} matched no rule.",
-        "cloudRules_one": "{{count}} of this bot’s webhook rules runs on Orca Cloud, which these events cannot reach.",
-        "cloudRules_other": "{{count}} of this bot’s webhook rules run on Orca Cloud, which these events cannot reach.",
+        "cloudRules_one": "{{count}} of the webhook rules on this computer runs on Orca Cloud, which these events cannot reach.",
+        "cloudRules_other": "{{count}} of the webhook rules on this computer run on Orca Cloud, which these events cannot reach.",
         "forwardingShared_one": "Events for {{repo}} are forwarded on this computer (shared with {{count}} other bot)",
         "forwardingShared_other": "Events for {{repo}} are forwarded on this computer (shared with {{count}} other bots)",
         "forwarding": "Events for {{repo}} are forwarded on this computer"

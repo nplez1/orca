@@ -15,6 +15,9 @@ export type GhForwardingView =
   | { status: 'ready'; state: GhForwardHostState }
   | { status: 'failed'; error: string }
 
+/** The first switch may install `gh-webhook` (its own deadline is 120 s), so this waits past that. */
+const SET_TIMEOUT_MS = 180_000
+
 function saysNoRoute(error: unknown): boolean {
   // The host's code, not its wording: a host without the method answers `method_not_found`, and one
   // that refuses the caller answers `forbidden` — neither is a failure this row can say anything about.
@@ -61,7 +64,8 @@ export const useGhForwarding = forwarding.useView
 
 /**
  * The switch one bot turns: on subscribes it to its repos (or `repos`), off drops it. Throws the host's
- * own reason (`gh_signed_out`, `gh_missing`, `no_repos`), which the row says in words.
+ * own reason (`gh_signed_out`, `gh_missing`, `gh_webhook_missing`, `invalid_repos`, `no_repos`), which
+ * the row says in words. The first switch may install `gh-webhook`, so the call is given time for it.
  */
 export async function setGhForwarding(
   hostId: ExecutionHostId,
@@ -69,10 +73,17 @@ export async function setGhForwarding(
   on: boolean,
   repos?: readonly string[]
 ): Promise<void> {
-  await callRuntimeRpc<GhForwardHostState>(botHostTarget(hostId), 'webhooks.forwardSet', {
-    botId,
-    on,
-    ...(repos && repos.length > 0 ? { repos: [...repos] } : {})
-  })
+  await callRuntimeRpc<GhForwardHostState>(
+    botHostTarget(hostId),
+    'webhooks.forwardSet',
+    {
+      botId,
+      on,
+      ...(repos && repos.length > 0 ? { repos: [...repos] } : {})
+    },
+    // An install is ~140 s at its deadline; the default call would give up first and show a refusal
+    // for a switch that then turns on by itself.
+    { timeoutMs: SET_TIMEOUT_MS }
+  )
   await refreshGhForwarding(hostId)
 }

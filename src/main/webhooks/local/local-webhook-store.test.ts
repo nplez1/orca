@@ -205,7 +205,8 @@ describe('a file written by an older build, or one row gone bad', () => {
     expect(older.subscriptions()).toEqual([])
     expect(older.forwarding()).toEqual({ matched: 0, unmatched: 0, at: 0 })
 
-    // A subscription row that cannot be read costs that row, never the hooks and calls beside it.
+    // A subscription row that cannot be read costs that row, never the hooks and calls beside it —
+    // and never another bot's switch, which is why the tolerance is per row and not per list.
     writeFileSync(
       store.path,
       JSON.stringify({
@@ -213,13 +214,18 @@ describe('a file written by an older build, or one row gone bad', () => {
         calls: [],
         intents: [],
         ingress: null,
-        subscriptions: [{ botId: 'bot-1', repos: ['a'], source: 'workspaces', at: 1 }],
+        subscriptions: [
+          { botId: 'bot-1', repos: ['nplez1/orca'], source: 'workspaces', at: 1 },
+          // A newer build's value, which this one does not know how to read.
+          { botId: 'bot-2', repos: ['nplez1/other'], source: 'selector', at: 2 },
+          { botId: 'bot-3', repos: ['a'], source: 'workspaces', at: 3 }
+        ],
         forwarding: { matched: 0, unmatched: 0, at: 0 }
       })
     )
     const damaged = new LocalWebhookStore(userDataPath)
     await damaged.load()
     expect(damaged.hooks()).toEqual([hook()])
-    expect(damaged.subscriptions()).toEqual([])
+    expect(damaged.subscriptions()).toMatchObject([{ botId: 'bot-1' }])
   })
 })

@@ -3,10 +3,7 @@
 // turns one delivery into one call per subscribed rule. The switch itself belongs to a bot; the
 // transport belongs here, which is why one bot switching off never kills another's events.
 import { randomBytes } from 'node:crypto'
-import {
-  automationWebhookTrigger,
-  type AutomationWebhookTrigger
-} from '../../../shared/automation-event-triggers'
+import { automationWebhookTrigger } from '../../../shared/automation-event-triggers'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { LocalSignIns } from '../../../shared/bots/bot-connectors-view'
 import { hookIdOfRule } from '../../../shared/connector-webhook-contract'
@@ -58,6 +55,10 @@ export class LocalWebhookForwarding {
   private readonly ensureExtension: () => Promise<boolean>
   /** One mint while a second caller asks for the ingress: two hooks would strand the first URL. */
   private ingressMinting: Promise<LocalIngress | null> | null = null
+  /** One install while two switches ask for it. */
+  private installing: Promise<boolean> | null = null
+  /** Per bot, the newest switch request: a slower one that finishes later must not overwrite it. */
+  private readonly attempts = new Map<string, number>()
 
   constructor(private readonly deps: LocalWebhookForwardingDeps) {
     this.forwarders = new GhForwarderSupervisor({
@@ -105,9 +106,10 @@ export class LocalWebhookForwarding {
               )
             )
       // Counted after the calls are taken, and never allowed to drop one: the counter is a report.
-      const took = verdicts.includes('kept')
+      // `unmatched` means no rule wanted it; a matched rule that refused it on its cap was still a match.
+      const unmatched = targets.length === 0
       await this.deps.store
-        .countForwarding(took, this.deps.now())
+        .countForwarding(!unmatched, this.deps.now())
         .catch((error: unknown) => console.warn('[webhooks] could not count a delivery', error))
       // Over the cap is that rule's answer, not the sender's: another rule may well have taken it.
       return verdicts.every((verdict) => verdict === 'failed') && targets.length > 0
@@ -234,23 +236,42 @@ export class LocalWebhookForwarding {
   async set(botId: string, on: boolean, repos?: readonly string[]): Promise<GhForwardHostState> {
     const store = this.deps.store
     await store.load()
+    // The caller's name for this bot, so a switch-off or a second toggle that lands while an install
+    // is running wins: a late write never turns back on what the owner has already turned off.
+    const attempt = (this.attempts.get(botId) ?? 0) + 1
+    this.attempts.set(botId, attempt)
     if (!on) {
       await store.dropSubscription(botId)
       this.reconcile()
       return this.state()
+    }
+    if (this.deps.botExists && !this.deps.botExists(botId)) {
+      // A switch for a bot that does not exist would forward forever with no control over it.
+      throw new Error('bot_not_found')
     }
     const gh = await (this.deps.ghSignIn?.() ?? Promise.resolve('signed-out' as const))
     if (gh !== 'signed-in') {
       // The gate is the same one the row shows: a forwarder cannot authenticate either way.
       throw new Error(gh === 'missing' ? 'gh_missing' : 'gh_signed_out')
     }
-    // The spec's one-click promise: installing the extension is Orca's job, not the owner's.
-    const ready = await this.ensureExtension()
+    // The spec's one-click promise: installing the extension is Orca's job, not the owner's. The
+    // install is shared, so two bots switched on together run it once and both wait on the same answer.
+    const ready = await this.extensionReady()
     if (!ready) {
       throw new Error('gh_webhook_missing')
     }
-    const named = validRepos(repos ?? [])
-    const resolved = named.length > 0 ? named : validRepos(this.deps.botRepos?.(botId) ?? [])
+    const named = repos === undefined ? null : validRepos(repos)
+    if (repos !== undefined && named !== null) {
+      // Named repos keep their order but collapse duplicates; anything that is not `owner/name` after
+      // trimming is a refusal, so a caller never gets a list they did not ask for.
+      const distinct = new Set(
+        repos.flatMap((repo) => (repo.trim() ? [repo.trim().toLowerCase()] : []))
+      )
+      if (named.length !== distinct.size) {
+        throw new Error('invalid_repos')
+      }
+    }
+    const resolved = named ?? validRepos(this.deps.botRepos?.(botId) ?? [])
     if (resolved.length === 0) {
       throw new Error('no_repos')
     }
@@ -258,14 +279,29 @@ export class LocalWebhookForwarding {
       // A switch that is on with no ingress forwards into nothing: refuse it and keep the toggle off.
       throw new Error('forwarding_unavailable')
     }
+    if (this.attempts.get(botId) !== attempt) {
+      // A newer toggle landed while the install ran; that one decides.
+      return this.state()
+    }
+    if (this.deps.botExists && !this.deps.botExists(botId)) {
+      return this.state()
+    }
     await store.putSubscription({
       botId,
       repos: resolved,
-      source: named.length > 0 ? 'explicit' : 'workspaces',
+      source: named === null ? 'workspaces' : 'explicit',
       at: this.deps.now()
     })
     this.reconcile()
     return this.state()
+  }
+
+  /** One install at a time, however many switches ask: `gh extension install` twice is a refusal. */
+  private extensionReady(): Promise<boolean> {
+    this.installing ??= this.ensureExtension().finally(() => {
+      this.installing = null
+    })
+    return this.installing
   }
 
   /** The ingress's complete URL, or null while it does not exist or the listener holds no port. */
@@ -328,5 +364,3 @@ function validRepos(repos: readonly string[]): string[] {
   }
   return kept
 }
-
-export type { AutomationWebhookTrigger }
