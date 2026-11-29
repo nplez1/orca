@@ -24,7 +24,7 @@ function state(overrides = {}) {
     head: { sha: HEAD, reported: true, cheapChecks: 'pass' },
     verdict: null,
     gates: null,
-    caps: { gateAttempts: 0, reviewRounds: 0, workerTurns: 0, workerStarts: 0 },
+    caps: { gateAttempts: 0, reviewRounds: 0, workerTurns: 0, workerStarts: 0, workerRetries: 0 },
     disposition: 'auto',
     claim: { taken: true },
     ci: null,
@@ -34,6 +34,7 @@ function state(overrides = {}) {
     issue: 'open',
     answer: null,
     hold: false,
+    mergeHold: false,
     merged: false,
     baseRed: false,
     doneMeans: 'auto',
@@ -42,14 +43,26 @@ function state(overrides = {}) {
   })
 }
 
+/** A verdict artifact as §6 stores it, with the coverage the loop computed for this head. */
+function verdict(overrides = {}) {
+  return {
+    head: HEAD,
+    rounds: 1,
+    findings: [{ severity: 'MINOR', resolved: false, file: 'src/a.ts' }],
+    coversHead: true,
+    coveredHeads: [],
+    ...overrides
+  }
+}
+
 const finding = (severity, resolved = false) => ({ severity, resolved, file: 'src/a.ts' })
 
 function worker(overrides = {}) {
   return {
-    liveness: 'alive',
+    liveness: 'live',
+    dead: false,
     silentMinutes: 0,
     livenessChecked: true,
-    stopped: false,
     redispatches: 0,
     ask: null,
     ...overrides
@@ -66,15 +79,12 @@ const CASES = {
   'in-progress-head-clean': state({ stage: 'fix' }),
   'review-findings-open': state({
     stage: 'review',
-    verdict: { head: HEAD, rounds: 1, findings: [finding('BLOCKER')] }
+    verdict: verdict({ rounds: 1, findings: [finding('BLOCKER')] })
   }),
-  'review-clean': state({
-    stage: 'review',
-    verdict: { head: HEAD, rounds: 1, findings: [finding('MINOR')] }
-  }),
+  'review-clean': state({ stage: 'review', verdict: verdict({ rounds: 1 }) }),
   'review-rounds-exhausted': state({
     stage: 'review',
-    verdict: { head: HEAD, rounds: 2, findings: [finding('SHOULD-FIX')] }
+    verdict: verdict({ rounds: 2, findings: [finding('SHOULD-FIX')] })
   }),
   'gates-pass': state({ stage: 'gates', gates: { verdict: 'pass' } }),
   'gates-fail-fixable': state({
@@ -85,7 +95,7 @@ const CASES = {
       baseRepro: 'does-not',
       failing: ['readme local links']
     },
-    caps: { gateAttempts: 1, reviewRounds: 1, workerTurns: 1, workerStarts: 1 }
+    caps: { gateAttempts: 1, reviewRounds: 1, workerTurns: 1, workerStarts: 1, workerRetries: 0 }
   }),
   'gates-fail-base-repro': state({
     stage: 'gates',
@@ -94,7 +104,7 @@ const CASES = {
   'pr-open-ci-green': state({
     stage: 'pr-open',
     ci: 'green',
-    verdict: { head: HEAD, rounds: 1, findings: [] }
+    verdict: verdict({ findings: [] })
   }),
   'pr-open-ci-red': state({ stage: 'pr-open', ci: 'red' }),
   'pr-open-base-moved': state({
@@ -108,9 +118,7 @@ const CASES = {
   }),
   'merging-merged': state({ stage: 'merging', merged: true, doneMeans: 'auto' }),
   'merged-base-red': state({ stage: 'merged', merged: true, baseRed: true }),
-  'any-worker-stalled': state({
-    worker: worker({ silentMinutes: 25, stopped: true })
-  }),
+  'any-worker-stalled': state({ worker: worker({ silentMinutes: 25 }) }),
   'any-worker-asks-reversible': state({
     worker: worker({
       ask: {
@@ -161,7 +169,7 @@ const EXPECTED = {
   'any-worker-stalled': { act: 'dispatch', status: null },
   'any-worker-asks-reversible': { act: 'answer', status: null, assumptions: true },
   'any-worker-asks-irreversible': { act: 'stop', status: 'needs_you', stop: 9 },
-  'any-owner-answer': { act: 'option', status: 'working', recheck: true },
+  'any-owner-answer': { act: 'option', status: 'working' },
   'any-hold': { act: 'none', status: null },
   'any-issue-closed': { act: 'close', status: 'canceled' }
 }
@@ -213,7 +221,7 @@ it('lets a waiting item continue when its wait is what finished (§4: waiting on
     status: 'waiting',
     stage: 'pr-open',
     ci: 'green',
-    verdict: { head: HEAD, rounds: 1, findings: [] }
+    verdict: verdict({ findings: [] })
   })
   expect(nextAction(waiting)).toMatchObject({ row: 'pr-open-ci-green', act: 'merge' })
 })
@@ -222,7 +230,7 @@ it('answers a different disposition from the same stage, which is the only row t
   const prOnly = state({
     stage: 'pr-open',
     ci: 'green',
-    verdict: { head: HEAD, rounds: 1, findings: [] },
+    verdict: verdict({ findings: [] }),
     disposition: 'pr-only'
   })
   expect(nextAction(prOnly)).toMatchObject({
@@ -235,8 +243,7 @@ it('answers a different disposition from the same stage, which is the only row t
 })
 
 it('hands gates-pass to merge-if-ready only when the disposition is auto', () => {
-  const auto = nextAction(CASES['gates-pass'])
-  expect(auto.also).toEqual(['merge-if-ready'])
+  expect(nextAction(CASES['gates-pass']).also).toEqual(['hand off to merge-if-ready'])
   const prOnly = nextAction(
     state({ stage: 'gates', gates: { verdict: 'pass' }, disposition: 'pr-only' })
   )
@@ -248,9 +255,27 @@ it('lets the global hold outrank every other row, including a closed issue', () 
     row: 'any-hold',
     act: 'none'
   })
-  expect(
-    nextAction(state({ hold: true, worker: worker({ silentMinutes: 90, stopped: true }) }))
-  ).toMatchObject({ row: 'any-hold', act: 'none' })
+  expect(nextAction(state({ hold: true, worker: worker({ silentMinutes: 90 }) }))).toMatchObject({
+    row: 'any-hold',
+    act: 'none'
+  })
+})
+
+it('keeps a merge hold out of the fix and review rows, because it is not the global hold', () => {
+  // §4's "no transition" row is the global hold; base-health's merge hold stops merges, nothing else.
+  const blocked = state({
+    stage: 'review',
+    mergeHold: true,
+    verdict: verdict({ findings: [finding('BLOCKER')] })
+  })
+  expect(nextAction(blocked).act).toBe('fix')
+  const green = state({
+    stage: 'pr-open',
+    ci: 'green',
+    verdict: verdict({ findings: [] }),
+    mergeHold: true
+  })
+  expect(nextAction(green)).toMatchObject({ row: null, act: 'none' })
 })
 
 it("keeps §4's state rows ahead of the stop fallback: a base-repro gate is a wait, not stop 3", () => {
@@ -263,9 +288,80 @@ it('reaches a stop from a state no row describes (§7 is the fallback, not a sec
   expect(decision).toMatchObject({ row: 'stop-7', act: 'stop', stop: 7, status: 'needs_you' })
 })
 
+it('stops on a spent §10 budget before any row that would dispatch again', () => {
+  // The gates row would otherwise take a third attempt, and the stall row a second dispatch.
+  const spent = state({
+    stage: 'gates',
+    gates: { verdict: 'fail', fixable: true, baseRepro: 'does-not' },
+    caps: { gateAttempts: 2, workerTurns: 0, workerStarts: 0, workerRetries: 0 }
+  })
+  expect(nextAction(spent)).toMatchObject({ act: 'stop', stop: 4 })
+  const turnsSpent = state({
+    worker: worker({ silentMinutes: 30 }),
+    caps: { workerTurns: 8, workerStarts: 0, gateAttempts: 0, workerRetries: 0 }
+  })
+  expect(nextAction(turnsSpent)).toMatchObject({ act: 'stop', stop: 4 })
+})
+
+it('never lets an earlier cause mask the second conflict or the exhausted review', () => {
+  // A spent budget is cause 4, and the conflict row must still be the one that fires (§4 names stop 5).
+  const conflict = state({
+    stage: 'pr-open',
+    base: { moved: true, conflict: true, conflictCount: 2 },
+    caps: { gateAttempts: 2, gatesStillRed: true, workerTurns: 0, workerStarts: 0 }
+  })
+  expect(nextAction(conflict)).toMatchObject({ row: 'pr-open-conflict-second', stop: 5 })
+})
+
+it('keeps the PR rows mutually exclusive: a moved base rebases before it merges or fixes', () => {
+  const greenButMoved = state({
+    stage: 'pr-open',
+    ci: 'green',
+    verdict: verdict({ findings: [] }),
+    base: { moved: true, conflict: false, conflictCount: 0 }
+  })
+  expect(nextAction(greenButMoved)).toMatchObject({ row: 'pr-open-base-moved', act: 'rebase' })
+  const redButMoved = state({
+    stage: 'pr-open',
+    ci: 'red',
+    base: { moved: true, conflict: false, conflictCount: 0 }
+  })
+  expect(nextAction(redButMoved)).toMatchObject({ row: 'pr-open-base-moved' })
+})
+
+it('closes a merged item as done even after "closes #n" closed its issue', () => {
+  // §4's merged row and its issue-closed row both apply; the merge is the fact, the closure is expected.
+  const merged = state({ stage: 'merged', merged: true, issue: 'closed', doneMeans: 'auto' })
+  expect(nextAction(merged)).toMatchObject({ row: 'merging-merged', act: 'done', status: 'done' })
+})
+
+it("names the owner answer's option action, and a re-evaluation after it", () => {
+  const retry = nextAction(state({ status: 'needs_you', answer: { cause: 6, option: 'retry' } }))
+  expect(retry).toMatchObject({ act: 'option', status: 'working' })
+  expect(retry.option).toMatchObject({ act: 'dispatch', spec: 'retry' })
+  expect(retry.recheck).toEqual(['re-evaluate the item after the option action'])
+
+  const abandon = nextAction(
+    state({ status: 'needs_you', answer: { cause: 1, option: 'abandon' } })
+  )
+  expect(abandon.status).toBe('canceled')
+  expect(abandon.reason).toContain('abandon')
+})
+
+it('stops spend on an unanswered needs-you item, whatever stage it reached (§7)', () => {
+  // An open question with a red gate and a stalled worker would otherwise dispatch two more workers.
+  const asked = state({
+    status: 'needs_you',
+    stage: 'gates',
+    gates: { verdict: 'fail', fixable: true, baseRepro: 'does-not' },
+    worker: worker({ silentMinutes: 90 })
+  })
+  expect(nextAction(asked)).toMatchObject({ row: null, act: 'none' })
+  // An answer still moves it, because that is what ends the question.
+  expect(nextAction({ ...asked, answer: { cause: 6, option: 'retry' } }).act).toBe('option')
+})
+
 it('carries no model in the decision path: the decision is computed, not generated', () => {
-  // A promise, a confidence, or an async export would all mean a model had slipped into "same input,
-  // same next action".
   const decision = nextAction(CASES['review-findings-open'])
   expect(decision).not.toBeInstanceOf(Promise)
   expect(Object.keys(decision).sort()).toEqual([
@@ -275,6 +371,7 @@ it('carries no model in the decision path: the decision is computed, not generat
     'assumptions',
     'hold',
     'note',
+    'option',
     'reason',
     'recheck',
     'row',
@@ -295,6 +392,7 @@ it('keeps every row one row of §4: a state or "any", an event, an actor, and on
     expect(row.actor, row.id).toBeTruthy()
     expect(typeof row.guard, row.id).toBe('function')
     expect(typeof row.note, row.id).toBe('function')
+    expect(typeof row.act === 'function' || typeof row.act === 'string', row.id).toBe(true)
     if (row.scope === 'any') {
       expect(Number.isInteger(row.priority), row.id).toBe(true)
     }

@@ -5,9 +5,11 @@ import {
   MAX_WORKER_STARTS_PER_DAY,
   MAX_WORKER_TURNS,
   MODELLED_CAUSES,
+  SHELF_BOT,
   STOP_CAUSES,
   actionFor,
   budgetExhausted,
+  causeFires,
   coveredDelta,
   openFindings,
   stopCause,
@@ -27,9 +29,9 @@ function state(overrides = {}) {
     head: { sha: HEAD },
     verdict: null,
     gates: null,
-    caps: { gateAttempts: 0, workerTurns: 0, workerStarts: 0 },
+    caps: { gateAttempts: 0, workerTurns: 0, workerStarts: 0, workerRetries: 0 },
     base: { conflictCount: 0 },
-    worker: { liveness: 'alive', ask: null },
+    worker: { liveness: 'live', dead: false, ask: null },
     reviewer: { failures: 0 },
     issue: 'open',
     ...overrides
@@ -45,27 +47,55 @@ it("names §7's nine causes, in order, with the evidence each requires", () => {
   expect([...MODELLED_CAUSES].sort()).toEqual([2, 9])
 })
 
-it('cause 1 fires only after two rounds with non-minor findings still open', () => {
+it('cause 1 fires only after two rounds with non-minor findings still open on the covered head', () => {
   const oneRound = state({
-    verdict: { head: HEAD, rounds: 1, findings: [{ severity: 'SHOULD-FIX' }] }
+    verdict: { head: HEAD, rounds: 1, coversHead: true, findings: [{ severity: 'SHOULD-FIX' }] }
   })
   expect(stopCauseFor(oneRound)).toBeNull()
   const twoRounds = state({
-    verdict: { head: HEAD, rounds: 2, findings: [{ severity: 'SHOULD-FIX', resolved: false }] }
+    verdict: {
+      head: HEAD,
+      rounds: 2,
+      coversHead: true,
+      findings: [{ severity: 'SHOULD-FIX', resolved: false }]
+    }
   })
   expect(stopCauseFor(twoRounds)).toBe(1)
+  // A stale verdict covers nothing, so its findings are not open findings (§6).
+  expect(
+    stopCauseFor(
+      state({
+        verdict: {
+          head: HEAD,
+          rounds: 2,
+          coversHead: false,
+          findings: [{ severity: 'SHOULD-FIX' }]
+        }
+      })
+    )
+  ).toBeNull()
   // A resolved finding, or one only MINOR/NIT, is not a reason to stop (§6).
   expect(
     stopCauseFor(
       state({
-        verdict: { head: HEAD, rounds: 2, findings: [{ severity: 'SHOULD-FIX', resolved: true }] }
+        verdict: {
+          head: HEAD,
+          rounds: 2,
+          coversHead: true,
+          findings: [{ severity: 'SHOULD-FIX', resolved: true }]
+        }
       })
     )
   ).toBeNull()
   expect(
     stopCauseFor(
       state({
-        verdict: { head: HEAD, rounds: 2, findings: [{ severity: 'MINOR', resolved: false }] }
+        verdict: {
+          head: HEAD,
+          rounds: 2,
+          coversHead: true,
+          findings: [{ severity: 'MINOR', resolved: false }]
+        }
       })
     )
   ).toBeNull()
@@ -102,10 +132,13 @@ it('cause 5 fires on the second textual conflict, not the first', () => {
   expect(stopCauseFor(state({ base: { conflictCount: 2 } }))).toBe(5)
 })
 
-it('cause 6 fires on a confirmed dead worker, not on a silent or parked one', () => {
-  expect(stopCauseFor(state({ worker: { liveness: 'dead' } }))).toBe(6)
-  expect(stopCauseFor(state({ worker: { liveness: 'unknown', silentMinutes: 90 } }))).toBeNull()
-  expect(stopCauseFor(state({ worker: { liveness: 'waiting' } }))).toBeNull()
+it('cause 6 fires on a worker the record and the host agree is over', () => {
+  expect(stopCauseFor(state({ worker: { dead: true, liveness: 'exited' } }))).toBe(6)
+  // `live | exited | unverifiable` is the host's whole vocabulary: there is no `dead` verdict to read.
+  expect(
+    stopCauseFor(state({ worker: { dead: false, liveness: 'unverifiable', silentMinutes: 90 } }))
+  ).toBeNull()
+  expect(stopCauseFor(state({ worker: { dead: false, liveness: 'waiting' } }))).toBeNull()
 })
 
 it('cause 7 fires on the second reviewer failure', () => {
@@ -122,15 +155,27 @@ it('cause 8 fires when the issue left the pipeline', () => {
 it('cause 9 is never inferred from state either', () => {
   expect(stopCause(9).detect).toBeNull()
   expect(
-    stopCauseFor(state({ worker: { ask: { question: 'Drop it?', reversible: false } } }))
+    stopCauseFor(
+      state({ worker: { dead: false, ask: { question: 'Drop it?', reversible: false } } })
+    )
   ).toBeNull()
+})
+
+it('lets a row ask about its own cause without an earlier cause masking it', () => {
+  // §4's conflict row is stop 5; a spent budget (cause 4) must not answer for it.
+  const both = state({ base: { conflictCount: 2 }, caps: { workerTurns: MAX_WORKER_TURNS } })
+  expect(stopCauseFor(both)).toBe(4)
+  expect(causeFires(5, both)).toBe(true)
+  expect(causeFires(4, both)).toBe(true)
 })
 
 it('a modelled cause cannot be raised without the report it requires', () => {
   expect(evidenceProblem({ cause: 2, evidence: [] })).toContain('needs the report as --evidence')
   expect(evidenceProblem({ cause: 9, evidence: [] })).toContain('needs the report as --evidence')
   expect(evidenceProblem({ cause: 2, evidence: ['I could not: the API has no hook'] })).toBeNull()
-  expect(evidenceProblem({ cause: 3, evidence: [] })).toBeNull()
+  // §7 lists evidence for every cause, so an explicitly raised predicate cause needs its evidence too.
+  expect(evidenceProblem({ cause: 3, evidence: [] })).toContain('requires its evidence')
+  expect(evidenceProblem({ cause: 3, evidence: ['base-repro: reproduces'] })).toBeNull()
 })
 
 it('carries a fixed option set per cause, each option an action rather than prose', () => {
@@ -145,6 +190,11 @@ it('carries a fixed option set per cause, each option an action rather than pros
     for (const option of row.options) {
       expect(typeof option.action.act, `${row.id}/${option.key}`).toBe('string')
       expect(actionFor(row.id, option.key)).toEqual(option.action)
+      // Every option that closes the item says how it closes it: §5 needs a reason for canceled.
+      if (option.action.act === 'abandon') {
+        expect(option.action.status, `${row.id}/${option.key}`).toBe('canceled')
+        expect(option.action.reason, `${row.id}/${option.key}`).toBeTruthy()
+      }
     }
     expect(actionFor(row.id, 'no-such-option')).toBeNull()
   }
@@ -154,7 +204,6 @@ it("keeps every ask pasteable, because the record line is the bot's own write", 
   for (const row of STOP_CAUSES) {
     expect(row.ask.length, String(row.id)).toBeLessThanOrEqual(ASK_MAX)
     expect(row.ask.endsWith('?'), String(row.id)).toBe(true)
-    // The same validation the record line runs, so a cause whose ask is refused fails here, not on arrival.
     expect(
       setLineProblems({
         status: 'needs_you',
@@ -167,7 +216,7 @@ it("keeps every ask pasteable, because the record line is the bot's own write", 
   }
 })
 
-it('mails the stop as one status finding with the write the bot records verbatim', () => {
+it('mails the stop as one status finding with both writes the bot records verbatim', () => {
   const mail = stopMail({
     id: 1,
     number: 12,
@@ -177,13 +226,18 @@ it('mails the stop as one status finding with the write the bot records verbatim
   })
   expect(mail.subject).toBe('Stop 1: non-minor findings open after 2 rounds')
   expect(mail.body).toContain(`\`\`\`${RECORD_FENCE}`)
-  expect(mail.record).toContain('bot item set 12 --expected-version 7 --status needs_you')
+  expect(mail.record).toContain('bot item set 12 --expected-version 7 --status needs-you')
   expect(mail.record).toContain(`--ask '${stopCause(1).ask}'`)
   for (const option of stopOptions(1)) {
     expect(mail.record).toContain(option.label)
   }
+  // §7: the decision belongs on Hermes's shelf, carrying the work item's id.
+  expect(mail.shelfRecord).toContain(`--for bot:${SHELF_BOT}`)
+  expect(mail.shelfRecord).toContain('#12')
+  // `bot item add` takes no --ask and no --status needs-you, so the shelf line asks for neither.
+  expect(mail.shelfRecord).not.toContain('--ask')
+  expect(mail.shelfRecord).not.toContain('--status')
   expect(mail.body).toContain('R2 on 3f2a1b9c: 2 SHOULD-FIX open')
-  // §7: unanswered, nothing merges and spend stops — the mail says so rather than implying it.
   expect(mail.body).toContain('Nothing merges')
 })
 
@@ -219,7 +273,7 @@ it('reads an evidence report as its first non-empty line', () => {
   expect(firstLine('  the API has no hook  \nand more')).toBe('the API has no hook')
 })
 
-it("judges a verdict's coverage the way §6 does: a covered delta, never a fresh head", () => {
+it("judges a verdict's coverage the way §6 does: a covered delta, never a fresh head, never a guess", () => {
   const verdict = {
     head: HEAD,
     rounds: 1,
@@ -235,6 +289,8 @@ it("judges a verdict's coverage the way §6 does: a covered delta, never a fresh
   expect(coveredDelta(verdict, ['src/a.ts', 'src/b.ts'])).toBe(true)
   expect(coveredDelta(verdict, ['src/main/git.ts'])).toBe(false)
   expect(coveredDelta(verdict, [])).toBe(true)
+  // An unreadable change list is not "nothing changed".
+  expect(coveredDelta(verdict, null)).toBe(false)
 })
 
 it('treats an unresolved finding as open, and a resolved one as addressed', () => {

@@ -2,9 +2,9 @@
 //
 // Split out of `local/loop-step.mjs` for one reason: the readers are a contract with three producers
 // (the board, the gate scripts, and the loop's own markers), and a contract is easier to hold to when it
-// is not tangled with the argv it eventually builds. Everything here is either a tolerant parser or a
-// pure projection of recorded state — nothing dispatches, mails, or shells out except the two gate
-// readers, which are the existing boundaries' own functions rather than a second opinion about them.
+// is not tangled with the argv it eventually builds. Everything here is a tolerant parser or a pure
+// projection of recorded state; the gate readers are the existing boundaries' own functions rather than a
+// second opinion about them.
 //
 // Marker contract, all under one git dir so it travels with the repository's worktrees:
 //
@@ -16,12 +16,20 @@
 //   <common>/orca-loop/merge/<pr>.json          { state: in-flight | merged } — merge-if-ready's
 //   <common>/orca-loop/base-health.json         { red: true, identities[], at } — base-health's
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { lintVerdictProblem, unitVerdictProblem } from '../gate-verdict-cache.mjs'
-import { markerPath, readJson, unwrapCliResult } from './marker-files.mjs'
 import { parseVerdict } from '../review-packets/verdict.mjs'
-import { coveredDelta, verdictCovers } from './stop-causes.mjs'
+import { storedStatus } from './bot-status-mail.mjs'
+import { markerPath, readJson, unwrapCliResult } from './marker-files.mjs'
+import { coveredDelta, openFindings, verdictCovers } from './stop-causes.mjs'
 
 /** §9's guarded paths: a diff touching one of these forces `pr-only`, whatever the label said. */
 export const GUARDED_PATHS = [
@@ -35,12 +43,22 @@ export const GUARDED_PATHS = [
 
 // -------------------------------------------------------------------- the board
 
-/** `orca bot item list --json`, tolerated: a page this does not understand is a page, not a crash. */
+/**
+ * `orca bot item list --json`, tolerated: a page this does not understand is a page, not a crash — but a
+ * page with no `items` at all is a refusal wearing a success, so it throws. Statuses arrive in the CLI's
+ * spelling (`in_progress`) and are stored back to the item's own (`working`) here, once.
+ */
 export function parseItemList(text) {
   const parsed = unwrapCliResult(JSON.parse(text))
+  if (parsed && parsed.items !== undefined && !Array.isArray(parsed.items)) {
+    throw new Error('the board answered with an items field that is not a list')
+  }
+  const items = Array.isArray(parsed?.items)
+    ? parsed.items.map((item) => ({ ...item, status: storedStatus(item?.status) }))
+    : []
   return {
     botName: parsed?.botName ?? null,
-    items: Array.isArray(parsed?.items) ? parsed.items : [],
+    items,
     nextCursor: typeof parsed?.nextCursor === 'string' ? parsed.nextCursor : null
   }
 }
@@ -52,10 +70,41 @@ export function parseWorkerShow(text) {
     dispatchId: parsed?.dispatch?.id ?? parsed?.worker?.dispatchId ?? null,
     status: parsed?.dispatch?.status ?? null,
     state: parsed?.worker?.state ?? null,
+    /**
+     * The host's own vocabulary is `live | exited | unverifiable` (`FleetLiveness`); there is no `dead`
+     * verdict, so death is read from the record and the exit, never from a word Orca does not use.
+     */
     liveness: parsed?.projection?.liveness?.verdict ?? null,
     lastObservedAt: parsed?.projection?.evidence?.lastObservedAt ?? null,
     /** A worker parked on a prompt only a human can answer is healthy, never a stall (worker-show). */
-    waiting: Boolean(parsed?.observation?.agentWait)
+    waiting: Boolean(parsed?.observation?.agentWait),
+    /** A chat-mode worker can be `live` with no `lastObservedAt`; its start is not evidence of silence. */
+    agentWait: parsed?.observation?.agentWait ?? null
+  }
+}
+
+/** The link states that mean the worker will not run again (`bot-items-link-join.ts`). */
+export const DEAD_LINK_STATES = new Set(['stopped', 'failed', 'missing', 'completed'])
+
+/**
+ * One linked worker as the loop needs it. Why the link state *and* the host verdict: the item's link says
+ * whether its record is settled (`stopped`, `failed`, `completed`), the host says whether the process is
+ * still there (`live`, `exited`, `unverifiable`). Death needs both to agree it is over.
+ */
+export function workerFacts({ shown, link, now, ask = null }) {
+  const lastObservedAt = shown?.lastObservedAt ?? link?.startedAt ?? null
+  const dead =
+    shown?.liveness === 'exited' ||
+    (shown?.state === 'exited' && DEAD_LINK_STATES.has(String(link?.state))) ||
+    (DEAD_LINK_STATES.has(String(link?.state)) && shown?.liveness !== 'live')
+  return {
+    liveness: shown?.waiting ? 'waiting' : (shown?.liveness ?? 'unverifiable'),
+    dead,
+    silentMinutes: lastObservedAt ? Math.max(0, Math.round((now - lastObservedAt) / 60_000)) : 0,
+    // A worker never read is not evidence of a stall: `livenessChecked` is false until worker-show answered.
+    livenessChecked: Boolean(shown),
+    seek: link?.latest ?? link?.ref ?? null,
+    ask
   }
 }
 
@@ -64,15 +113,19 @@ export function ciState(checks) {
   const states = (Array.isArray(checks) ? checks : []).map((check) =>
     String(check?.state ?? check?.conclusion ?? '').toUpperCase()
   )
-  if (states.some((state) => state === 'FAILURE' || state === 'ERROR' || state === 'TIMED_OUT')) {
-    return 'red'
-  }
   if (states.length === 0) {
     return 'pending'
   }
   if (
-    states.some((state) => state === 'PENDING' || state === 'IN_PROGRESS' || state === 'QUEUED')
+    states.some((state) =>
+      ['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(
+        state
+      )
+    )
   ) {
+    return 'red'
+  }
+  if (states.some((state) => ['PENDING', 'IN_PROGRESS', 'QUEUED', 'EXPECTED'].includes(state))) {
     return 'pending'
   }
   return 'green'
@@ -82,31 +135,34 @@ export function ciState(checks) {
 export function pullRequestOf(links) {
   for (const link of (Array.isArray(links) ? links : []).toReversed()) {
     if (link?.pr?.shown && (link.kind === 'pr' || link.kind === 'dispatch')) {
-      return link.pr
+      return { ...link.pr, ref: link.ref }
     }
   }
   return null
 }
 
-/** A closure the host's issue cache already read is the only issue state the board carries. */
-export function issueStateOf(links) {
-  const closed = (Array.isArray(links) ? links : []).some(
-    (link) => link?.kind === 'url' && link.issue?.state === 'closed'
-  )
-  return closed ? 'closed' : 'open'
+/** The linked GitHub issue, when the host's cache has read one. */
+export function issueLinkOf(links) {
+  for (const link of (Array.isArray(links) ? links : []).toReversed()) {
+    if (link?.kind === 'url' && /github\.com\/[^/]+\/[^/]+\/issues\/\d+/.test(String(link.ref))) {
+      return link
+    }
+  }
+  return null
 }
 
 // -------------------------------------------------------------------- the disposition
 
 /**
  * §5: the disposition is an enum written in `doneMeans` before work starts. It is never defaulted — a
- * missing or unparseable value refuses the merge — so anything unrecognised parses to null.
+ * missing or unparseable value refuses the merge — so the whole first line must be the enum: "auto only if
+ * Nathan agrees" is not `auto`.
  */
 export function parseDisposition(doneMeans) {
   const first = String(doneMeans ?? '')
     .split('\n')[0]
     .trim()
-  const match = /^(?:disposition:\s*)?(auto|pr-only)\b/i.exec(first)
+  const match = /^(?:disposition:\s*)?(auto|pr-only)$/i.exec(first)
   return match ? match[1].toLowerCase() : null
 }
 
@@ -116,14 +172,20 @@ export function guardedFiles(files) {
   )
 }
 
-/** The disposition the loop works under, and why when the diff overrode it (§9 `guarded-paths`). */
+/**
+ * The disposition the loop works under. An unreadable change list is not "nothing is guarded": it is a
+ * disposition the loop cannot state, and §5 refuses to guess one.
+ */
 export function dispositionFor({ doneMeans, changedFiles = [] }) {
   const declared = parseDisposition(doneMeans)
+  if (!Array.isArray(changedFiles)) {
+    return { disposition: null, declared, forced: false, guarded: [], unreadable: true }
+  }
   const guarded = guardedFiles(changedFiles)
   if (guarded.length > 0) {
-    return { disposition: 'pr-only', declared, forced: true, guarded }
+    return { disposition: 'pr-only', declared, forced: true, guarded, unreadable: false }
   }
-  return { disposition: declared, declared, forced: false, guarded }
+  return { disposition: declared, declared, forced: false, guarded, unreadable: false }
 }
 
 // -------------------------------------------------------------------- the records
@@ -151,6 +213,19 @@ export function appendEvent(path, row) {
   appendFileSync(path, `${JSON.stringify(row)}\n`)
 }
 
+/** The head the loop last saw for this item: what its markers are keyed by, and nothing global. */
+export function itemHead(events, number) {
+  const heads = (Array.isArray(events) ? events : [])
+    .filter((row) => row?.item === number && typeof row.head === 'string' && row.head)
+    .map((row) => row.head)
+  return heads.at(-1) ?? null
+}
+
+/** §4's claim: a worker started for the item. The plan stage alone is not a claim. */
+export function claimed(item) {
+  return (item?.links ?? []).some((link) => link?.kind === 'dispatch')
+}
+
 /**
  * §10's cap counters for one item, counted from the log rather than stored anywhere else — the log is the
  * only record that exists before the loop has run once, which is why §12 warns it cannot be backfilled.
@@ -159,13 +234,23 @@ export function appendEvent(path, row) {
 export function countCaps(events, number, now = Date.now()) {
   const rows = (Array.isArray(events) ? events : []).filter((row) => row?.item === number)
   const dayStart = now - (now % 86_400_000)
+  const starts = (row) => ['dispatch', 'fix', 'review'].includes(row.act)
   return {
     gateAttempts: rows.filter((row) => row.row === 'gates-fail-fixable').length,
-    workerTurns: rows.filter((row) => row.act === 'dispatch' || row.act === 'fix').length,
-    workerStarts: rows.filter(
-      (row) => row.act === 'dispatch' && Date.parse(row.at ?? '') >= dayStart
+    workerTurns: rows.filter(starts).length,
+    // One re-dispatch is allowed per item (§4), and it counts from the log, not from the links.
+    workerRetries: rows.filter((row) => row.row === 'any-worker-stalled').length,
+    workerStarts: (Array.isArray(events) ? events : []).filter(
+      (row) => starts(row) && Date.parse(row.at ?? '') >= dayStart
     ).length
   }
+}
+
+/** The same decision twice is one transition: an item's row is spent once per head. */
+export function alreadyActed(events, { item, row, head }) {
+  return (Array.isArray(events) ? events : []).some(
+    (entry) => entry?.item === item && entry.row === row && entry.head === head
+  )
 }
 
 export { markerPath, readHold, readJson, unwrapCliResult } from './marker-files.mjs'
@@ -183,18 +268,40 @@ export function readVerdictArtifact(dir, head) {
   return parsed && Array.isArray(parsed.findings) ? parsed : null
 }
 
+/** Every artifact on disk, newest first — what the round counter and the covered delta read. */
+export function readArtifacts(dir) {
+  const reviewed = join(dir, 'review')
+  if (!existsSync(reviewed)) {
+    return []
+  }
+  return readdirSync(reviewed)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => readJson(join(reviewed, name)))
+    .filter((artifact) => artifact && Array.isArray(artifact.findings))
+    .sort((a, b) => String(b.recordedAt ?? '').localeCompare(String(a.recordedAt ?? '')))
+}
+
 /**
  * §6: "a script parses it and stores it by SHA beside the gate markers". The reviewer's answer is the
  * input, `review-packets/verdict.mjs` is the parser, and this is the store — no second verdict dialect.
+ * The round number is derived, because a hardcoded 1 makes stop 1 unreachable.
  */
-export function storeVerdictAnswer({ dir, head, answer, rounds, now = new Date() }) {
+export function storeVerdictAnswer({ dir, head, answer, number = null, now = new Date() }) {
   const parsed = parseVerdict(answer)
   if (!parsed.ok) {
     return { ok: false, problem: parsed.problem }
   }
+  const previous = readArtifacts(dir).filter(
+    (artifact) => artifact.item === number || number === null
+  )
+  const rounds = number === null ? 1 : previous.length + 1
   const artifact = {
     head,
-    rounds: rounds ?? 1,
+    item: number,
+    rounds,
+    roundHeads: [
+      ...new Set([...previous.flatMap((entry) => entry.roundHeads ?? [entry.head]), head])
+    ],
     findings: parsed.verdict.findings.map((finding) => ({
       severity: finding.severity,
       file: finding.file ?? null,
@@ -210,11 +317,27 @@ export function storeVerdictAnswer({ dir, head, answer, rounds, now = new Date()
   return { ok: true, artifact, path, warning: parsed.warning }
 }
 
-/** The gate markers, read the way both boundaries read them: green means "no problem reported". */
+/** Whether the unit gate has a verdict for this revision at all, which is not the same as passing it. */
+function unitMarkerExists(cacheDir, head) {
+  if (!cacheDir || !existsSync(cacheDir)) {
+    return false
+  }
+  const prefix = `${head.slice(0, 12)}-`
+  return readdirSync(cacheDir).some((name) => name.startsWith(prefix) && name.endsWith('.json'))
+}
+
+/**
+ * The gate markers, or null when the gates have not run for this head. Why the tri-state matters: "no
+ * marker" reported as a failure dispatches a fix worker against a head nobody gated, twice, and then
+ * spends the gate budget — the failure mode this loop exists to avoid.
+ */
 export function readGateMarkers({ commonDir, cacheDir, allowlistPath, head }) {
+  const lintMarker = readJson(join(commonDir, 'orca-lint', `${head.slice(0, 12)}.json`))
+  if (!lintMarker && !unitMarkerExists(cacheDir, head)) {
+    return null
+  }
   const lint = lintVerdictProblem({ commonDir, revision: head })
   const unit = unitVerdictProblem({ cacheDir, revision: head, allowlistPath })
-  const lintMarker = readJson(join(commonDir, 'orca-lint', `${head.slice(0, 12)}.json`))
   return {
     verdict: lint === null && unit === null ? 'pass' : 'fail',
     unit: unit ? 'fail' : 'pass',
@@ -238,6 +361,10 @@ export function stageOf({ item, artifact, gates, pr, merge }) {
   if (merge?.state === 'in-flight') {
     return 'merging'
   }
+  if (pr?.state === 'closed') {
+    // A PR closed without merging is neither open nor merged; no §4 row describes it, and the ticker says so.
+    return 'pr-closed'
+  }
   if (pr) {
     return 'pr-open'
   }
@@ -254,19 +381,34 @@ export function stageOf({ item, artifact, gates, pr, merge }) {
 }
 
 /** Whether the artifact still speaks for this head: written against it, or against a covered delta. */
-export function artifactCovers(artifact, head, changedFiles) {
+export function artifactCovers(artifact, head, changedFilesSinceArtifact) {
   if (!artifact || !head) {
     return false
   }
-  return verdictCovers(artifact, head.sha) || coveredDelta(artifact, changedFiles)
+  return verdictCovers(artifact, head) || coveredDelta(artifact, changedFilesSinceArtifact)
 }
 
-/** One item's state: exactly the record `nextAction` reads, and nothing the board does not hold. */
+/** The artifact for the head the loop last reviewed for this item, if any. */
+export function artifactFor({ dir, events, number }) {
+  const reviewed = (Array.isArray(events) ? events : []).filter(
+    (row) => row?.item === number && typeof row.head === 'string' && row.head
+  )
+  for (const row of reviewed.toReversed()) {
+    const artifact = readVerdictArtifact(dir, row.head)
+    if (artifact) {
+      return artifact
+    }
+  }
+  return null
+}
+
+/** One item's state: exactly the record `nextAction` reads, and nothing the records do not hold. */
 export function buildState({
   item,
   stage,
   head = null,
   artifact = null,
+  changedSinceArtifact = null,
   gates = null,
   caps = {},
   disposition = null,
@@ -280,24 +422,20 @@ export function buildState({
   reviewer = { failures: 0 },
   answer = null,
   merged = false,
-  baseRed = false,
-  changedFiles = []
+  baseRed = false
 }) {
+  const coversHead = artifact
+    ? artifactCovers(artifact, head?.sha ?? null, changedSinceArtifact)
+    : false
   return {
     status: item?.status ?? 'planned',
     stage,
     head,
-    verdict: artifact
-      ? {
-          ...artifact,
-          rounds: artifact.rounds ?? 1,
-          covered: artifactCovers(artifact, head, changedFiles)
-        }
-      : null,
+    verdict: artifact ? { ...artifact, rounds: artifact.rounds ?? 1, coversHead } : null,
     gates,
     caps,
     disposition,
-    claim: { taken: stage !== 'planned' },
+    claim: { taken: claimed(item) },
     ci,
     ciFailing,
     base,
@@ -305,10 +443,11 @@ export function buildState({
     reviewer,
     issue,
     answer,
-    hold: hold || mergeHold,
+    hold,
+    mergeHold,
     merged,
     baseRed,
     doneMeans: item?.doneMeans ?? null,
-    changedFiles
+    openFindings: openFindings(artifact).length
   }
 }

@@ -5,19 +5,22 @@
 // (§7, last line): an agent reporting it cannot implement something, and a worker asking a question that
 // is not reversible-and-recommended, both arrive as a report — nothing in recorded state implies them.
 // Every other cause is a predicate over state the board and the markers already hold, which is what
-// `detect` is, and `stopCauseFor` returns the first one whose predicate holds.
+// `detect` is.
 //
 // Options are data too, and each one's action is named here rather than in prose, so an owner's answer
 // can be routed by `actionFor` instead of being interpreted by whoever reads the mail.
 
 import { BLOCKING } from '../review-packets/verdict.mjs'
-import { botItemSetLine, withRecord } from './bot-status-mail.mjs'
+import { botItemSetLine, decisionItemLine, withRecord } from './bot-status-mail.mjs'
 
 /** bot-system-spec.md §10. */
 export const MAX_GATE_ATTEMPTS = 2
 export const MAX_REVIEW_ROUNDS = 2
 export const MAX_WORKER_TURNS = 8
 export const MAX_WORKER_STARTS_PER_DAY = 10
+
+/** §7: a stop is a `needs-you` item on Hermes's shelf, carrying the work item's id. */
+export const SHELF_BOT = 'Hermes'
 
 /**
  * Why resolved-not-equal-true rather than `resolved === false`: an artifact written before the flag was
@@ -40,15 +43,15 @@ export function verdictCovers(verdict, head) {
 }
 
 /**
- * §6's covered delta: commits since the verdict are covered only when they touch nothing but the files
- * of its MINOR/NIT findings. Anything else voids it.
+ * §6's covered delta: commits since the verdict are covered only when they touch nothing but the files of
+ * its MINOR/NIT findings. Anything else voids it, and so does an unreadable change list — `null` is not
+ * "no files changed".
  */
 export function coveredDelta(verdict, changedFiles) {
-  if (!verdict) {
+  if (!verdict || !Array.isArray(changedFiles)) {
     return false
   }
-  const files = Array.isArray(changedFiles) ? changedFiles.filter(Boolean) : []
-  if (files.length === 0) {
+  if (changedFiles.length === 0) {
     return true
   }
   const allowed = new Set(
@@ -57,7 +60,7 @@ export function coveredDelta(verdict, changedFiles) {
       .map((finding) => finding.file)
       .filter(Boolean)
   )
-  return files.every((file) => allowed.has(file))
+  return changedFiles.every((file) => allowed.has(file))
 }
 
 /** Whether a §10 budget is spent for this item, which is stop 4's whole evidence. */
@@ -76,9 +79,8 @@ export function budgetExhausted(state) {
 }
 
 /**
- * The table, in §7's order. `detect` is null exactly for the two causes a model raises, and
- * `needsEvidence` says the raise must carry an agent's report: a script that inferred 「cannot be
- * implemented」 from a red gate would raise stop 2 on an ordinary failure.
+ * The table, in §7's order. `detect` is null exactly for the two causes a model raises, and `needsModel`
+ * says so: a script that inferred either from a red gate would raise stop 2 on an ordinary failure.
  */
 export const STOP_CAUSES = [
   {
@@ -91,7 +93,7 @@ export const STOP_CAUSES = [
         key: 'one-more-round',
         label: 'One more round',
         detail: 'a third review, which §6 says needs the owner',
-        action: { act: 'review', stage: 'review-3' }
+        action: { act: 'review' }
       },
       {
         key: 'reshape',
@@ -109,13 +111,17 @@ export const STOP_CAUSES = [
         key: 'abandon',
         label: 'Abandon',
         detail: 'close the item; the branch is kept',
-        action: { act: 'abandon' }
+        action: {
+          act: 'abandon',
+          status: 'canceled',
+          reason: 'stop 1 answered: abandon the branch'
+        }
       }
     ],
     needsModel: false,
     detect: (state) =>
       (state?.verdict?.rounds ?? 0) >= MAX_REVIEW_ROUNDS &&
-      verdictCovers(state.verdict, state.head?.sha) &&
+      state?.verdict?.coversHead === true &&
       openFindings(state.verdict).length > 0
   },
   {
@@ -140,13 +146,17 @@ export const STOP_CAUSES = [
         key: 'park',
         label: 'Park it',
         detail: 'leave it waiting, nothing running',
-        action: { act: 'park' }
+        action: { act: 'park', status: 'waiting' }
       },
       {
         key: 'abandon',
         label: 'Abandon',
         detail: 'close the item; the branch is kept',
-        action: { act: 'abandon' }
+        action: {
+          act: 'abandon',
+          status: 'canceled',
+          reason: 'stop 2 answered: abandon the branch'
+        }
       }
     ],
     needsModel: true,
@@ -168,13 +178,17 @@ export const STOP_CAUSES = [
         key: 'wait',
         label: 'Wait',
         detail: 'wait on the base repair',
-        action: { act: 'wait', on: 'base-repair' }
+        action: { act: 'wait', status: 'waiting' }
       },
       {
         key: 'abandon',
         label: 'Abandon',
         detail: 'close the item; the branch is kept',
-        action: { act: 'abandon' }
+        action: {
+          act: 'abandon',
+          status: 'canceled',
+          reason: 'stop 3 answered: abandon the branch'
+        }
       }
     ],
     needsModel: false,
@@ -196,13 +210,17 @@ export const STOP_CAUSES = [
         key: 'park',
         label: 'Park it',
         detail: 'leave it waiting, nothing running',
-        action: { act: 'park' }
+        action: { act: 'park', status: 'waiting' }
       },
       {
         key: 'abandon',
         label: 'Abandon',
         detail: 'close the item; the branch is kept',
-        action: { act: 'abandon' }
+        action: {
+          act: 'abandon',
+          status: 'canceled',
+          reason: 'stop 4 answered: abandon the branch'
+        }
       }
     ],
     needsModel: false,
@@ -224,7 +242,11 @@ export const STOP_CAUSES = [
         key: 'abandon',
         label: 'Abandon',
         detail: 'close the item; the branch is kept',
-        action: { act: 'abandon' }
+        action: {
+          act: 'abandon',
+          status: 'canceled',
+          reason: 'stop 5 answered: abandon the branch'
+        }
       }
     ],
     needsModel: false,
@@ -246,11 +268,17 @@ export const STOP_CAUSES = [
         key: 'abandon',
         label: 'Abandon',
         detail: 'close the item; the branch is kept',
-        action: { act: 'abandon' }
+        action: {
+          act: 'abandon',
+          status: 'canceled',
+          reason: 'stop 6 answered: abandon the branch'
+        }
       }
     ],
     needsModel: false,
-    detect: (state) => state?.worker?.liveness === 'dead'
+    // `dead` is derived by the reader from the link state and the host's own `exited` verdict; the
+    // liveness vocabulary is `live | exited | unverifiable`, so there is no `dead` verdict to read.
+    detect: (state) => state?.worker?.dead === true
   },
   {
     id: 7,
@@ -262,7 +290,7 @@ export const STOP_CAUSES = [
         key: 'retry-later',
         label: 'Retry later',
         detail: 'wait, then dispatch the same reviewer',
-        action: { act: 'wait', on: 'reviewer' }
+        action: { act: 'wait', status: 'waiting' }
       },
       {
         key: 'another-model',
@@ -274,7 +302,11 @@ export const STOP_CAUSES = [
         key: 'abandon',
         label: 'Abandon',
         detail: 'close the item; the branch is kept',
-        action: { act: 'abandon' }
+        action: {
+          act: 'abandon',
+          status: 'canceled',
+          reason: 'stop 7 answered: abandon the branch'
+        }
       }
     ],
     needsModel: false,
@@ -296,7 +328,7 @@ export const STOP_CAUSES = [
         key: 'discard',
         label: 'Discard',
         detail: 'close the item; nothing is merged',
-        action: { act: 'abandon' }
+        action: { act: 'abandon', status: 'canceled', reason: 'stop 8 answered: discard the work' }
       }
     ],
     needsModel: false,
@@ -318,13 +350,19 @@ export const STOP_CAUSES = [
         key: 'abandon',
         label: 'Abandon',
         detail: 'close the item; the branch is kept',
-        action: { act: 'abandon' }
+        action: {
+          act: 'abandon',
+          status: 'canceled',
+          reason: 'stop 9 answered: abandon the branch'
+        }
       }
     ],
     needsModel: true,
     detect: null
   }
 ]
+
+const BY_ID = new Map(STOP_CAUSES.map((row) => [row.id, row]))
 
 /**
  * The causes a model has to raise. Nothing else in this file consults it; it exists so a caller cannot
@@ -335,11 +373,17 @@ export const MODELLED_CAUSES = new Set(
 )
 
 export function stopCause(id) {
-  const row = STOP_CAUSES.find((entry) => entry.id === id)
+  const row = BY_ID.get(Number(id))
   if (!row) {
     throw new Error(`no stop cause ${String(id)}; §7 names 1..9`)
   }
   return row
+}
+
+/** One cause's own predicate, for a row that must not be masked by an earlier cause's. */
+export function causeFires(id, state) {
+  const row = stopCause(id)
+  return row.detect !== null && row.detect(state) === true
 }
 
 /** The first predicate that holds, in §7's order; the modelled causes never fire from state. */
@@ -360,9 +404,9 @@ export function stopOptions(id) {
 }
 
 /**
- * The stop as a mail: the item's question, its options, and the write that records it. The evidence goes
- * in the body (it can be long) while `--comment` carries one line — a question the owner can answer from
- * the mail alone, rather than a wall they have to wade through first.
+ * The stop as mail. Two writes, because §7 wants both: the work item goes `needs-you` on its own board
+ * (its bot's write), and the decision is a `needs-you` item on Hermes's shelf carrying the work item's id
+ * (which that bot creates with `--for`, since a script cannot create one at all).
  */
 export function stopMail({
   id,
@@ -385,17 +429,27 @@ export function stopMail({
     options: row.options,
     recommended
   })
+  const shelfRecord = decisionItemLine({
+    orca,
+    workNumber: number,
+    ask: row.ask,
+    options: row.options,
+    recommended,
+    host: SHELF_BOT
+  })
   const lines = [
     `Stop ${row.id}: ${row.cause}.`,
     '',
     `Evidence required: ${row.evidence}.`,
     ...(details.length > 0 ? ['', ...details.map((line) => `- ${line}`)] : []),
     '',
-    `Nothing merges, the branch is not reset or deleted, and spend stops until this is answered.`
+    'Nothing merges, the branch is not reset or deleted, and spend stops until this is answered.',
+    `The decision belongs on ${SHELF_BOT}'s shelf, and the answer is routed by work item #${String(number)}.`
   ]
   return {
     record,
+    shelfRecord,
     subject: `Stop ${row.id}: ${row.cause}`,
-    body: withRecord(lines.join('\n'), record)
+    body: withRecord(lines.join('\n'), [record, shelfRecord])
   }
 }

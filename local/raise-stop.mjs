@@ -134,19 +134,18 @@ function readArgument(path) {
 }
 
 /**
- * A cause a model raises cannot be raised without the model's own report: §7's evidence column is what
- * separates a genuine "cannot be implemented" from an ordinary red gate, and a script that inferred it
- * would raise stop 2 on every failure.
+ * §7 gives every cause an evidence column, so a raised stop cites it. For causes 2 and 9 the report *is* the
+ * only evidence there can be — nothing in recorded state implies them — so without it there is no stop at
+ * all, only a script guessing that a red gate meant "cannot be implemented".
  */
 export function evidenceProblem({ cause, evidence }) {
   const row = stopCause(cause)
-  if (!row.needsModel) {
+  if (evidence.length > 0) {
     return null
   }
-  if (evidence.length === 0) {
-    return `stop ${String(cause)} is raised by a model, so it needs the report as --evidence (§7)`
-  }
-  return null
+  return row.needsModel
+    ? `stop ${String(cause)} is raised by a model, so it needs the report as --evidence (§7)`
+    : `stop ${String(cause)} requires its evidence: ${row.evidence}`
 }
 
 /** One line of context when the caller gave none: enough for an owner to know what they are answering. */

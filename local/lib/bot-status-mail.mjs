@@ -6,9 +6,10 @@
 // is one mail to the owning bot, and its body carries the write as a single line the bot can paste
 // verbatim: a line this module built and validated, not one a bot has to compose from prose.
 //
-// Why the line lives here rather than in each script: `loop-step`, `raise-stop` and `deadline-scan` all
-// mail the same shape, and three copies of the `--status waiting needs --note` rule is three chances to
-// mail a write the CLI will refuse.
+// Why the words are translated here rather than at each call site: a bot item is *stored* as `working`
+// and `needs_you`, and the CLI only ever shows an agent `in-progress` (flags) and `in_progress` (`--json`)
+// — `src/cli/bots/bot-item-cli-status.ts`. So the stored name must never reach a flag, and the CLI's name
+// must never reach a comparison. Both directions go through this module and `parseItemList`.
 
 /** Platform fact 3: a botless command calls `orca-np`; a bare `orca` is not on PATH there. */
 export const DEFAULT_ORCA = 'orca-np'
@@ -16,11 +17,32 @@ export const DEFAULT_ORCA = 'orca-np'
 /** The only type a script sends. A question would be refused with `terminal_not_found` (fact 4). */
 export const STATUS_TYPE = 'status'
 
-/** Fences the verbatim write in the mail body, so a bot (or a reader) sees where the command starts. */
+/** Fences a verbatim write in the mail body, so a bot (or a reader) sees where the command starts. */
 export const RECORD_FENCE = 'orca-bot-record'
 
-/** The statuses `bot item set --status` accepts; `working` is what the Items tab calls In progress. */
-export const WRITABLE_STATUSES = ['planned', 'working', 'waiting', 'needs_you', 'done', 'canceled']
+/** The statuses an item is stored with (`src/shared/bots/bot-items.ts`). */
+export const STORED_STATUSES = ['planned', 'working', 'waiting', 'needs_you', 'done', 'canceled']
+
+/** The CLI's own flag word for each stored status (`bot-item-cli-status.ts`), which is what a write takes. */
+export const STATUS_FLAGS = {
+  planned: 'planned',
+  working: 'in-progress',
+  waiting: 'waiting',
+  needs_you: 'needs-you',
+  done: 'done',
+  canceled: 'canceled'
+}
+
+/** The CLI's `--json` spelling, mapped back to the stored status a guard compares against. */
+export function storedStatus(value) {
+  if (value === 'in_progress' || value === 'in-progress') {
+    return 'working'
+  }
+  if (value === 'needs-you') {
+    return 'needs_you'
+  }
+  return STORED_STATUSES.includes(value) ? value : String(value ?? '')
+}
 
 /** One line, from `BOT_ITEM_LIMITS.wait` in `src/shared/bots/bot-items.ts`. */
 export const WAIT_NOTE_MAX = 200
@@ -29,6 +51,9 @@ export const WAIT_NOTE_MAX = 200
 export const ASK_MAX = 140
 
 const SAFE_ARGUMENT = /^[A-Za-z0-9@%_+=:,./#-]+$/
+
+/** A leading dash is a flag to the CLI, and a leading `#`/`=` is a comment or an assignment to a shell. */
+const FLAG_LOOKING = /^[-#=]/
 
 /** One shell word, quoted only when it needs it; the printed form of an argv a human may paste. */
 export function shellQuote(value) {
@@ -64,8 +89,8 @@ export function setLineProblems({
   reason = null
 }) {
   const problems = []
-  if (!WRITABLE_STATUSES.includes(status)) {
-    problems.push(`status ${JSON.stringify(status)} is not one of ${WRITABLE_STATUSES.join(', ')}`)
+  if (!STORED_STATUSES.includes(status)) {
+    problems.push(`status ${JSON.stringify(status)} is not one of ${STORED_STATUSES.join(', ')}`)
   }
   if (status === 'waiting' && !oneLine(note)) {
     problems.push('a waiting item needs --note naming what will wake it')
@@ -75,6 +100,19 @@ export function setLineProblems({
   }
   if (status === 'canceled' && !oneLine(reason)) {
     problems.push('a canceled item needs --reason')
+  }
+  for (const [label, value] of [
+    ['the comment', comment],
+    ['the note', note],
+    ['the ask', ask],
+    ['the reason', reason],
+    ...options.map((option) => ['an option', oneLine(option.label)])
+  ]) {
+    if (value !== null && value !== undefined && FLAG_LOOKING.test(oneLine(value))) {
+      problems.push(
+        `${label} starts with a dash, # or =, which a CLI or a shell reads as syntax; reword it`
+      )
+    }
   }
   if (comment !== null && !oneLine(comment)) {
     problems.push('the comment is empty')
@@ -138,7 +176,7 @@ export function botItemSetLine({
   if (expectedVersion !== null) {
     argv.push('--expected-version', String(expectedVersion))
   }
-  argv.push('--status', status)
+  argv.push('--status', STATUS_FLAGS[status])
   if (note !== null) {
     argv.push('--note', oneLine(note))
   }
@@ -174,14 +212,54 @@ export function botItemCommentLine({ orca = DEFAULT_ORCA, number, text }) {
   return argvLine([orca, 'bot', 'item', 'comment', String(number), '--text', body])
 }
 
-/** A body with the verbatim write under it, fenced so nothing reads it as prose to paraphrase. */
-export function withRecord(body, record) {
-  return `${String(body).trimEnd()}\n\nRecord verbatim:\n\n\`\`\`${RECORD_FENCE}\n${record}\n\`\`\`\n`
+/**
+ * §7 puts a stop on Hermes's shelf as its own decision item carrying the work item's id. A botless script
+ * cannot create one (§3 fact 1), so this is the line the bot that owns the work item runs with `--for`.
+ * Why the question and options go in the description rather than `--ask`: `bot item add` takes no `--ask`
+ * and no `--comment` (`src/cli/specs/bot-items.ts`), and the shelf's owner is the one that asks the owner —
+ * restating an ask the CLI cannot set would produce a line that is refused, or an item nobody can answer.
+ */
+export function decisionItemLine({
+  orca = DEFAULT_ORCA,
+  workNumber,
+  ask,
+  options = [],
+  host = 'Hermes'
+}) {
+  const choices = options
+    .map((option, index) => `${String(index + 1)}. ${oneLine(option.label)}`)
+    .join(' ')
+  const description = [
+    `Work item #${String(workNumber)} is needs-you and waits on this answer.`,
+    `Question: ${oneLine(ask)}`,
+    choices ? `Options: ${choices}` : null,
+    `The answer routes by work item #${String(workNumber)}; nothing merges and spend stops until then.`
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return argvLine([
+    orca,
+    'bot',
+    'item',
+    'add',
+    '--for',
+    `bot:${host}`,
+    '--title',
+    `Stop: ${oneLine(ask)} (#${String(workNumber)})`,
+    '--description',
+    description
+  ])
+}
+
+/** A body with verbatim writes under it, fenced so nothing reads them as prose to paraphrase. */
+export function withRecord(body, records) {
+  const lines = Array.isArray(records) ? records : [records]
+  return `${String(body).trimEnd()}\n\nRecord verbatim:\n\n\`\`\`${RECORD_FENCE}\n${lines.join('\n')}\n\`\`\`\n`
 }
 
 /**
- * The status mail: one message to the bot that owns the item, about that item, carrying the write.
- * The body goes on stdin (`--body-file -`), so no shell quoting reaches the prose.
+ * The status mail: one message about one item, carrying the writes. The body goes on stdin
+ * (`--body-file -`), so no shell quoting reaches the prose.
  */
 export function statusMail({ to, item, subject, body, orca = DEFAULT_ORCA }) {
   if (!to) {

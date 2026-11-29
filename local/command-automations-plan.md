@@ -18,14 +18,14 @@ new, and is optional.
 
 ## What already exists (reuse, do not rebuild)
 
-| Piece | Where | Reused as |
-| --- | --- | --- |
-| Shell execution, local + SSH, timeout, tree-kill, tail truncation | `src/main/automations/dispatch/precheck-runner.ts` (`runAutomationPrecheck:279`) | the command executor |
-| Run output display incl. stdout/stderr fallback | `src/shared/automations/history/automation-run-content.ts:11` | run detail, unchanged |
-| Schedule/cron/rrule, `enabled` gating, missed-run policy | `automation-due-runs.ts:26`, `scheduling/` | nothing to add |
-| Run claiming, folding identical refusals, retention | `run-history/` | nothing to add |
-| Bot-folder cwd resolution, bot paused → skip | `src/main/automations/bot-run-target.ts:52` | cwd rule for a bot-targeted command |
-| Store-level disable | `automation-schedule-operations.ts:93` (`disableAutomations`) | "pause all" |
+| Piece                                                             | Where                                                                            | Reused as                           |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------- |
+| Shell execution, local + SSH, timeout, tree-kill, tail truncation | `src/main/automations/dispatch/precheck-runner.ts` (`runAutomationPrecheck:279`) | the command executor                |
+| Run output display incl. stdout/stderr fallback                   | `src/shared/automations/history/automation-run-content.ts:11`                    | run detail, unchanged               |
+| Schedule/cron/rrule, `enabled` gating, missed-run policy          | `automation-due-runs.ts:26`, `scheduling/`                                       | nothing to add                      |
+| Run claiming, folding identical refusals, retention               | `run-history/`                                                                   | nothing to add                      |
+| Bot-folder cwd resolution, bot paused → skip                      | `src/main/automations/bot-run-target.ts:52`                                      | cwd rule for a bot-targeted command |
+| Store-level disable                                               | `automation-schedule-operations.ts:93` (`disableAutomations`)                    | "pause all"                         |
 
 ## Locked decisions
 
@@ -73,13 +73,13 @@ save paths all take a `TuiAgent`, so every file that shows or edits an automatio
 type. The record change therefore cannot land alone, and the CLI's `--script` flag is useless before it.
 The five content sections below stay as the specification; the delivery boundaries are these:
 
-| Order | What lands | State |
-| --- | --- | --- |
-| 1 | Executor extraction: `command-runner.ts`, precheck delegates to it | landed, `be362fcbbec` |
-| 2 | Enable/disable from the CLI, with spec, help and skill guide | landed, `d643551074c` |
-| 3 | ~~The page's enable/disable switch~~ — already present; only "Pause all" would be new | not needed |
-| 4 | Script automations: record + RPC contract + renderer + CLI in one PR | needs the unit gate |
-| 5 | Dispatch a command run, and settle report/delivery | after 4 |
+| Order | What lands                                                                            | State                 |
+| ----- | ------------------------------------------------------------------------------------- | --------------------- |
+| 1     | Executor extraction: `command-runner.ts`, precheck delegates to it                    | landed, `be362fcbbec` |
+| 2     | Enable/disable from the CLI, with spec, help and skill guide                          | landed, `d643551074c` |
+| 3     | ~~The page's enable/disable switch~~ — already present; only "Pause all" would be new | not needed            |
+| 4     | Script automations: record + RPC contract + renderer + CLI in one PR                  | needs the unit gate   |
+| 5     | Dispatch a command run, and settle report/delivery                                    | after 4               |
 
 Step 3 is separate from 4 on purpose: a switch is a page change, and a switch that waits on a nullable
 `agentId` is a switch nobody gets for a week.

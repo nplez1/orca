@@ -23,7 +23,7 @@ export function readJson(path) {
 }
 
 /**
- * `orca-np <command> --json` answers `{ ok, result }`, and a refusal is `ok: false` with exit 0 — so a
+ * `orca-np <command> --json` answers `{ ok, result }`, and a refusal is `ok: false` with exit 0 or 1 — so a
  * reader that only looks for its payload reads a refused call as an empty board. It throws instead: a
  * failed read is a finding (§3 fact 5), never "no items".
  */
@@ -37,13 +37,16 @@ export function unwrapCliResult(value) {
   return value.result ?? value
 }
 
-/** A hold is on unless the file says otherwise: the safe reading of an ambiguous brake. */
+/**
+ * A hold is on unless the file explicitly says otherwise: `{}`, `null`, a truncated write and
+ * `{"held":"true"}` all read as held, because the safe reading of an ambiguous brake is the brake.
+ */
 export function readHold(path) {
   if (!existsSync(path)) {
     return false
   }
   try {
-    return JSON.parse(readFileSync(path, 'utf8'))?.held === true
+    return JSON.parse(readFileSync(path, 'utf8'))?.held !== false
   } catch {
     return true
   }

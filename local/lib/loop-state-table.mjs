@@ -17,15 +17,24 @@
 // `nextAction` returns what loop-step may do, never what it recorded: a botless script cannot write an
 // item (§3 fact 1), so the decision carries the status a bot should record and the mail builder turns it
 // into one pasteable line.
+//
+// Precedence is a property of the table, not of array order. Cross-cutting rows are evaluated first, in
+// `priority` order, because §4's "global hold" row says nothing transitions while it is set; a spent §10
+// budget is evaluated next, because a stop is what an exhausted cap means and a dispatching row must not
+// outrun it; then §4's stage rows; then §7's remaining predicates.
 
 import {
   MAX_GATE_ATTEMPTS,
   MAX_REVIEW_ROUNDS,
+  actionFor,
+  causeFires,
   openFindings,
   stopCause,
-  stopCauseFor,
-  verdictCovers
+  stopCauseFor
 } from './stop-causes.mjs'
+
+/** §10's worker-silence knob, in one place: `deadline-scan` imports it rather than restating the number. */
+export const WORKER_SILENCE_MINUTES = 20
 
 export const STATE_TABLE = [
   {
@@ -83,7 +92,7 @@ export const STATE_TABLE = [
     stage: 'fix',
     guard: (s) =>
       s.stage === 'review' &&
-      verdictCovers(s.verdict, s.head?.sha) &&
+      s.verdict?.coversHead === true &&
       openFindings(s.verdict).length > 0 &&
       (s.verdict?.rounds ?? 0) < MAX_REVIEW_ROUNDS,
     note: (s) =>
@@ -100,7 +109,7 @@ export const STATE_TABLE = [
     stage: 'gates',
     guard: (s) =>
       s.stage === 'review' &&
-      verdictCovers(s.verdict, s.head?.sha) &&
+      s.verdict?.coversHead === true &&
       openFindings(s.verdict).length === 0,
     note: (s) =>
       `round ${String(s.verdict?.rounds)} is clean on ${shortHead(s.head)}; run the PR gates`
@@ -114,8 +123,7 @@ export const STATE_TABLE = [
     act: 'stop',
     stop: 1,
     status: 'needs_you',
-    stage: 'review',
-    guard: (s) => s.stage === 'review' && stopCauseFor(s) === 1,
+    guard: (s) => s.stage === 'review' && causeFires(1, s),
     note: () => 'two rounds are done and non-minor findings are still open'
   },
   {
@@ -129,7 +137,7 @@ export const STATE_TABLE = [
     stage: 'pr-open',
     guard: (s) => s.stage === 'gates' && s.gates?.verdict === 'pass',
     // §4: pr-open, or `merging` directly when the disposition is `auto` — same PR, handed on.
-    also: (s) => (s.disposition === 'auto' ? ['merge-if-ready'] : []),
+    also: (s) => (s.disposition === 'auto' ? ['hand off to merge-if-ready'] : []),
     note: () => 'the gates are green; open the PR with local/open-pr.mjs'
   },
   {
@@ -148,7 +156,7 @@ export const STATE_TABLE = [
       s.gates?.baseRepro !== 'reproduces' &&
       (s.caps?.gateAttempts ?? 0) < MAX_GATE_ATTEMPTS,
     note: (s) =>
-      `gate attempt ${String((s.caps?.gateAttempts ?? 0) + 1)} of ${String(MAX_GATE_ATTEMPTS)}: ${(s.gates?.failing ?? []).join(', ') || 'see the gate'}`
+      `gate attempt ${String((s.caps?.gateAttempts ?? 0) + 1)} of ${String(MAX_GATE_ATTEMPTS)}: ${(s.gates?.failing ?? []).join(', ') || s.gates?.problem || 'see the gate'}`
   },
   {
     id: 'gates-fail-base-repro',
@@ -175,7 +183,10 @@ export const STATE_TABLE = [
     guard: (s) =>
       s.stage === 'pr-open' &&
       s.ci === 'green' &&
-      verdictCovers(s.verdict, s.head?.sha) &&
+      s.verdict?.coversHead === true &&
+      s.mergeHold !== true &&
+      s.base?.moved !== true &&
+      (s.base?.conflictCount ?? 0) < 2 &&
       (s.disposition === 'auto' || s.disposition === 'pr-only'),
     note: (s) =>
       s.disposition === 'auto'
@@ -191,7 +202,7 @@ export const STATE_TABLE = [
     act: 'fix',
     status: 'working',
     stage: 'pr-open',
-    guard: (s) => s.stage === 'pr-open' && s.ci === 'red',
+    guard: (s) => s.stage === 'pr-open' && s.ci === 'red' && s.base?.moved !== true,
     note: (s) =>
       `CI is red on ${shortHead(s.head)}${(s.ciFailing ?? []).length > 0 ? `: ${s.ciFailing.join(', ')}` : ''}`
   },
@@ -223,7 +234,8 @@ export const STATE_TABLE = [
     stop: 5,
     status: 'needs_you',
     stage: 'pr-open',
-    guard: (s) => s.stage === 'pr-open' && stopCauseFor(s) === 5,
+    // Cause 5's own predicate, so a spent budget or an earlier cause cannot mask the conflict.
+    guard: (s) => s.stage === 'pr-open' && causeFires(5, s),
     note: () => 'the PR is CONFLICTING a second time'
   },
   {
@@ -235,7 +247,10 @@ export const STATE_TABLE = [
     act: 'done',
     status: 'done',
     stage: 'merged',
-    guard: (s) => s.stage === 'merging' && s.merged === true,
+    // `stageOf` reports a merged PR as `merged`, so both stages mean "the merge happened" — but a base that
+    // went red afterwards is §4's next row, not this one.
+    guard: (s) =>
+      (s.stage === 'merging' || s.stage === 'merged') && s.merged === true && s.baseRed !== true,
     note: (s) => `merged, and its doneMeans is met: ${s.doneMeans ?? '(none recorded)'}`
   },
   {
@@ -248,9 +263,9 @@ export const STATE_TABLE = [
     status: null,
     stage: 'merged',
     hold: true,
-    guard: (s) => s.stage === 'merged' && s.baseRed === true,
+    guard: (s) => s.stage === 'merged' && s.baseRed === true && s.merged === true,
     note: () =>
-      'the base went red after this merged: repair item on the monitor and the merge hold set'
+      'the base went red after this merged: a repair item on the monitor, and the merge hold set'
   },
   {
     id: 'any-worker-stalled',
@@ -264,12 +279,12 @@ export const STATE_TABLE = [
     guard: (s) =>
       Boolean(s.worker) &&
       !s.worker?.ask &&
+      s.worker?.dead !== true &&
       (s.worker?.silentMinutes ?? 0) > WORKER_SILENCE_MINUTES &&
       s.worker?.livenessChecked === true &&
-      s.worker?.stopped === true &&
       (s.worker?.redispatches ?? 0) < 1,
     note: (s) =>
-      `worker silent ${String(s.worker?.silentMinutes)} min, liveness checked and the stop confirmed; re-dispatch once`
+      `worker silent ${String(s.worker?.silentMinutes)} min with liveness read; one re-dispatch is allowed (§4)`
   },
   {
     id: 'any-worker-asks-reversible',
@@ -305,8 +320,10 @@ export const STATE_TABLE = [
     event: 'owner answer names an option',
     actor: 'loop-step',
     act: 'option',
-    status: (s) => statusForOption(optionFor(s)),
-    recheck: true,
+    status: (s) => optionFor(s)?.action?.status ?? 'working',
+    reason: (s) => optionFor(s)?.action?.reason ?? null,
+    // §4: "that option's action, then re-evaluate" — so the decision names the re-evaluation.
+    recheck: ['re-evaluate the item after the option action'],
     guard: (s) => optionFor(s) !== null,
     note: (s) =>
       `stop ${String(s.answer?.cause)} answered with "${s.answer?.option}"; run its action, then re-evaluate`
@@ -332,18 +349,18 @@ export const STATE_TABLE = [
     actor: 'loop-step',
     act: 'close',
     status: 'canceled',
-    also: () => ['stop-worker'],
+    // §4: the worker is stopped too. Nothing here executes that — the mail asks for it, because a botless
+    // script has no session to stop (§3 fact 1 covers the write, and the worker is the bot's to stop).
+    also: () => ['stop the worker'],
     reason: (s) =>
       s.issue === 'closed'
         ? 'the issue was closed mid-flight'
         : 'the issue lost its label mid-flight',
-    guard: (s) => s.issue === 'closed' || s.issue === 'unlabelled',
+    // A merged item whose issue closed is `merged`, not canceled: "closes #n" makes the closure expected.
+    guard: (s) => s.merged !== true && (s.issue === 'closed' || s.issue === 'unlabelled'),
     note: () => 'closed, the worker stopped, nothing merged'
   }
 ]
-
-/** §10's worker-silence knob. */
-export const WORKER_SILENCE_MINUTES = 20
 
 function shortHead(head) {
   return head?.sha ? String(head.sha).slice(0, 10) : '(no head)'
@@ -363,24 +380,8 @@ export function optionFor(state) {
   if (!answer || !answer.option) {
     return null
   }
-  const row = STOP_CAUSES_BY_ID.get(answer.cause)
-  if (!row) {
-    return null
-  }
-  return row.options.find((option) => option.key === answer.option) ?? null
-}
-
-const STOP_CAUSES_BY_ID = new Map([1, 2, 3, 4, 5, 6, 7, 8, 9].map((id) => [id, stopCause(id)]))
-
-/** Answering a stop moves an item back to In progress, unless the answer is to drop it. */
-function statusForOption(option) {
-  if (!option) {
-    return null
-  }
-  if (option.action.act === 'abandon') {
-    return 'canceled'
-  }
-  return option.action.act === 'park' || option.action.act === 'wait' ? 'waiting' : 'working'
+  const action = actionFor(answer.cause, answer.option)
+  return action ? { key: answer.option, action } : null
 }
 
 function cell(value, state) {
@@ -396,6 +397,7 @@ function decide(row, state) {
     // A cross-cutting row changes no stage, so it reports where the item already is.
     stage: row.stage === undefined ? (state?.stage ?? null) : cell(row.stage, state),
     stop: row.stop ?? null,
+    option: row.id === 'any-owner-answer' ? (optionFor(state)?.action ?? null) : null,
     wait: cell(row.wait, state) ?? null,
     reason: cell(row.reason, state) ?? null,
     also: cell(row.also, state) ?? [],
@@ -416,13 +418,74 @@ const ANY_ROWS = ordered('any')
 const STATE_ROWS = ordered('state')
 
 /**
- * The next action for one item. Cross-cutting rows first — the hold above all, because §4 says nothing
- * transitions while it is set — then the stage rows in §4's order. A state no row matches is not an
- * error: a §7 predicate may still hold, and otherwise the answer is "nothing to do", because a ticker
- * that throws on an unremarkable item stops watching every other one.
+ * Where a spent §10 budget is evaluated: after the rows that must still win (the hold, a closed issue, an
+ * owner's answer — "raise the cap" is the answer to a spent budget) and before every row that would spend
+ * more (an irreversible ask means spend already stopped, but the question is the thing to raise; a stall
+ * re-dispatch and a fix are both new turns).
+ */
+const BUDGET_PRIORITY = 35
+const BEFORE_BUDGET = ANY_ROWS.filter((row) => (row.priority ?? 0) <= BUDGET_PRIORITY)
+const AFTER_BUDGET = ANY_ROWS.filter((row) => (row.priority ?? 0) > BUDGET_PRIORITY)
+
+function stopDecision(cause, state) {
+  return {
+    row: `stop-${String(cause)}`,
+    act: 'stop',
+    actor: 'raise-stop',
+    status: 'needs_you',
+    stage: state?.stage ?? null,
+    stop: cause,
+    option: null,
+    wait: null,
+    reason: null,
+    also: [],
+    recheck: null,
+    hold: false,
+    assumptions: false,
+    note: `stop ${String(cause)}: ${stopCause(cause).cause}`
+  }
+}
+
+function nothing(state) {
+  return {
+    row: null,
+    act: 'none',
+    actor: 'loop-step',
+    status: null,
+    stage: state?.stage ?? null,
+    stop: null,
+    option: null,
+    wait: null,
+    reason: null,
+    also: [],
+    recheck: null,
+    hold: false,
+    assumptions: false,
+    note: 'no row matches this state'
+  }
+}
+
+/**
+ * The next action for one item. A state no row matches is not an error: a §7 predicate may still hold,
+ * and otherwise the answer is "nothing to do", because a ticker that throws on an unremarkable item stops
+ * watching every other one.
  */
 export function nextAction(state) {
-  for (const row of ANY_ROWS) {
+  for (const row of BEFORE_BUDGET) {
+    if (row.guard(state)) {
+      return decide(row, state)
+    }
+  }
+  // §7: while a stop is unanswered, nothing merges, the branch is not reset, and *spend stops* — so no
+  // stage row may dispatch a worker on top of an open question.
+  if (state?.status === 'needs_you') {
+    return { ...nothing(state), note: 'a stop is unanswered, so spend stops until it is (§7)' }
+  }
+  // §10's budget before any row that would spend more: a spent cap is stop 4, not one more attempt.
+  if (stopCauseFor(state) === 4) {
+    return stopDecision(4, state)
+  }
+  for (const row of AFTER_BUDGET) {
     if (row.guard(state)) {
       return decide(row, state)
     }
@@ -433,38 +496,7 @@ export function nextAction(state) {
     }
   }
   const cause = stopCauseFor(state)
-  if (cause !== null) {
-    return {
-      row: `stop-${String(cause)}`,
-      act: 'stop',
-      actor: 'raise-stop',
-      status: 'needs_you',
-      stage: state?.stage ?? null,
-      stop: cause,
-      wait: null,
-      reason: null,
-      also: [],
-      recheck: null,
-      hold: false,
-      assumptions: false,
-      note: `stop ${String(cause)}: ${stopCause(cause).cause}`
-    }
-  }
-  return {
-    row: null,
-    act: 'none',
-    actor: 'loop-step',
-    status: null,
-    stage: state?.stage ?? null,
-    stop: null,
-    wait: null,
-    reason: null,
-    also: [],
-    recheck: null,
-    hold: false,
-    assumptions: false,
-    note: 'no row matches this state'
-  }
+  return cause === null ? nothing(state) : stopDecision(cause, state)
 }
 
 /** §4's own claim, checkable: the number of rows a test must cover. */

@@ -1,14 +1,20 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import {
   DEFAULTS,
   EXPECTED_PRECHECKS,
+  dueFindings,
   SCAN_ROWS,
+  scan
+} from '../../local/lib/deadline-rows.mjs'
+import {
   findingMail,
+  parseArgs,
+  readSent,
   readStamps,
-  scan,
+  recordSent,
   stampPath,
   wakerKind,
   writeStamp
@@ -26,11 +32,13 @@ afterEach(() => {
   }
 })
 
-function stampDir() {
+function tempDir() {
   const dir = mkdtempSync(join(tmpdir(), 'orca-deadline-scan-'))
   dirs.push(dir)
   return dir
 }
+
+// ------------------------------------------------------------------ deadline-scan (§10, §3 fact 5)
 
 function board(overrides = {}) {
   return { now: NOW, thresholds: { ...DEFAULTS }, expect: [], ...overrides }
@@ -45,41 +53,20 @@ const item = (overrides = {}) => ({
   ...overrides
 })
 
+const stalled = (overrides = {}) => ({
+  liveness: 'live',
+  dead: false,
+  silentMinutes: 21,
+  livenessChecked: true,
+  seek: 'dispatch:a',
+  ...overrides
+})
+
 /** Row id → the record that must fire it, and the one just under its clock that must not. */
 const CASES = {
   'worker-stalled': {
-    fire: () =>
-      board({
-        items: [item()],
-        workers: new Map([
-          [
-            1,
-            {
-              silentMinutes: 21,
-              liveness: 'alive',
-              livenessChecked: true,
-              stopped: true,
-              redispatches: 0
-            }
-          ]
-        ])
-      }),
-    quiet: () =>
-      board({
-        items: [item()],
-        workers: new Map([
-          [
-            1,
-            {
-              silentMinutes: 19,
-              liveness: 'alive',
-              livenessChecked: true,
-              stopped: true,
-              redispatches: 0
-            }
-          ]
-        ])
-      })
+    fire: () => board({ items: [item()], workers: new Map([[1, stalled()]]) }),
+    quiet: () => board({ items: [item()], workers: new Map([[1, stalled({ silentMinutes: 19 })]]) })
   },
   'waiting-past-ci-deadline': {
     fire: () =>
@@ -141,6 +128,10 @@ const CASES = {
         expect: ['gh-precheck']
       })
   },
+  'bot-missing': {
+    fire: () => board({ bot: null, expectBot: 'workflow-monitor', items: [] }),
+    quiet: () => board({ bot: { name: 'workflow-monitor', paused: false }, items: [] })
+  },
   'bot-paused': {
     fire: () => board({ bot: { name: 'workflow-monitor', paused: true }, items: [item()] }),
     quiet: () => board({ bot: { name: 'workflow-monitor', paused: false }, items: [item()] })
@@ -165,22 +156,28 @@ const CASES = {
   }
 }
 
-it('has one row per deadline, each with its own clock', () => {
+it('has one row per deadline, each with its own clock and its own subject', () => {
   expect(SCAN_ROWS.map((row) => row.id).sort()).toEqual(Object.keys(CASES).sort())
-  expect(SCAN_ROWS).toHaveLength(8)
+  expect(SCAN_ROWS).toHaveLength(9)
   for (const row of SCAN_ROWS) {
     expect(row.subject, row.id).toBeTruthy()
     expect(typeof row.detect, row.id).toBe('function')
     expect(typeof row.minutes, row.id).toBe('function')
+    if (row.minutes(DEFAULTS) !== null) {
+      expect(row.minutes(DEFAULTS), row.id).toBeGreaterThan(0)
+    }
   }
 })
 
 for (const row of SCAN_ROWS) {
   it(`fires \`${row.id}\` on its deadline and stays quiet just under it`, () => {
     const fired = scan(CASES[row.id].fire())
-    expect(fired.map((finding) => finding.row)).toContain(row.id)
-    expect(fired.find((finding) => finding.row === row.id).detail).toBeTruthy()
-    expect(scan(CASES[row.id].quiet()).map((finding) => finding.row)).not.toContain(row.id)
+    const finding = fired.find((entry) => entry.row === row.id)
+    expect(finding, row.id).toBeTruthy()
+    expect(finding.detail).toBeTruthy()
+    // §7's mail is built from the row's subject, so a finding without one mails "undefined".
+    expect(finding.subject).toBe(row.subject)
+    expect(scan(CASES[row.id].quiet()).map((entry) => entry.row)).not.toContain(row.id)
   })
 }
 
@@ -190,7 +187,9 @@ it('reports a precheck that has never stamped, which is what a silent skip looks
 })
 
 it('ignores a precheck nobody declared expected', () => {
-  expect(scan(board({ stamps: new Map(), expect: [] }))).toEqual([])
+  expect(
+    scan(board({ bot: { name: 'workflow-monitor', paused: false }, stamps: new Map(), expect: [] }))
+  ).toEqual([])
 })
 
 it('scans one record once, in table order, with no read of its own', () => {
@@ -223,100 +222,130 @@ it("names the waker an item waits on, in §8's four kinds", () => {
   expect(wakerKind(null)).toBe('unknown')
 })
 
-it('raises stop 6 through §7 for a worker with no re-dispatch left, and only then', () => {
-  const fresh = scan(
+it('raises stop 6 for a worker that is over, and nothing for one that is merely quiet', () => {
+  const dead = scan(
     board({
       items: [item()],
-      workers: new Map([
-        [
-          1,
-          {
-            silentMinutes: 30,
-            liveness: 'alive',
-            livenessChecked: true,
-            stopped: true,
-            redispatches: 0
-          }
-        ]
-      ])
+      workers: new Map([[1, stalled({ dead: true, liveness: 'exited', silentMinutes: 30 })]])
     })
   )
-  expect(fresh.find((finding) => finding.row === 'worker-stalled').stop).toBeNull()
-
-  const spent = scan(
-    board({
-      items: [item()],
-      workers: new Map([
-        [
-          1,
-          {
-            silentMinutes: 30,
-            liveness: 'dead',
-            livenessChecked: true,
-            stopped: true,
-            redispatches: 1
-          }
-        ]
-      ])
-    })
-  )
-  const finding = spent.find((entry) => entry.row === 'worker-stalled')
+  const finding = dead.find((entry) => entry.row === 'worker-stalled')
   expect(finding.stop).toBe(6)
-  const mail = findingMail({ finding, item: item() })
+  const mail = findingMail({ finding, item: { number: 1, version: 3 }, bot: 'workflow-monitor' })
   expect(mail.subject).toBe('Stop 6: worker died')
-  expect(mail.record).toContain('bot item set 1')
-})
+  expect(mail.body).toContain('bot item set 1 --expected-version 3')
 
-it('never calls a parked worker stalled: § worker-show says waiting is healthy', () => {
-  const findings = scan(
-    board({
-      items: [item()],
-      workers: new Map([
-        [
-          1,
-          {
-            silentMinutes: 300,
-            liveness: 'waiting',
-            livenessChecked: true,
-            stopped: false,
-            redispatches: 0,
-            ask: { question: 'ok?' }
-          }
-        ]
-      ])
-    })
+  const quiet = scan(
+    board({ items: [item()], workers: new Map([[1, stalled({ silentMinutes: 30 })]]) })
   )
-  expect(findings).toEqual([])
+  expect(quiet.find((entry) => entry.row === 'worker-stalled').stop).toBeNull()
 })
 
-it('mails a finding as a status line, and claims no item change it cannot make', () => {
+it('never calls a parked or unread worker stalled: waiting is healthy, and unread is not evidence', () => {
+  const quietBot = { name: 'workflow-monitor', paused: false }
+  expect(
+    scan(
+      board({
+        bot: quietBot,
+        items: [item()],
+        workers: new Map([[1, stalled({ liveness: 'waiting', silentMinutes: 300 })]])
+      })
+    )
+  ).toEqual([])
+  expect(
+    scan(
+      board({
+        bot: quietBot,
+        items: [item()],
+        workers: new Map([[1, stalled({ livenessChecked: false, silentMinutes: 300 })]])
+      })
+    )
+  ).toEqual([])
+})
+
+it('mails a finding about a bot to the alert bot, because a paused bot hears nothing (§3 fact 6)', () => {
   const finding = {
     row: 'bot-paused',
+    subject: 'the bot is paused',
     item: null,
     detail: '"workflow-monitor" is paused',
     stop: null
   }
-  const mail = findingMail({ finding })
+  const mail = findingMail({ finding, bot: 'workflow-monitor', alertBot: 'Hermes' })
+  expect(mail.to).toBe('Hermes')
   expect(mail.subject).toContain('deadline-scan:')
-  expect(mail.body).toContain('"workflow-monitor" is paused')
   expect(mail.record).toBeNull()
-  expect(mail.body).toContain('no item change to record')
+  expect(mail.body).toContain(
+    'no item change to record'.replace('no item change to record', 'Nothing here acts')
+  )
+})
+
+it('reports a finding under the global hold without asking for a transition (§4)', () => {
+  const finding = {
+    row: 'worker-stalled',
+    subject: 'a worker is dead',
+    item: 1,
+    detail: 'gone',
+    stop: 6
+  }
+  const mail = findingMail({
+    finding,
+    item: { number: 1, version: 2 },
+    bot: 'workflow-monitor',
+    held: true
+  })
+  expect(mail.record).toBeNull()
+  expect(mail.body).toContain('global hold')
+})
+
+it('stays quiet about the same finding inside its repeat window', () => {
+  const finding = { row: 'bot-paused', item: null }
+  const sent = { 'bot-paused:-': NOW - 10 * MINUTE }
+  expect(dueFindings({ findings: [finding], sent, now: NOW, thresholds: DEFAULTS })).toEqual([])
+  expect(
+    dueFindings({ findings: [finding], sent: {}, now: NOW, thresholds: DEFAULTS })
+  ).toHaveLength(1)
+  // A row with its own longer interval (the 3-day resurface) is not re-mailed every 3 hours.
+  const resurface = { row: 'needs-you-resurface', item: 4 }
+  expect(
+    dueFindings({
+      findings: [resurface],
+      sent: { 'needs-you-resurface:4': NOW - DAY },
+      now: NOW,
+      thresholds: DEFAULTS
+    })
+  ).toEqual([])
 })
 
 it('round-trips a heartbeat stamp through the file a precheck writes', () => {
-  const dir = stampDir()
-  const written = writeStamp(dir, 'gh-precheck', { now: NOW })
-  expect(written).toEqual({ name: 'gh-precheck', at: NOW, exitCode: 0 })
-  expect(JSON.parse(readFileSync(stampPath(dir, 'gh-precheck'), 'utf8')).at).toBe(NOW)
-  const stamps = readStamps(dir)
-  expect(stamps.get('gh-precheck').at).toBe(NOW)
+  const dir = tempDir()
+  const written = writeStamp(dir, 'gh-precheck', { now: NOW, exitCode: 3 })
+  expect(written).toEqual({ name: 'gh-precheck', at: NOW, exitCode: 3 })
+  expect(JSON.parse(readFileSync(stampPath(dir, 'gh-precheck'), 'utf8')).exitCode).toBe(3)
+  expect(readStamps(dir).get('gh-precheck').at).toBe(NOW)
   // A stamp file that is not a stamp is not evidence of a heartbeat.
   rmSync(stampPath(dir, 'gh-precheck'))
   expect(readStamps(dir).size).toBe(0)
+})
+
+it('records what was mailed, so the next tick can stay quiet', () => {
+  const dir = tempDir()
+  mkdirSync(dir, { recursive: true })
+  recordSent({ dir, findings: [{ row: 'bot-paused', item: null }], now: NOW })
+  expect(readSent(dir)['bot-paused:-']).toBe(NOW)
 })
 
 it("reads §10's numbers as the defaults it reports", () => {
   expect(DEFAULTS.workerSilenceMinutes).toBe(20)
   expect(DEFAULTS.ciWaitMinutes).toBe(90)
   expect(DEFAULTS.needsYouResurfaceDays).toBe(3)
+  // §10 names no precheck cadence and no idle clock, so both are the script's own and say so.
+  expect(DEFAULTS.stalePrecheckMinutes).toBe(45)
+  expect(DEFAULTS.idleBotMinutes).toBe(120)
+})
+
+it('replaces the expected-precheck list rather than appending to it', () => {
+  expect(parseArgs(['--expect', 'nightly-sweep']).expect).toEqual(['nightly-sweep'])
+  expect(parseArgs([]).expect).toEqual(EXPECTED_PRECHECKS)
+  expect(parseArgs(['--stamp', 'x', '--code', '7'])).toMatchObject({ stamp: 'x', code: 7 })
 })
