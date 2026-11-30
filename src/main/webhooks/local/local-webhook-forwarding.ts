@@ -232,6 +232,10 @@ export class LocalWebhookForwarding {
   /**
    * The switch: on subscribes the bot to its repos (or the ones it named), makes the ingress and starts
    * every forwarder whose repo now has a subscriber; off drops it and stops the ones nobody else needs.
+   *
+   * A bot that has not worked in a repo yet is switched on with no repos rather than refused: the switch
+   * is the owner's intent, and a `workspaces` subscription is re-read on every change, so the first repo
+   * the bot works in fills itself in without a second toggle.
    */
   async set(botId: string, on: boolean, repos?: readonly string[]): Promise<GhForwardHostState> {
     const store = this.deps.store
@@ -272,9 +276,6 @@ export class LocalWebhookForwarding {
       }
     }
     const resolved = named ?? validRepos(this.deps.botRepos?.(botId) ?? [])
-    if (resolved.length === 0) {
-      throw new Error('no_repos')
-    }
     if (!(await this.ensureIngress())) {
       // A switch that is on with no ingress forwards into nothing: refuse it and keep the toggle off.
       throw new Error('forwarding_unavailable')

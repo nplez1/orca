@@ -124,9 +124,17 @@ describe('a switch that cannot work', () => {
     await expect(signedOut.set(BOT_A, true)).rejects.toThrow('gh_signed_out')
     expect(store.subscriptions()).toEqual([])
 
-    // No repos at all: the switch says so instead of subscribing to nothing.
-    const noRepos = forwarding({ botRepos: () => [] })
-    await expect(noRepos.set(BOT_A, true)).rejects.toThrow('no_repos')
+    // No repos yet: the switch keeps the intent, and the bot's first repo fills it in later.
+    let worksIn: string[] = []
+    const noRepos = forwarding({ botRepos: () => worksIn })
+    const kept = await noRepos.set(BOT_A, true)
+    expect(kept.subscriptions).toEqual([{ botId: BOT_A, repos: [], source: 'workspaces' }])
+    expect(kept.repos).toEqual([])
+    worksIn = ['nplez1/orca']
+    await noRepos.refreshSubscriptions()
+    expect((await noRepos.state()).subscriptions).toEqual([
+      { botId: BOT_A, repos: ['nplez1/orca'], source: 'workspaces' }
+    ])
   })
 
   it('refuses a repo list that is not owner/name, before it can fail the store schema', async () => {
