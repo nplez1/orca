@@ -25,8 +25,8 @@ test('the flag is parsed, and absent means shadow mode still applies', () => {
 
 test('--enforce does not skip shadow, and --no-shadow does', () => {
   const commonDir = mkdtempSync(join(tmpdir(), 'merge-if-ready-'))
-  // The decision boundary: this is the call `main` makes, so `noShadow: options.noShadow || options.enforce`
-  // in the command would turn the first assertion red.
+  // `shadowFor` is what `main` hands its parsed options to, so an `|| options.enforce` added there turns the
+  // first assertion red. A `main` that bypassed it would not be caught here.
   assert.equal(
     shadowFor({ commonDir, options: parseArgs(['--pr', '42', '--enforce']) }).enabled,
     true
