@@ -77,13 +77,13 @@ function parseJson(text) {
 // --- the caps, at their boundaries -----------------------------------------------------------------
 
 test('the shipped caps are §10 numbers', () => {
-  assert.deepEqual(DISPATCH_CAPS, { concurrent: 2, turnsPerItem: 8, startsPerDay: 10 })
+  assert.deepEqual(DISPATCH_CAPS, { concurrent: 4, turnsPerItem: 8, startsPerDay: 10 })
 })
 
-test('concurrent workers: the third is refused, the second is not', () => {
+test('concurrent workers: the fifth is refused, the fourth is not', () => {
   const base = { labels: ['agent:auto'], claim: null, turnsTaken: 0, startsToday: 0 }
-  assert.equal(decideDispatch({ ...base, liveClaims: 1 }).action, 'claimed')
-  assert.equal(decideDispatch({ ...base, liveClaims: 2 }).reason, 'concurrency-cap')
+  assert.equal(decideDispatch({ ...base, liveClaims: 3 }).action, 'claimed')
+  assert.equal(decideDispatch({ ...base, liveClaims: 4 }).reason, 'concurrency-cap')
 })
 
 test('per-item turns: the ninth is refused, the eighth is not', () => {
@@ -101,9 +101,12 @@ test('worker starts per day: the eleventh is refused, the tenth is not', () => {
 test('each cap is enforced through the store, not only in the pure decision', () => {
   const { root } = workspace()
   const now = Date.parse('2026-11-29T09:00:00.000Z')
-  claim(root, { issue: 1, now })
-  claim(root, { issue: 2, now })
-  assert.equal(claim(root, { issue: 3, now }).reason, 'concurrency-cap')
+  // Each of the four must be claimed: a store path still pinned at 2 would refuse 3 and 4 silently, and the
+  // fifth call would still answer `concurrency-cap`, so a discarded result would prove nothing.
+  for (const issue of [1, 2, 3, 4]) {
+    assert.equal(claim(root, { issue, now }).action, 'claimed')
+  }
+  assert.equal(claim(root, { issue: 5, now }).reason, 'concurrency-cap')
 
   const other = workspace()
   for (let turn = 1; turn <= 8; turn += 1) {
@@ -183,22 +186,23 @@ test('the provenance stamp is sticky: editing it out of the body does not un-sta
 test('the snapshot is taken before the caps are consulted, so an edit cannot replace a refused label event', () => {
   const { root } = workspace()
   const now = Date.parse('2026-11-29T00:00:00.000Z')
-  claim(root, { issue: 1, now, body: 'worker one' })
-  claim(root, { issue: 2, now, body: 'worker two' })
+  for (const issue of [1, 2, 3, 4]) {
+    assert.equal(claim(root, { issue, now, body: `worker ${issue}` }).action, 'claimed')
+  }
 
-  const refused = claim(root, { issue: 3, now, body: 'the body as labelled' })
+  const refused = claim(root, { issue: 5, now, body: 'the body as labelled' })
   assert.equal(refused.reason, 'concurrency-cap')
   assert.equal(
-    readRecord(snapshotPath(root, 3)).digest,
+    readRecord(snapshotPath(root, 5)).digest,
     bodyDigest('the body as labelled'),
     'a cap refusal must still record what it saw'
   )
 
   // A slot frees, the body is edited, and a poll claims: it must not adopt the edit.
   releaseClaim({ root, issue: 1, outcome: 'crashed', now })
-  const edited = claim(root, { issue: 3, now: now + 1000, body: 'edited after labelling' })
+  const edited = claim(root, { issue: 5, now: now + 1000, body: 'edited after labelling' })
   assert.equal(edited.reason, 'snapshot-changed')
-  assert.equal(readRecord(snapshotPath(root, 3)).digest, bodyDigest('the body as labelled'))
+  assert.equal(readRecord(snapshotPath(root, 5)).digest, bodyDigest('the body as labelled'))
 })
 
 test('the snapshot ignores line-ending and trailing-space noise, which is not an edit', () => {

@@ -8,7 +8,7 @@ import { leaseLiveAt } from './bot-state.mjs'
  * §10, "Numbers (defaults — tune, but only here)". The test asserts these three equal the spec, so a
  * change here that the spec does not carry fails loudly instead of drifting.
  */
-export const DISPATCH_CAPS = { concurrent: 2, turnsPerItem: 8, startsPerDay: 10 }
+export const DISPATCH_CAPS = { concurrent: 4, turnsPerItem: 8, startsPerDay: 10 }
 
 /**
  * "Worker starts per day" as a rolling 24 h window rather than a calendar day: a burst either side of

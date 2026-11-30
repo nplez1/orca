@@ -16,6 +16,8 @@
 //
 // Why shadow mode is a counter rather than a flag: the first ten merges run the whole decision and merge
 // nothing, and the log is the only way to learn whether the decision was right before it is trusted.
+// `--no-shadow` is the one exception, and it is a deployment's own statement that it already trusts the
+// decision in production; `--enforce` never implies it.
 //
 //   node local/merge-if-ready.mjs --pr 123 --done-means auto            # decide, merge nothing
 //   node local/merge-if-ready.mjs --pr 123 --done-means auto --enforce  # may merge
@@ -114,6 +116,24 @@ export function gatesFor({
 /** Shadow-mode state: how many merge decisions have been logged instead of performed. */
 export function shadowPath(commonDir) {
   return join(mergeDir(commonDir), 'shadow.json')
+}
+
+/**
+ * Shadow mode as the caller asked for it. `--no-shadow` is a deployment override, not a capability: a
+ * deployment that already auto-merges in production should not spend ten logged merges re-proving it.
+ */
+export function effectiveShadow({ commonDir, noShadow = false, limit = SHADOW_LIMIT } = {}) {
+  const state = shadowState({ commonDir, limit })
+  // The counter is reported as it stands: an override must not read as "nothing was ever logged".
+  return noShadow ? { ...state, enabled: false } : state
+}
+
+/**
+ * The shadow state a parsed command line asks for. Its own function because `--enforce` must never imply
+ * `--no-shadow`: the test that says so has to call the same code the command does.
+ */
+export function shadowFor({ commonDir, options = {}, limit = SHADOW_LIMIT } = {}) {
+  return effectiveShadow({ commonDir, noShadow: options.noShadow === true, limit })
 }
 
 export function shadowState({ commonDir, limit = SHADOW_LIMIT } = {}) {
@@ -326,6 +346,7 @@ export function parseArgs(argv) {
     required: [],
     dryRun: false,
     enforce: false,
+    noShadow: false,
     repo: REPOSITORY,
     remote: 'origin',
     noFetch: false,
@@ -358,6 +379,8 @@ export function parseArgs(argv) {
       options.noFetch = true
     } else if (flag === '--rebase') {
       options.rebase = true
+    } else if (flag === '--no-shadow') {
+      options.noShadow = true
     } else if (flag === '--enforce') {
       options.enforce = true
     } else if (flag === '--help' || flag === '-h') {
@@ -383,12 +406,14 @@ export function usage() {
   --require <name>        a check that must be present and green (repeatable; default ${DEFAULT_REQUIRED_CHECKS.join(', ')})
   --checks-file <json>    read the checks from a file instead of \`gh pr checks\`
   --enforce               allow the merge; without it this decides and merges nothing
+  --no-shadow             skip the shadow counter: with --enforce, merge on the first allowed decision
   --record-artifact <p>   parse the reviewer's artifact and store it by revision, then exit
 
 Merges only when every precondition is met: no global hold, an auto disposition, a clean base, a parsed
 verdict artifact covering this head (a commit touching more than the MINOR/NIT findings' files and ranges
 voids it), gates 1 and 3 on this head, and every named CI check present and green — zero checks is not
-green. The first ${SHADOW_LIMIT} allowed merges are logged and merge nothing; \`--enforce\` does not skip that.
+green. The first ${SHADOW_LIMIT} allowed merges are logged and merge nothing; \`--enforce\` does not skip that
+— \`--no-shadow\` does, for a deployment that already auto-merges in production.
 `
 }
 
@@ -517,7 +542,7 @@ function main() {
     const read = options.pr
       ? readChecks({ pr: options.pr, checksFile: options.checksFile, repo: options.repo })
       : { checks: [], problem: 'no pull request given, so CI cannot be green' }
-    const shadow = shadowState({ commonDir })
+    const shadow = shadowFor({ commonDir, options })
     const required = options.required.length ? options.required : DEFAULT_REQUIRED_CHECKS
     const decision = evaluateMerge({
       head,
@@ -567,7 +592,11 @@ function main() {
       })
     }
     console.log(
-      JSON.stringify({ ...decision, merged: mergeNow, enforced: options.enforce }, null, 2)
+      JSON.stringify(
+        { ...decision, merged: mergeNow, enforced: options.enforce, noShadow: options.noShadow },
+        null,
+        2
+      )
     )
     // Why `exitCode`: see the rebase branch above — a `process.exit` here leaks the lock.
     process.exitCode = decision.merge || decision.shadow ? 0 : 1
