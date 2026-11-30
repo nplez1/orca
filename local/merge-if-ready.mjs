@@ -116,6 +116,14 @@ export function shadowPath(commonDir) {
   return join(mergeDir(commonDir), 'shadow.json')
 }
 
+/**
+ * Shadow mode as the caller asked for it. `--no-shadow` is a deployment override, not a capability: a
+ * deployment that already auto-merges in production should not spend ten logged merges re-proving it.
+ */
+export function effectiveShadow({ commonDir, noShadow = false, limit = SHADOW_LIMIT } = {}) {
+  return noShadow ? { enabled: false, count: 0, limit, log: [] } : shadowState({ commonDir, limit })
+}
+
 export function shadowState({ commonDir, limit = SHADOW_LIMIT } = {}) {
   const path = shadowPath(commonDir)
   const recorded = existsSync(path) ? safeJson(path) : null
@@ -326,6 +334,7 @@ export function parseArgs(argv) {
     required: [],
     dryRun: false,
     enforce: false,
+    noShadow: false,
     repo: REPOSITORY,
     remote: 'origin',
     noFetch: false,
@@ -358,6 +367,8 @@ export function parseArgs(argv) {
       options.noFetch = true
     } else if (flag === '--rebase') {
       options.rebase = true
+    } else if (flag === '--no-shadow') {
+      options.noShadow = true
     } else if (flag === '--enforce') {
       options.enforce = true
     } else if (flag === '--help' || flag === '-h') {
@@ -383,12 +394,14 @@ export function usage() {
   --require <name>        a check that must be present and green (repeatable; default ${DEFAULT_REQUIRED_CHECKS.join(', ')})
   --checks-file <json>    read the checks from a file instead of \`gh pr checks\`
   --enforce               allow the merge; without it this decides and merges nothing
+  --no-shadow             skip the shadow counter: merge on the first allowed decision
   --record-artifact <p>   parse the reviewer's artifact and store it by revision, then exit
 
 Merges only when every precondition is met: no global hold, an auto disposition, a clean base, a parsed
 verdict artifact covering this head (a commit touching more than the MINOR/NIT findings' files and ranges
 voids it), gates 1 and 3 on this head, and every named CI check present and green — zero checks is not
-green. The first ${SHADOW_LIMIT} allowed merges are logged and merge nothing; \`--enforce\` does not skip that.
+green. The first ${SHADOW_LIMIT} allowed merges are logged and merge nothing; \`--enforce\` does not skip that
+— \`--no-shadow\` does, for a deployment that already auto-merges in production.
 `
 }
 
@@ -517,7 +530,7 @@ function main() {
     const read = options.pr
       ? readChecks({ pr: options.pr, checksFile: options.checksFile, repo: options.repo })
       : { checks: [], problem: 'no pull request given, so CI cannot be green' }
-    const shadow = shadowState({ commonDir })
+    const shadow = effectiveShadow({ commonDir, noShadow: options.noShadow })
     const required = options.required.length ? options.required : DEFAULT_REQUIRED_CHECKS
     const decision = evaluateMerge({
       head,

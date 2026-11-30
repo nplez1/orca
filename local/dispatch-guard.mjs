@@ -13,7 +13,7 @@
 //   - **the claim and its lease.** A worker that dies cannot report its own death, so a claim is a lease: it
 //     expires and the item becomes dispatchable again. A live worker past the lease calls `renew`; `release`
 //     is fenced by `claimId`, so a stale worker cannot delete its successor's claim.
-//   - **the three caps of §10** — 2 concurrent workers, 8 turns per item, 10 worker starts per day. Spend
+//   - **the three caps of §10** — 4 concurrent workers, 8 turns per item, 10 worker starts per day. Spend
 //     caps, not policy: 20 labels were 20 workers plus Opus rounds. A cap hit is stop cause 4, so the
 //     refusal carries the same evidence-and-options shape as any other stop.
 //   - **the snapshotted body and title.** Taken on first sight, *before* any cap is consulted — a label event
