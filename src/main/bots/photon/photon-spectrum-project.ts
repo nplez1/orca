@@ -17,15 +17,17 @@ const SPECTRUM_PROBE_TIMEOUT_MS = 20_000
 
 const NonEmpty = lazyZodSchema(() => z.string().min(1))
 
-/** Spectrum Cloud wraps every answer in `{ succeed, data }`; a project read carries id, name and slug. */
+/** Spectrum Cloud wraps every answer in `{ succeed, data }`; a project read carries name and slug, and an
+ *  id only when the host chooses to restate it — the live host answers the project the path names without
+ *  one, which is why the id being read for is what Orca keeps. */
 const SpectrumProjectResponse = lazyZodSchema(() =>
   z
     .object({
       succeed: z.boolean(),
       data: z.object({
-        id: NonEmpty,
+        id: NonEmpty.nullish(),
         name: z.string(),
-        slug: NonEmpty.optional()
+        slug: NonEmpty.nullish()
       })
     })
     .transform((envelope, ctx) => {
@@ -34,14 +36,19 @@ const SpectrumProjectResponse = lazyZodSchema(() =>
         return z.NEVER
       }
       return {
-        projectId: envelope.data.id,
+        restatedProjectId: envelope.data.id ?? null,
         name: envelope.data.name,
         slug: envelope.data.slug ?? null
       }
     })
 )
 
-export type PhotonSpectrumProject = z.infer<typeof SpectrumProjectResponse>
+/** The project a proven pair names, as the record keeps it. */
+export type PhotonSpectrumProject = {
+  projectId: string
+  name: string
+  slug: string | null
+}
 
 /** The project's enabled platforms, which is how a project with no iMessage is caught before it is saved. */
 const SpectrumPlatformsResponse = lazyZodSchema(() =>
@@ -92,23 +99,32 @@ function basicAuth(projectId: string, projectSecret: string): string {
   return `Basic ${Buffer.from(`${projectId}:${projectSecret}`, 'utf8').toString('base64')}`
 }
 
-/** One GET against the Spectrum Cloud root, with the project's pair when the call needs it. */
+const UUID_SHAPED = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * The id the host answers for. It matches a UUID without regard to case (confirmed against the live host),
+ * and the record compares ids as strings — so two casings of one project would be two projects, and a
+ * second bot could be pointed at the same inbox. Anything that is not a UUID is left exactly as pasted.
+ */
+function canonicalProjectId(projectId: string): string {
+  return UUID_SHAPED.test(projectId) ? projectId.toLowerCase() : projectId
+}
+
+/** One GET against the Spectrum Cloud root, with the project's pair. Every read here needs it: the paths
+ *  answer 401 without, which is how a platforms read once made every project unknown. */
 async function spectrumGet(
   input: {
     baseUrl?: string
     fetchImpl?: PhotonSpectrumFetch
   },
   path: string,
-  authorization?: string
+  authorization: string
 ): Promise<Response> {
   const base = (input.baseUrl ?? SPECTRUM_CLOUD_BASE).replace(/\/+$/, '')
   const send = input.fetchImpl ?? ((target, init) => fetch(target, init))
   return send(`${base}${path}`, {
     method: 'GET',
-    headers: {
-      ...(authorization ? { authorization } : {}),
-      accept: 'application/json'
-    },
+    headers: { authorization, accept: 'application/json' },
     signal: AbortSignal.timeout(SPECTRUM_PROBE_TIMEOUT_MS)
   })
 }
@@ -116,16 +132,19 @@ async function spectrumGet(
 /**
  * Whether the project can receive an iMessage at all, which is what this channel reads. `null` is "Orca
  * does not know": the platforms read is not part of proving the pair, so an answer this build cannot
- * read is passed over rather than refusing a project the pair already proved.
+ * read is passed over rather than refusing a project the pair already proved. The pair goes with it —
+ * an unauthenticated read of this path answers 401, which would make every project unknown.
  */
 async function projectReadsImessage(
   input: { baseUrl?: string; fetchImpl?: PhotonSpectrumFetch },
-  projectId: string
+  projectId: string,
+  authorization: string
 ): Promise<boolean | null> {
   try {
     const response = await spectrumGet(
       input,
-      `/projects/${encodeURIComponent(projectId)}/platforms/`
+      `/projects/${encodeURIComponent(projectId)}/platforms/`,
+      authorization
     )
     if (!response.ok) {
       return null
@@ -138,9 +157,10 @@ async function projectReadsImessage(
 }
 
 /**
- * Reads the project the pair names, or throws a refusal that says what to do about it. Three answers,
- * because they are three different mistakes: the pair is wrong, the project does not exist, or Spectrum
- * would not answer at all. A project with no iMessage platform is a fourth: the pair is real and nothing
+ * Reads the project the pair names, or throws a refusal that says what to do about it. Four answers,
+ * because they are four different mistakes: the pair is wrong, the id is not one this endpoint accepts
+ * (a Photon 2.0 `pho_prj_…` id pasted into a Stable API field), the project does not exist, or Spectrum
+ * would not answer at all. A project with no iMessage platform is a fifth: the pair is real and nothing
  * would ever reach the bot.
  */
 export async function probePhotonSpectrumProject(input: {
@@ -149,53 +169,71 @@ export async function probePhotonSpectrumProject(input: {
   baseUrl?: string
   fetchImpl?: PhotonSpectrumFetch
 }): Promise<PhotonSpectrumProject> {
-  const url = `/projects/${encodeURIComponent(input.projectId)}/`
+  const projectId = canonicalProjectId(input.projectId)
+  const url = `/projects/${encodeURIComponent(projectId)}/`
+  const authorization = basicAuth(projectId, input.projectSecret)
   let response: Response
   try {
-    response = await spectrumGet(input, url, basicAuth(input.projectId, input.projectSecret))
+    response = await spectrumGet(input, url, authorization)
   } catch (error) {
     // The reason only: a thrown fetch error carries the URL, which carries the project id and never the
     // secret, but the pair is what was refused and that is what the owner has to be told about.
     throw new Error(
-      `Orca could not reach Spectrum to check project ${input.projectId}: ${error instanceof Error ? error.message : String(error)}`
+      `Orca could not reach Spectrum to check project ${projectId}: ${error instanceof Error ? error.message : String(error)}`
     )
   }
   if (response.status === 401 || response.status === 403) {
     throw new PhotonSpectrumSecretRejected(
       'refused',
-      `Spectrum refused that project id and project secret. Paste both from the project’s Settings page: the id starts with pho_prj_, and the secret is the project’s own rather than an account service key.`
+      `Spectrum refused that project ID and secret. Copy both from the project’s Settings page in the Photon dashboard.`
+    )
+  }
+  if (response.status === 422) {
+    // The path is validated before the pair is read, so this is the id's shape and never the secret:
+    // a `pho_prj_…` id (Photon 2.0) answers 422 here, where a UUID reaches the 401. Not a secret
+    // rejection: pasting the secret again cannot repair an id the endpoint will not route.
+    throw new Error(
+      `Spectrum does not recognise ${projectId} as a project ID. The one on the project’s Settings page is a UUID, not an id starting with pho_prj_.`
     )
   }
   if (response.status === 404) {
     throw new PhotonSpectrumSecretRejected(
       'gone',
-      `Spectrum has no project ${input.projectId}. Check the id on the project’s Settings page: it is the project’s own id, not the organization’s.`
+      `Spectrum has no project ${projectId}. Check the id on the project’s Settings page in the Photon dashboard.`
     )
   }
   if (!response.ok) {
-    throw new Error(
-      `Spectrum could not read project ${input.projectId}: it answered ${response.status}.`
-    )
+    throw new Error(`Spectrum could not read project ${projectId}: it answered ${response.status}.`)
   }
   const body: unknown = await response.json().catch(() => null)
   const parsed = SpectrumProjectResponse.safeParse(body)
   if (!parsed.success) {
     // Issues only: a zod issue names the path and the rule, never the value it refused.
     throw new Error(
-      `Spectrum answered project ${input.projectId} with a shape Orca does not recognise (${parsed.error.issues
+      `Spectrum answered project ${projectId} with a shape Orca does not recognise (${parsed.error.issues
         .map((issue) => issue.path.join('.') || 'root')
         .join(', ')}).`
     )
   }
-  if (parsed.data.projectId !== input.projectId) {
+  // Compared through the same shape rule: a host that restates the id in another case names the same
+  // project, and refusing that would be a refusal of the id this build just asked for.
+  if (
+    parsed.data.restatedProjectId !== null &&
+    canonicalProjectId(parsed.data.restatedProjectId) !== projectId
+  ) {
     throw new Error(
-      `Spectrum answered project ${parsed.data.projectId} for the id that was pasted (${input.projectId}), so nothing was saved.`
+      `Spectrum answered project ${parsed.data.restatedProjectId} for the id that was pasted (${projectId}), so nothing was saved.`
     )
   }
-  if ((await projectReadsImessage(input, parsed.data.projectId)) === false) {
+  const project: PhotonSpectrumProject = {
+    projectId,
+    name: parsed.data.name,
+    slug: parsed.data.slug
+  }
+  if ((await projectReadsImessage(input, project.projectId, authorization)) === false) {
     throw new Error(
-      `Spectrum project ${parsed.data.projectId} has no iMessage platform enabled, so nothing would ever reach this bot. Turn iMessage on for the project in Spectrum, then connect it again.`
+      `Spectrum project ${project.projectId} has no iMessage platform enabled, so nothing would ever reach this bot. Turn iMessage on for the project in Spectrum, then connect it again.`
     )
   }
-  return parsed.data
+  return project
 }

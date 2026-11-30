@@ -30979,15 +30979,11 @@
       }
     },
     "photon": {
-      "spectrumLead": "Point {{bot}} at a Spectrum project you already run. Nothing is created and no number is assigned here: its lines, and who may reach them, stay in Spectrum.",
       "spectrumProjectId": "Spectrum project ID",
-      "spectrumProjectIdPlaceholder": "pho_prj_…",
-      "spectrumProjectIdHint": "From the project’s Settings page in Spectrum: the project’s own id, not the organization’s.",
       "spectrumProjectSecret": "Project secret",
       "spectrumStoresSecret": "Keep the secret on this computer, sealed by its keyring. Otherwise it lasts this session.",
       "spectrumCannotStoreSecret": "This computer has no keyring to seal a secret with, so it is not written: the secret lasts this session.",
       "spectrumConnect": "Connect this project",
-      "spectrumConnectFailed": "Spectrum refused that project. Check the project id and its secret, then try again.",
       "spectrumPasteSecret": "Save the secret",
       "spectrumReplaceSecret": "Replace the project secret",
       "spectrumRelease": "Stop reading this project",

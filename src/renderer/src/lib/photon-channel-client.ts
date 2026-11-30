@@ -2,6 +2,10 @@
 // account key is typed here and sent to that host once; nothing reads one back, so this side only ever
 // learns status.
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { translate } from '@/i18n/i18n'
+import { structuredAgentSessionTargetPlace } from '@/components/native-chat/pane/ownership/use-structured-agent-session-host-label'
+import { useAppStore } from '@/store'
 import { hostRefusalMessage, useHostRpcView, type HostRpcView } from './host-rpc-view'
 import type {
   PhotonAddMemberInput,
@@ -43,8 +47,31 @@ export function photonCalls(hostId: ExecutionHostId) {
 
 export type PhotonChannelView = HostRpcView<PhotonChannelStatus>
 
-/** A host's own refusal, which names the fix; null when the call never reached it. */
-export const photonErrorMessage = hostRefusalMessage
+/**
+ * A host's own refusal, which names the fix; an older host named as such instead of as a refusal, because a
+ * paired server that predates a method answers `method_not_found` and blaming the project would send the
+ * owner to re-check a project that was never read; null when the call never reached a host at all, which is
+ * what a transport failure leaves the caller to word.
+ */
+export function photonErrorMessage(error: unknown): string | null {
+  if (error instanceof RuntimeRpcCallError && error.code === 'method_not_found') {
+    // Whose Orca is old is the whole point: on a paired host, "this computer" names the wrong machine.
+    const place = error.target
+      ? structuredAgentSessionTargetPlace(useAppStore.getState(), error.target, translate)
+      : null
+    return place
+      ? translate(
+          'bots.photon.hostNeedsUpdate',
+          'Orca on {{host}} is older and does not know this Photon method yet. Update Orca there, then try again.',
+          { host: place }
+        )
+      : translate(
+          'bots.photon.orcaNeedsUpdate',
+          'This Orca is older and does not know this Photon method yet. Update it, then try again.'
+        )
+  }
+  return hostRefusalMessage(error)
+}
 
 /** The channel as this host has it, re-read whenever `reload` is called or the host changes. */
 export function usePhotonChannel(hostId: ExecutionHostId): {

@@ -67,16 +67,15 @@ export const PhotonDeleteProjectParams = lazyZodSchema(() =>
 
 /**
  * A bot's channel on a Spectrum project the owner already has: the project id from its dashboard's
- * Settings page (`pho_prj_…`) and that project's own secret. Nothing is created and nothing is assigned
+ * Settings page (a UUID) and that project's own secret. Nothing is created and nothing is assigned
  * — the project, its lines and who may reach them stay in Spectrum — which is why this needs no
  * organization and no account service key.
  */
 export const PhotonSpectrumConnectParams = lazyZodSchema(() =>
   z.object({
     botId: Id,
-    /** The project's id, not the organization's: a pasted organization id reads as a project that does
-     *  not exist rather than as this mistake, which is why the copy names it. Trimmed, because an id
-     *  copied out of a dashboard arrives with whitespace around it. */
+    /** The project's id. Trimmed, because an id copied out of a dashboard arrives with whitespace around
+     *  it; the probe is what refuses one this endpoint does not accept, and it names the mistake there. */
     projectId: z.string().trim().min(1).max(256),
     projectSecret: z.string().trim().min(8).max(512),
     /** Kept sealed on disk only when the owner says so; off is the default, and off still works for this
