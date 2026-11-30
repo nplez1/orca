@@ -101,10 +101,11 @@ test('worker starts per day: the eleventh is refused, the tenth is not', () => {
 test('each cap is enforced through the store, not only in the pure decision', () => {
   const { root } = workspace()
   const now = Date.parse('2026-11-29T09:00:00.000Z')
-  claim(root, { issue: 1, now })
-  claim(root, { issue: 2, now })
-  claim(root, { issue: 3, now })
-  claim(root, { issue: 4, now })
+  // Each of the four must be claimed: a store path still pinned at 2 would refuse 3 and 4 silently, and the
+  // fifth call would still answer `concurrency-cap`, so a discarded result would prove nothing.
+  for (const issue of [1, 2, 3, 4]) {
+    assert.equal(claim(root, { issue, now }).action, 'claimed')
+  }
   assert.equal(claim(root, { issue: 5, now }).reason, 'concurrency-cap')
 
   const other = workspace()
@@ -186,7 +187,7 @@ test('the snapshot is taken before the caps are consulted, so an edit cannot rep
   const { root } = workspace()
   const now = Date.parse('2026-11-29T00:00:00.000Z')
   for (const issue of [1, 2, 3, 4]) {
-    claim(root, { issue, now, body: `worker ${issue}` })
+    assert.equal(claim(root, { issue, now, body: `worker ${issue}` }).action, 'claimed')
   }
 
   const refused = claim(root, { issue: 5, now, body: 'the body as labelled' })

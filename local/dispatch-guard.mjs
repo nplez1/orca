@@ -17,7 +17,7 @@
 //     caps, not policy: 20 labels were 20 workers plus Opus rounds. A cap hit is stop cause 4, so the
 //     refusal carries the same evidence-and-options shape as any other stop.
 //   - **the snapshotted body and title.** Taken on first sight, *before* any cap is consulted — a label event
-//     that arrives while two workers run is exactly the body a later edit would otherwise replace. The
+//     that arrives while four workers run is exactly the body a later edit would otherwise replace. The
 //     template is rendered from the snapshot, never from a body the caller re-read later, and the provenance
 //     stamp is sticky: re-snapshotting a stamped issue cannot un-stamp it.
 //   - **the provenance refusal.** Agents share the owner's `gh` identity, so "the owner labelled it" proves
