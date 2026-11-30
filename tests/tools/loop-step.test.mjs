@@ -541,12 +541,16 @@ it('takes the tick lock once, and reclaims one a dead tick left behind', () => {
 })
 
 it("reads the repo's own head and diff, and refuses to guess a diff it cannot read", () => {
-  expect(gitHead()).toMatch(/^[0-9a-f]{40}$/)
-  // The branch's own diff is readable; an unreadable one is null rather than empty, so §5 can refuse.
-  expect(changedFilesAgainst('HEAD')).toEqual(expect.any(Array))
+  const head = gitHead()
+  expect(head).toMatch(/^[0-9a-f]{40}$/)
+  // A readable diff is an array and an unreadable one is null, never empty, so §5 can refuse.
+  // The base is passed explicitly: the candidate lane's checkout has no origin/main, and a test that
+  // needs one fails on the ref the release lane uses.
+  expect(changedFilesAgainst('HEAD', head)).toEqual([])
+  expect(changedFilesAgainst('HEAD', 'HEAD')).toEqual([])
   expect(changedFilesAgainst(null)).toBeNull()
   expect(changedFilesAgainst('a-revision-that-does-not-exist')).toBeNull()
-  expect(changedFilesAgainst('origin/main')).toEqual(expect.any(Array))
+  expect(changedFilesAgainst('HEAD', 'a-revision-that-does-not-exist')).toBeNull()
 })
 
 it('refuses a usage mistake rather than acting on a guessed default', () => {
