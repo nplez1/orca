@@ -64,10 +64,7 @@ export function PhotonSpectrumConnectForm({
           setProjectSecret('')
           setError(
             photonErrorMessage(caught) ??
-              t(
-                'bots.photon.spectrumConnectFailed',
-                'Spectrum refused that project. Check the project id and its secret, then try again.'
-              )
+              t('bots.photon.spectrumConnectFailed', 'Could not connect that project.')
           )
         }
       )
@@ -81,13 +78,6 @@ export function PhotonSpectrumConnectForm({
         submit()
       }}
     >
-      <p className="text-xs leading-5 text-muted-foreground">
-        {t(
-          'bots.photon.spectrumLead',
-          'Point {{bot}} at a Spectrum project you already run. Nothing is created and no number is assigned here: its lines, and who may reach them, stay in Spectrum.',
-          { bot: bot.name }
-        )}
-      </p>
       <div className="space-y-1">
         <Label htmlFor={projectIdInput} variant="settings">
           {t('bots.photon.spectrumProjectId', 'Spectrum project ID')}
@@ -97,16 +87,10 @@ export function PhotonSpectrumConnectForm({
           autoComplete="off"
           spellCheck={false}
           className="h-7 max-w-60"
-          placeholder={t('bots.photon.spectrumProjectIdPlaceholder', 'pho_prj_…')}
+          placeholder={t('bots.photon.spectrumProjectIdPlaceholder', '6a4d2e8c-…')}
           value={projectId}
           onChange={(event) => setProjectId(event.target.value)}
         />
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'bots.photon.spectrumProjectIdHint',
-            'From the project’s Settings page in Spectrum: the project’s own id, not the organization’s.'
-          )}
-        </p>
       </div>
       <div className="space-y-1">
         <Label htmlFor={projectSecretInput} variant="settings">

@@ -1,7 +1,7 @@
 // Settings › a bot's Connectors: its iMessage line. Connect the owner's own Photon account, give the bot a
 // number, and decide who may text it — all here, because that is where a connector is set up.
 import React, { useState } from 'react'
-import { MessageCircle } from 'lucide-react'
+import { ExternalLink, MessageCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -24,6 +24,9 @@ import { PhotonSpectrumConnectForm } from './PhotonSpectrumConnectForm'
 import { PhotonSpectrumLine } from './PhotonSpectrumLine'
 
 type PhotonBot = PhotonChannelStatus['bots'][number]
+
+/** The Photon dashboard: where a project is created, and where its Settings page holds the id and secret. */
+const PHOTON_DASHBOARD_URL = 'https://app.photon.codes/'
 
 /** What a repair said it fixed and could not; anything else is not a repair answer. */
 function notesOf(result: unknown): string[] {
@@ -320,17 +323,32 @@ export function BotPhotonCard({
     >
       {!connected || line === undefined || line.released ? (
         <div className="space-y-3">
-          <p className="text-xs leading-5 text-muted-foreground">
-            {line?.released
-              ? t(
-                  'bots.photon.releasedWhatLeft',
-                  'Its number and key are gone. The record stays so its Photon project can still be deleted, and it can answer again on a Spectrum project you already run: connect that project’s id and secret. Giving it a Photon number again means deleting this project with `bots.photon.project.delete`, which burns the slug for good.'
-                )
-              : t(
+          {line?.released ? (
+            <p className="text-xs leading-5 text-muted-foreground">
+              {t(
+                'bots.photon.releasedWhatLeft',
+                'Its number and key are gone. The record stays so its Photon project can still be deleted, and it can answer again on a Spectrum project you already run: connect that project’s id and secret. Giving it a Photon number again means deleting this project with `bots.photon.project.delete`, which burns the slug for good.'
+              )}
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs leading-5 text-muted-foreground">
+                {t(
                   'bots.photon.spectrumConnectIntro',
-                  'A Spectrum project you already run is all this bot needs: the project’s own id and its secret. Photon makes nothing for it, and no account is needed here.'
+                  'Create a project in Photon, then copy its project ID and secret from that project’s Settings page.'
                 )}
-          </p>
+              </p>
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                onClick={() => void window.api.shell.openUrlInSystemBrowser(PHOTON_DASHBOARD_URL)}
+              >
+                <ExternalLink className="size-3" />
+                {t('bots.photon.openPhoton', 'Open Photon')}
+              </Button>
+            </div>
+          )}
           <PhotonSpectrumConnectForm
             bot={bot}
             canSeal={channel?.accountKeySealed ?? false}
