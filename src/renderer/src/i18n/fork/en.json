@@ -193,7 +193,11 @@
         "linearTeamsLoadFailedTooltip": "Couldn't load Linear teams — retry",
         "linearTeamsLoadFailed": "Couldn't load Linear teams.",
         "pageLoadFailedUnknownReason": "GitHub did not return this page.",
-        "pageLoadFailedWithReason": "Couldn’t load page {{value0}} — {{value1}}"
+        "pageLoadFailedWithReason": "Couldn’t load page {{value0}} — {{value1}}",
+        "jiraProjectsLoadFailedTooltip": "Couldn't load Jira projects — retry",
+        "jiraProjectsLoading": "Loading Jira projects…",
+        "jiraProjectsEmpty": "No Jira projects available",
+        "jiraProjectsLoadFailed": "Couldn't load Jira projects."
       },
       "activity": {
         "ActivityPrototypePage": {
