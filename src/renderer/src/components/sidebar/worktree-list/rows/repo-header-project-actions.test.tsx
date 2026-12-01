@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react'
+import { act, cloneElement, isValidElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SetupHostOption } from '@/components/settings/repository/hosts/repository-host-setup-options'
@@ -26,11 +26,10 @@ vi.mock('@/components/ui/tooltip', () => ({
     <div data-tooltip-content>{children}</div>
   ),
   TooltipTrigger: ({ children, asChild }: { children: ReactNode; asChild?: boolean }) => {
-    if (asChild && isValidElement(children)) {
-      return cloneElement(
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double clones whatever trigger element the component passes, so the element's prop type is irrelevant here.
-        children as ReactElement<Record<string, unknown>>
-      )
+    // The guard's own type argument is the whole cast: a test double clones whatever trigger the
+    // component passes, so the element's prop type is irrelevant here.
+    if (asChild && isValidElement<Record<string, unknown>>(children)) {
+      return cloneElement(children)
     }
     return <span>{children}</span>
   }
