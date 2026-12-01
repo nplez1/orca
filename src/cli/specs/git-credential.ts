@@ -21,16 +21,16 @@ export const GIT_CREDENTIAL_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['git-credential', 'store'],
     summary: 'Accept git’s credential store operation, which keeps nothing',
-    usage: 'orca git-credential store --repo <folder>',
-    allowedFlags: [...GLOBAL_FLAGS, 'repo'],
+    usage: 'orca git-credential store [--repo <folder>]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'as-app'],
     notes: [REPO_FLAG_NOTE, 'A token is minted per request, so there is nothing to store.'],
     hidden: true
   },
   {
     path: ['git-credential', 'erase'],
     summary: 'Accept git’s credential erase operation, which drops nothing',
-    usage: 'orca git-credential erase --repo <folder>',
-    allowedFlags: [...GLOBAL_FLAGS, 'repo'],
+    usage: 'orca git-credential erase [--repo <folder>]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'as-app'],
     notes: [REPO_FLAG_NOTE, 'A token is minted per request, so there is nothing to erase.'],
     hidden: true
   }
