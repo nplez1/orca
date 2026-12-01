@@ -25,10 +25,12 @@ export function BotGithubIdentityGroup({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const app = useGithubApp(bot.hostId)
-  // A host with no App has one answer, so the row would be a choice between the same thing twice.
-  const login =
-    app.view.status === 'ready' && app.view.value.connected ? app.view.value.login : null
-  if (login === null) {
+  const ready = app.view.status === 'ready' ? app.view.value : null
+  const login = ready?.connected ? ready.login : null
+  // A host with no App has one answer, so the row would be a choice between the same thing twice — unless
+  // a choice is already set or the App could not be read: then this is the only way back, and a launch
+  // that fails names it.
+  if (login === null && bot.githubIdentity == null && app.view.status !== 'failed') {
     return null
   }
   const chosen = bot.githubIdentity ?? DEFAULT

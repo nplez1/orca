@@ -32,6 +32,9 @@ export const GithubAppGitCredential = RepoSelector.extend({
   asApp: z.boolean().optional(),
   /** The project is not needed when the caller is acting as the App. */
   repo: z.string().min(1).optional()
+}).refine((value) => (value.asApp === true ? value.repo === undefined : value.repo !== undefined), {
+  message:
+    'Name the project (repo), or set asApp for this host’s App across every repository it covers — not both.'
 })
 
 export type GithubAppGitCredentialParams = z.infer<typeof GithubAppGitCredential>

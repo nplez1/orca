@@ -113,16 +113,24 @@ export function appGitConfigFile(input: {
       ? [
           '[user]',
           `\tname = ${singleLine(input.author.name)}`,
-          `\temail = ${singleLine(input.author.email)}`
+          `\temail = ${singleLine(input.author.email)}`,
+          // The owner's included config may sign by default; a bot's commit must not carry their key.
+          '[commit]',
+          '\tgpgsign = false'
         ]
       : []),
-    '[credential]',
+    // Scoped to this host: an unscoped reset would take the owner's helpers away from GitLab, GHE and
+    // every other host this session might push to.
+    `[credential "https://${GITHUB_APP_HOST}"]`,
     '\thelper =',
     `\thelper = ${configFileQuoted(appGitCredentialHelper(input.asAnyRepo ? null : input.repoFolder, env))}`,
-    `[credential "https://${GITHUB_APP_HOST}"]`,
     `\tuseHttpPath = ${APP_CREDENTIAL_USE_HTTP_PATH[1]}`,
     `[url "https://${GITHUB_APP_HOST}/"]`,
     ...APP_SSH_REMOTE_PREFIXES.map((prefix) => `\tinsteadOf = ${prefix}`),
+    // A push rewrite of the owner's own (pushInsteadOf, or a Host alias) outranks insteadOf and would send
+    // the push over their SSH key, so the same prefixes are claimed for pushes here — later in the file, and
+    // the later definition wins.
+    ...APP_SSH_REMOTE_PREFIXES.map((prefix) => `\tpushInsteadOf = ${prefix}`),
     ''
   ].join('\n')
 }

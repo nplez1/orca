@@ -56,11 +56,20 @@ export async function answerGitCredentialRequest(input: GitCredentialAnswer): Pr
   if (!answersCredentialRequest(input.request)) {
     return
   }
-  const { username, password } = await input.call(
-    input.folder === null
-      ? { asApp: true, path: input.request.path }
-      : { repo: `path:${input.folder}`, path: input.request.path }
-  )
+  let answer: GithubAppGitCredentialResult
+  try {
+    answer = await input.call(
+      input.folder === null
+        ? { asApp: true, path: input.request.path }
+        : { repo: `path:${input.folder}`, path: input.request.path }
+    )
+  } catch (error) {
+    // `quit` stops git asking its other helpers: without it a refusal only makes this helper exit
+    // non-zero and git moves on to the owner's own credential or askpass.
+    input.write('quit=true\n')
+    throw error
+  }
+  const { username, password } = answer
   if (!password) {
     // An empty password makes git report the push as unauthenticated instead of retrying as the user.
     throw new RuntimeClientError(
@@ -76,6 +85,15 @@ const answer: CommandHandler = async ({ client, flags, cwd }) => {
   // `--repo` is a project's binding; without it the caller acts as this host's App wherever git runs,
   // which is what a bot working across repositories needs.
   const folder = getOptionalStringFlag(flags, 'repo')
+  const asApp = flags.get('as-app') === true
+  if (asApp === (folder !== undefined)) {
+    // One or the other: a project's binding, or this host's App across repositories. Neither, or both,
+    // is a caller that does not know which identity it is asking for.
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'Pass --repo <folder>, or --as-app, but not both.'
+    )
+  }
   await answerGitCredentialRequest({
     request,
     folder: folder === undefined ? null : resolve(cwd, folder),

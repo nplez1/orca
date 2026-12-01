@@ -31,6 +31,8 @@ export type BotLaunchedAppIdentity = {
   epoch: number
   installationId: number | null
   expiresAtMs: number | null
+  /** Which identity that launch resolved to; absent on launches recorded before the setting existed. */
+  identity?: 'app' | 'owner'
 }
 
 /** What a launch read, from one snapshot, for the chat's later comparisons. */

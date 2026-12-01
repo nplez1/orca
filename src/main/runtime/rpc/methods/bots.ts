@@ -39,6 +39,7 @@ import { BOT_KICKOFF_METHODS } from './bots-kickoff'
 import { namedOrCallerBot } from './bots-caller-bot'
 import { releaseDeletedBotLinks } from './bots-home-release'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
+import { advanceBotToolsEpoch } from '../../../bots/bot-tools-revision'
 import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { botSkillProjectViews, relinkBotSkills } from '../../../bots/bot-skill-projects'
@@ -54,9 +55,14 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (params.updates.slackMirror !== undefined) {
     ownerOnly(context, 'Only the owner can change what posts to Slack')
   }
-  const { members, addMembers: added, permissionMode } = params.updates
+  const { members, addMembers: added, permissionMode, githubIdentity } = params.updates
   if (members !== undefined || added !== undefined || permissionMode !== undefined) {
     ownerOnly(context, 'Only your owner changes your Who can ask or permissions, in Orca.')
+  }
+  if (githubIdentity !== undefined) {
+    // Its GitHub identity decides whose name its work carries: an agent that could set it to 'owner'
+    // would write as its owner while its chats were told otherwise.
+    ownerOnly(context, 'Only your owner chooses which GitHub identity your work carries, in Orca.')
   }
   const bot = await context.runtime.bots.update(params.botId, params.updates)
   if (params.updates.skillProjects !== undefined) {
@@ -66,6 +72,11 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
       context.runtime.listRepos(),
       context.runtime.requireStore().getSettings().botSkillFolders ?? []
     )
+  }
+  if (params.updates.githubIdentity !== undefined) {
+    // A running chat keeps the identity it launched with, so the change has to invalidate that launch:
+    // the tools epoch is what a session compares itself against.
+    advanceBotToolsEpoch(botHomeFolder(bot))
   }
   if (params.updates.agent !== undefined) {
     void linkBotOwnSkills(botHomeFolder(bot)).catch(() => {})

@@ -24,10 +24,8 @@ import {
   type LaunchedAppIdentity,
   type LaunchRepo
 } from './bot-gh-app-identity'
-import {
-  appBoundRepoGitLaunchEnv,
-  appBoundSessionGitEnv
-} from '../github/app/github-app-bound-repo-git'
+import { appBoundBotGitEnv } from '../github/app/github-app-bound-repo-git'
+import type { BotGithubIdentity } from '../../shared/bots/bot-record-schemas'
 import { appIdentityEpoch } from '../github/app/github-app-identity-epoch'
 import { botToolsPath } from './bot-tools-path'
 import { botToolEntryExtras, type BotToolEntry } from './bot-tool-entry-extras'
@@ -352,33 +350,40 @@ export async function botLaunchExtras(
     identity
   })
   const launchRepo = launchRepoOf(repos, launchDirectory)
-  // A bot acting as the App must act as it wherever git runs, not only in a worktree it launched from:
-  // its Home Chat is not a repository, and it works in checkouts it opens from there.
-  const gitEnv =
-    identity === 'app'
-      ? launchRepo
-        ? await appBoundRepoGitLaunchEnv({
-            repo: launchRepo,
-            botId: bot.id,
-            identity,
-            ...(app.author ? { author: app.author } : {})
-          })
-        : await appBoundSessionGitEnv({
-            botId: bot.id,
-            label: launchDirectory,
-            ...(app.author ? { author: app.author } : {})
-          })
-      : {}
+  const gitEnv = await botGitIdentityEnv(bot.id, launchDirectory, launchRepo, identity, app.author)
   return {
     appIdentity: {
       epoch: app.epoch,
       installationId: app.installationId,
-      expiresAtMs: app.expiresAtMs
+      expiresAtMs: app.expiresAtMs,
+      identity
     },
     // Why the shim is env for every agent: the CLI itself runs `gh`, and a Codex snapshot carries it.
     extraEnv: { ...shimEnv, ...(commandsOnly ? {} : app.env), ...gitEnv },
     extraCommandEnv: commandsOnly ? app.env : {}
   }
+}
+
+/**
+ * The git half of a bot's identity, in one place so both launch paths answer the same: the App means a
+ * session-wide config (the choice is the bot's, not a project's), and the owner means no config at all.
+ */
+async function botGitIdentityEnv(
+  botId: string,
+  launchDirectory: string,
+  launchRepo: LaunchRepo | undefined,
+  identity: BotGithubIdentity,
+  author: { name: string; email: string } | undefined
+): Promise<Record<string, string>> {
+  if (identity !== 'app') {
+    return {}
+  }
+  return await appBoundBotGitEnv({
+    botId,
+    label: launchDirectory,
+    ...(launchRepo?.wslDistro ? { wslDistro: launchRepo.wslDistro } : {}),
+    ...(author ? { author } : {})
+  })
 }
 
 /** Any agent's session in a bot's home folder gets that bot's own tools and token; any other session none.
@@ -404,21 +409,7 @@ export async function botLaunchExtras(
     repoFullName: githubRepoFullNameOfLaunch(repos, launchDirectory),
     identity
   })
-  const gitEnv =
-    identity === 'app'
-      ? launchRepo
-        ? await appBoundRepoGitLaunchEnv({
-            repo: launchRepo,
-            botId: bot.id,
-            identity,
-            ...(app.author ? { author: app.author } : {})
-          })
-        : await appBoundSessionGitEnv({
-            botId: bot.id,
-            label: launchDirectory,
-            ...(app.author ? { author: app.author } : {})
-          })
-      : {}
+  const gitEnv = await botGitIdentityEnv(bot.id, launchDirectory, launchRepo, identity, app.author)
   return {
     tools: (
       await BotLaunchTools.for(
@@ -436,7 +427,8 @@ export async function botLaunchExtras(
       appIdentity: {
         epoch: app.epoch,
         installationId: app.installationId,
-        expiresAtMs: app.expiresAtMs
+        expiresAtMs: app.expiresAtMs,
+        identity
       }
     }
   }

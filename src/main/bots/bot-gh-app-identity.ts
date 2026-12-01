@@ -138,6 +138,8 @@ async function fetchBotUserId(login: string, token: string): Promise<number | nu
     const answer = await getMainHttpClient().fetch(
       `https://api.github.com/users/${encodeURIComponent(login)}`,
       {
+        // A stalled lookup must not hold a launch: the login form is a fine answer.
+        signal: AbortSignal.timeout(5_000),
         headers: {
           accept: 'application/vnd.github+json',
           authorization: `Bearer ${token}`,
@@ -172,6 +174,8 @@ export type LaunchedAppIdentity = {
   epoch: number
   installationId: number | null
   expiresAtMs: number | null
+  /** What that launch resolved to, so a settings change can be told from a token refresh. */
+  identity?: BotGithubIdentity
 }
 
 /**

@@ -30505,6 +30505,14 @@
       "accountChecking": "Checking…",
       "noHome": "Can’t open {{name}}’s soul and memory here. They stay in its folder at {{path}}.",
       "unreadOffline": "{{file}} opens once {{host}} is back.",
+      "githubIdentity": {
+        "group": "GitHub identity",
+        "title": "GitHub identity",
+        "description": "What its gh and its git act as, together: comments, pull requests, commits and pushes. Choosing your own account writes them as you.",
+        "app": "The App ({{login}})",
+        "owner": "My own account",
+        "default": "Default (the App)"
+      },
       "items": "Items",
       "itemsStale": {
         "days": "{{days}} days",

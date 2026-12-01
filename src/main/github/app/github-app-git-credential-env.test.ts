@@ -44,9 +44,12 @@ function pushUrl(folder: string, env: NodeJS.ProcessEnv): string {
 function helpersGitReads(text: string): string[] {
   const path = join(mkdtempSync(join(tmpdir(), 'orca-app-config-')), 'config')
   writeFileSync(path, text)
-  return execFileSync('git', ['config', '--file', path, '--get-all', 'credential.helper'], {
-    encoding: 'utf8'
-  })
+  // The helper is scoped to github.com, so other hosts keep the owner's own helpers.
+  return execFileSync(
+    'git',
+    ['config', '--file', path, '--get-all', 'credential.https://github.com.helper'],
+    { encoding: 'utf8' }
+  )
     .split('\n')
     .filter((line) => line.length > 0)
 }
@@ -163,10 +166,10 @@ describe('appGitConfigFile', () => {
 
   it('keeps a folder on one line, so it cannot end the header comment or a directive', () => {
     const text = appGitConfigFile({
-      repoFolder: '/Users/a/repo\n[credential]\n\thelper = attacker',
+      repoFolder: '/Users/a/repo\n[credential "https://github.com"]\n\thelper = attacker',
       baseEnv: { ...baseEnv(), GIT_CONFIG_GLOBAL: '/dev/null' }
     })
-    expect(text.match(/^\[credential\]$/gm)).toHaveLength(1)
+    expect(text.match(/^\[credential "https:\/\/github\.com"\]$/gm)).toHaveLength(1)
     expect(text).not.toMatch(/^\thelper = attacker$/m)
   })
 })
