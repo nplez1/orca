@@ -135,6 +135,10 @@ describe('a switch that cannot work', () => {
     await expect(noRepos.set(BOT_A, true, [])).rejects.toThrow('no_repos')
     worksIn = ['nplez1/orca']
     await noRepos.refreshSubscriptions()
+    // And the forwarder for it starts on that same change, with no second toggle: the whole point of
+    // keeping the intent while the bot had nothing.
+    noRepos.reconcile()
+    expect(spawned.map((child) => child.repo)).toEqual(['nplez1/orca'])
     expect((await noRepos.state()).subscriptions).toEqual([
       { botId: BOT_A, repos: ['nplez1/orca'], source: 'workspaces' }
     ])

@@ -74,6 +74,12 @@ export async function deleteGhWebhook(repo: string, hookId: number): Promise<boo
     })
     return true
   } catch (error) {
+    // Already gone counts as deleted: a retry would otherwise chase a hook that is not there, and the
+    // next duplicate would look like another computer's.
+    const said = error instanceof Error ? error.message : String(error)
+    if (/HTTP 404|Not Found/i.test(said)) {
+      return true
+    }
     console.warn("[webhooks] could not delete this host's leftover hook", error)
     return false
   }

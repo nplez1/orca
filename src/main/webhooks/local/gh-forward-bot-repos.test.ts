@@ -111,6 +111,11 @@ describe("a bot's repos", () => {
     expect(botRepoFullNames(withRepo(gitlab), BOT)).toEqual(['stablyai/orca'])
   })
 
+  it('falls back to the project when the record has no remote identity at all', () => {
+    const bare = asRepo({ id: REPO_ID })
+    expect(botRepoFullNames(withRepo(bare), BOT)).toEqual(['stablyai/orca'])
+  })
+
   it('is empty when nothing carries a GitHub name', () => {
     const gitlab = asRepo({
       id: REPO_ID,

@@ -51,7 +51,7 @@ function forwardableName(repo: RepoRemoteSource | undefined): string | null {
   // its canonical key is the upstream: drop that one too, but only while another key remains.
   const prefer =
     identity?.remoteName === 'upstream' ? pool.filter((name) => name !== canonical) : pool
-  return prefer[0] ?? pool[0] ?? names[0] ?? null
+  return prefer[0] ?? pool[0] ?? null
 }
 
 /** The one field of a project this resolution reads: which repos it owns, and their remotes. */

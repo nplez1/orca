@@ -21,7 +21,11 @@ type FakeChild = GhForwarderChild & {
 /** A harness: every child it hands out is controllable, and every timer waits for the test. */
 function harness(
   url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress00000000/token',
-  options: { readonly hookIds?: readonly (number | null)[]; readonly gatedDelete?: boolean } = {}
+  options: {
+    readonly hookIds?: readonly (number | null)[]
+    readonly gatedDelete?: boolean
+    readonly deleteResults?: readonly boolean[]
+  } = {}
 ) {
   const hookIds = [...(options.hookIds ?? [])]
   let now = 1_000_000
@@ -29,6 +33,7 @@ function harness(
   const timers: { delayMs: number; run: () => void; cancelled: boolean }[] = []
   let ingress = url
   const deleted: { repo: string; id: number }[] = []
+  const deleteResults: boolean[] = [...(options.deleteResults ?? [])]
   let releaseDelete: () => void = () => {}
   let deleteGate: Promise<void> | null = null
   if (options.gatedDelete) {
@@ -42,7 +47,7 @@ function harness(
     deleteHook: async (repo, id) => {
       deleted.push({ repo, id })
       await deleteGate
-      return true
+      return deleteResults.shift() ?? true
     },
     spawn: (repo) => {
       const exits: ((detail: { code: number | null; stderr: string | null }) => void)[] = []
@@ -198,7 +203,40 @@ describe('a gh webhook forwarder that dies', () => {
     test.children[0]!.die(1, DUPLICATE)
 
     expect(test.deleted).toEqual([])
-    expect(test.supervisor.states()[0]?.detail).toBe('another computer is forwarding nplez1/orca')
+    // It cannot know whose hook it is, so it says both possibilities and how out, and keeps retrying.
+    expect(test.supervisor.states()[0]?.detail).toContain('already has a forwarder hook')
+    expect(test.supervisor.states()[0]?.detail).toContain('gh api -X DELETE')
+  })
+
+  it('keeps the id when the delete fails, and tries that same id again', async () => {
+    const test = harness(undefined, { hookIds: [41], deleteResults: [false, true] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+    test.runLastTimer()
+    await settle()
+    // Dropping the id on failure made the next death claim "another computer" while the hook sat there,
+    // so the same id is offered again instead.
+    test.children.at(-1)!.die(1, DUPLICATE)
+    expect(test.deleted).toEqual([
+      { repo: 'nplez1/orca', id: 41 },
+      { repo: 'nplez1/orca', id: 41 }
+    ])
+  })
+
+  it('clears the hook its last child left, even when the next dies before it streams', async () => {
+    const test = harness(undefined, { hookIds: [41] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    // The first child dies for its own reason after creating the hook; the restart never gets that far.
+    test.children[0]!.die(1, 'Error: connection reset\n')
+    test.runLastTimer()
+    await settle()
+    test.children.at(-1)!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([{ repo: 'nplez1/orca', id: 41 }])
   })
 
   it('may delete again after a run that stayed up, so one failed delete is not permanent', async () => {
