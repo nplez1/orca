@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type {
   ProviderRateLimits,
   UsageRateLimitFailureKind,
@@ -18,6 +19,7 @@ import { OAuthUsageError } from './claude-oauth-usage-error'
 import type { ClaudeRateLimitFetchOptions } from './claude-usage-fetch-options'
 import { abortedClaudeRateLimitResult, makeClaudeUsageResult } from './claude-usage-result'
 import { CLAUDE_PROFILE_MISSING_MESSAGE } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
+import { withUsageReadingAccount } from '../usage-reading-account'
 import {
   claudeUsageEndpointGatedResult,
   openEndpointRetryAtMs,
@@ -155,7 +157,7 @@ async function readClaudeUsage(
       ? {
           byHome: options.rejectedTokensByHome,
           home: options.authPreparation.configDir,
-          fingerprint: createHash('sha256').update(credentials.token).digest('hex')
+          fingerprint: createHash('sha256').update(token).digest('hex')
         }
       : null
   const rejection = hold?.byHome.get(hold.home)
@@ -190,6 +192,14 @@ async function readClaudeUsage(
     if (options?.signal?.aborted) {
       return abortedClaudeRateLimitResult()
     }
+    // Only a token past its stored expiry stays rejected; a valid token's 401 blip retries next pass.
+    if (
+      hold &&
+      (credentials.accessTokenExpiresAt ?? Infinity) <= Date.now() &&
+      classifyClaudeOAuthUsageError(error).failureKind === 'stale-token'
+    ) {
+      hold.byHome.set(hold.home, { fingerprint: hold.fingerprint, error, rejectedAt: Date.now() })
+    }
     const classification = classifyClaudeOAuthUsageError(error)
     // fork-comment-ok: a refused token must not be handed to the probe; the refresh is what fixes the account.
     if (!classification.shouldAttemptCredentialRefresh) {
@@ -215,7 +225,7 @@ async function readClaudeUsage(
           attemptedSources: ['oauth']
         })
       }
-      return usageFailureResult(error, classification.failureKind, metadata)
+      return usageErrorResult(error, credentials, metadata)
     }
     // Why: a token this poll already spent is not spent again.
     if (refreshedAlready) {
@@ -291,11 +301,26 @@ function refreshFailureResult(
   })
 }
 
-function usageFailureResult(
+function usageErrorResult(
   error: unknown,
-  failureKind: ReturnType<typeof classifyClaudeOAuthUsageError>['failureKind'],
+  credentials: ClaudeOAuthCredentialReadResult,
   metadata: UsageRateLimitMetadata
 ): ProviderRateLimits {
+  const { failureKind } = classifyClaudeOAuthUsageError(error)
+  // A lapsed access token is not a lapsed login: Claude refreshes it when it next runs.
+  if (failureKind === 'stale-token') {
+    return canClaudeRenewLogin(credentials, error)
+      ? makeClaudeUsageResult('error', 'Claude usage updates the next time Claude runs.', {
+          ...metadata,
+          failureKind,
+          attemptedSources: ['oauth']
+        })
+      : makeClaudeUsageResult('error', SIGN_IN_AGAIN, {
+          ...metadata,
+          failureKind: 'missing-credentials',
+          attemptedSources: ['oauth']
+        })
+  }
   // Why: the 429 wait gates the poll, and both messages tell the user why usage is missing.
   const retryAfterMs = error instanceof OAuthUsageError ? error.retryAfterMs : null
   const message =
@@ -309,6 +334,19 @@ function usageFailureResult(
     attemptedSources: ['oauth'],
     ...(retryAfterMs ? { retryAtMs: Date.now() + retryAfterMs } : {})
   })
+}
+
+// Mirrors Claude Code's own refreshability check; anything else needs a new sign-in.
+function canClaudeRenewLogin(
+  credentials: ClaudeOAuthCredentialReadResult,
+  error: unknown
+): boolean {
+  const refreshTokenExpiresAt = credentials.refreshTokenExpiresAt
+  return (
+    credentials.hasRefreshableCredentials &&
+    (refreshTokenExpiresAt === undefined || refreshTokenExpiresAt > Date.now()) &&
+    !(error instanceof OAuthUsageError && /revoked/i.test(error.message))
+  )
 }
 
 // Rare enough that a stale stored expiry still recovers without drawing a 429.

@@ -280,6 +280,10 @@ export function UsageRosterPanel({
       )
     )
   )
+  // Why primary-only: a spent Fable/MCP window must not push a healthy provider to the top.
+  const maxUsedByProvider = new Map(
+    providers.map((provider) => [provider, providerPrimaryMaxUsed(provider, t)])
+  )
   // Worst-first so the agent nearest a limit sits on top. Credits-only providers
   // (DeepSeek/Fireworks) have no percentage and compute 0 here, so they sort last.
   const sorted = [...providers].sort(

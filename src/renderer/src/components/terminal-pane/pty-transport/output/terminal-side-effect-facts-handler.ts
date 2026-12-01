@@ -97,13 +97,16 @@ type ConsumerEntry = {
   lastLiveTitleSeq: number | null
 }
 
+const consumersByPtyId = new Map<string, ConsumerEntry>()
+let channelUnsubscribe: (() => void) | null = null
+
 /** Why: an unconfirmed title is restored history — a checkpoint tick can capture a
  *  mid-turn spinner the receiver never observed — so readers must treat its working
  *  claim as not-working until a live frame confirms it (the quiet-until-live rule
  *  restored hook rows already get). Permission/idle claims and observed titles pass
  *  through verbatim, and clearing both fields keeps the completion coordinator from
  *  arming on the restored raw title and minting a false task-complete later. */
-function resolveTitleFactForReaders(fact: Extract<TerminalSideEffectFact, { kind: 'title' }>): {
+function resolveTitleFactForReaders(fact: TitleSideEffectFact): {
   normalizedTitle: string
   rawTitle: string
 } {
@@ -122,9 +125,6 @@ function resolveTitleFactForReaders(fact: Extract<TerminalSideEffectFact, { kind
   }
 }
 
-const consumersByPtyId = new Map<string, ConsumerEntry>()
-let channelUnsubscribe: (() => void) | null = null
-
 function applyLiveNonTitleFact(
   entry: ConsumerEntry,
   fact: Exclude<TerminalSideEffectFact, TitleSideEffectFact>
@@ -133,16 +133,6 @@ function applyLiveNonTitleFact(
     case 'agent-status':
       entry.callbacks.onAgentStatus?.(fact.payload)
       return
-    case 'title': {
-      entry.lastLiveTitleSeq = seq
-      const { normalizedTitle, rawTitle } = resolveTitleFactForReaders(fact)
-      entry.callbacks.onTitleChange?.(
-        normalizedTitle,
-        rawTitle,
-        fact.staleWorkingTitleClear ? { staleWorkingTitleClear: true } : undefined
-      )
-      return
-    }
     case 'bell':
       entry.callbacks.onBell?.()
       return
@@ -187,9 +177,10 @@ function applyLiveNonTitleFact(
 }
 
 function deliverPendingTitle(entry: ConsumerEntry, pending: PendingConsumerTitle): void {
+  const { normalizedTitle, rawTitle } = resolveTitleFactForReaders(pending.fact)
   entry.callbacks.onTitleChange?.(
-    pending.fact.normalizedTitle,
-    pending.fact.rawTitle,
+    normalizedTitle,
+    rawTitle,
     !pending.replay && pending.fact.staleWorkingTitleClear
       ? { staleWorkingTitleClear: true }
       : undefined
@@ -213,10 +204,10 @@ function applyBatches(
       pendingTitleByConsumer.delete(entry)
       deliverPendingTitle(entry, pending)
     }
-    for (const fact of batch.facts) {
-      if (fact.kind === 'title') {
-        const { normalizedTitle, rawTitle } = resolveTitleFactForReaders(fact)
-        entry.callbacks.onTitleChange?.(normalizedTitle, rawTitle)
+    const queueConsumerTitle = (entry: ConsumerEntry, next: PendingConsumerTitle): void => {
+      const prev = pendingTitleByConsumer.get(entry)
+      if (prev && !canCoalescePendingTitle(prev, next, entry.getOwnerAgentType?.())) {
+        flushConsumerTitle(entry)
       }
       pendingTitleByConsumer.set(entry, next)
     }

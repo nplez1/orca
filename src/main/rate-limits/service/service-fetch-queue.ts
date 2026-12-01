@@ -110,7 +110,9 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
   }
 
   protected async fetchAntigravityOnly(options?: { force?: boolean }): Promise<void> {
-    if (!this.isAntigravityUsageEnabled()) {
+    // Why the settings gate as well as the risk opt-in: a switched-off provider is never polled,
+    // and this lane would otherwise be the one place a disabled provider still starts a read.
+    if (this.isUsageProviderDisabled('antigravity') || !this.isAntigravityUsageEnabled()) {
       if (this.state.antigravity !== null) {
         this.updateState({ ...this.state, antigravity: null })
       }

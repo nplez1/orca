@@ -41,10 +41,6 @@ on:
         description: Reuse the validated Windows node-pty prebuild cache on unsigned dev builds
         type: boolean
         default: false
-  # Requalify fresh builds daily; publish missing immutable Windows cache keys.
-  schedule:
-    - cron: '30 11 * * *'
-
 permissions:
   contents: read
   actions: read

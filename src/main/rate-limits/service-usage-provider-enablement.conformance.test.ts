@@ -34,6 +34,7 @@ import {
   readCopilotGhCredentialsForCycle
 } from './copilot/copilot-gh-credentials'
 import { fetchGrokRateLimits } from './providers/grok/grok-fetcher'
+import { fetchAntigravityRateLimits } from './providers/antigravity/antigravity-usage-fetcher'
 import { readGrokAuthSession } from './providers/grok/grok-auth'
 import { fetchCursorRateLimits } from './providers/cursor/cursor-fetcher'
 import { readCursorAuthSession } from './providers/cursor/cursor-auth'
@@ -118,6 +119,10 @@ vi.mock('../fireworks/fireworks-credentials-store', () => ({
 
 vi.mock('./providers/grok/grok-fetcher', () => ({
   fetchGrokRateLimits: vi.fn()
+}))
+
+vi.mock('./providers/antigravity/antigravity-usage-fetcher', () => ({
+  fetchAntigravityRateLimits: vi.fn()
 }))
 
 vi.mock('./providers/cursor/cursor-fetcher', () => ({
@@ -273,6 +278,11 @@ function providerWiring(
         () => vi.mocked(getCachedCopilotGhCredentials)
       ]
     },
+    // Why only the fetch: the `agy` CLI run is both the query and the credential read.
+    antigravity: {
+      query: skipped(() => vi.mocked(fetchAntigravityRateLimits)),
+      credentialReads: []
+    },
     // Why only the fetch: the Muse CLI spawn is both the query and the credential read.
     muse: {
       query: skipped(() => vi.mocked(fetchMuseRateLimits)),
@@ -295,6 +305,8 @@ function configureLiveProviderAccess(service: RateLimitService, spies: Credentia
   service.setDeepInfraConfigResolver(spies.deepInfraConfig)
   service.setCopilotConfigResolver(spies.copilotConfig)
   service.setMuseUsageEnabledResolver(() => true)
+  // Antigravity is opt-in behind its risk disclaimer, so the switch alone would not query it.
+  service.setAntigravityUsageEnabledResolver(() => true)
 }
 
 function expectProviderNotQueried(
@@ -363,6 +375,7 @@ describe('usage provider enablement conformance', () => {
     vi.mocked(hasFireworksCredentials).mockResolvedValue(true)
     vi.mocked(hasDeepInfraApiKey).mockResolvedValue(true)
     vi.mocked(hasCopilotCredentials).mockResolvedValue(true)
+    vi.mocked(fetchAntigravityRateLimits).mockResolvedValue(okProvider('antigravity', 12))
     // Why a live session each: a `missing` reader makes the grok/cursor presence flags read
     // false whether or not the switch gates them, so the flag assertions would be vacuous.
     vi.mocked(readGrokAuthSession).mockReturnValue({

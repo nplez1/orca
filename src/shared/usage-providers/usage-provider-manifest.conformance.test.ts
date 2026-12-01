@@ -52,6 +52,8 @@ const EXPECTED_PENDING_READOUT: Record<ProviderRateLimits['provider'], object> =
   codex: {},
   'opencode-go': { monthly: null },
   kimi: {},
+  // Antigravity publishes no readout: its slot is classified so older clients' menus load.
+  antigravity: {},
   minimax: {},
   deepseek: { credits: null },
   fireworks: { credits: null },

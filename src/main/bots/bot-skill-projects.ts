@@ -16,7 +16,6 @@ import {
   type ScannedSkill
 } from './bot-skill-folder-scan'
 import { scanOwnSkills, scanSkillRoots } from './bot-skill-roots'
-import { clearSkillDiscoveryCaches } from '../skills/discovery/skill-discovery-target'
 import type { LinkedSkillListing, LinkedSkills } from '../native-chat/native-chat-skill-roots'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { retireAtRestCommandContext } from '../native-chat/agent-session-wire/options/at-rest-command-context'

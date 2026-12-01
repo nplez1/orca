@@ -29,6 +29,7 @@ export type GitHubRepositoryQueryCommandName =
   | 'getGitHubRateLimit'
   | 'listGitHubBindableAccounts'
   | 'validateGitHubAccountBinding'
+  | 'appGitCredential'
 
 export type RuntimeHostedReviewSurface = Pick<RuntimeHostedReviewCommands, HostedReviewCommandName>
 export type RuntimeGitHubRepositoryQuerySurface = Pick<
@@ -139,6 +140,9 @@ export class LazyRuntimeGitHubRepositoryQueryCommands implements RuntimeGitHubRe
 
   validateGitHubAccountBinding: RuntimeGitHubRepositoryQuerySurface['validateGitHubAccountBinding'] =
     async (...args) => (await this.load()).validateGitHubAccountBinding(...args)
+
+  appGitCredential: RuntimeGitHubRepositoryQuerySurface['appGitCredential'] = async (...args) =>
+    (await this.load()).appGitCredential(...args)
 }
 
 type LazyRepositoryHooksCommandsDeps<TRepo extends WorkspaceHookOwner> = {

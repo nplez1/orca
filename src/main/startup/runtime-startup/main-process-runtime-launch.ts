@@ -1,5 +1,4 @@
 /* eslint-disable max-lines */
-import { settleDesktopActivation } from './runtime-launch-activation'
 import { app, type BrowserWindow } from 'electron'
 import { findBundledWebClientRoot } from '../../../shared/web-client/bundled-web-client-root'
 import {

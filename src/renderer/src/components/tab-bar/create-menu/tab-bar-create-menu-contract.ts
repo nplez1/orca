@@ -5,6 +5,7 @@ import type { TabAgentLaunchOption } from '../create-entry/tab-agent-launch-opti
 import type { useTabAgentMenuLaunch } from '../../agent/launch-menu/AgentMenuItems'
 import type { TabCreateMenuOption } from './tab-create-menu-options'
 import type { WindowsShellMenuEntry } from './tab-bar-windows-shell-options'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 
 export type TabBarCreateMenuController = {
   agentMenu: NewTabAgentMenuModel
@@ -19,6 +20,8 @@ export type TabBarCreateMenuController = {
   windowsShellEntries: WindowsShellMenuEntry[] | undefined
   handleSelectCreateMenuOption: (option: TabCreateMenuOption) => void
   launchAgentFromNewTabEntry: (option: TabAgentLaunchOption) => boolean | Promise<boolean>
+  /** fork-only: the split new-tab button's primary half launches the default agent. */
+  launchDefaultAgentFromSplitButton: (agent: TuiAgent) => void
   runPendingNewTabMenuFocusAfterClose: () => void
   clearPendingNewTabMenuFocusOnUnmount: (node: HTMLDivElement | null) => void
   queueNewActiveTerminalFocusAfterNewTabMenuClose: () => void

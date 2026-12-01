@@ -208,18 +208,26 @@ function botMailCallerTurn(caller: BotMailCaller): {
     : botMailCallerOf(caller, OWNER_TURN)
 }
 
-/** Who the sender acts for; null for a bot's own worker mailing its own chat, which is ordinary mail. */
+/** Who the sender acts for; null for a bot's own worker, or its own background job, mailing its chat. */
 export async function readActingSender(
   runtime: OrcaRuntimeService,
   db: OrchestrationDb,
   caller: BotMailCaller,
-  { sender, carriedAskers }: ActingMail,
+  mail: ActingMail,
   /** Null for a bot on another computer: its mail is never a bot's own chat here. */
   receiving: ReceivingBot | null
 ): Promise<ActingSender | null> {
   const { callerSessionId, turn: ownerTurn } = botMailCallerTurn(caller)
-  const read = await readOwnActingSender(runtime, db, callerSessionId, ownerTurn, sender, receiving)
-  return read && { ...read, turn: withCarriedAskers(read.turn, carriedAskers) }
+  // A helper with no identity is not a bot's worker, which mails as that bot.
+  const ownBackgroundWake =
+    receiving !== null &&
+    isOwnBackgroundWake(mail, receiving, callerSessionId) &&
+    (callerSessionId || (runtime.bots.enabled() && !creatorSession(db, mail.sender).dispatchId))
+  if (ownBackgroundWake) {
+    return null
+  }
+  const read = await readOwnActingSender(runtime, db, callerSessionId, ownerTurn, mail, receiving)
+  return read && { ...read, turn: withCarriedAskers(read.turn, mail.carriedAskers) }
 }
 
 async function readOwnActingSender(
@@ -227,10 +235,10 @@ async function readOwnActingSender(
   db: OrchestrationDb,
   callerSessionId: string | undefined,
   ownerTurn: BotActingTurn,
-  sender: OrchestrationCallerIdentity,
+  mail: ActingMail,
   receiving: ReceivingBot | null
 ): Promise<ActingSender | null> {
-  const creator = creatorSession(db, sender)
+  const creator = creatorSession(db, mail.sender)
   if (creator.dispatchId) {
     const creatorBot = creator.sessionId ? botOfSession(runtime.bots, creator.sessionId) : null
     // Its own chat (or the Run it coordinates) is ordinary mail; the bot's other chats are other agents.

@@ -498,6 +498,7 @@ it('does not purge metadata or emit removed when a replacement checkout is regis
         localOptions: {},
         force: true,
         deleteBranch: false,
+        deleteRemoteBranch: false,
         closeWatchers: async () => {},
         preserveBranchHead: (value) => value ?? {},
         finishRemoval: async () => {

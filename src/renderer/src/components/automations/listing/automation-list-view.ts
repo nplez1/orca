@@ -213,7 +213,11 @@ export function filterAutomationListRows(
       matchesStatusFilter(row.automation.enabled, filter.status) &&
       matchesLastRunFilter(getAutomationRowLastRunSnapshot(row, t), filter.lastRun) &&
       (filter.agentIds.length === 0 ||
-        filter.agentIds.some((agentId) => agentId === row.automation.agentId))
+        filter.agentIds.some((agentId) => agentId === row.automation.agentId)) &&
+      (!bot ||
+        (row.automation.workspaceId === bot.workspaceId &&
+          botHost !== null &&
+          rowOnBotHost(row, botHost)))
   )
 }
 

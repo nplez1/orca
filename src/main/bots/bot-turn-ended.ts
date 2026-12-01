@@ -107,7 +107,7 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
   const sections: TurnSectionsMemo = new Map()
   const idleSaid = new Map<string, Map<number, string>>()
   const needsYouSaid = new Map<string, string>()
-  const bots = createBotLookupIndex(() => runtime.bots.list())
+  const bots = createBotLookupIndex<Bot>(() => runtime.bots.list())
   const routeIdleItem = createBotIdleItemChatRouter()
   return {
     turnEnded: (sessionId, turnId, ended) => botTurnEnded(runtime, sessionId, turnId, ended),

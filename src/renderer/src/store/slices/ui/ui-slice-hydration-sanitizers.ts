@@ -135,10 +135,15 @@ export function sanitizeWorkspaceCleanupDismissals(
 
 export function sanitizeHydratedActiveView(
   value: PersistedUIState['activeView'],
+  webClient = isWebClientLocation(),
   dashboardEnabled = true
 ): TopLevelView {
   // Why: older data (pre-activeView) or a view a different build doesn't have falls back to terminal rather than rendering nothing.
   if (!isTopLevelView(value)) {
+    return 'terminal'
+  }
+  // Why: a paired web client reads the desktop's last view, but plugins run only in the desktop app.
+  if (value === 'plugins' && webClient) {
     return 'terminal'
   }
   // Why: a profile can turn the dashboard off after persisting it as the active view; don't restore into a view whose sidebar entry is hidden.

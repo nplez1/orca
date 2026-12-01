@@ -163,6 +163,10 @@ function openStartedLinks(): void {
     if (local.opens && flow?.flowId === local.opens && flow.phase === 'waiting' && flow.url) {
       const { flowId } = flow
       local.opens = null
+      if (local.owner.kind === 'local' && !isWebClientLocation() && flow.hostOpenedBrowser) {
+        continue
+      }
+      // Why the system browser: OAuth providers reject embedded browsers, so a sign-in link never routes in-app.
       void window.api.shell.openUrlInSystemBrowser(flow.url).catch(() => {
         if (flowOf(local.owner)?.flowId === flowId) {
           note(local, { openFailed: true })

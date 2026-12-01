@@ -20,19 +20,13 @@ export type ClosedTerminalTabTombstone = {
 export type ClosedTerminalTabTombstonesByTabId = Record<string, ClosedTerminalTabTombstone>
 
 /** Colocate persistence schema with type; omitting it once let zod silently strip tombstones on every relaunch. */
-export const closedTerminalTabTombstoneSchema = z.object({
-  closedAt: z.number().int().nonnegative(),
-  worktreeId: z.string().min(1),
-  // Why catch: a reason a newer build adds must not cost this build the record itself.
-  reason: z.enum(TERMINAL_TAB_CLOSE_REASONS).optional().catch(undefined),
-  scope: z.literal('workspace').optional().catch(undefined)
-})
 export const closedTerminalTabTombstoneSchema = lazyZodSchema(() =>
   z.object({
     closedAt: z.number().int().nonnegative(),
     worktreeId: z.string().min(1),
     // Why catch: a reason a newer build adds must not cost this build the record itself.
-    reason: z.enum(TERMINAL_TAB_CLOSE_REASONS).optional().catch(undefined)
+    reason: z.enum(TERMINAL_TAB_CLOSE_REASONS).optional().catch(undefined),
+    scope: z.literal('workspace').optional().catch(undefined)
   })
 )
 

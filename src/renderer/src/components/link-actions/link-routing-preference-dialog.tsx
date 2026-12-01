@@ -82,47 +82,14 @@ export function LinkRoutingPreferenceDialogProvider({
   return (
     <LinkRoutingPreferenceDialogContext.Provider value={requestPreference}>
       {children}
-      {/* Dismissing keeps the current default: closing must not pick a destination nobody chose. */}
-      <Dialog
-        open={activeRequest !== null}
-        onOpenChange={(open) => !open && settleActiveRequest(openLinksInAppDefault)}
-      >
-        <DialogContent size="confirm" overlayClassName="!z-[140]" className="!z-[150]">
-          <DialogHeader>
-            <DialogTitle>
-              {openLinksInAppDefault
-                ? t(
-                    'components.link.routing.preference.dialog.keepInOrcaTitle',
-                    'Keep terminal links in Orca?'
-                  )
-                : t(
-                    'components.link.routing.preference.dialog.openInOrcaTitle',
-                    'Open terminal links in Orca?'
-                  )}
-            </DialogTitle>
-            <DialogDescription>
-              {t(
-                'components.link.routing.preference.dialog.shortcutSummary',
-                '{{shortcut}}-click opens your system browser once. Change this in Settings.',
-                { shortcut: systemBrowserShortcut }
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => settleActiveRequest(false)}>
-              {t(
-                'auto.components.link.routing.preference.dialog.system.button',
-                'Use system browser'
-              )}
-            </Button>
-            <Button size="sm" autoFocus onClick={() => settleActiveRequest(true)}>
-              {openLinksInAppDefault
-                ? t('auto.components.link.routing.preference.dialog.keep.orca.button', 'Keep Orca')
-                : t('auto.components.link.routing.preference.dialog.orca.button', 'Open in Orca')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {hasOpened ? (
+        <Suspense fallback={null}>
+          <LazyLinkRoutingPreferenceDialogSurface
+            activeRequest={activeRequest}
+            onSettle={settleRequest}
+          />
+        </Suspense>
+      ) : null}
     </LinkRoutingPreferenceDialogContext.Provider>
   )
 }

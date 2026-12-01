@@ -8,12 +8,14 @@ export function SourceControlHeaderIconButton({
   label,
   onClick,
   disabled,
+  className,
   'data-link-url': linkUrl
 }: {
   icon: LucideIcon
   label: string
   onClick: () => void
   disabled?: boolean
+  className?: string
   'data-link-url'?: string
 }): React.JSX.Element {
   return (

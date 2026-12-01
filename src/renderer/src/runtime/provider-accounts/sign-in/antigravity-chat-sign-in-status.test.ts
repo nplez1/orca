@@ -43,7 +43,11 @@ async function startWaiting(
   { hostOpenedBrowser, webClient }: { hostOpenedBrowser?: true; webClient?: true } = {}
 ) {
   openUrl.mockReset().mockResolvedValue(undefined)
-  vi.stubGlobal('window', { __ORCA_WEB_CLIENT__: webClient, api: { shell: { openUrl } } })
+  vi.stubGlobal('window', {
+    __ORCA_WEB_CLIENT__: webClient,
+    // The sign-in link opens in the system browser here, so one mock answers both methods.
+    api: { shell: { openUrl, openUrlInSystemBrowser: openUrl } }
+  })
   const flowId = `flow-${++seq}`
   const flow = { flowId, phase: 'waiting', url: URL, hostOpenedBrowser }
   callMock.mockResolvedValueOnce({

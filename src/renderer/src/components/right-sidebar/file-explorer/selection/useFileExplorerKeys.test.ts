@@ -73,6 +73,7 @@ function renderExplorerKeys(
         rowProjection: createFileExplorerRowProjection([]),
         expandedPaths: new Set(),
         canToggleDirectories: true,
+        canActivateRows: true,
         inlineInput: null,
         selectedPaths: new Set(),
         selectedNode: null,

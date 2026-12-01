@@ -1,11 +1,6 @@
 import { automationTerminalLaunchInputs } from '../../../shared/automations/launch/automation-launch-setup'
 import { requireAutomationAgent } from '../../../shared/automations/launch/automation-command'
-import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import {
-  getRepoExecutionHostId,
-  parseExecutionHostId
-} from '../../../shared/execution-host/execution-host'
-import { automationRunFailure } from '../../../shared/automations/history/automation-run-failure-copy'
+import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 // Automations observe PTYs, so launch terminal agents regardless of the chat default.
 
 import type { AgentLaunchSurfaceExecution } from '../../agent-launch/agent-launch-execution'
@@ -46,7 +41,7 @@ export async function launchAutomationTerminalAgent(
     gate: AutomationLaunchGate
   }
 ): Promise<AutomationTerminalAgentLaunch> {
-  const { automation, run, target } = request
+  const { automation, run, target, gate } = request
   const agent = requireAutomationAgent(automation)
   const selectedTarget =
     automation.workspaceMode === 'existing'
@@ -226,6 +221,7 @@ async function sendToReusableSession(
   physicalHostId: string
 ): Promise<AutomationTerminalAgentLaunch | null> {
   const { automation, text } = request
+  request.gate.check()
   const agent = requireAutomationAgent(automation)
   const worktreeId = requireWorkspaceId(automation)
   const session = findReusableAutomationRun({

@@ -27,14 +27,43 @@ import {
 import { useCodexHistoryDiskUsage } from './use-codex-history-disk-usage'
 import { matchesSettingsSearch } from '../../search/settings-search'
 
-/** The host that owns the workspaces deletes their chat history, so the switch reads and writes that host. */
-export function DeleteAgentHistoryWithWorkspaceSetting({
-  hostScope,
-  settings
-}: {
-  hostScope: SettingsServerScope
-  settings: GlobalSettings
-}): React.JSX.Element {
+type HistorySettingProps = { hostScope: SettingsServerScope; settings: GlobalSettings }
+
+/** The host that owns the workspaces deletes their chat history, so each switch reads and writes that host. */
+export function DeleteAgentHistoryWithWorkspaceSetting(
+  props: HistorySettingProps
+): React.JSX.Element {
+  return (
+    <>
+      <DeleteOrcaChatsSwitch {...props} />
+      <DeleteCliHistorySwitch {...props} />
+    </>
+  )
+}
+
+function DeleteOrcaChatsSwitch(props: HistorySettingProps): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <HistoryDeletionSwitch
+      {...props}
+      settingKey="deleteOrcaChatsWithWorkspace"
+      search={getDeleteOrcaChatsSearchEntry()}
+      // An older host has only the combined switch: keep it visible so it can still be turned off.
+      whenUnsupported={<LegacyCombinedHistorySwitch {...props} />}
+      badge={t('components.settings.agents.deleteHistoryWithWorkspace.recommended', 'Recommended')}
+      confirmTitle={t(
+        'components.settings.agents.deleteHistoryWithWorkspace.orcaConfirmTitle',
+        'Delete Orca chats from deleted workspaces?'
+      )}
+      confirmDescription={t(
+        'components.settings.agents.deleteHistoryWithWorkspace.orcaConfirmDescription',
+        "Orca will delete its chats from workspaces that no longer exist, including ones deleted before today. Chats from workspaces you still have are kept. Deleted chats can't be recovered."
+      )}
+    />
+  )
+}
+
+function DeleteCliHistorySwitch(props: HistorySettingProps): React.JSX.Element {
   const t = useTranslate()
   const search = getDeleteAgentHistorySearchEntry()
   const hostLabel = useSettingsHostLabel(props.hostScope.target)

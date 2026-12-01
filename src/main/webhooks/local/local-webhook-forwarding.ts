@@ -189,7 +189,7 @@ export class LocalWebhookForwarding {
   async state(): Promise<GhForwardHostState> {
     const store = this.deps.store
     await store.load()
-    const gh = await (this.deps.ghSignIn?.() ?? Promise.resolve('signed-out' as const))
+    const gh = (await this.deps.ghSignIn?.()) ?? 'signed-out'
     const subscriptions = store.subscriptions().map(({ botId, repos, source }) => ({
       botId,
       repos: [...repos],

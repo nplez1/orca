@@ -187,7 +187,11 @@ export class ProviderUsageGate {
       grok: this.signal('grok'),
       cursor: this.signal('cursor'),
       zcode: this.signal('zcode'),
-      muse: this.signal('muse')
+      muse: this.signal('muse'),
+      deepseek: this.signal('deepseek'),
+      fireworks: this.signal('fireworks'),
+      deepinfra: this.signal('deepinfra'),
+      copilot: this.signal('copilot')
     }
   }
 

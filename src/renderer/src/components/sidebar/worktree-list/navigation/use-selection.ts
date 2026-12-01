@@ -132,7 +132,6 @@ export function useSidebarWorktreeSelection(args: {
   // Why layout effect: the Cmd/Ctrl+1–9 handler can fire right after commit; publishing after paint would leave the shortcut cache stale.
   useLayoutEffect(() => {
     setVisibleWorktreeIds(renderedWorktreeIds)
-    const hasLineageChips = chipKeysByIdentity.size > 0
     setVisibleWorktreeShortcutTargets(
       renderedWorktrees.map((worktree) => ({
         id: worktree.id,

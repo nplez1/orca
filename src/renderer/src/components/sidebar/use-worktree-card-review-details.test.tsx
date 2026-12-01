@@ -37,7 +37,7 @@ function renderDetails(worktree: Worktree, workspaceRow: Repo = workspaceRepo) {
       worktree,
       repo: workspaceRow,
       settings: initialState.settings,
-      projectGroups: [],
+      hasProjectGroups: false,
       cardProps: ['issue'],
       newCardStyle: true
     })

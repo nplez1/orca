@@ -3,6 +3,7 @@ import { waitForWorkerAgentReady } from '../../terminal/wait/launched-agent-comp
 import { agentStartupBlockedMessage } from '../../terminal/wait/agent-startup-blocked-message'
 import { buildDispatchPreamble } from '../workers/launch/worker-dispatch-preamble'
 import { sendAgentTurn } from '../turn-delivery/send-agent-turn'
+import type { RuntimeTerminalSend } from '../../../../shared/terminal/runtime/runtime-terminal-send-contract'
 import { createWorkerBriefWriteGuard } from '../../terminal/wait/launched-agent-write-guard'
 import { OrchestrationError } from '../orchestration-error'
 import { defineOrchestrationMethod } from '../../rpc/methods/orchestration/access/orchestration-method-access'
@@ -241,7 +242,7 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS = [
         failedStage = 'dispatch_input'
         // A shell back at its prompt also reads as ready, so the brief needs the agent found in front.
         const briefGuard = createWorkerBriefWriteGuard(runtime, agent, !params.terminal)
-        const prompt = await sendAgentTurn({
+        const prompt = await sendAgentTurn<RuntimeTerminalSend>({
           kind: 'terminal',
           runtime,
           handle: terminalHandle,

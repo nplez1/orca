@@ -44,9 +44,10 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
       throw this._orchestrationDbRefusal
     }
     if (!this._orchestrationDb) {
+      const filename = this.orchestrationDbPath()
       let db: OrchestrationDb
       try {
-        db = new OrchestrationDb(this.orchestrationDbPath())
+        db = new OrchestrationDb(filename)
       } catch (error) {
         // Why only the schema refusal is remembered: a transient failure (a busy file, a permission that
         // clears) should be retried by the next caller, while a schema this build is too old for never

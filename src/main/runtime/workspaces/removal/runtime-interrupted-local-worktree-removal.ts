@@ -275,36 +275,17 @@ async function finishInterruptedLocalWorktreeRemoval(
   let result: RemoveWorktreeResult
   let removed = false
   try {
-    let leftoverWarning: string | undefined
-    if (native) {
-      leftoverWarning = (
-        await removeWorktree(repo.path, record.worktreePath, record.force, removalOptions)
-      ).warning
-    }
-    const branch =
-      record.deleteBranch && record.branch ? { name: record.branch, head: record.head } : null
-    if (native) {
-      // A folder the OS would not empty is the user's problem; Git already released the registration.
-      if (!leftoverWarning) {
-        await assertUnregisteredCheckoutGone(record.worktreePath)
-      }
-      const nativeResult = await deleteBranchOfUnregisteredWorktree(
-        repo.path,
-        record.worktreePath,
-        branch,
-        localOptions
-      )
-      result = leftoverWarning ? { ...nativeResult, warning: leftoverWarning } : nativeResult
-    } else {
-      // Teardown awaited: re-read Git so a checkout registered at or inside the folder since survives.
-      if (
-        leftover &&
-        (await isLeftoverStillRemovable(repo.path, record, localOptions, args.stopSignal))
-      ) {
-        await removeLocalWorktreePath(record.worktreePath, localOptions, args.stopSignal, {
-          markerLast: true,
-          requireMarker: true,
-          ...markerOpts
+    // Teardown awaited: re-read Git so a checkout registered at or inside the folder since survives.
+    if (
+      leftover &&
+      (await isLeftoverStillRemovable(repo.path, record, localOptions, args.stopSignal))
+    ) {
+      const rootState = await readCheckoutRootState(record.worktreePath, localOptions)
+      throwIfSignalAborted(args.stopSignal)
+      if (rootState.kind === 'directory') {
+        const trashPath = await renameDirectoryToWorktreeTrash(record.worktreePath, {
+          expectedRoot: rootState.identity,
+          expectedMarker: record.gitdir
         })
         if (trashPath) {
           await recordWorktreeTrashPath(record.worktreeId, trashPath)

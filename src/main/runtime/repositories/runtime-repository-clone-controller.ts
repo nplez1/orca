@@ -12,18 +12,10 @@ import type { Repo } from '../../../shared/repository/repo-types'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { getGitCloneFailureMessage } from '../../../shared/git/remotes/git-clone-failure-message'
 import {
-  cleanupClaimedCloneTarget,
-  claimCloneTarget,
   deriveValidatedClonePath,
-  ensureCloneDestination,
   getClonePathComparisonKey,
-  getSavedProjectPathKeys,
   resolveCloneDestination
 } from '../../git/repositories/cloning/repo-clone-path'
-import { gitSpawnAfterWindowsEnvironmentReady } from '../../git/command-runner/git-spawn'
-import { promptGuardGitEnv } from '../../git/command-runner/git-environment/git-process-env'
-import { reuseSavedCloneTarget } from '../../git/repositories/cloning/saved-clone-target'
-import { checkCloneTarget } from '../../git/repositories/cloning/clone-target-check'
 import type {
   CloneTargetArgs,
   CloneTargetCheck
@@ -87,7 +79,8 @@ export class RuntimeRepositoryCloneController {
         // fork-comment-ok: this server owns the destination's `~`, and the caller cannot expand it.
         destination: resolveCloneDestination(args.destination, homedir())
       },
-      (pathKeys) => findRegistrationCandidateAt(store, pathKeys, executionHostId),
+      (pathKeys) =>
+        findRegistrationCandidateAt(store, pathKeys, getClonePathComparisonKey, executionHostId),
       LOCAL_EXECUTION_HOST_ID
     )
   }

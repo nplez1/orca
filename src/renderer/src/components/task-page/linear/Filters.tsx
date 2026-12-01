@@ -239,6 +239,7 @@ export function TaskPageLinearFilters({
         <div className="mt-3 flex min-w-0 items-center gap-2">
           {showLinearAttributeFilters ? (
             <LinearIssueAttributeFilterDropdowns
+              enabled={showLinearAttributeFilters}
               value={linearAttributeFilter}
               onChange={applyLinearAttributeFilter}
               workspaceId={linearAttributeFilterWorkspaceId}
@@ -247,6 +248,12 @@ export function TaskPageLinearFilters({
               availableTeams={linearTeamOptions}
               teamsSettled={availableTeams.length > 0}
               settings={linearTaskSourceContext ?? defaultScopeHost(settings)}
+              render={(filter, pills) => (
+                <>
+                  {filter}
+                  {pills}
+                </>
+              )}
             />
           ) : null}
           <div className="relative min-w-0 flex-1 basis-64">

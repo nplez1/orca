@@ -19,6 +19,8 @@ import { sendToBot } from './bot-request-send'
 import { sessionCallerOf } from '../../../../orchestration/addressing/orchestration-caller-identity'
 import { assertNoStatusFiles, recordedStatusSender } from './bot-status-note'
 import { itemMailFilesBody, withItemMailFiles } from './bot-item-mail-files'
+import type { BotMailContext } from '../../../../../bots/fork-local-owner'
+import type { RpcContext } from '../../../core'
 
 /** `--chat new`: the receiving bot starts a new chat for a handoff or question. */
 export const BOT_NEW_CHAT = 'new'
@@ -37,7 +39,7 @@ export function assertNewChatAddress(to: string, type: string | undefined): void
 /** `--chat` and bot addresses, ahead of ordinary routing: the address mail goes on to, or the
  *  receipt when a bot took it. */
 export async function routeBotMail(
-  context: Parameters<typeof sendToBot>[0],
+  context: BotMailContext & Pick<RpcContext, 'pairedDeviceId'>,
   input: Omit<Parameters<typeof sendToBot>[1], 'newChat'> & {
     params: { chat?: string; item?: string; files?: string[] }
     /** From a paired Orca: files it uploaded to this Orca's store for the item's chat. */

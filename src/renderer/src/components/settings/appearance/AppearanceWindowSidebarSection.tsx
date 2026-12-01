@@ -44,34 +44,6 @@ type AppearanceWindowSidebarSectionProps = {
   forceVisiblePrimary?: boolean
 }
 
-function recordStatusBarToggleInteraction(
-  id: StatusBarItem,
-  recordFeatureInteraction: (feature: FeatureInteractionId) => void
-): void {
-  if (id === 'resource-usage') {
-    recordFeatureInteraction('resource-manager')
-  } else if (id === 'ports') {
-    recordFeatureInteraction('ports')
-  } else if (id === 'ssh') {
-    recordFeatureInteraction('ssh')
-  } else if (
-    id === 'claude' ||
-    id === 'codex' ||
-    id === 'opencode-go' ||
-    id === 'kimi' ||
-    id === 'minimax' ||
-    id === 'deepseek' ||
-    id === 'fireworks' ||
-    id === 'deepinfra' ||
-    id === 'copilot' ||
-    id === 'grok' ||
-    id === 'cursor' ||
-    id === 'muse'
-  ) {
-    recordFeatureInteraction('usage-tracking')
-  }
-}
-
 /** Window & Sidebar appearance section: sidebar/chrome appearance, status bar controls, and layout advanced settings. */
 export function AppearanceWindowSidebarSection({
   settings,

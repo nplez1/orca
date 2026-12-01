@@ -4,6 +4,7 @@ import { readDeepInfraApiKey } from '../../deepinfra/deepinfra-api-key-store'
 import { readFireworksCredentials } from '../../fireworks/fireworks-credentials-store'
 import { readCopilotCredentials } from '../../copilot-credentials/copilot-credentials-store'
 import { refreshCopilotGhCredentials } from '../../rate-limits/copilot/copilot-gh-credentials'
+import { readZcodePlanApiKey } from '../../zcode/zcode-plan-api-key-store'
 import {
   isDisableableUsageProviderId,
   isUsageProviderDisabled
@@ -119,6 +120,10 @@ export function createProviderAccountServices(
     store.getSettings()
   )
   let meteredDisabled = meteredDisabledKey(store.getSettings().disabledUsageProviders)
+  // Why: every provider switch below re-polls, and a failed poll only logs which change it followed.
+  const refreshUsageAfterChange = (failure: string): void => {
+    void rateLimits.refresh().catch((error: unknown) => console.warn(failure, error))
+  }
   store.onSettingsChanged((updates, settings) => {
     const nextMeteredDisabled = meteredDisabledKey(settings.disabledUsageProviders)
     const meteredDisabledChanged = nextMeteredDisabled !== meteredDisabled
@@ -160,12 +165,9 @@ export function createProviderAccountServices(
     )
     if ('opencodeSessionCookie' in updates || 'opencodeWorkspaceId' in updates) {
       rateLimits.invalidateOpenCodeGoCredentialState()
-      void rateLimits.refresh().catch((error: unknown) => {
-        console.warn(
-          '[rate-limits] Failed to refresh OpenCode Go usage after a settings change:',
-          error
-        )
-      })
+      refreshUsageAfterChange(
+        '[rate-limits] Failed to refresh OpenCode Go usage after a settings change:'
+      )
     }
     // Why: enabling or disabling a provider must take effect without waiting for the
     // next poll window, and a re-enabled Grok needs its CLI auth re-read.
@@ -176,12 +178,9 @@ export function createProviderAccountServices(
       if (!isUsageProviderDisabled(settings.disabledUsageProviders, 'copilot')) {
         void refreshCopilotGhCredentials()
       }
-      void rateLimits.refresh().catch((error: unknown) => {
-        console.warn(
-          '[rate-limits] Failed to refresh after a provider enable/disable change:',
-          error
-        )
-      })
+      refreshUsageAfterChange(
+        '[rate-limits] Failed to refresh after a provider enable/disable change:'
+      )
     }
     // Why: these three pick the MiniMax host and quota bucket, so a stale snapshot from the
     // previous endpoint would otherwise sit in the status bar until the next poll.
@@ -191,22 +190,16 @@ export function createProviderAccountServices(
       'minimaxUsageModels' in updates
     ) {
       rateLimits.invalidateMiniMaxCredentialState()
-      void rateLimits.refresh().catch((error: unknown) => {
-        console.warn(
-          '[rate-limits] Failed to refresh MiniMax usage after a settings change:',
-          error
-        )
-      })
+      refreshUsageAfterChange(
+        '[rate-limits] Failed to refresh MiniMax usage after a settings change:'
+      )
     }
     // Clear quota data from the old GLM Coding Plan site before the next poll.
     if ('zcodePlanSite' in updates) {
       rateLimits.invalidateZcodeCredentialState()
-      void rateLimits.refresh().catch((error: unknown) => {
-        console.warn(
-          '[rate-limits] Failed to refresh GLM Coding Plan usage after a settings change:',
-          error
-        )
-      })
+      refreshUsageAfterChange(
+        '[rate-limits] Failed to refresh GLM Coding Plan usage after a settings change:'
+      )
     }
   })
   rateLimits.setClaudeAuthPreparationResolver((target) =>

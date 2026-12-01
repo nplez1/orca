@@ -19,16 +19,15 @@ import { handleAppQuitRequest } from './renderer-requests/app-quit-request'
 import { quitProcess } from '../startup/quit/process-quit-request'
 import type { Store } from '../persistence/loading-store/store'
 import { getDevInstanceIdentity } from '../startup/profile-startup/dev-instance-identity'
-import { isPwshAvailableAsync } from '../pty/shell-startup/pwsh'
-import { isWslAvailableAsync } from '../wsl/discovery/wsl-availability'
-import { listWslDistrosAsync } from '../wsl/discovery/distro-catalog'
-import { isGitBashAvailable } from '../pty/shell-startup/git-bash'
-import { destroySystemTray, rebuildSystemTrayMenu } from '../tray/system-tray'
+import { setUnreadDockBadgeCount } from '../dock/unread-badge'
 import {
   ensureFloatingWorkspaceDirectory,
-  grantFloatingWorkspaceDirectory,
-  resolveFloatingTerminalCwd
+  grantFloatingWorkspaceDirectory
 } from './worktrees/floating-workspace-directory'
+import {
+  isMarkdownDocumentName,
+  markdownDocumentFromFilePath
+} from '../../shared/file-listing/markdown-document-paths'
 import {
   destroySystemTray,
   inspectSystemTrayForQA,

@@ -19,7 +19,7 @@ import {
   type SshTargetCreateInput
 } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
 
-import { findDuplicateSshTargetAlias } from './ssh-target-duplicate'
+import { findDuplicateSshTargetAlias, type SshTargetIdentity } from './ssh-target-duplicate'
 
 type SshApi = {
   listTargets: () => Promise<SshTarget[]>

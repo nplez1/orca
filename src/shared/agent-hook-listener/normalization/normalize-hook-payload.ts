@@ -283,7 +283,7 @@ export function normalizeHookPayload(
     previousOpenCodeMainAgent: options.previousOpenCodeMainAgent,
     ownsHoldRetraction: options.ownsHoldRetraction === true,
     claimedBeyondDescendants:
-      source === 'pi' && heldDescendantRow && hookPayloadArmsScheduledWork(hookPayloadRecord)
+      source === 'pi' && heldDescendantRow && hookPayloadArmsScheduledWork(hookPayloadRecord),
     antigravityTranscriptOrigin
   })
   const providerSessionOnly =

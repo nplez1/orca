@@ -123,7 +123,9 @@ export function TerminalAppearanceSection({
   const windowMatches = matchesSettingsSearch(searchQuery, getTerminalWindowSearchEntries())
   const themeCatalogMatches = matchesSettingsSearch(searchQuery, themeCatalogSearchEntries)
   const previewAdvancedMatches = cursorMatches || paneMatches || windowMatches
-  const onServer = hostScope.target.kind === 'environment'
+  // A machine-only scope has no server endpoint, so nothing here is a server theme pane.
+  const serverEnvironmentId = hostScope.target ? runtimeTargetEnvironmentId(hostScope.target) : null
+  const onServer = serverEnvironmentId !== null
   const showThemeCatalog =
     !isSearching || themeCatalogMatches || (!onServer && previewAdvancedMatches)
   const primaryTypographyMatches = matchesSettingsSearch(
@@ -272,7 +274,7 @@ export function TerminalAppearanceSection({
       {showThemeCatalog ? (
         onServer ? (
           <ServerTerminalThemeSection
-            key={`server-theme-${runtimeTargetEnvironmentId(hostScope.target) ?? 'remote'}-${preferredThemeTarget ?? 'manual'}`}
+            key={`server-theme-${serverEnvironmentId ?? 'remote'}-${preferredThemeTarget ?? 'manual'}`}
             hostScope={hostScope}
             settings={settings}
             systemPrefersDark={systemPrefersDark}

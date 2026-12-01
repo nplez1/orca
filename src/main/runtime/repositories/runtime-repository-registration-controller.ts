@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { mkdir, readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { DEFAULT_REPO_BADGE_COLOR } from '../../../shared/repository/appearance/repo-badge-color'
@@ -9,7 +9,6 @@ import {
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
-import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import { expandLeadingHomePath } from '../../filesystem/home-path-expansion'
 import { awaitWindowsHostGitEnvironmentReady } from '../../git/command-runner/host-routing/windows-host-git-environment'
 import { getRepoName } from '../../git/repositories/repository-name'
@@ -24,10 +23,7 @@ import {
   type WslHostWindowsDriveRefusal
 } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-windows-drive-refusal'
 import { runAsWslUserAct, wslDistroForPath } from '../../wsl/filesystem/wsl-unc-access-gate'
-import {
-  repoCreateFailure,
-  type RepoCreateFailure
-} from '../../../shared/repository/creation/repo-create-failure-copy'
+import type { RepoCreateFailure } from '../../../shared/repository/creation/repo-create-failure-copy'
 import { resolveDefaultCreateProjectParent } from '../../ipc/repos/default-create-project-parent'
 
 type RuntimeRepositoryRegistrationDependencies = {

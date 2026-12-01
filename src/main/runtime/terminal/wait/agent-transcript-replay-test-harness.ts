@@ -4,6 +4,7 @@ import { HeadlessEmulator } from '../../../daemon/emulation/headless-emulator'
 import { projectTerminalVisibleLines } from '../../../daemon/emulation/terminal-screen-projection'
 import { normalizeTerminalChunk } from '../output/terminal-ansi-normalization'
 import { appendNormalizedToTailBuffer } from '../output/tail/terminal-tail-buffer'
+import { EMPTY_TAIL_LINE_RING, type TerminalLineRing } from '../output/tail/terminal-line-ring'
 import { buildPreview } from '../output/tail/terminal-tail-state'
 import { buildTerminalWaitText } from './terminal-wait-tail-state'
 import { visibleNonBlankTerminalLines } from '../output/tail/terminal-tail-read'
@@ -67,7 +68,7 @@ export async function* replayTranscript(
 ): AsyncGenerator<TranscriptReplayFrame> {
   const chunks = typeof data === 'string' ? splitTranscriptIntoChunks(data) : data
   const emulator = new HeadlessEmulator({ cols, rows })
-  let lines: string[] = []
+  let lines: TerminalLineRing = EMPTY_TAIL_LINE_RING
   let partialLine = ''
   let pendingAnsi = ''
   let redrawCursor: ReturnType<typeof appendNormalizedToTailBuffer>['redrawCursor'] = null

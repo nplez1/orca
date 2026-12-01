@@ -130,8 +130,11 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
   const branchGroupSelection = useAppStore((s) => s.branchGroupHostByKey)
   const setBranchGroupHost = useAppStore((s) => s.setBranchGroupHost)
 
-  const { handleContainerKeyDown, handleContainerKeyUp, handleContainerBlur, keyboardPreview } =
-    useWorktreeViewportKeyboardNavigation({ props, scrollRef, markDirectScrollInput })
+  const keyboardNav = useWorktreeViewportKeyboardNavigation({
+    props,
+    scrollRef,
+    markDirectScrollInput
+  })
 
   const rowProps = useMemo(
     () => withKeyboardPreview(props, keyboardNav.keyboardPreview),

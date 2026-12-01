@@ -1,6 +1,5 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's tab-group actions ride upstream's panel, and splitting costs a permanent sync hunk. */
-import { Suspense, useCallback, useMemo, useRef } from 'react'
-import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { useCallback, useMemo } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { useAppStore } from '../../store/index'
 import TabBar from '../tab-bar/TabBar'
@@ -16,7 +15,6 @@ import { getTabPaneBodyDroppableId } from './drag/useTabDragSplit'
 import type { HoveredTabInsertion } from './drag/tab-insertion'
 import { tabGroupBodyAnchorName } from './retained-pane/tab-group-body-anchor'
 import { useTabGroupBodyRef } from './useTabGroupBodyRef'
-import { useTranslate } from '@/i18n/use-translate'
 import {
   toVisibleTabType,
   type TabGroup

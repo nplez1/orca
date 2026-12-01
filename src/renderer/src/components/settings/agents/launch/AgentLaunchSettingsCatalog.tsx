@@ -42,9 +42,13 @@ import {
   resolveTuiAgentLaunchArgs,
   resolveTuiAgentLaunchEnv
 } from '../../../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
-import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
+import {
+  isTuiAgentEnabled,
+  pickTuiAgent
+} from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import {
+  agentChoiceOpensAsChat,
   readChatProgram,
   resolveChatProgramContext
 } from '@/lib/agent-session/launch/inventory/host-chat-program'
@@ -129,6 +133,12 @@ export function AgentLaunchSettingsCatalog({
       : { kind: 'floating' as const }
   useChatProgramFacts(workspace, detectionTarget.kind !== 'ssh')
   const chosen = settings.defaultTuiAgent
+  // The saved default reads as available where it opens as a chat without its CLI.
+  const defaultOpensAsChat = useAppStateValueWithHostStatuses((appState, statuses) => {
+    const state = agentLaunchRouteStoreFor(appState, statuses)
+    const opensAsChat = chosen && chosen !== 'blank' && detectionTarget.kind !== 'ssh'
+    return opensAsChat ? agentChoiceOpensAsChat(state, chosen, workspace, detected) : false
+  })
   // The chat-or-CLI choice is this computer's, so a paired host's page doesn't offer it.
   const chatAgents = local
     ? recomputeOn([hostAgentsVersion], () => chatProviderAgents(LOCAL_EXECUTION_HOST_ID, undefined))
@@ -163,6 +173,13 @@ export function AgentLaunchSettingsCatalog({
       !chatOnly.has(agent.id) &&
       (detectedIds !== null || chatAgents.includes(agent.id))
   )
+  // The agent new sessions get: the saved default when usable, else Auto's pick.
+  const effectiveDefault =
+    detectedIds === null
+      ? null
+      : pickTuiAgent(chosen, detectedIds, settings.disabledTuiAgents, (agent) =>
+          Boolean(defaultOpensAsChat && agent === chosen)
+        )
   const save = (mutation: AgentLaunchSettingsMutation): void => {
     const scopedMutation =
       mutation.type === 'permissions' && nativeChatPermissionsSupported
@@ -235,6 +252,8 @@ export function AgentLaunchSettingsCatalog({
     defaultEnv: typed ? {} : getTuiAgentDefaultEnv(agent.id),
     isDetected,
     isEnabled: isTuiAgentEnabled(agent.id, settings.disabledTuiAgents),
+    defaultMark: effectiveDefault !== agent.id ? null : chosen === agent.id ? 'chosen' : 'auto',
+    isSavedDefault: chosen === agent.id,
     cmdOverride: settings.agentCmdOverrides[agent.id],
     argsOverride:
       choicesSupported && settings.agentChoices

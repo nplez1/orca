@@ -29,8 +29,12 @@ import type {
 } from './runtime-automation-run-context'
 import type { ConnectorRefResolver } from '../../../connector-cloud/connector-ref-resolution'
 import type { Bot } from '../../../../shared/bot-types'
-import type { TriggerPeopleSearch } from '../../../automations/bot-trigger-people'
-import { botAutomationCreateRules, patchBotAutomationUpdate } from './runtime-automation-bot-update'
+import {
+  NO_CLOUD_TRIGGERS,
+  type TriggerPeopleSearch
+} from '../../../automations/bot-trigger-people'
+import { botAutomationCreateRules } from './runtime-automation-bot-update'
+import { assertAutomationRunContextMatchesTarget } from './runtime-automation-run-context'
 import { normalizeAutomationAction } from '../../../../shared/automations/launch/automation-command'
 import {
   assertAutomationBotAtWrite,
@@ -208,14 +212,10 @@ export class RuntimeAutomationController {
     const current = this.show(id)
     const [
       { copyRuntimeAutomationPatchValues, hasRuntimeAutomationUpdateValue },
-      { assertAutomationBotAtWrite, assertThreadReplies, resolveRuntimeAutomationTarget },
-      { assertAutomationRunContextMatchesTarget },
       { assertBotPlacesUnchanged },
       { patchBotAutomationUpdate }
     ] = await Promise.all([
       import('./runtime-automation-update-value'),
-      import('./runtime-automation-target'),
-      import('./runtime-automation-run-context'),
       import('../../../automations/bot-automation-place-refs'),
       import('./runtime-automation-bot-update')
     ])

@@ -1,13 +1,6 @@
 import type { BrowserWindow } from 'electron'
-import { hasMiniMaxSessionCookie } from '../../minimax/minimax-cookie-store'
-import { hasMiniMaxApiKey } from '../../minimax/minimax-api-key-store'
-import { hasZcodePlanApiKey } from '../../zcode/zcode-plan-api-key-store'
-import { hasDeepSeekApiKey } from '../../deepseek/deepseek-api-key-store'
-import { hasDeepInfraApiKey } from '../../deepinfra/deepinfra-api-key-store'
-import { hasFireworksCredentials } from '../../fireworks/fireworks-credentials-store'
-import { hasCopilotCredentials } from '../../copilot-credentials/copilot-credentials-store'
-import { getCachedCopilotGhCredentials } from '../copilot/copilot-gh-credentials'
 import { disabledUsageProviderFlagOverrides } from '../../../shared/usage-providers/usage-provider-readouts'
+import { resolveUsageProviderPresence } from '../fork/usage-provider-presence'
 import { RateLimitServiceTargetUsageRead } from './service-target-usage-read'
 import {
   type CodexAccountSelectionTarget,
@@ -25,10 +18,6 @@ import {
   type MuseUsageEnabledResolver,
   type ProviderUsagePolicyResolver,
   type ZcodePlanRateLimitConfig,
-  type DeepSeekRateLimitConfig,
-  type DeepInfraRateLimitConfig,
-  type FireworksRateLimitConfig,
-  type CopilotRateLimitConfig,
   type InactiveCodexAccountInfo
 } from './service-types'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
@@ -97,30 +86,6 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     resolver: () => ZcodePlanRateLimitConfig | Promise<ZcodePlanRateLimitConfig>
   ): void {
     this.zcodePlanConfigResolver = resolver
-  }
-
-  setDeepSeekConfigResolver(
-    resolver: () => DeepSeekRateLimitConfig | Promise<DeepSeekRateLimitConfig>
-  ): void {
-    this.deepSeekConfigResolver = resolver
-  }
-
-  setFireworksConfigResolver(
-    resolver: () => FireworksRateLimitConfig | Promise<FireworksRateLimitConfig>
-  ): void {
-    this.fireworksConfigResolver = resolver
-  }
-
-  setDeepInfraConfigResolver(
-    resolver: () => DeepInfraRateLimitConfig | Promise<DeepInfraRateLimitConfig>
-  ): void {
-    this.deepInfraConfigResolver = resolver
-  }
-
-  setCopilotConfigResolver(
-    resolver: () => CopilotRateLimitConfig | Promise<CopilotRateLimitConfig>
-  ): void {
-    this.copilotConfigResolver = resolver
   }
 
   setClaudeOAuthUsageEnabledResolver(resolver: ClaudeOAuthUsageEnabledResolver): void {
@@ -315,42 +280,15 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   async getState(): Promise<RateLimitState> {
     this.pruneInactiveClaudeState()
     this.pruneInactiveCodexState()
-    // Why: these presence flags come from credential files on disk, so a switched-off
-    // provider must report false without its store being touched.
+    // Why: a switched-off provider must report false without its store being touched.
     const disabled = this.disabledUsageProviderIds()
-    const [
-      minimaxCookieConfigured,
-      minimaxApiKeyConfigured,
-      zcodePlanApiKeyConfigured,
-      deepseekApiKeyConfigured,
-      fireworksApiKeyConfigured,
-      deepInfraApiKeyConfigured,
-      copilotCredentialsConfigured
-    ] = await Promise.all([
-      disabled.has('minimax') ? false : hasMiniMaxSessionCookie(),
-      disabled.has('minimax') ? false : hasMiniMaxApiKey(),
-      disabled.has('zcode') ? false : hasZcodePlanApiKey(),
-      disabled.has('deepseek') ? false : hasDeepSeekApiKey(),
-      disabled.has('fireworks') ? false : hasFireworksCredentials(),
-      disabled.has('deepinfra') ? false : hasDeepInfraApiKey(),
-      disabled.has('copilot') ? false : hasCopilotCredentials()
-    ])
+    const presence = await resolveUsageProviderPresence(disabled)
     return {
       ...this.state,
-      // Why: the cookie lives on the filesystem, not GlobalSettings; surface its presence so the renderer keeps the MiniMax bar across reloads.
-      minimaxCookieConfigured,
-      minimaxApiKeyConfigured,
-      zcodePlanApiKeyConfigured,
+      ...presence,
       opencodeGoApiKeyConfigured: disabled.has('opencode-go')
         ? false
         : this.openCodeGoApiKeyConfigured,
-      // Why: these credentials live on disk, so main is the only place that can tell the renderer a provider is set up before its first fetch lands.
-      deepseekApiKeyConfigured,
-      fireworksApiKeyConfigured,
-      deepinfraApiKeyConfigured: deepInfraApiKeyConfigured,
-      copilotTokenConfigured: disabled.has('copilot')
-        ? false
-        : copilotCredentialsConfigured || getCachedCopilotGhCredentials()?.status === 'ok',
       grokAuthConfigured: this.grokAuthConfigured,
       cursorAuthConfigured: this.cursorAuthConfigured,
       ...disabledUsageProviderFlagOverrides(disabled),

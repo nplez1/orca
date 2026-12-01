@@ -12,17 +12,25 @@ export function useWorkspaceOptionsFilterBadge(): {
 } {
   const filterState = useAppStore(selectSidebarFilterState)
   const repos = useAppStore((s) => s.repos)
-  const activeFilterCount = useMemo(
-    () =>
-      countActiveWorkspaceFilters(
-        sidebarWorkspaceRowFilters(filterState),
-        // A filter id with no listed copy filters nothing, so it does not count.
-        filterState.filterRepoIds.length === 0
-          ? EMPTY_REPO_IDS
-          : withoutHiddenRepos(repos).map((repo) => repo.id)
-      ),
-    [filterState, repos]
-  )
+  const workspaceStatuses = useAppStore((s) => s.workspaceStatuses)
+  const activeFilterCount = useMemo(() => {
+    const sharedCount = countActiveWorkspaceFilters(
+      sidebarWorkspaceRowFilters(filterState),
+      // A filter id with no listed copy filters nothing, so it does not count.
+      filterState.filterRepoIds.length === 0
+        ? EMPTY_REPO_IDS
+        : withoutHiddenRepos(repos).map((repo) => repo.id)
+    )
+    // The status filter is fork-only and not a shared filter key. A status removed
+    // elsewhere leaves a stale id behind, so only count ids that still exist.
+    let hiddenStatusCount = 0
+    for (const status of workspaceStatuses) {
+      if (filterState.hiddenWorkspaceStatusIds.includes(status.id)) {
+        hiddenStatusCount += 1
+      }
+    }
+    return sharedCount + hiddenStatusCount
+  }, [filterState, repos, workspaceStatuses])
   return {
     hasAnyFilter: activeFilterCount > 0,
     activeFilterCount

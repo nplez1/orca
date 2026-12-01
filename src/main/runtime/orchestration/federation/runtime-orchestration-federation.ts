@@ -188,7 +188,7 @@ export class RuntimeOrchestrationFederation {
   syncDispatch(dispatchId: string): Promise<FederatedSyncResult> {
     const db = this.runtime.getOrchestrationDb()
     const current = this.syncs.get(dispatchId)
-    if (current?.db === db) {
+    if (current !== undefined && current.db === db) {
       return current.promise
     }
     const generation = this.relayGeneration
@@ -232,7 +232,7 @@ export class RuntimeOrchestrationFederation {
     const db = this.runtime.getOrchestrationDb()
     const generation = this.relayGeneration
     const current = this.syncs.get(dispatchId)
-    if (current?.db === db) {
+    if (current !== undefined && current.db === db) {
       await current.promise.catch(() => undefined)
     }
     if (generation !== this.relayGeneration || this.runtime.getOrchestrationDb() !== db) {

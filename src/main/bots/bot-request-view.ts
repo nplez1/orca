@@ -116,8 +116,7 @@ export function botRequestSenderName(
     BotRequestRecord,
     'fromBotName' | 'fromWorker' | 'fromPairedComputer' | 'fromPairedServer' | 'fromComputer'
   > &
-    Partial<Pick<BotRequestRecord, 'askers' | 'askedBy' | 'fromBotId'>>
-  >,
+    Partial<Pick<BotRequestRecord, 'askers' | 'askedBy' | 'fromBotId'>>,
   from: string
 ): string {
   const paired = savedPairedSender(record)

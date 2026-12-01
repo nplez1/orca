@@ -5,9 +5,7 @@ import {
   installConnectorHost,
   type ConnectorHost
 } from '../../connector-cloud/connector-host-install'
-import { registerGoogleSetupHandlers } from '../../ipc/google-setup'
-import { registerSlackHandOffHandlers } from '../../ipc/slack-hand-off'
-import { registerAvatarGenerationHandlers } from '../../avatar-generation/avatar-generation-ipc'
+import { registerLazyIpcHandleGroup } from '../../ipc/lazy-ipc-handle-group'
 import { photonChannel } from '../../bots/photon/photon-runtime'
 import { browserManager } from '../../browser/guest-lifecycle/manager/browser-manager'
 import { installGoogleSetupHostWatch } from '../../google/google-setup-host-watch'

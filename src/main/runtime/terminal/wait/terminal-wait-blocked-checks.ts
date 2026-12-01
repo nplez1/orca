@@ -3,7 +3,6 @@ import { OrcaRuntimeWithOnPtyData } from '../output/pty-output-ingestion'
 import {
   appendWaitBlockedCarry,
   createWaitBlockedCheckState,
-  matchWaitBlockedKeyword,
   readWaitBlockedCarry,
   resetWaitBlockedCarry,
   type WaitBlockedCheckState

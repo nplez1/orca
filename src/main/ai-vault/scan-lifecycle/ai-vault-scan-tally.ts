@@ -15,6 +15,7 @@ type AgentTally = {
 export class AiVaultScanTally {
   private readonly agents = new Map<AiVaultAgent, AgentTally>()
   private stage: AiVaultScanWork['stage'] = 'finding'
+  private contentBytesRead = 0
   private readonly readingFiles = new Map<string, AiVaultAgent>()
   readonly workload = new AiVaultScanWorkload()
 
@@ -49,6 +50,10 @@ export class AiVaultScanTally {
 
   startReading(): void {
     this.stage = 'reading'
+  }
+
+  noteContentRead(bytes: number): void {
+    this.contentBytesRead += bytes
   }
 
   /** Returns the release to call when that parse finishes; concurrency means several at once. */
@@ -89,6 +94,7 @@ export class AiVaultScanTally {
       stage: this.stage,
       agents,
       read: this.stage === 'reading' ? this.workload.total() : { done: 0, total: 0 },
+      contentBytesRead: this.contentBytesRead,
       ...(this.stage === 'reading' && readingFiles.length > 0 ? { readingFiles } : {})
     }
   }

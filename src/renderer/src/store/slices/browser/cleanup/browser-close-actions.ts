@@ -277,6 +277,9 @@ export function createBrowserCloseActions(
       const hadBrowserTabs = workspaces.length > 0
       for (const workspace of workspaces) {
         const browserPagesByWorkspace = get().browserPagesByWorkspace
+        for (const page of browserPagesByWorkspace[workspace.id] ?? []) {
+          forgetBrowserAgentPage(page.id)
+        }
         get().closeBrowserTab(workspace.id)
         destroyWorkspaceWebviews(browserPagesByWorkspace, workspace.id)
       }

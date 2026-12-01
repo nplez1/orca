@@ -1,12 +1,11 @@
 import { RateLimitServiceFullCyclePreparation } from './service-full-cycle-preparation'
 import { providerResultSnapshot } from './service-provider-result-snapshot'
-import { applyForkProviderCycle } from '../fork/fork-provider-cycle'
+import { applyForkProviderCycle, settleForkProviderCycleSlots } from '../fork/fork-provider-cycle'
 import { isZcodeUsageCredentialCurrent } from '../providers/zcode/zcode-usage-credentials'
 import { settleSiblingProviderResult } from './service-sibling-provider-result'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { hasKnownProvenanceChange } from './service-result-policy'
 import { resolveMuseCycleState, startMuseUsageFetch } from './service-muse-usage-fetch'
-import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export abstract class RateLimitServiceFullCycleApplication extends RateLimitServiceFullCyclePreparation {
   protected async runFetchAllCycle(
@@ -14,7 +13,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     options?: { force?: boolean }
   ): Promise<void> {
     const museBeforeFetch = this.state.muse
-    const museEnabled = this.isProviderUsageEnabled('muse')
+    const museEnabled = this.isMuseUsageEnabled()
     const museProviderSignal = this.providerUsageAbortSignal('muse')
     const museResultPromise = startMuseUsageFetch({
       signal: this.providerUsageFetchSignal('muse', signal),
@@ -49,6 +48,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       cursorDisabled,
       zcodeConfigChanged,
       zcodeGeneration,
+      zcodeSkipped,
       forkProviderCycle,
       claudeFetchGated,
       providerSignals,
@@ -74,12 +74,10 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
 
     // Why: a disabled provider skips these late reads too — resolveCodexHome and the
     // Claude auth preparation both touch local credential homes after the fetch.
-    const codexDisabled = this.isUsageProviderDisabled('codex')
-    const claudeDisabled = this.isUsageProviderDisabled('claude')
-    const latestCodexHome = codexDisabled
+    const latestCodexHome = codexFetchGated
       ? { skip: true, homePath: null }
       : await this.resolveCodexHome(codexTarget)
-    const latestClaudeAuthPreparation = claudeDisabled
+    const latestClaudeAuthPreparation = claudeFetchGated
       ? undefined
       : await this.claudeAuthPreparationResolver?.(claudeTarget)
     if (signal.aborted) {
@@ -106,7 +104,6 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       codexGeneration === this.codexFetchGeneration
     // Gated Claude made no attempt; passthrough must not advance failure or stale-policy clocks.
     const shouldApplyClaude =
-      !claudeDisabled &&
       !claudeFetchGated &&
       claudeEnabledNow &&
       !providerSignals.claude.aborted &&
@@ -141,7 +138,6 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     if (shouldApplyMiniMax) {
       this.trackActiveFailureStreak('minimax', miniMax)
     }
-
     // Both generation and provenance must match before an in-flight Codex result can publish.
     this.updateState({
       ...this.state,
@@ -223,75 +219,57 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       previousZcodeAccount !== undefined &&
       zcodeAccount !== undefined &&
       previousZcodeAccount === zcodeAccount
-    // Why: a credential paste between cycles must discard the in-flight result, or the old key's snapshot overwrites the new one.
-    const shouldApplyDeepSeek =
-      forkProviderCycle.deepSeek.generation === this.deepseekFetchGeneration
-    const shouldApplyFireworks =
-      forkProviderCycle.fireworks.generation === this.fireworksFetchGeneration
-    const shouldApplyDeepInfra =
-      forkProviderCycle.deepInfra.generation === this.deepinfraFetchGeneration
-    const shouldApplyCopilot = forkProviderCycle.copilot.generation === this.copilotFetchGeneration
-    this.trackActiveFailureStreak('grok', grok)
-    this.trackActiveFailureStreak('cursor', cursor)
+    const {
+      deepseek: deepSeekSlot,
+      fireworks: fireworksSlot,
+      deepinfra: deepInfraSlot,
+      copilot: copilotSlot
+    } = settleForkProviderCycleSlots({
+      prepared: forkProviderCycle,
+      settled: { deepseek, fireworks, deepinfra, copilot },
+      generations: this.forkProviderFetchGenerations(),
+      previousState,
+      currentState: this.state,
+      onReading: (provider, limits) => this.trackActiveFailureStreak(provider, limits),
+      applyStalePolicy: (fresh, previous) => this.applyStalePolicy(fresh, previous)
+    })
+    if (shouldApplyGrok) {
+      this.trackActiveFailureStreak('grok', grok)
+    }
+    if (shouldApplyCursor) {
+      this.trackActiveFailureStreak('cursor', cursor)
+    }
     if (shouldApplyZcode) {
       this.trackActiveFailureStreak('zcode', zcode)
     }
-    // Why not gated: no request was made, so the failure streak must not grow on the old snapshot.
-    if (shouldApplyDeepSeek && !forkProviderCycle.deepSeek.fetchGated) {
-      this.trackActiveFailureStreak('deepseek', deepseek)
-    }
-    if (shouldApplyFireworks && !forkProviderCycle.fireworks.fetchGated) {
-      this.trackActiveFailureStreak('fireworks', fireworks)
-    }
-    if (shouldApplyDeepInfra && !forkProviderCycle.deepInfra.fetchGated) {
-      this.trackActiveFailureStreak('deepinfra', deepinfra)
-    }
-    if (shouldApplyCopilot && !forkProviderCycle.copilot.fetchGated) {
-      this.trackActiveFailureStreak('copilot', copilot)
-    }
     this.updateState({
       ...this.state,
-      grok: this.applyStalePolicy(grok, previousState.grok),
-      cursor: cursorAccountChanged ? cursor : this.applyStalePolicy(cursor, previousState.cursor),
-      zcode: !shouldApplyZcode
-        ? this.state.zcode
-        : zcodeConfigChanged
-          ? zcode
-          : zcode.status === 'error' && !sameZcodeAccount
-            ? zcode
-            : this.applyStalePolicy(zcode, previousState.zcode),
-      deepseek: this.applyForkProviderResult({
-        gated: forkProviderCycle.deepSeek.fetchGated,
-        applies: shouldApplyDeepSeek,
-        configChanged: forkProviderCycle.deepSeek.configChanged,
-        fresh: deepseek,
-        previous: previousState.deepseek,
-        current: this.state.deepseek
-      }),
-      fireworks: this.applyForkProviderResult({
-        gated: forkProviderCycle.fireworks.fetchGated,
-        applies: shouldApplyFireworks,
-        configChanged: forkProviderCycle.fireworks.configChanged,
-        fresh: fireworks,
-        previous: previousState.fireworks,
-        current: this.state.fireworks
-      }),
-      deepinfra: this.applyForkProviderResult({
-        gated: forkProviderCycle.deepInfra.fetchGated,
-        applies: shouldApplyDeepInfra,
-        configChanged: forkProviderCycle.deepInfra.configChanged,
-        fresh: deepinfra,
-        previous: previousState.deepinfra,
-        current: this.state.deepinfra
-      }),
-      copilot: this.applyForkProviderResult({
-        gated: forkProviderCycle.copilot.fetchGated,
-        applies: shouldApplyCopilot,
-        configChanged: forkProviderCycle.copilot.configChanged,
-        fresh: copilot,
-        previous: previousState.copilot,
-        current: this.state.copilot
-      })
+      grok: !grokEnabledNow
+        ? providerDisabledUsageSnapshot('grok')
+        : shouldApplyGrok
+          ? this.applyStalePolicy(grok, previousState.grok)
+          : this.state.grok,
+      cursor: !cursorEnabledNow
+        ? providerDisabledUsageSnapshot('cursor')
+        : shouldApplyCursor
+          ? cursorAccountChanged
+            ? cursor
+            : this.applyStalePolicy(cursor, previousState.cursor)
+          : this.state.cursor,
+      zcode:
+        !zcodeEnabledNow || this.providerUsageGate.isConfiguredOnlySkipped('zcode')
+          ? providerDisabledUsageSnapshot('zcode')
+          : !shouldApplyZcode
+            ? this.state.zcode
+            : zcodeConfigChanged
+              ? zcode
+              : zcode.status === 'error' && !sameZcodeAccount
+                ? zcode
+                : this.applyStalePolicy(zcode, previousState.zcode),
+      deepseek: deepSeekSlot,
+      fireworks: fireworksSlot,
+      deepinfra: deepInfraSlot,
+      copilot: copilotSlot
     })
 
     // Published separately so slow CLI probes never delay the sibling batch above.
@@ -301,7 +279,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     }
     const muse = resolveMuseCycleState({
       museEnabledAtStart: museEnabled,
-      museEnabledNow: this.isProviderUsageEnabled('muse'),
+      museEnabledNow: this.isMuseUsageEnabled(),
       aborted: museProviderSignal.aborted,
       settled: museSettled,
       beforeFetch: museBeforeFetch,
@@ -310,35 +288,16 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       applyStalePolicy: (fresh, prev) => this.applyStalePolicy(fresh, prev),
       onSettled: (reading) => this.trackActiveFailureStreak('muse', reading)
     })
-  }
-
-  /** A gated provider made no request, so it keeps the state it already has; otherwise the
-   *  reading is applied as a fresh credential's or through the shared stale policy. */
-  private applyForkProviderResult(args: {
-    gated: boolean
-    applies: boolean
-    configChanged: boolean
-    fresh: ProviderRateLimits
-    previous: ProviderRateLimits | null
-    current: ProviderRateLimits | null
-  }): ProviderRateLimits | null {
-    // Why `current` and not `previous`: a credential saved mid-cycle must not be overwritten
-    // by the old key's snapshot, and a gated cycle leaves `current` equal to `previous`.
-    if (args.gated || !args.applies) {
-      return args.current
-    }
-    return args.configChanged ? args.fresh : this.applyStalePolicy(args.fresh, args.previous)
-  }
-
-  // Started before the shared preparation awaits; a hidden meter or a switched-off provider skips the spawn.
-  private startMuseUsageFetch(signal: AbortSignal): Promise<SettledProviderResult> {
-    const enabled =
-      !this.isUsageProviderDisabled('muse') && (this.museUsageEnabledResolver?.() ?? true)
-    const previous = this.state.muse
-    const beforeFetch = enabled
-      ? this.withFetchingStatus(previous, 'muse')
-      : (previous ?? disabledUsageSnapshot('muse'))
-    this.updateState({ ...this.state, muse: beforeFetch })
-    return prepareMuseUsageFetch(signal, enabled, beforeFetch)
+    // A gated Codex reading still binds the automated gate for MIN_REFETCH_MS.
+    this.lastCodexFullGate =
+      !codexDisabled && latestCodexHome.skip
+        ? {
+            at: Date.now(),
+            generation: codexGeneration,
+            target: codexTarget,
+            reading: codexReading
+          }
+        : null
+    this.updateState({ ...this.state, muse })
   }
 }

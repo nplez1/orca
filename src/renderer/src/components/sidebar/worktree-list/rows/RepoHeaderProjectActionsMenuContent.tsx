@@ -7,6 +7,7 @@ import {
   FolderTree,
   // `Shapes` is lucide-react's own export name; exempted in config/oxlint-anti-slop.json.
   Shapes,
+  Server,
   SlidersHorizontal,
   Trash2
 } from 'lucide-react'
@@ -22,6 +23,7 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { getRepositoryIconSectionId } from '@/components/settings/repository/repository-settings-targets'
 import { WslMoveProjectMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
+import { useProjectAddToHost } from '../../use-project-add-to-host'
 import { WslMovedRepoUseHereMenuItem } from '@/components/wsl-move/WslMovedUseHereMenuItem'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
 import type {
@@ -57,6 +59,40 @@ function getWorktreeVisibilityMenuLabel(
         'auto.components.sidebar.repoHeaderProjectActions.showHiddenWorktrees',
         'Show hidden worktrees'
       )
+}
+
+function RepoHeaderAddToHostSubmenu({ repo }: { repo: Repo }): React.JSX.Element | null {
+  const t = useTranslate()
+  // Why: mounted only while this dropdown is open, so no host list is built for closed menus.
+  const { addToHost, getAddToHostOptions } = useProjectAddToHost()
+  const options = getAddToHostOptions(repo)
+  if (options.length === 0) {
+    return null
+  }
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <Server className="size-3.5" />
+        {t('auto.components.sidebar.WorktreeList.addToHost', 'Add to…')}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        {options.map((option) => (
+          <DropdownMenuItem
+            key={option.id}
+            disabled={!option.isAvailable}
+            onSelect={() => addToHost(repo, option.id)}
+          >
+            <span className="min-w-0">
+              <span className="block max-w-48 truncate">{option.label}</span>
+              <span className="block max-w-48 truncate text-[11px] text-muted-foreground">
+                {option.detail}
+              </span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  )
 }
 
 export function RepoHeaderProjectActionsMenuContent({
@@ -134,6 +170,7 @@ export function RepoHeaderProjectActionsMenuContent({
       ) : null}
       <WslMoveProjectMenuItem repo={repo} />
       <WslMovedRepoUseHereMenuItem repo={repo} />
+      <RepoHeaderAddToHostSubmenu repo={repo} />
       <DropdownMenuSeparator />
       <DropdownMenuItem
         onSelect={() =>

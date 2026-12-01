@@ -255,8 +255,30 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     setUsageMenuOpen(nextOpen)
   }
 
+  const handleRequestEnableAntigravityUsage = (): void => {
+    if (remoteOwned) {
+      return
+    }
+    setUsageMenuOpen(false)
+    setMenuOpen(false)
+    setAntigravityDisclaimerOpen(true)
+  }
+  const handleConfirmEnableAntigravityUsage = (): void => {
+    if (remoteOwned) {
+      return
+    }
+    enableAntigravityUsageMeter(t)
+  }
+  const handleDisableAntigravityUsage = (): void => {
+    setUsageMenuOpen(false)
+    setMenuOpen(false)
+    disableAntigravityUsageMeter(t)
+  }
+
   const controller = {
     antigravityAccounts: rateLimits.antigravityAccounts,
+    antigravityDisclaimerOpen: antigravityDisclaimerOpen && !remoteOwned,
+    antigravityUsageEnabled,
     anyFetching,
     anyVisible,
     canSignInFromUsageRow,

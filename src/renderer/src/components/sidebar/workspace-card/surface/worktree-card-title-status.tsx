@@ -4,6 +4,10 @@ import { useShallow } from 'zustand/react/shallow'
 import type { DashboardAgentRow } from '@/components/dashboard/rows/dashboard-agent-row'
 import { useNow } from '@/lib/window-activity/use-now'
 import { useAppStore } from '@/store'
+import {
+  selectActivityStampsFor,
+  selectWorkspaceLastActivityAt
+} from '@/store/slices/worktrees/session/workspace-activity-stamps'
 import type { WorktreeStatus } from '@/lib/workspace/activity/worktree-status'
 import { lineageLaneStatus } from './worktree-card-lineage-lane-status'
 import {

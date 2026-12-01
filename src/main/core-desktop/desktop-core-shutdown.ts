@@ -18,11 +18,7 @@ import {
 import { awaitRuntimeFileWatcherUnsubscribes } from '../runtime/files/watch/file-watcher-leases'
 import { clearRuntimeMetadataIfOwned } from '../runtime/rpc/server/runtime-metadata'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
-import { cancelHistoryGc } from '../pty/history/terminal-history-gc'
-import {
-  fenceMainProcessCloudOnQuit,
-  stopMainProcessConnectorOnQuit
-} from '../startup/cloud-startup/main-process-connector-startup'
+import { stopMainProcessConnectorOnQuit } from '../startup/cloud-startup/main-process-connector-startup'
 import { ConnectorTurnEvents } from '../connector-cloud/connector-turn-events'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { getWorkspaceCleanupRunner } from '../workspaces/cleanup/workspace-cleanup-runner-registry'

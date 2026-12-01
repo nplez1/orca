@@ -42,7 +42,7 @@ export const AUTOMATION_RUN_FAILURE_COPY = {
   botMissing: 'The bot this automation runs as no longer exists.',
   botFolderMissing: "The bot's folder is no longer available.",
   botPaused: '{{bot}} is paused, so Orca skipped this run.',
-  overlap: 'The previous run of this command was still in progress, so Orca skipped this one.'
+  overlap: 'The previous run of this command was still in progress, so Orca skipped this one.',
   earlierRunQueued:
     'An earlier scheduled run was still waiting to start, so Orca skipped this one.',
   precheckDidNotExit: 'Precheck did not exit within {{seconds}} s.',

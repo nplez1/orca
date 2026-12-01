@@ -20,13 +20,17 @@ import { createRuntimeEditorFileOpener } from '../files/editor-open-through-layo
 import { resolveNativeChatMediaPath } from '../../native-chat/conversation-files/native-chat-media-path'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { RuntimeFileCommandsWithWorkspacePathSearch } from '../runtime-file-commands-workspace-path-search'
-import { RuntimeTerminalArtifacts } from '../terminal/artifacts/terminal-artifacts'
-import { RuntimeFileAccess } from '../files/file-access'
-import { RuntimeFileReads } from '../files/file-reads'
-import { RuntimeFileMutations } from '../files/file-mutations'
-import { RuntimeStagedFileSaves } from '../files/staged-file-save-commands'
-import { RuntimeFileWatches } from '../files/watch/file-watches'
-import { RuntimeTerminalPathResolver } from '../terminal/terminal-path-resolver'
+import {
+  LazyRuntimeFileAccess,
+  LazyRuntimeFileMutations,
+  LazyRuntimeFileReads
+} from '../files/lazy-runtime-file-commands'
+import {
+  LazyRuntimeStagedFileSaves,
+  LazyRuntimeTerminalArtifacts,
+  LazyRuntimeTerminalPathResolver
+} from '../files/lazy-runtime-file-transfer-commands'
+import { LazyRuntimeFileWatches } from '../files/watch/lazy-runtime-file-watches'
 import type { RuntimeFileCommandHost } from '../files/file-command-host'
 
 export abstract class OrcaRuntimeWithFileCommands extends OrcaRuntimeWithPreservedBranchCleanup {

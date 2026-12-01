@@ -10,7 +10,10 @@ import { getHostHealthUnavailableDetail } from './project-host-health-detail'
 import { getNeedsSetupDetail } from './project-host-needs-setup-detail'
 import { isHostLocalProjectId } from '../../../../../shared/project/host-setup/project-host-setup-projection'
 import { isEphemeralVmRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { isMergedAwayExecutionHost } from '../../../../../shared/execution-host/managed-orcad-execution-host'
+import {
+  isMergedAwayExecutionHost,
+  machineHostIds
+} from '../../../../../shared/execution-host/managed-orcad-execution-host'
 import {
   PROJECT_HOST_SETUP_RUNTIME_CAPABILITY,
   WORKSPACE_RUN_CONTEXT_RUNTIME_CAPABILITY
@@ -21,6 +24,10 @@ import { getRepoKind } from '../../../../../shared/repository/repo-kind'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { translateHostDisplayLabel } from '@/runtime/hosts/display/execution-host-label'
+import {
+  canSetProjectLocation,
+  getProjectLocationUnavailableDetail
+} from '../../project-host-setup-availability'
 import {
   dedupeReadySetupRows,
   type SelectedProjectHostSetup
@@ -53,6 +60,8 @@ export type ProjectHostSetupOption =
       attention: boolean
       // Available pathless hosts can set up in place; connecting/in-progress/unsupported hosts need another step.
       canSetLocation: boolean
+      /** Every id this machine answers to, so a folder stored under a merged alias is found. */
+      equivalentHostIds?: readonly ExecutionHostId[]
       connectAction?: { kind: 'ssh'; targetId: string } | { kind: 'runtime'; environmentId: string }
     }
 
@@ -208,6 +217,10 @@ function buildNeedsSetupOptions({
       const unavailableDetail =
         getHostHealthUnavailableDetail(host.health) ?? getHostSetupUnavailableDetail(host)
       const isAvailable = unavailableDetail === null
+      // fork-comment-ok: a host-local project has a kind-specific line, and the generic "add a remote"
+      // would tell a folder project to add a remote it can never have.
+      const locationUnavailableDetail =
+        hostLocalKind === null ? getProjectLocationUnavailableDetail(projectId, host.id) : null
       const connectAction = getHostConnectAction(host)
       return {
         id: `needs-setup:${host.id}`,
@@ -215,10 +228,14 @@ function buildNeedsSetupOptions({
         projectId,
         hostId: host.id,
         label: host.label ? translateHostDisplayLabel(host) : getExecutionHostLabel(host.id),
-        detail: unavailableDetail ?? getNeedsSetupDetail(hostLocalKind, pendingSetup),
+        detail:
+          unavailableDetail ??
+          locationUnavailableDetail ??
+          getNeedsSetupDetail(hostLocalKind, pendingSetup),
         isAvailable,
         attention: host.health === 'error',
-        canSetLocation: canSetProjectLocation(hostLocalKind !== null, isAvailable, pendingSetup),
+        canSetLocation: canSetProjectLocation(projectId, isAvailable, pendingSetup, host.id),
+        equivalentHostIds: machineHostIds(host),
         ...(connectAction ? { connectAction } : {})
       }
     })
@@ -263,21 +280,6 @@ export function getHostSetupUnavailableDetail(
     )
   }
   return null
-}
-
-function canSetProjectLocation(
-  isHostLocal: boolean,
-  isAvailable: boolean,
-  pendingSetup: ProjectHostSetup | undefined
-): boolean {
-  // Cross-host setup links project identity; host-local repo:<id> has no match, so show status instead of a guaranteed error button.
-  if (!isAvailable || isHostLocal) {
-    return false
-  }
-  if (!pendingSetup) {
-    return true
-  }
-  return pendingSetup.setupState === 'not-set-up' || pendingSetup.setupState === 'error'
 }
 
 function getHostConnectAction(

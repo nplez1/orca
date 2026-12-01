@@ -1,19 +1,21 @@
 import React from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenu } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TabBarNewTabButton } from '../TabBarNewTabButton'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { TabStripScrollIndicator } from './TabStripScrollIndicator'
 import { TabStripTooltipProvider } from './TabStripTooltipProvider'
 import type { useTabStripOverflowNavigation } from './tab-strip-overflow-navigation'
 import type { useTabStripDragScrollHandlers } from './tab-strip-drag-scroll'
 import type { TabBarProps } from '../tab-bar-props'
 import type { TabBarRuntimeModel } from '../model/use-tab-bar-runtime-model'
-import type { TabBarCreateMenuController } from '../create-menu/use-tab-bar-create-menu-controller'
-import { TabBarNewTabButton } from '../TabBarNewTabButton'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import type { TabBarCreateMenuController } from '../create-menu/tab-bar-create-menu-contract'
 import type { TabBarItemProjection } from '../model/use-tab-bar-item-projection'
 import type { TabBarItemActions } from '../model/use-tab-bar-item-actions'
 import { renderTabBarItems } from '../model/tab-bar-item-surface'
@@ -85,46 +87,12 @@ export function renderTabBarSurface(
   },
   t: Translate = translate
 ): React.JSX.Element {
-  const {
-    worktreeId,
-    terminalOnly = false,
-    showAgentLaunchItems = true,
-    showDefaultAgentQuickLaunch = true,
-    onNewTerminalTab,
-    onOpenEntry,
-    tabStripChrome = 'default'
-  } = props
-  const {
-    resolvedGroupId,
-    mobileEmulatorEnabled,
-    managedBrowserCreationEnabled,
-    mobileEmulatorCreationEnabled,
-    workspaceHasSimulatorTab,
-    showMobileEmulatorIntroCallout,
-    windowsTerminalCapabilities,
-    defaultWindowsPowerShellImplementation
-  } = runtime
-  const {
-    agentMenu,
-    agentPickerInventory,
-    selectPickerAgent,
-    launchAgentRow,
-    newTabMenuOpen,
-    setNewTabMenuOpen,
-    setCreateMenuQuery,
-    createMenuOptions,
-    windowsShellEntries,
-    handleSelectCreateMenuOption,
-    launchAgentFromNewTabEntry,
-    launchDefaultAgentFromSplitButton,
-    runPendingNewTabMenuFocusAfterClose,
-    queueNewActiveTerminalFocusAfterNewTabMenuClose,
-    queueFocusAfterNewTabMenuClose,
-    showStaticCreateMenuItems
-  } = createMenu
+  const { worktreeId, showDefaultAgentQuickLaunch = true, tabStripChrome = 'default' } = props
+  const { resolvedGroupId } = runtime
+  const { launchDefaultAgentFromSplitButton, newTabMenuOpen, setNewTabMenuOpen } = createMenu
   const launchDefaultAgent = (agent: TuiAgent): void => {
     launchDefaultAgentFromSplitButton(agent)
-    runPendingNewTabMenuFocusAfterClose()
+    createMenu.runPendingNewTabMenuFocusAfterClose()
   }
   const { activeVisibleTabId } = itemProjection
   const {
@@ -275,92 +243,15 @@ export function renderTabBarSurface(
             onOpenMenu={() => setNewTabMenuOpen(true)}
           />
         </div>
-        <NewTabMenuContent
-          align="start"
-          sideOffset={6}
-          className="w-72 max-w-[calc(100vw-1rem)] rounded-[11px] border-border/80 p-1 shadow-[0_16px_36px_rgba(0,0,0,0.24)]"
-          onCloseAutoFocus={(event) => {
-            // Why: Radix restores focus to the "+" trigger on close, stealing it from the freshly-mounted terminal.
-            event.preventDefault()
-            runPendingNewTabMenuFocusAfterClose()
-            advanceAgentSessionsTourPastNewTab()
-          }}
-        >
-          {!terminalOnly && onOpenEntry ? (
-            <>
-              <TabBarAgentPickerEntry
-                inventory={agentPickerInventory}
-                terminalPending={agentMenu.state === 'settled' && agentMenu.terminalPending}
-                worktreeId={worktreeId}
-                groupId={resolvedGroupId}
-                excludedTabId={
-                  activeClientHostedBrowserRowId === null ? itemProjection.activeUnifiedTabId : null
-                }
-                menuOpen={newTabMenuOpen}
-                menuOptions={createMenuOptions}
-                // A group's home offers its agents only through its thread, below; a bot's
-                // home searches its own chats in their place.
-                hideAgents={botGroup !== null}
-                botHome={bot && !terminalOnly ? { bot, agentMenu } : null}
-                onLaunchAgentOption={launchAgentFromNewTabEntry}
-                onOpenDefaultTerminal={() => {
-                  queueNewActiveTerminalFocusAfterNewTabMenuClose()
-                  onNewTerminalTab()
-                }}
-                onOpenEntry={onOpenEntry}
-                onQueryChange={setCreateMenuQuery}
-                onQueueSwitchFocus={queueFocusAfterNewTabMenuClose}
-                onSelectMenuOption={handleSelectCreateMenuOption}
-                onDidOpenEntry={() => setNewTabMenuOpen(false)}
-              />
-              {showStaticCreateMenuItems ? <DropdownMenuSeparator className="my-0 mb-1.5" /> : null}
-            </>
-          ) : null}
-          {/* While a query is typed, the bot's chats are search results above instead. */}
-          {bot && !terminalOnly && showStaticCreateMenuItems ? (
-            <BotNewChatMenuItems bot={bot} model={agentMenu} />
-          ) : null}
-          {botGroup && !terminalOnly ? (
-            <>
-              <BotGroupNewThreadMenuItems group={botGroup} />
-              {showStaticCreateMenuItems ? <DropdownMenuSeparator /> : null}
-            </>
-          ) : null}
-          {showStaticCreateMenuItems ? (
-            <TabBarStaticCreateMenu
-              props={props}
-              groupId={resolvedGroupId}
-              terminalOnly={terminalOnly}
-              mobileEmulatorEnabled={mobileEmulatorEnabled}
-              managedBrowserCreationEnabled={managedBrowserCreationEnabled}
-              mobileEmulatorCreationEnabled={mobileEmulatorCreationEnabled}
-              workspaceHasSimulatorTab={workspaceHasSimulatorTab}
-              showMobileEmulatorIntroCallout={showMobileEmulatorIntroCallout}
-              windowsShellEntries={windowsShellEntries}
-              defaultWindowsPowerShellImplementation={defaultWindowsPowerShellImplementation}
-              pwshAvailable={windowsTerminalCapabilities.pwshAvailable}
-              queueNewActiveTerminalFocusAfterNewTabMenuClose={
-                queueNewActiveTerminalFocusAfterNewTabMenuClose
-              }
-            />
-          ) : null}
-          {showStaticCreateMenuItems && showAgentLaunchItems && !botGroup ? (
-            <>
-              <DropdownMenuSeparator />
-              {bot ? (
-                <OpenAgentSettingsMenuItem variant="create" />
-              ) : (
-                <ProjectedAgentMenuItems
-                  model={agentMenu}
-                  pickerInventory={agentPickerInventory}
-                  onSelectPickerAgent={selectPickerAgent}
-                  hidePickerSearch={!terminalOnly && Boolean(onOpenEntry)}
-                  runLaunch={launchAgentRow}
-                />
-              )}
-            </>
-          ) : null}
-        </NewTabMenuContent>
+        <TabBarNewTabMenuContentHost
+          props={props}
+          runtime={runtime}
+          createMenu={createMenu}
+          itemProjection={itemProjection}
+          activeClientHostedBrowserRowId={activeClientHostedBrowserRowId}
+          bot={bot}
+          botGroup={botGroup}
+        />
       </DropdownMenu>
     </div>
   )

@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { callAntigravityAccounts } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
-import { useManagedRuntimeInstall } from '@/runtime/hosts/installation/use-managed-runtime-install'
+import {
+  callAntigravityAccounts,
+  selectAntigravityAccount
+} from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
+import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
+import { useAppStore } from '@/store/index'
+import {
+  handleRunningAntigravityTerminalsAfterSelect,
+  readAntigravityRunningSessionsPolicy
+} from '@/lib/provider-accounts/antigravity-account-switch-sessions'
+import { antigravityAccountSwitchCopy } from '@/lib/provider-accounts/account-switch-copy'
+import { RunningSessionSwitchSetting } from '../running-session-switch-setting'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
   AntigravityAccountState,
@@ -23,7 +33,6 @@ import {
   announceAntigravityAccountSwitchFailure
 } from '@/lib/provider-accounts/antigravity-account-switch-toasts'
 import { useAgyLoginChange } from './use-agy-login-change'
-import { ACCOUNTS_SECTION_IDS } from '../accounts-search'
 import {
   AntigravityAgyAccountRows,
   type AntigravityAccountAction,
@@ -193,25 +202,6 @@ export function AntigravityAccountsSection({
     }
   }
 
-  const runtimeRow =
-    chats && chatRuntime.kind === 'active' ? (
-      <ManagedRuntimeInstallRow
-        observation={chatRuntime}
-        agentLabel={t('accounts.antigravity.title', 'Antigravity')}
-        signInRunning={antigravityChatSignInRunning(signIn.flow)}
-      >
-        {(line, actions) => (
-          <div data-settings-row="" className="flex items-center justify-between gap-4 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">{t('accounts.antigravity.runtime', 'Runtime')}</p>
-              <div className="mt-0.5">{line}</div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">{actions}</div>
-          </div>
-        )}
-      </ManagedRuntimeInstallRow>
-    ) : null
-
   // A pick moves new chats between agy's own home and Orca's, which the description follows.
   const reread = () => void run('List', undefined, true)
   // Every sign-in that ends changes what the rows show: agy's new login, or, when cancelled or
@@ -224,7 +214,16 @@ export function AntigravityAccountsSection({
     : flowEnded
       ? `${flow.flowId ?? 'another client'}:${flow.phase}`
       : 'idle'
-  useOnLaterChange(signedInFlow, reread)
+  // agy's login on the host doesn't change a WSL distro's.
+  const shown = useAgyLoginChange(owner, chats, state, reread, () => {
+    setError(null)
+    // The sign-in store follows the host's agy, which a WSL distro's login doesn't change.
+    if (chats) {
+      clearAntigravityChatSignInError(owner)
+    }
+  })
+  // A sign-in signs in the host's agy, not a WSL distro's; a hidden window reads once shown again.
+  useOnLaterChange(chats && shown ? endedFlow : null, reread)
 
   return (
     <div className="space-y-6">

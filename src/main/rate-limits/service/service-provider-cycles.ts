@@ -1,4 +1,7 @@
 import { RateLimitServiceFullCycleApplication } from './service-full-cycle-application'
+import { fetchActiveClaudeRateLimits } from '../providers/claude/claude-active-usage-fetch'
+import { fetchGrokRateLimits } from '../providers/grok/grok-fetcher'
+import { readGrokAuthSession } from '../providers/grok/grok-auth'
 import { fetchAntigravityReadingForTarget } from './antigravity-reading-fetch'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { hasKnownProvenanceChange } from './service-result-policy'
@@ -13,11 +16,17 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     if (signal.aborted) {
       return
     }
+    const allowDisabled = options?.allowDisabled === true
     // Why: a disabled provider is never polled; clear any prior reading and stop.
-    if (this.isUsageProviderDisabled('codex')) {
-      this.updateState(this.state)
+    if (
+      !allowDisabled &&
+      (this.isUsageProviderDisabled('codex') || !this.isProviderUsageEnabled('codex'))
+    ) {
+      this.updateState({ ...this.state, codex: providerDisabledUsageSnapshot('codex') })
       return
     }
+    const codexProviderSignal = this.providerUsageAbortSignal('codex')
+    const codexSignal = allowDisabled ? signal : AbortSignal.any([signal, codexProviderSignal])
     const codexTarget = this.codexFetchTarget
     const codexGeneration = this.codexFetchGeneration
     const codexHome = await this.resolveCodexHome(codexTarget)
@@ -111,11 +120,19 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     if (signal.aborted) {
       return
     }
+    const allowDisabled = options?.allowDisabled === true
     // Why: a disabled provider is never polled; clear any prior reading and stop.
-    if (this.isUsageProviderDisabled('claude')) {
-      this.updateState(this.state)
+    if (
+      !allowDisabled &&
+      (this.isUsageProviderDisabled('claude') || !this.isProviderUsageEnabled('claude'))
+    ) {
+      this.updateState({ ...this.state, claude: providerDisabledUsageSnapshot('claude') })
       return
     }
+    const claudeProviderSignal = this.providerUsageAbortSignal('claude')
+    const claudeSignal = allowDisabled
+      ? AbortSignal.any([signal, this.claudeUsageAbortController.signal])
+      : AbortSignal.any([signal, this.claudeUsageAbortController.signal, claudeProviderSignal])
     // Why: skip automated Claude fetches while a Retry-After window is open or a live session feed is fresher than the OAuth poll would be.
     if (!options?.force && this.shouldSkipAutomatedFetch('claude', this.state.claude)) {
       return
@@ -155,7 +172,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
         ? null
         : (previousState.claude?.usageMetadata?.retryAtMs ?? null),
       networkProxySettings: this.networkProxySettingsResolver?.(),
-      signal: this.claudeUsageFetchSignal(signal)
+      signal: claudeSignal
     }).catch((err): ProviderRateLimits => ({
       provider: 'claude',
       session: null,
@@ -211,6 +228,11 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       this.updateState(this.state)
       return
     }
+    if (!options?.force && !this.isProviderUsageEnabled('grok')) {
+      return
+    }
+    const grokProviderSignal = this.providerUsageAbortSignal('grok')
+    const grokSignal = options?.force ? signal : AbortSignal.any([signal, grokProviderSignal])
     const previousState = this.state
     const grokAuthReadResult = readGrokAuthSession()
     this.grokAuthConfigured = grokAuthReadResult.status === 'ok'
@@ -253,7 +275,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     if (signal.aborted) {
       return
     }
-    if (!this.isAntigravityUsageEnabled()) {
+    if (this.isUsageProviderDisabled('antigravity') || !this.isAntigravityUsageEnabled()) {
       if (this.state.antigravity !== null) {
         this.updateState({ ...this.state, antigravity: null })
       }

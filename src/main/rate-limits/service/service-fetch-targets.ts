@@ -10,6 +10,10 @@ import {
   type DeepInfraResolvedConfig,
   type FireworksResolvedConfig,
   type CopilotResolvedConfig,
+  type CopilotRateLimitConfig,
+  type DeepInfraRateLimitConfig,
+  type DeepSeekRateLimitConfig,
+  type FireworksRateLimitConfig,
   toErrorMessage
 } from './service-types'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
@@ -210,6 +214,30 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
   // fork-comment-ok: fork-only behaviour; the why must sit above the code a sync rewrites.
   // Why: a disabled provider must not read the credential store at all, so the
   // empty config is returned before the injected resolver (and its disk read) runs.
+  setDeepSeekConfigResolver(
+    resolver: () => DeepSeekRateLimitConfig | Promise<DeepSeekRateLimitConfig>
+  ): void {
+    this.deepSeekConfigResolver = resolver
+  }
+
+  setFireworksConfigResolver(
+    resolver: () => FireworksRateLimitConfig | Promise<FireworksRateLimitConfig>
+  ): void {
+    this.fireworksConfigResolver = resolver
+  }
+
+  setDeepInfraConfigResolver(
+    resolver: () => DeepInfraRateLimitConfig | Promise<DeepInfraRateLimitConfig>
+  ): void {
+    this.deepInfraConfigResolver = resolver
+  }
+
+  setCopilotConfigResolver(
+    resolver: () => CopilotRateLimitConfig | Promise<CopilotRateLimitConfig>
+  ): void {
+    this.copilotConfigResolver = resolver
+  }
+
   protected async resolveOpenCodeGoConfig(): Promise<OpenCodeGoResolvedConfig> {
     if (this.isUsageProviderDisabled('opencode-go')) {
       return {

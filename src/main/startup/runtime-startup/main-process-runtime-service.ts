@@ -33,11 +33,7 @@ import { trackRuntimeEnvironmentVerifiedTransitions } from '../../ipc/runtime-en
 import { onRuntimeEnvironmentStatusPublished } from '../../ipc/runtime-environments/status/runtime-environment-status-owner'
 import { installWslOrcadAccountShim } from '../wsl-startup/wsl-orcad-account-env-wiring'
 import { wireScreenPromptReader } from '../../agent-hooks/server/server-screen-prompt-wiring'
-import {
-  codexStructuredLaunchHomeResolvers,
-  prepareCodexRuntimeHomeForLaunch
-} from '../agent-accounts/codex-launch-preparation'
-import { resolveHostAgentBaseEnvironment } from '../../runtime/agent-session/environment/structured-agent-shell-environment'
+import { codexStructuredLaunchHomeResolvers } from '../agent-accounts/codex-launch-preparation'
 import type { RuntimeDesktopWindowStatus } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
   isDisableableUsageProviderId,

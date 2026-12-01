@@ -30,7 +30,7 @@ import { neutralizeLegacyTerminalShimDir } from '../pty/shell-startup/legacy-ter
 import { configureWindowsHostGitEnvironmentReadiness } from '../git/command-runner/host-routing/windows-host-git-environment'
 import { setDefaultWslDistroOverride } from '../git/command-runner/host-routing/wsl-command-resolution'
 import { configureLocalLoginShellGitEnvironment } from '../git/command-runner/local-login-shell-git-environment'
-import { wslHookRelayManager } from '../agent-hooks/wsl-relay/wsl-hook-relay-manager'
+import * as LazyWslHookRelay from '../agent-hooks/wsl-relay/lazy-wsl-hook-relay'
 import { applyAppIcon } from '../window/desktop-integration/app-icon'
 import { setBrowserNetworkProxySettingsResolver } from '../browser/sessions/proxy/browser-session-proxy'
 import { installPreviewProtocolHandlers } from './preview-protocol-handlers'
@@ -235,19 +235,18 @@ export async function initializeReadyFoundation(): Promise<void> {
   initOrcadHeldFenceTokenFile(profile.dataFile)
   // Neutralize legacy shims before PTY handlers, including headless serve which never opens a main window.
   neutralizeLegacyTerminalShimDir(app.getPath('userData'))
-  const windowsShellPathHydration = createWindowsShellPathHydration()
-  state.windowsShellPathHydration = windowsShellPathHydration
-  configureWindowsHostGitEnvironmentReadiness(
-    process.platform === 'win32' ? windowsShellPathHydration.whenReady : null
-  )
   // Why packaged only: this is the launch shape that loses the shell's exports, and
   // an interactive shell spawn is too much to pay per dev launch, which inherits
   // them from the terminal it was started in.
   if (app.isPackaged) {
     configureLocalLoginShellGitEnvironment()
   }
-  if (process.platform === 'win32') {
-    const settings = store.getSettings()
+  const applyWindowsShellPath = (settings: ReturnType<typeof store.getSettings>): void => {
+    const hydration = state.windowsShellPathHydration
+    if (!hydration) {
+      return
+    }
+    const { terminalWindowsShell: shell, terminalWindowsPowerShellImplementation: ps } = settings
     if (app.isPackaged) {
       void hydration.hydrate(shell, ps)
     } else {

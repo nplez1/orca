@@ -257,55 +257,27 @@ export default function BrowserTab({
           )}
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent
-        animation="none"
-        className={cn(
-          'rounded-[11px] border-border/80 p-1 shadow-[0_16px_36px_rgba(0,0,0,0.24)]',
-          'min-w-[13rem] max-w-[calc(100vw-1rem)] whitespace-nowrap'
-        )}
-      >
-        <TabWorkspaceLayoutMenuSection
-          unifiedTabId={dragData.unifiedTabId}
-          groupId={dragData.groupId}
-          trailingSeparator
-        />
-        {onDuplicate ? (
-          <>
-            <ContextMenuItem onSelect={onDuplicate}>
-              <Files className="size-3.5" />
-              {t('auto.components.tab.bar.BrowserTab.5d6e89891f', 'Duplicate Tab')}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-          </>
-        ) : null}
-        <ContextMenuItem onSelect={onTogglePin}>
-          {isPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-          {isPinned
-            ? t('auto.components.tab.bar.BrowserTab.c5aaee8c39', 'Unpin Tab')
-            : t('auto.components.tab.bar.BrowserTab.911542656f', 'Pin Tab')}
-        </ContextMenuItem>
-        {showAudioControl ? (
-          <ContextMenuItem onSelect={() => setBrowserTabAudioMuted(tab.id, !audioMuted)}>
-            {audioMuted ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
-            {toggleAudioMutedLabel}
-          </ContextMenuItem>
-        ) : null}
-        <CopyTabIdMenuItem menuKind="context" unifiedTabId={dragData.unifiedTabId} />
-        <ContextMenuSeparator />
-        <ContextMenuItem onSelect={() => !isPinned && onClose()} disabled={isPinned}>
-          <X className="size-3.5" />
-          {t('auto.components.tab.bar.BrowserTab.1611a1324b', 'Close')}
-        </ContextMenuItem>
-        <ContextMenuItem onSelect={onCloseOthers} disabled={tabCount <= 1}>
-          <CopyX className="size-3.5" />
-          {t('components.tab.bar.BrowserTab.closeOthers', 'Close Others')}
-        </ContextMenuItem>
-        <CloseSplitPaneMenuItem menuKind="context" onCloseSplitPane={onCloseSplitPane} />
-        <BrowserTabOpenExternallyItem
-          tab={tab}
-          onOpen={(url) => void window.api.shell.openUrlInSystemBrowser(url)}
-        />
-      </ContextMenuContent>
+      {hasOpenedMenu ? (
+        <React.Suspense fallback={null}>
+          <LazyBrowserTabContextMenu
+            tab={tab}
+            unifiedTabId={dragData.unifiedTabId}
+            groupId={dragData.groupId}
+            isPinned={isPinned}
+            tabCount={tabCount}
+            showAudioControl={showAudioControl}
+            audioMuted={audioMuted}
+            toggleAudioMutedLabel={toggleAudioMutedLabel}
+            onToggleAudioMuted={() => setBrowserTabAudioMuted(tab.id, !audioMuted)}
+            onDuplicate={onDuplicate}
+            onTogglePin={onTogglePin}
+            onClose={onClose}
+            onCloseOthers={onCloseOthers}
+            onCloseSplitPane={onCloseSplitPane}
+            onOpenExternally={(url) => void window.api.shell.openUrlInSystemBrowser(url)}
+          />
+        </React.Suspense>
+      ) : null}
     </ContextMenu>
   )
 }

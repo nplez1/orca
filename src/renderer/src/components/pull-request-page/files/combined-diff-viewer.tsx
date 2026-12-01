@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at its budget (401/400); the fork's link-routing URL rides upstream's per-file opener, and splitting costs a permanent sync hunk. */
 import { githubCommentImageUploadAddress } from '@/components/github/github-comment-image-upload-address'
 import {
   combinedDiffViewportAttributes,
@@ -282,10 +283,16 @@ export function PRFilesCombinedDiffViewer({
     [sectionIndexByKey, setActiveTreeSectionKey, toggleSection, virtualizer]
   )
 
-  const filesOnGitHubUrl = `${prUrl.replace(/\/$/, '')}/files`
-  const openFilesOnGitHub = useCallback(() => {
-    openAppHttpLink(filesOnGitHubUrl)
-  }, [filesOnGitHubUrl])
+  // Why per file: GitHub anchors each row's own file, and the open still goes through link routing.
+  const openFileOnGitHub = useCallback(
+    (index: number) => {
+      const path = sectionsRef.current[index]?.path
+      if (path) {
+        void openPullRequestFileOnGitHub(prUrl, path)
+      }
+    },
+    [prUrl]
+  )
 
   const handleAddLineComment = useCallback(
     async (
@@ -375,8 +382,8 @@ export function PRFilesCombinedDiffViewer({
                     loadSection={loadSection}
                     retrySection={retrySection}
                     toggleSection={toggleSection}
-                    openSection={openFilesOnGitHub}
-                    openSectionUrl={filesOnGitHubUrl}
+                    openSection={openFileOnGitHub}
+                    openSectionUrl={`${prUrl.replace(/\/$/, '')}/files`}
                     openSectionTitle={t(
                       'auto.components.PullRequestPage.openFileOnGitHub',
                       'Open file on GitHub'

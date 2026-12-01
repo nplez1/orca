@@ -22,6 +22,12 @@ import { RuntimeRemoteFetchController } from '../../repositories/runtime-remote-
 import { resolveRuntimeLocalWorktreeCreateCandidate } from './runtime-local-worktree-create-candidate'
 
 const roots: string[] = []
+/** Provenance is a label the host's create policy reads; candidate resolution under test never does. */
+const noCreateProvenance: Parameters<typeof buildManagedWorktreeCreateArgs>[1] = {
+  automationProvenance: undefined,
+  cliProvenance: undefined,
+  creatorProvenance: undefined
+}
 afterEach(async () => {
   await removeTempDirs(roots.splice(0))
 })
@@ -136,7 +142,7 @@ describe('explicit branch reuse with real Git', () => {
         baseBranch: f.base,
         branchIntent: 'open-existing'
       }),
-      {}
+      noCreateProvenance
     )
     const picked = await f.create({
       name: request.name,

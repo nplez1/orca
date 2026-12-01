@@ -3,6 +3,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
+import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_SETTINGS_HOST_SCOPE,
+  type SettingsHostScope
+} from '../../host-scope/settings-host-scope'
 import { useAppStore } from '@/store/index'
 import { TerminalAppearanceSection } from '../appearance/TerminalAppearanceSection'
 import type { UseTerminalConfigImportReturn } from '../configuration/useTerminalConfigImport'
@@ -39,6 +44,14 @@ vi.mock('../appearance/TerminalSettingsPreview', () => ({
     </div>
   )
 }))
+
+const REMOTE_HOST_SCOPE: SettingsHostScope = {
+  hostId: toRuntimeExecutionHostId('env-headless'),
+  label: 'Docker Server',
+  equivalentHostIds: [toRuntimeExecutionHostId('env-headless')],
+  target: { kind: 'environment', environmentId: 'env-headless' },
+  available: true
+}
 
 const NOOP_CONFIG_IMPORT: UseTerminalConfigImportReturn = {
   open: false,
@@ -144,10 +157,7 @@ describe('TerminalAppearanceSection remote host scoping', () => {
         terminalFontSuggestions={[]}
         terminalConfigImport={NOOP_CONFIG_IMPORT}
         warpThemes={NOOP_WARP_THEMES}
-        hostScope={{
-          target: { kind: 'environment', environmentId: 'env-headless' },
-          available: true
-        }}
+        hostScope={REMOTE_HOST_SCOPE}
       />
     )
 
@@ -191,10 +201,7 @@ describe('TerminalAppearanceSection remote host scoping', () => {
         terminalFontSuggestions={[]}
         terminalConfigImport={NOOP_CONFIG_IMPORT}
         warpThemes={NOOP_WARP_THEMES}
-        hostScope={{
-          target: { kind: 'environment', environmentId: 'env-headless' },
-          available: true
-        }}
+        hostScope={REMOTE_HOST_SCOPE}
       />
     )
 
@@ -226,10 +233,7 @@ describe('TerminalAppearanceSection remote host scoping', () => {
         terminalFontSuggestions={[]}
         terminalConfigImport={NOOP_CONFIG_IMPORT}
         warpThemes={NOOP_WARP_THEMES}
-        hostScope={{
-          target: { kind: 'environment', environmentId: 'env-headless' },
-          available: true
-        }}
+        hostScope={REMOTE_HOST_SCOPE}
       />
     )
 
@@ -260,10 +264,7 @@ describe('TerminalAppearanceSection remote host scoping', () => {
           terminalFontSuggestions={[]}
           terminalConfigImport={NOOP_CONFIG_IMPORT}
           warpThemes={NOOP_WARP_THEMES}
-          hostScope={{
-            target: { kind: 'environment', environmentId: 'env-headless' },
-            available: true
-          }}
+          hostScope={REMOTE_HOST_SCOPE}
         />
       )
 
@@ -296,7 +297,7 @@ describe('TerminalAppearanceSection remote host scoping', () => {
         terminalFontSuggestions={[]}
         terminalConfigImport={NOOP_CONFIG_IMPORT}
         warpThemes={NOOP_WARP_THEMES}
-        hostScope={{ target: { kind: 'local' }, available: true }}
+        hostScope={LOCAL_SETTINGS_HOST_SCOPE}
       />
     )
 

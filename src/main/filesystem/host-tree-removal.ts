@@ -13,6 +13,7 @@ import { join, win32 } from 'node:path'
 import { lstat, lstatBigInt, readUtf8File, readdir, rm, rmdir, unlink } from './asar-transparent-fs'
 import { isWindowsAbsolutePathLike } from '../../shared/file-access/cross-platform-path'
 import { isWslUncPath } from '../../shared/file-access/wsl-paths'
+import { stripWin32LongPathPrefix } from '../../shared/file-access/windows-path-access'
 import { removeTree } from '../../shared/file-write/windows-transient-lock-removal'
 import { describeRemovalFailure } from './host-tree-removal-failure'
 

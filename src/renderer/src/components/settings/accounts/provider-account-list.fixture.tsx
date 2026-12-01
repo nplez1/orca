@@ -11,6 +11,76 @@ import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-secti
 import { renderCodexAccountsSection } from './codex/accounts-pane-codex-section'
 import type { AccountsPaneSectionModel } from './accounts-pane-types'
 
+const noop = (): void => {}
+
+/** The bridge-backed credential sections render nothing in a static fixture, so every write is inert. */
+const INERT_CREDENTIAL_SECTIONS: Pick<
+  AccountsPaneSectionModel,
+  | 'deepSeekApiKeyDraft'
+  | 'setDeepSeekApiKeyDraft'
+  | 'deepSeekApiKeyConfigured'
+  | 'deepSeekCredentialBusy'
+  | 'saveDeepSeekApiKey'
+  | 'clearDeepSeekApiKey'
+  | 'deepInfraApiKeyDraft'
+  | 'setDeepInfraApiKeyDraft'
+  | 'deepInfraApiKeyConfigured'
+  | 'deepInfraCredentialBusy'
+  | 'saveDeepInfraApiKey'
+  | 'clearDeepInfraApiKey'
+  | 'fireworksApiKeyDraft'
+  | 'setFireworksApiKeyDraft'
+  | 'fireworksAccountIdDraft'
+  | 'setFireworksAccountIdDraft'
+  | 'fireworksApiKeyConfigured'
+  | 'fireworksCredentialBusy'
+  | 'saveFireworksCredentials'
+  | 'clearFireworksCredentials'
+  | 'copilotTokenDraft'
+  | 'setCopilotTokenDraft'
+  | 'copilotEnterpriseSlugDraft'
+  | 'setCopilotEnterpriseSlugDraft'
+  | 'copilotCredentialSource'
+  | 'copilotGhSetupHint'
+  | 'copilotGhSetupHintCopied'
+  | 'copyCopilotGhSetupHint'
+  | 'copilotCredentialBusy'
+  | 'saveCopilotCredentials'
+  | 'clearCopilotCredentials'
+> = {
+  deepSeekApiKeyDraft: '',
+  setDeepSeekApiKeyDraft: noop,
+  deepSeekApiKeyConfigured: false,
+  deepSeekCredentialBusy: false,
+  saveDeepSeekApiKey: async () => noop(),
+  clearDeepSeekApiKey: async () => noop(),
+  deepInfraApiKeyDraft: '',
+  setDeepInfraApiKeyDraft: noop,
+  deepInfraApiKeyConfigured: false,
+  deepInfraCredentialBusy: false,
+  saveDeepInfraApiKey: async () => noop(),
+  clearDeepInfraApiKey: async () => noop(),
+  fireworksApiKeyDraft: '',
+  setFireworksApiKeyDraft: noop,
+  fireworksAccountIdDraft: '',
+  setFireworksAccountIdDraft: noop,
+  fireworksApiKeyConfigured: false,
+  fireworksCredentialBusy: false,
+  saveFireworksCredentials: async () => noop(),
+  clearFireworksCredentials: async () => noop(),
+  copilotTokenDraft: '',
+  setCopilotTokenDraft: noop,
+  copilotEnterpriseSlugDraft: '',
+  setCopilotEnterpriseSlugDraft: noop,
+  copilotCredentialSource: 'none',
+  copilotGhSetupHint: null,
+  copilotGhSetupHintCopied: false,
+  copyCopilotGhSetupHint: async () => noop(),
+  copilotCredentialBusy: false,
+  saveCopilotCredentials: async () => noop(),
+  clearCopilotCredentials: async () => noop()
+}
+
 const SAMPLE_ENTRIES = [
   {
     id: 'a1',
@@ -132,6 +202,7 @@ function ProviderAccountsFixture({
   }
 
   const model: AccountsPaneSectionModel = {
+    ...INERT_CREDENTIAL_SECTIONS,
     settings,
     accountOwner: { kind: 'local' },
     updateSettings: () => {},
@@ -189,7 +260,8 @@ function ProviderAccountsFixture({
         setActiveId(action.slice('select:'.length))
       }
     },
-    recordOpenCodeSettingEdit: () => {}
+    recordOpenCodeSettingEdit: () => {},
+    miniMaxRateLimits: null
   }
 
   return (
@@ -258,6 +330,7 @@ function ScopeSwitchFixture(): React.JSX.Element {
     systemDefaultEmail: 'alex-eng@acme.dev'
   }
   const model: AccountsPaneSectionModel = {
+    ...INERT_CREDENTIAL_SECTIONS,
     settings,
     accountOwner:
       scope === 'local' ? { kind: 'local' } : { kind: 'environment', environmentId: 'env-demo' },
@@ -304,7 +377,8 @@ function ScopeSwitchFixture(): React.JSX.Element {
     codexAccountUsage: new Map(),
     setRemoveCodexTarget: () => {},
     runCodexAccountAction: async () => {},
-    recordOpenCodeSettingEdit: () => {}
+    recordOpenCodeSettingEdit: () => {},
+    miniMaxRateLimits: null
   }
 
   return (

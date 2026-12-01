@@ -29,6 +29,8 @@ const rowContext: Omit<WorktreeItemRowContext, 'settings' | 'getLineageToggleHan
   selectedWorktreeIds: new Set(),
   selectedWorktrees: [],
   getActiveSurfaceVariant: () => 'primary',
+  branchGroupSelection: {},
+  onSelectBranchGroupHost: noop,
   onSelectionGesture: () => false,
   onContextMenuSelect: () => [],
   onImmediateActivate: noop,
@@ -45,7 +47,7 @@ export function LineageGuidesFixturePreview({
 }: {
   rows: readonly WorktreeItemRow[]
   newCardStyle: boolean
-  onToggleGroup?: (key: string) => void
+  onToggleGroup?: (groupKeys: readonly string[]) => void
 }): React.JSX.Element {
   const settings = useAppStore((s) => s.settings)
   const ctx: WorktreeItemRowContext = {

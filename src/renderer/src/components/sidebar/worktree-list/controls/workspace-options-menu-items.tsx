@@ -37,34 +37,7 @@ import { HideBotCreatedFilterRow } from '@/components/bots/HideBotCreatedFilterR
 import { selectDrawsNewWorktreeCards } from '@/store/appearance/worktree-card-style'
 import { trackWorktreeCardStyleChanged } from '../../workspace-card/template/worktree-card-style-telemetry'
 
-export function useWorkspaceOptionsFilterBadge(): {
-  hasAnyFilter: boolean
-  activeFilterCount: number
-} {
-  const filterState = useAppStore(useShallow(selectSidebarFilterState))
-  const repos = useAppStore((s) => s.repos)
-  const workspaceStatuses = useAppStore((s) => s.workspaceStatuses)
-  const activeFilterCount = useMemo(() => {
-    const sharedCount = countActiveWorkspaceFilters(
-      sidebarWorkspaceRowFilters(filterState),
-      // A filter id with no listed copy filters nothing, so it does not count.
-      withoutHiddenRepos(repos).map((repo) => repo.id)
-    )
-    // The status filter is fork-only and not a shared filter key. A status removed
-    // elsewhere leaves a stale id behind, so only count ids that still exist.
-    let hiddenStatusCount = 0
-    for (const status of workspaceStatuses) {
-      if (filterState.hiddenWorkspaceStatusIds.includes(status.id)) {
-        hiddenStatusCount += 1
-      }
-    }
-    return sharedCount + hiddenStatusCount
-  }, [filterState, repos, workspaceStatuses])
-  return {
-    hasAnyFilter: activeFilterCount > 0,
-    activeFilterCount
-  }
-}
+const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 
 type OptionItemProps = {
   preserveWorkspaceBoardOpen: boolean

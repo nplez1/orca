@@ -62,5 +62,12 @@ export function resolveProviderUsagePolicy(
         return 'enabled'
       }
       return usageSurfaceShown ? 'configured-only' : 'disabled'
+    // The fork's credential-only providers are polled whenever their own settings switch
+    // (`disabledUsageProviders`) allows, which this toggle/status-bar policy does not model.
+    case 'deepseek':
+    case 'fireworks':
+    case 'deepinfra':
+    case 'copilot':
+      return 'enabled'
   }
 }

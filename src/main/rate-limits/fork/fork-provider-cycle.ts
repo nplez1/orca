@@ -12,12 +12,16 @@ import {
 import { disabledUsageProviderSnapshot } from '../service/service-state'
 import { usageCredentialFingerprint } from './usage-credential-fingerprint'
 import type { DisableableUsageProviderId } from '../../../shared/usage-provider-enablement'
-import type { ForkUsageProviderId } from '../../../shared/usage-providers/usage-provider-manifest'
+import type {
+  ForkUsageProviderId,
+  ForkUsageStateKey
+} from '../../../shared/usage-providers/usage-provider-manifest'
 import type {
   CopilotResolvedConfig,
   DeepInfraResolvedConfig,
   DeepSeekResolvedConfig,
   FireworksResolvedConfig,
+  InternalRateLimitState,
   ProviderRateLimits
 } from '../service/service-types'
 
@@ -207,5 +211,47 @@ export async function applyForkProviderCycle(
     fireworks: settleSiblingProviderResult('fireworks', fireworks),
     deepinfra: settleSiblingProviderResult('deepinfra', deepInfra),
     copilot: settleSiblingProviderResult('copilot', copilot)
+  }
+}
+
+const PREPARED_SLOT = {
+  deepseek: 'deepSeek',
+  fireworks: 'fireworks',
+  deepinfra: 'deepInfra',
+  copilot: 'copilot'
+} as const satisfies Record<ForkProviderId, keyof ForkProviderCyclePrepared>
+
+/** The publish decision for the fork's four providers: a gated provider made no request, so it keeps
+ *  the slot it already has (a credential saved mid-cycle must not be overwritten by the old key's
+ *  snapshot); otherwise the reading is applied as a fresh credential's or through the stale policy. */
+export function settleForkProviderCycleSlots(input: {
+  prepared: ForkProviderCyclePrepared
+  settled: ForkProviderCycleSettled
+  generations: Record<ForkProviderId, number>
+  previousState: Pick<InternalRateLimitState, ForkUsageStateKey>
+  currentState: Pick<InternalRateLimitState, ForkUsageStateKey>
+  onReading: (provider: ForkProviderId, limits: ProviderRateLimits) => void
+  applyStalePolicy: (
+    fresh: ProviderRateLimits,
+    previous: ProviderRateLimits | null
+  ) => ProviderRateLimits
+}): Record<ForkUsageStateKey, ProviderRateLimits | null> {
+  const slot = (provider: ForkProviderId): ProviderRateLimits | null => {
+    const prepared = input.prepared[PREPARED_SLOT[provider]]
+    const fresh = input.settled[provider]
+    if (prepared.fetchGated || prepared.generation !== input.generations[provider]) {
+      return input.currentState[provider]
+    }
+    // No request was made when gated, so the failure streak must not grow on the old snapshot.
+    input.onReading(provider, fresh)
+    return prepared.configChanged
+      ? fresh
+      : input.applyStalePolicy(fresh, input.previousState[provider])
+  }
+  return {
+    deepseek: slot('deepseek'),
+    fireworks: slot('fireworks'),
+    deepinfra: slot('deepinfra'),
+    copilot: slot('copilot')
   }
 }

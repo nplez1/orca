@@ -1,15 +1,13 @@
 import { worktreeRemovalLifetime } from '../../../workspaces/removal/worktree-removal-lifetime'
-import {
-  CheckoutIdentityRefusal,
-  isCheckoutRegisteredOrUnknown
-} from '../../../workspaces/removal/worktree-removal-leftover'
+import type { AcceptedCheckoutGuard } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
+import { CheckoutIdentityRefusal } from '../../../workspaces/removal/worktree-removal-leftover'
 import { prepareRegisteredLocalWorktreeRemoval } from './registered-local-worktree-preflight'
 import { getWorktreeSharedLinkPaths } from '../../../git/worktrees/content-paths/worktree-shared-directories'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { usesNativeWindowsRemoval } from '../../../git/worktrees/removal/windows-worktree-removal'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
-import type { GitPushTarget } from '../../../../shared/worktree/types'
+import type { GitPushTarget, GitWorktreeInfo } from '../../../../shared/worktree/types'
 import type { LocalProjectWorktreeGitOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
 import { removeWorktree } from '../../../git/worktrees/removal/worktree-removal'
 import { getConfiguredWorktreeIncludePaths } from '../../../git/worktrees/content-paths/worktree-include-file'
@@ -36,7 +34,6 @@ import {
   stopPtysForDestructiveWorktreeRemoval
 } from './worktree-removal-ownership'
 import * as backgroundRemoval from '../../../workspaces/removal/worktree-background-removal'
-import { recordWorktreeTrashPath } from '../../../workspaces/removal/worktree-removal-table'
 import { worktreeHostIdentity } from '../../../persistence/worktree-meta-host-identity'
 
 export async function removeRegisteredLocalWorktree(
@@ -114,7 +111,9 @@ export async function removeRegisteredLocalWorktree(
       )
     // Read before the purge drops the row; listeners hear `removed` after it.
     const removedIdentity = worktreeHostIdentity(context.store, args.worktreeId, removalHostId)
-    const finish = (checkoutDeleteSignal?: AbortSignal): Promise<RemoveWorktreeResult> =>
+    const finish = (
+      checkoutDeleteSignal?: AbortSignal
+    ): Promise<{ result: RemoveWorktreeResult; notifyRemoved: boolean }> =>
       finishLocalWorktreeRemoval({
         context,
         args,
@@ -201,7 +200,7 @@ async function finishLocalWorktreeRemoval({
   checkoutDeleteSignal?: AbortSignal
   cleanupPushTarget: () => Promise<void>
   guard: AcceptedCheckoutGuard
-}): Promise<RemoveWorktreeResult> {
+}): Promise<{ result: RemoveWorktreeResult; notifyRemoved: boolean }> {
   const purgeRemoved = async (withStageSpans: boolean): Promise<void> => {
     await cleanupPushTarget()
     context.runtime.clearOptimisticReconcileToken(args.worktreeId)
@@ -287,7 +286,7 @@ async function finishLocalWorktreeRemoval({
         })
         invalidateAuthorizedRootsCacheForRepo(context.store, repoId)
         removalCompleted = true
-        return {}
+        return { result: {}, notifyRemoved: true }
       } else {
         throw new Error(
           formatWorktreeRemovalError(error, canonicalWorktreePath, args.force ?? false)
@@ -308,5 +307,7 @@ async function finishLocalWorktreeRemoval({
     removedPushTarget
   )
   await purgeRemoved(true)
-  return removalResult ?? {}
+  // Why always: this host notifies unless a replacement checkout claimed the path, which only the
+  // trash-tracking guard knows; the fork's extracted orphan path does not report a trash path yet.
+  return { result: removalResult ?? {}, notifyRemoved: true }
 }

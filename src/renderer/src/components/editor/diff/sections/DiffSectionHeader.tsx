@@ -19,7 +19,7 @@ export function DiffSectionHeader({
   onOpenSection,
   openSectionTitle,
   openSectionUrl,
-  onOpenPreview,
+  preview,
   trailingContent
 }: {
   path: string
@@ -31,7 +31,8 @@ export function DiffSectionHeader({
   onOpenSection: (event: MouseEvent) => void
   openSectionTitle: string
   openSectionUrl?: string
-  onOpenPreview?: (event: MouseEvent) => void
+  /** Opens the working file rendered beside the diff; the target names where it lands. */
+  preview?: { target: ChangedFileOpenTarget; onOpen: (event: MouseEvent) => void }
   trailingContent?: ReactNode
 }): ReactElement {
   const t = useTranslate()

@@ -61,7 +61,7 @@ const plan = buildWorktreeOccurrencePlan({
 
 function Preview({ newCardStyle }: { newCardStyle: boolean }): React.JSX.Element {
   const collapsedGroups = useAppStore((s) => s.collapsedGroups)
-  const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
+  const toggleCollapsedGroups = useAppStore((s) => s.toggleCollapsedGroups)
   const rows: Row[] = []
   appendWorktreeRows(rows, () => FIXTURE_REPO, plan, {
     collapsedGroups,
@@ -75,7 +75,7 @@ function Preview({ newCardStyle }: { newCardStyle: boolean }): React.JSX.Element
         <LineageGuidesFixturePreview
           rows={rows.filter(isWorktreeItemRow)}
           newCardStyle={newCardStyle}
-          onToggleGroup={toggleCollapsedGroup}
+          onToggleGroup={toggleCollapsedGroups}
         />
       </section>
       <section className="min-w-0" data-attached-lineage-preview="">

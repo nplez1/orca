@@ -81,8 +81,9 @@ export async function resolveRuntimeLocalWorktreeCreateCandidate(args: {
     // invent one from the worktree name.
     throw new Error('An exact-branch create needs the branch it must keep.')
   }
-  const sanitizedName = sanitizeWorktreeName(args.request.name)
-  const branchSafeName = sanitizeWorktreeBranchName(args.request.name)
+  const gitPlatform = getWorktreeNameGitPlatform(args.repo.path, args.localWorktreeGitOptions)
+  const sanitizedName = sanitizeWorktreeName(args.request.name, gitPlatform)
+  const branchSafeName = sanitizeWorktreeBranchName(args.request.name, gitPlatform)
   // Why: the branch→PR probes are gh calls; run them as the repo's pinned account, not the
   // ambient login the caller may not have threaded through.
   const ghLookupOptions =

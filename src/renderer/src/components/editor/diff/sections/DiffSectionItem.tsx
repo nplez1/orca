@@ -335,11 +335,9 @@ export function DiffSectionItem({
         }}
         openSectionTitle={openSectionTitle}
         openSectionUrl={openSectionUrl}
-        onOpenPreview={
-          onOpenPreview
-            ? () => {
-                onOpenPreview(section, index)
-              }
+        preview={
+          onOpenPreview && sectionPreviewTarget
+            ? { target: sectionPreviewTarget, onOpen: () => onOpenPreview(section, index) }
             : undefined
         }
         trailingContent={renderHeaderTrailingContent?.(section, index)}

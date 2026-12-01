@@ -77,8 +77,6 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   // Why replicated: which sign-in a chat on the Google account method uses is a preference; the
   // project it signs in against (`antigravityChatAuth`) stays host-local.
   antigravityGoogleSignIn: 'replicated',
-  // Why replicated: a kill switch on Orca's own copy of agy, not a fact about what this machine has.
-  antigravityManagedAgyEnabled: 'replicated',
   // Why hostLocal: upstream calls it host-owned — each host updates the server it installed, so the
   // main's answer would overwrite a host's own.
   antigravityServerAutoUpdateEnabled: 'hostLocal',
@@ -87,5 +85,32 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   runtimePairingInterface: 'hostLocal',
   // Why hostLocal: a caption cache keyed by `host|bot|avatar`, so every entry describes a picture this
   // machine made.
-  generatedAvatarDescriptions: 'hostLocal'
+  generatedAvatarDescriptions: 'hostLocal',
+  // 2026-11-30 sync: upstream added these thirteen keys, classified here rather than in a rows half so
+  // the resolution stays in the file the typecheck named.
+  // Why replicated: a switch preference, like `claudeAccountSwitchRunningSessions` next to it in rows-b.
+  antigravityAccountSwitchRunningSessions: 'replicated',
+  // Why replicated: a naming-agent preference, like `nativeChatAutoName`.
+  antigravityChatNaming: 'replicated',
+  // Why hostLocal: opt-in polling through this machine's own `agy`, like `claudeOAuthUsageEnabled`.
+  antigravityUsageEnabled: 'hostLocal',
+  // Why replicated: how this install updates itself is a preference, like `pluginUpdatePolicy`.
+  automaticUpdateMode: 'replicated',
+  // Why replicatedOnlyIfEmpty: a dismissed card, like `localBaseRefSuggestionDismissed`.
+  botsOnboardingCardHidden: 'replicatedOnlyIfEmpty',
+  // Why replicated: an update-check preference, like `agentStatusHooksEnabled`.
+  checkAgentCliUpdates: 'replicated',
+  // Why replicated: deletion preferences, like `deleteChatHistoryWithWorkspace` beside them in rows-b.
+  deleteAgentTranscriptsWithWorkspace: 'replicated',
+  deleteOrcaChatsWithWorkspace: 'replicated',
+  // Why replicated: a feature flag, like `experimentalAppRail`.
+  experimentalActivityCenter: 'replicated',
+  // Why hostLocal: frozen per install at first load, like `floatingTerminalCwdMigratedToAppWorkspace`.
+  floatingWorkspaceInSettings: 'hostLocal',
+  // Why replicated: a composer preference, like `nativeChatTurnDiffSummary`.
+  nativeChatComposerDetails: 'replicated',
+  // Why replicated: a settings-page button preference, like `showSkillsButton`.
+  showPluginsButton: 'replicated',
+  // Why replicated: terminal appearance, like `terminalLigatures`.
+  terminalBoldBrightColors: 'replicated'
 } as const satisfies Record<keyof GlobalSettings, SettingsFieldHostSyncDisposition>

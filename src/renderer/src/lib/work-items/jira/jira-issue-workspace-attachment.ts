@@ -8,6 +8,10 @@ import {
 import { getWorkspaceAttachments } from '../../../../../shared/workspace-attachments/workspace-attachments'
 import type { WorkspaceAttachment, Worktree } from '../../../../../shared/worktree/types'
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
+import {
+  withWorkspaceActivityStamps,
+  type WorkspaceActivityStampSlots
+} from '@/store/slices/worktrees/session/workspace-activity-stamps'
 
 export type JiraIssueWorkspaceAttachmentIndex = ReadonlyMap<string, readonly Worktree[]>
 export type LinkedJiraIssueRef = { key: string; siteId: string; sourceContext?: TaskSourceContext }
@@ -105,26 +109,30 @@ export function buildJiraIssueWorkspaceAttachmentIndex(
 function findStrictJiraIssueWorkspaceAttachments(
   workspaces: readonly Worktree[],
   issue: JiraIssue,
-  source?: TaskSourceContext | null
+  source?: TaskSourceContext | null,
+  activityStamps?: WorkspaceActivityStampSlots
 ): Worktree[] {
-  return workspaces
-    .filter((workspace) =>
-      getWorkspaceAttachments(workspace).some((item) =>
-        jiraAttachmentMatchesIssue(item, issue, source)
-      )
+  const matches = workspaces.filter((workspace) =>
+    getWorkspaceAttachments(workspace).some((item) =>
+      jiraAttachmentMatchesIssue(item, issue, source)
     )
-    .toSorted((a, b) => b.lastActivityAt - a.lastActivityAt)
+  )
+  // Why stamps on the matches only: the index stays keyed on records, and live activity orders them.
+  const ordered = activityStamps ? withWorkspaceActivityStamps(matches, activityStamps) : matches
+  return ordered.toSorted((a, b) => b.lastActivityAt - a.lastActivityAt)
 }
 
 export function findJiraIssueWorkspaceAttachmentsInIndex(
   index: JiraIssueWorkspaceAttachmentIndex,
   issue: JiraIssue,
+  activityStamps: WorkspaceActivityStampSlots,
   source?: TaskSourceContext | null
 ): readonly Worktree[] {
   return findStrictJiraIssueWorkspaceAttachments(
     index.get(issue.key.toUpperCase()) ?? [],
     issue,
-    source
+    source,
+    activityStamps
   )
 }
 

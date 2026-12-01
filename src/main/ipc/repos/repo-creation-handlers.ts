@@ -176,7 +176,7 @@ export function registerRepoCreationHandlers(
         // Why: the default parent (~/orca/projects, or the workspace dir) may not exist on a
         // fresh install; create only the parent before probing the target. Under the
         // project-folder layout this also creates the project container.
-        await mkdir(dirname(targetPath), { recursive: true })
+        await ensureCloneDestination(dirname(targetPath))
         await access(targetPath)
         targetExists = true
       } catch (err) {

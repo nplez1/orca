@@ -1,6 +1,14 @@
-import type { ForkUsageStateKey } from '../../../shared/usage-providers/usage-provider-manifest'
+import type {
+  ForkUsageProviderId,
+  ForkUsageStateKey
+} from '../../../shared/usage-providers/usage-provider-manifest'
+import { buildFullCycleStartState } from './full-cycle-start-state'
 import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
-import type { InternalRateLimitState, ProviderRateLimits } from './service-types'
+import type {
+  ActiveRateLimitProvider,
+  InternalRateLimitState,
+  ProviderRateLimits
+} from './service-types'
 
 /** The two pieces of fetch-cycle bookkeeping a full cycle needs but that carry no
  *  provider logic of their own: which in-flight fetch each generation stamp
@@ -57,18 +65,6 @@ export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceFe
     return { generation: this.fireworksFetchGeneration, changed }
   }
 
-  protected syncCopilotFetchGeneration(fingerprint: string): {
-    generation: number
-    changed: boolean
-  } {
-    const changed = fingerprint !== this.lastCopilotConfigHash
-    if (changed) {
-      this.lastCopilotConfigHash = fingerprint
-      this.copilotFetchGeneration += 1
-    }
-    return { generation: this.copilotFetchGeneration, changed }
-  }
-
   protected syncDeepInfraFetchGeneration(fingerprint: string): {
     generation: number
     changed: boolean
@@ -81,6 +77,33 @@ export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceFe
     return { generation: this.deepinfraFetchGeneration, changed }
   }
 
+  protected syncCopilotFetchGeneration(fingerprint: string): {
+    generation: number
+    changed: boolean
+  } {
+    const changed = fingerprint !== this.lastCopilotConfigHash
+    if (changed) {
+      this.lastCopilotConfigHash = fingerprint
+      this.copilotFetchGeneration += 1
+    }
+    return { generation: this.copilotFetchGeneration, changed }
+  }
+
+  /** The settings switch and the meter's own policy both gate the Muse CLI spawn. */
+  protected isMuseUsageEnabled(): boolean {
+    return !this.isUsageProviderDisabled('muse') && this.isProviderUsageEnabled('muse')
+  }
+
+  /** The generation stamps the apply phase compares a settled fork reading against. */
+  protected forkProviderFetchGenerations(): Record<ForkUsageProviderId, number> {
+    return {
+      deepseek: this.deepseekFetchGeneration,
+      fireworks: this.fireworksFetchGeneration,
+      deepinfra: this.deepinfraFetchGeneration,
+      copilot: this.copilotFetchGeneration
+    }
+  }
+
   /** Mark every provider as fetching while its previous data stays visible, so the
    *  meters do not blink empty for the length of a cycle.
    *
@@ -89,44 +112,50 @@ export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceFe
    *  Codex makes no attempt, so a "fetching" chip would never settle. */
   protected markProvidersFetching(args: {
     previousState: InternalRateLimitState
+    claude: ProviderRateLimits
+    codexDisabled: boolean
     codexFetchGated: boolean
     codexStateBeforeFetch: ProviderRateLimits | null
-    changed: Record<'opencodeGo' | 'minimax' | 'zcode' | ForkUsageStateKey, boolean>
+    opencodeSkipped: boolean
+    opencodeConfigChanged: boolean
+    miniMaxDisabled: boolean
+    miniMaxConfigChanged: boolean
+    grokDisabled: boolean
+    cursorDisabled: boolean
+    zcodeSkipped: boolean
+    zcodeConfigChanged: boolean
+    changed: Record<ForkUsageStateKey, boolean>
+    withFetchingStatus: (
+      limits: ProviderRateLimits | null,
+      provider: ActiveRateLimitProvider
+    ) => ProviderRateLimits
   }): void {
-    const { previousState, codexFetchGated, codexStateBeforeFetch, changed } = args
+    const { previousState, changed, withFetchingStatus } = args
+    // Upstream's builder owns the slots the usage-policy gate covers; the fork's own four are
+    // gated by the settings switch instead, so their start slots come from the fork cycle.
+    const forkSlot = (provider: ForkUsageStateKey, reset: boolean): ProviderRateLimits =>
+      withFetchingStatus(reset ? null : previousState[provider], provider)
     this.updateState({
-      ...previousState,
-      // Upstream's OAuth gate rides here: a switched-off Claude slot shows the disabled reading,
-      // never a fetching chip that cannot settle.
-      claude: this.claudeStateAtCycleStart(previousState.claude),
-      // Why: a gated Codex cycle makes no attempt; a "fetching" chip would never settle.
-      codex: codexFetchGated
-        ? codexStateBeforeFetch
-        : this.withFetchingStatus(previousState.codex, 'codex'),
-      opencodeGo: changed.opencodeGo
-        ? this.withFetchingStatus(null, 'opencode-go')
-        : this.withFetchingStatus(previousState.opencodeGo, 'opencode-go'),
-      kimi: this.withFetchingStatus(previousState.kimi, 'kimi'),
-      minimax: changed.minimax
-        ? this.withFetchingStatus(null, 'minimax')
-        : this.withFetchingStatus(previousState.minimax, 'minimax'),
-      deepseek: changed.deepseek
-        ? this.withFetchingStatus(null, 'deepseek')
-        : this.withFetchingStatus(previousState.deepseek, 'deepseek'),
-      fireworks: changed.fireworks
-        ? this.withFetchingStatus(null, 'fireworks')
-        : this.withFetchingStatus(previousState.fireworks, 'fireworks'),
-      deepinfra: changed.deepinfra
-        ? this.withFetchingStatus(null, 'deepinfra')
-        : this.withFetchingStatus(previousState.deepinfra, 'deepinfra'),
-      copilot: changed.copilot
-        ? this.withFetchingStatus(null, 'copilot')
-        : this.withFetchingStatus(previousState.copilot, 'copilot'),
-      grok: this.withFetchingStatus(previousState.grok, 'grok'),
-      cursor: this.withFetchingStatus(previousState.cursor, 'cursor'),
-      zcode: changed.zcode
-        ? this.withFetchingStatus(null, 'zcode')
-        : this.withFetchingStatus(previousState.zcode, 'zcode')
+      ...buildFullCycleStartState({
+        previousState,
+        claude: args.claude,
+        codexDisabled: args.codexDisabled,
+        codexFetchGated: args.codexFetchGated,
+        codexStateBeforeFetch: args.codexStateBeforeFetch,
+        opencodeSkipped: args.opencodeSkipped,
+        opencodeConfigChanged: args.opencodeConfigChanged,
+        miniMaxDisabled: args.miniMaxDisabled,
+        miniMaxConfigChanged: args.miniMaxConfigChanged,
+        grokDisabled: args.grokDisabled,
+        cursorDisabled: args.cursorDisabled,
+        zcodeSkipped: args.zcodeSkipped,
+        zcodeConfigChanged: args.zcodeConfigChanged,
+        withFetchingStatus
+      }),
+      deepseek: forkSlot('deepseek', changed.deepseek),
+      fireworks: forkSlot('fireworks', changed.fireworks),
+      deepinfra: forkSlot('deepinfra', changed.deepinfra),
+      copilot: forkSlot('copilot', changed.copilot)
     })
   }
 }

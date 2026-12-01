@@ -159,6 +159,8 @@ export abstract class RateLimitServiceState {
   protected fireworksFetchGeneration = 0
   protected deepinfraFetchGeneration = 0
   protected copilotFetchGeneration = 0
+  protected antigravityFetchGeneration = 0
+  protected antigravityUsageAbortController = new AbortController()
   protected lastOpencodeConfigHash = ''
   protected lastMiniMaxConfigHash = ''
   protected lastZcodeConfigHash = ''

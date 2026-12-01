@@ -1,11 +1,15 @@
 import type { RuntimeFileCommandsWithWorkspacePathSearch } from '../runtime-file-commands-workspace-path-search'
-import type { RuntimeTerminalArtifacts } from '../terminal/artifacts/terminal-artifacts'
-import type { RuntimeFileAccess } from '../files/file-access'
-import type { RuntimeFileReads } from '../files/file-reads'
-import type { RuntimeFileMutations } from '../files/file-mutations'
-import type { RuntimeStagedFileSaves } from '../files/staged-file-save-commands'
-import type { RuntimeFileWatches } from '../files/watch/file-watches'
-import type { RuntimeTerminalPathResolver } from '../terminal/terminal-path-resolver'
+import type {
+  RuntimeFileAccessSurface,
+  RuntimeFileMutationsSurface,
+  RuntimeFileReadsSurface
+} from '../files/lazy-runtime-file-commands'
+import type {
+  RuntimeStagedFileSavesSurface,
+  RuntimeTerminalArtifactsSurface,
+  RuntimeTerminalPathResolverSurface
+} from '../files/lazy-runtime-file-transfer-commands'
+import type { RuntimeFileWatchesSurface } from '../files/watch/lazy-runtime-file-watches'
 
 export type RuntimeFileCommandSurface = Pick<
   RuntimeFileCommandsWithWorkspacePathSearch,
@@ -16,6 +20,9 @@ export type RuntimeFileCommandSurface = Pick<
   | 'searchRuntimeFiles'
   | 'listRuntimeFiles'
 > &
+  RuntimeFileAccessSurface &
+  RuntimeFileReadsSurface &
+  Pick<RuntimeTerminalPathResolverSurface, 'resolveTerminalPath'> &
   Pick<
     RuntimeTerminalArtifactsSurface,
     | 'readTerminalArtifactFile'
@@ -31,13 +38,13 @@ export type RuntimeFileCommandSurface = Pick<
 export function installRuntimeFileCommandSurface(
   target: RuntimeFileCommandSurface,
   fileSearch: RuntimeFileCommandsWithWorkspacePathSearch,
-  terminalArtifacts: RuntimeTerminalArtifacts,
-  fileAccess: RuntimeFileAccess,
-  fileReads: RuntimeFileReads,
-  fileMutations: RuntimeFileMutations,
-  stagedFileSaveCommands: RuntimeStagedFileSaves,
-  fileWatches: RuntimeFileWatches,
-  terminalPaths: RuntimeTerminalPathResolver
+  terminalArtifacts: RuntimeTerminalArtifactsSurface,
+  fileAccess: RuntimeFileAccessSurface,
+  fileReads: RuntimeFileReadsSurface,
+  fileMutations: RuntimeFileMutationsSurface,
+  stagedFileSaveCommands: RuntimeStagedFileSavesSurface,
+  fileWatches: Pick<RuntimeFileWatchesSurface, 'readFileExplorerDir' | 'watchFileExplorer'>,
+  terminalPaths: RuntimeTerminalPathResolverSurface
 ): void {
   Object.assign(target, {
     listMobileFiles: fileSearch.listMobileFiles.bind(fileSearch),

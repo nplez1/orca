@@ -15,6 +15,7 @@ type PageCloseActions = Pick<
   | 'closeActivityPage'
   | 'closeSpacePage'
   | 'closeMobilePage'
+  | 'closePluginsPage'
   | 'closeAgentDashboardPage'
 >
 
@@ -33,6 +34,7 @@ const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageC
   activity: 'closeActivityPage',
   space: 'closeSpacePage',
   mobile: 'closeMobilePage',
+  plugins: 'closePluginsPage',
   dashboard: 'closeAgentDashboardPage'
 }
 

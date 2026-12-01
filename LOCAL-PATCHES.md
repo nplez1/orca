@@ -2381,6 +2381,18 @@ What replaced it:
   the last 40 commits, 15 touch `src/shared` or `src/packages`, so the gate still applies to ~37% of
   changes: the ones with real cross-process blast radius.
 - **Nightly:** `fork-main-tests.yml`, see `local(ci)` below.
+- **Four workflows upstream deleted (sync 81b3c26f073):** `zcode-account-contract`,
+  `unit-module-cache-benchmark`, `windows-native-preparation-benchmark` and `layout-owner-e2e` are gone
+  from upstream's tree, so the merge deletes them here too. Their fork-side contract entries were removed
+  from `local/actions-enablement-contract.mjs` and the three still active on GitHub were disabled
+  (`layout-owner-e2e` first, by name). Evidence: the check went from four `UNKNOWN` entries and exit 1 to
+  `OK`, exit 0, 14 active workflows.
+- **Schedule removed from `node-server-tests.yml` (sync 81b3c26f073):** upstream added
+  `schedule: 30 11 * * *` to it, which the fork's contract does not allow — an enabled `schedule`
+  trigger spends runner minutes nobody asked for. `local/check-actions-enablement.mjs` reported it as
+  TRIGGER + SCHEDULE drift; the block is deleted in the tree, so the file fires on
+  `pull_request`, `workflow_dispatch` and `workflow_call` only. Evidence: the check's own report before
+  (`TRIGGER pinned […] but the file fires on [… schedule]`) and after (no entry for this file).
 - **Release:** `RELEASE-RUNBOOK.md` Step 1.5, which is now the only place the suite is unconditionally
   mandatory.
 

@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at 300 of its 300-line budget at the sync base; the fork's Orca NP updater setup and channel defaults ride inside it, and splitting costs a permanent sync hunk. */
-import { app, powerMonitor } from 'electron'
+import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
@@ -221,10 +221,9 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
     if (this.activeUpdateSource === 'release') {
-      autoUpdater.setFeedURL({
-        provider: 'generic',
-        url: 'https://github.com/nplez1/orca/releases/latest/download'
-      })
+      autoUpdater.setFeedURL(
+        getGenericUpdateFeedOptions('https://github.com/nplez1/orca/releases/latest/download')
+      )
     }
     if (this.autoUpdaterInitialized) {
       return

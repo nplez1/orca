@@ -101,7 +101,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
       muse: this.state.muse
     }
     // A hidden Muse meter keeps an idle snapshot, which must not force a full refresh on every focus.
-    const museEnabled = this.museUsageEnabledResolver?.() ?? true
+    const museEnabled = !this.providerUsageGate.hasDisabledMuseOverride()
     // fork-comment-ok: switched-off providers are fork-only, so this rationale has no upstream home.
     // A switched-off slot is null on every push, so including it refetches everything on focus.
     const disabled = new Set<string>(this.disabledUsageProviderIds())

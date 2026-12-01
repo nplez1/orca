@@ -371,7 +371,7 @@ export function RuntimeServerRow({
               ) : null
             }
             meshItems={<MeshMemberMenuItems environmentId={environment.id} />}
-            onUpdate={onOpenUpdate}
+            onUpdate={() => openRemoteServerUpdateDialog(() => menuTriggerRef.current)}
             onConnect={() => onConnect(environment)}
             onDisconnect={() => onDisconnect(environment)}
             onMakeDefault={() => onMakeDefault?.(environment, menuTriggerRef.current)}

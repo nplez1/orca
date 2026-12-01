@@ -47,6 +47,7 @@ inline src/main/rate-limits/service/service-state.ts
 inline src/main/runtime/agent-session/environment/runtime-account-controller.ts
 inline src/main/runtime/construction/runtime-construction.ts
 inline src/main/runtime/construction/runtime-service-state.ts
+inline src/main/runtime/hosts/runtime-status.ts
 inline src/main/runtime/orca-runtime-bots.ts
 inline src/main/runtime/rpc/methods/bots.ts
 inline src/main/runtime/rpc/methods/files/files.ts

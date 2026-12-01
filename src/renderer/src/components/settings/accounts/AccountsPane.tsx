@@ -152,7 +152,7 @@ export function AccountsPane({
   )
   const claudeSectionShown = shownProviderSections.some((provider) => provider.id === 'claude')
   const codexSectionShown = shownProviderSections.some((provider) => provider.id === 'codex')
-  const { claudeAccountPlans, codexAccountPlans } = useObservedAccountPlans({
+  const { claudeAccountUsage, codexAccountUsage } = useObservedAccountUsage({
     isRemoteAccountScope,
     ownerUsage:
       scopeEnvironmentId && ownerUsage?.environmentId === scopeEnvironmentId

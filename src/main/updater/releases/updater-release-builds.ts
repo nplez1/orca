@@ -174,8 +174,7 @@ async function fetchReleaseBuildsPage(
   platform: NodeJS.Platform,
   arch: NodeJS.Architecture,
   page: ReleasePage,
-  budget?: AbortSignal,
-  arch: string = process.arch
+  budget?: AbortSignal
 ): Promise<{ builds: ReleaseBuild[]; isLastPage: boolean }> {
   const repo = getReleaseRepoForChannel(channel)
   // Skip a known-exhausted token bucket and try the separate per-IP quota.
@@ -238,8 +237,7 @@ export async function listMainRepoReleaseBuildsUntil(
       platform,
       arch,
       { perPage: DELAY_LOOKUP_PAGE_SIZE, page },
-      budget,
-      arch
+      budget
     )
     builds.push(...result.builds)
     if (result.isLastPage || hasEnough(builds)) {

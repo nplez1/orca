@@ -54,12 +54,8 @@ export const REQUIRED = [
 // Inert without a manual dispatch or a caller — active is fine, and so is disabled. Their pinned
 // triggers below are the same claim, spelled out.
 export const ALLOWED_INERT = [
-  '.github/workflows/zcode-account-contract.yml',
-  '.github/workflows/unit-module-cache-benchmark.yml',
-  '.github/workflows/windows-native-preparation-benchmark.yml',
   '.github/workflows/ci-cache-warmup-platform-jobs.yml',
   '.github/workflows/qualified-orcad-template.yml',
-  '.github/workflows/layout-owner-e2e.yml',
   '.github/workflows/dev-channel-win-publish.yml'
 ]
 
@@ -91,12 +87,8 @@ export const EXPECTED_TRIGGERS = {
     'workflow_call'
   ],
   '.github/workflows/fork-performance-contracts.yml': ['schedule', 'workflow_dispatch'],
-  '.github/workflows/zcode-account-contract.yml': ['workflow_dispatch'],
-  '.github/workflows/unit-module-cache-benchmark.yml': ['workflow_dispatch'],
-  '.github/workflows/windows-native-preparation-benchmark.yml': ['workflow_dispatch'],
   '.github/workflows/ci-cache-warmup-platform-jobs.yml': ['workflow_call'],
   '.github/workflows/qualified-orcad-template.yml': ['workflow_call'],
-  '.github/workflows/layout-owner-e2e.yml': ['workflow_dispatch'],
   '.github/workflows/dev-channel-win-publish.yml': ['workflow_call']
 }
 

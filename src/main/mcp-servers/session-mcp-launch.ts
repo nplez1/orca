@@ -86,8 +86,11 @@ export async function sessionMcpLaunchTools(
   record: LaunchRecord,
   launchDirectory: string,
   deps: {
-    relay?: Pick<BotToolRelay, 'grant'>
+    relay?: Pick<BotToolRelay, 'grant'> & Partial<Pick<BotToolRelay, 'hostRevocationGeneration'>>
     hostFolder?: string
+    relays?: boolean
+    /** Live check for whether the bot is still opted in to host MCP right before granting. */
+    isHostMcpEnabled?: () => boolean
     /** The fork's additions for this bot launch: the App the launch acts as, and the env that carries the
      *  gh shim and the App's credentials (`botLaunchExtras`). */
     botLaunch?: {
@@ -104,6 +107,7 @@ export async function sessionMcpLaunchTools(
       ? { keepFor: { chatKey: record.sessionId, cwd: launchDirectory } }
       : {}
   if (bot) {
+    const hostGen = relay.hostRevocationGeneration?.(bot.id)
     const own = await readBotLaunchServers(launchDirectory, deps.botLaunch?.appIdentity)
     // A bot's home isn't one of the user's workspaces: it takes every server on for its agent.
     const read = bot.hostMcpServers
@@ -118,7 +122,12 @@ export async function sessionMcpLaunchTools(
     const host = stillEnabled ? (read?.host ?? botHostMcpAccess(true, deps.hostFolder)) : undefined
     const tools = await SessionMcpTools.for(
       relay,
-      { bot: { botId: bot.id, folder: launchDirectory }, agent: record.provider },
+      {
+        bot: { botId: bot.id, folder: launchDirectory },
+        agent: record.provider,
+        ...keep,
+        ...(hostGen === undefined ? {} : { hostRevocationGeneration: hostGen })
+      },
       { own: own.servers, ...(host ? { host } : {}), ...deps.botLaunch }
     )
     return {

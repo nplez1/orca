@@ -1,9 +1,10 @@
-import React, { useCallback, useMemo, useRef } from 'react'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
 import { selectWorkspaceListOpen } from '@/components/app-rail/app-rail-layout'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { useRepoMap } from '@/store/repos/use-repository-catalog'
 import { useWorkspaceStatusDocumentDrop } from '../../worktree-list/drag/use-workspace-status-drop'
+import { revealWorkspaceRowFilters } from '../../worktree-list/listing/use-filters'
 import { useWorkspaceKanbanAreaSelection } from '../selection/use-workspace-kanban-area-selection'
 import { useWorkspaceKanbanCardPointerDrag } from '../drag/use-workspace-kanban-card-pointer-drag'
 import { useWorkspaceKanbanColumnResize } from '../viewport/use-workspace-kanban-column-resize'
@@ -14,12 +15,13 @@ import { useWorkspaceKanbanOutsideDismiss } from './use-workspace-kanban-outside
 import { useWorkspaceBoardTaskStatusSync } from '../projection/use-workspace-board-task-status-sync'
 import { useWorkspaceKanbanStatusActions } from './use-workspace-kanban-status-actions'
 import { useWorkspaceKanbanWorktreeActions } from './use-workspace-kanban-worktree-actions'
-import type { Worktree } from '../../../../../../shared/worktree/types'
+import type { WorkspaceStatus, Worktree } from '../../../../../../shared/worktree/types'
 import { useContextualTour } from '@/components/contextual-tours/use-contextual-tour'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import WorkspaceKanbanDrawerView from './WorkspaceKanbanDrawerView'
 import { useWorkspaceKanbanBoardProjection } from '../projection/use-workspace-kanban-board-projection'
 import { useWorkspaceKanbanNativeDrag } from '../drag/use-workspace-kanban-native-drag'
+import { isWorkspaceKanbanColumnRefused } from '../drag/workspace-kanban-foreign-column-refusal'
 import { useWorkspaceKanbanRenderLifecycle } from './use-workspace-kanban-render-lifecycle'
 import { buildWorktreeManualOrderCatalog } from '../../worktree-list/drag/worktree-manual-order-catalog'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
@@ -70,6 +72,7 @@ export default function WorkspaceKanbanDrawerContent({
     activeWorktreeIdentity,
     boardDragGroups,
     boardWorktrees,
+    hiddenWorktreesByStatus,
     laneFullWorktreeIds,
     laneViews,
     renderedBoardWorktrees,
@@ -164,20 +167,59 @@ export default function WorkspaceKanbanDrawerContent({
     setDragOverStatus,
     setPinDragOver
   } = useWorkspaceKanbanNativeDrag(dropWorktreesAtEndOfStatus)
+  const [dragRefused, setDragRefused] = useState(false)
+  // Why: a finished drag clears the refusal with the hover state, or the lane keeps reading as refused.
+  const handleDragFinishAll = useCallback(() => {
+    handleDragFinish()
+    setDragRefused(false)
+  }, [handleDragFinish])
+  const handlePointerDragTargetChange = useCallback(
+    (status: WorkspaceStatus | null, refused: boolean) => {
+      setDragOverStatus(status)
+      setDragRefused(refused)
+    },
+    [setDragOverStatus]
+  )
+  // Why: the commit filters these same cards with the same rule, so the lane cannot promise a drop it refuses.
+  const isDropRefused = useCallback(
+    (worktreeKeys: readonly string[], status: WorkspaceStatus) => {
+      const cards: ReadonlyMap<string, Worktree> = worktreeByKey
+      return isWorkspaceKanbanColumnRefused(
+        useAppStore.getState(),
+        worktreeKeys.flatMap((key) => {
+          const card = cards.get(key)
+          return card ? [card] : []
+        }),
+        status
+      )
+    },
+    [worktreeByKey]
+  )
   const { isPointerDragActiveRef, onCardPointerDownCapture } = useWorkspaceKanbanCardPointerDrag({
     open,
     boardRef,
     selectedWorktreeIds,
     selectedWorktrees: renderedSelectedWorktrees,
     onDropWorktreesInStatus: dropPointerDraggedWorktreesInStatus,
+    onIsDropRefused: isDropRefused,
     onPinWorktrees: pinWorktrees,
-    onDragTargetChange: setDragOverStatus,
+    onDragTargetChange: handlePointerDragTargetChange,
     onShouldShowDropIndicator: shouldWriteDropManualOrder,
     onPinDragTargetChange: setPinDragOver
   })
   const handleWorktreeActivate = useCallback(() => {
     onOpenChange(false)
   }, [onOpenChange])
+  // Why reveal rather than clear every filter: only the filters hiding these cards are the user's
+  // reason for not seeing them, and the sidebar status filter is one the board never applied.
+  const handleShowHiddenInStatus = useCallback(
+    (statusId: string) => {
+      for (const worktree of hiddenWorktreesByStatus.get(statusId) ?? []) {
+        revealWorkspaceRowFilters(worktree)
+      }
+    },
+    [hiddenWorktreesByStatus]
+  )
   const handleHeaderClose = useCallback(() => {
     // Only the board’s own close paths bypass its explicit drag/outside-dismiss rules.
     onOpenChange(false)
@@ -201,7 +243,7 @@ export default function WorkspaceKanbanDrawerContent({
     boardRef,
     moveWorktreeToStatus,
     pinWorktree,
-    handleDragFinish,
+    handleDragFinishAll,
     open,
     {
       onMoveWorktreesToStatus: dropWorktreesAtEndOfStatus,
@@ -262,6 +304,7 @@ export default function WorkspaceKanbanDrawerContent({
         laneScrollerRef,
         statuses: boardStatuses,
         laneViews,
+        hiddenWorktreesByStatus,
         laneFullWorktreeIds,
         hasQuery,
         repoMap,
@@ -269,6 +312,7 @@ export default function WorkspaceKanbanDrawerContent({
         columnWidth,
         isResizingColumn,
         dragOverStatus,
+        dragRefused,
         renderCards,
         selectedWorktreeIds,
         selectedWorktrees: renderedSelectedWorktrees,
@@ -280,6 +324,7 @@ export default function WorkspaceKanbanDrawerContent({
         onContextMenuSelect: selectRenderedForContextMenu,
         onAssignWorkspaceStatus: moveWorktreesToStatus,
         onCreateWorktree: createWorktreeForStatus,
+        onShowHidden: handleShowHiddenInStatus,
         onColumnResizeStart,
         onColumnResizeKeyDown
       }}

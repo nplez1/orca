@@ -15,7 +15,10 @@ import { isWorkspacePathIndexEnabled } from '../../../workspace-path-index/works
 import { resolveAuthorizedPath } from '../access/filesystem-auth'
 import { prewarmQuickOpenPathInventory } from '../../quick-open-path-inventory'
 
-export function registerFilesystemSearchHandlers(context: FilesystemHandlerContext): void {
+export function registerFilesystemSearchHandlers(
+  context: FilesystemHandlerContext,
+  ipc: IpcHandleRegistrar = ipcMain
+): void {
   const pathIndexService = registerWorkspacePathIndexIpc(context)
   const indexRequestFences = createFilesystemIndexRequestFences()
   registerFilesystemContentSearchHandler(context)

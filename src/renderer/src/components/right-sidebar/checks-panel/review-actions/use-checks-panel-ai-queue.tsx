@@ -220,14 +220,38 @@ export function useChecksPanelAiQueue(model: ChecksPanelAiQueueInput) {
         }
       }
     })()
-    const githubTarget = githubTargetFromPr ?? githubTargetFromUrl
+    // Why: resolving needs no prRepo, so a degraded PR entry that only yields a number must
+    // still resolve instead of failing every selected thread.
+    const githubResolveTarget =
+      githubTargetFromPr ??
+      githubTargetFromUrl ??
+      (activeReview.provider === 'github' && prNumber
+        ? {
+            repoPath: repo.path,
+            repoId: repo.id,
+            prNumber,
+            ownerHostId
+          }
+        : undefined)
+    // Why: the ack resolves against this MR after delivery, so pin the iid now — the panel
+    // may already be showing a different review by then.
+    const gitlabTarget =
+      activeReview.provider === 'gitlab'
+        ? {
+            repoPath: repo.path,
+            repoId: repo.id,
+            iid: activeReview.number,
+            ownerHostId
+          }
+        : undefined
     // Why: the reply lands after delivery, so pin the review the agent is fixing now — the
     // panel may already be showing a different review by then. Replies are GitHub-only today.
     const commentResolution = {
       reviewContextKey: stateRequestKey,
       provider: activeReview.provider,
       selectedGroups: [...selectedGroups],
-      githubTarget
+      githubResolveTarget,
+      gitlabTarget
     }
     openOrStart({
       actionId: 'resolveComments',

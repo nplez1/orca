@@ -20,6 +20,7 @@ import {
 } from '../../form-controls/SettingsFormControls'
 import { SettingsHostScopeUnavailableNotice } from '../../host-scope/SettingsHostScopePicker'
 import type { SettingsHostScope } from '../../host-scope/settings-host-scope'
+import { LOCAL_SETTINGS_HOST_SCOPE } from '../../host-scope/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,
@@ -83,9 +84,11 @@ export function ServerTerminalThemeSection({
   preferredTarget
 }: ServerTerminalThemeSectionProps): React.JSX.Element {
   const t = useTranslate()
-  const environmentId =
-    hostScope.target.kind === 'environment' ? hostScope.target.environmentId : null
-  const hostLabel = useSettingsHostLabel(hostScope.target)
+  const scopeTarget = hostScope.target
+  const environmentId = scopeTarget?.kind === 'environment' ? scopeTarget.environmentId : null
+  const scopeTargetLabel = useSettingsHostLabel(scopeTarget ?? LOCAL_SETTINGS_HOST_SCOPE.target)
+  // A machine-only scope has no endpoint: its own row label stands in, and the reads below stay idle.
+  const hostLabel = scopeTarget ? scopeTargetLabel : hostScope.label
   // Default to dark: headless servers treat `system` as dark, so Dark is the active phone palette.
   const [target, setTarget] = useState<TerminalThemeSlot>(() => preferredTarget ?? 'dark')
   const { setting, update, retry } = useServerSettingValue({

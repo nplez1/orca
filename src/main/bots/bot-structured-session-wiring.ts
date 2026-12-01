@@ -258,6 +258,12 @@ export function botStructuredSessionWiring(deps: {
           ((launched.bot !== null && botGithubAppIdentityOutdated(launched.bot.appIdentity)) ||
             sessionLaunchToolsOutdated(launched))
         )
+      },
+      hostChanges: async (sessionId) => {
+        const launched = launchedTools.get(sessionId)
+        return launched
+          ? sessionHostMcpChanges(launched, sessionHostMcpDelivered(sessionId))
+          : new Map()
       }
     },
     prepareSessionLinkedSkills: async (record) => {

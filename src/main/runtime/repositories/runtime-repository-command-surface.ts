@@ -18,29 +18,6 @@ import type { RuntimeRepositorySettingsController } from './runtime-repository-s
 import type { RuntimeRepositorySparsePresets } from './runtime-repository-sparse-presets'
 import type { RuntimeServerEnvironmentCommands } from '../files/server-browse/runtime-server-environment-commands'
 
-type HostedReviewCommandName =
-  | 'getRepoSlug'
-  | 'getRepoUpstream'
-  | 'getRepoPRForBranch'
-  | 'getHostedReviewForBranch'
-  | 'getHostedReviewCreationEligibility'
-  | 'createHostedReview'
-  | 'createStackedHostedReview'
-type GitHubRepositoryQueryCommandName =
-  | 'listRepoWorkItems'
-  | 'listRepoIssues'
-  | 'getRepoWorkItem'
-  | 'getRepoWorkItemByOwnerRepo'
-  | 'getRepoWorkItemDetails'
-  | 'countRepoWorkItems'
-  | 'getRepoIssueSource'
-  | 'listRepoLabels'
-  | 'listRepoAssignableUsers'
-  | 'getGitHubRateLimit'
-  | 'listGitHubBindableAccounts'
-  | 'validateGitHubAccountBinding'
-  | 'appGitCredential'
-
 export type RuntimeRepositoryCommandSurface = {
   listProjects: RuntimeProjectHostSetupController['listProjects']
   updateProject: RuntimeProjectHostSetupController['updateProject']
@@ -106,10 +83,10 @@ type RuntimeRepositoryCommandOwners = {
   repositorySettings: RuntimeRepositorySettingsController
   repositoryRelocation: RuntimeRepositoryRelocationController
   repositoryRefQueries: RuntimeRepositoryRefQueries
-  hostedReviews: RuntimeHostedReviewCommands
-  gitHubRepositoryQueries: RuntimeGitHubRepositoryQueryCommands
-  repositoryHooks: RuntimeRepositoryHooksCommands
-  repositoryIssueCommand: RuntimeRepositoryIssueCommand
+  hostedReviews: RuntimeHostedReviewSurface
+  gitHubRepositoryQueries: RuntimeGitHubRepositoryQuerySurface
+  repositoryHooks: RuntimeRepositoryHooksSurface
+  repositoryIssueCommand: RuntimeRepositoryIssueCommandSurface
 }
 
 export function installRuntimeRepositoryCommandSurface(

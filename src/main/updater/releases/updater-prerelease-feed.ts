@@ -3,9 +3,11 @@ import { net } from 'electron'
 import { RELEASES_REPO } from '../../updater-release-targets'
 import {
   FETCH_TIMEOUT_MS,
-  getPlatformManifestReadiness,
+  getPlatformManifestStatus,
   requestReleaseHead
 } from './updater-release-readiness'
+import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
+import { isHeldForDaemonProtocol } from './updater-daemon-protocol-hold'
 import {
   compareVersions,
   isForkReleaseVersion,
@@ -189,7 +191,7 @@ export async function fetchLatestStableReleaseTag(): Promise<string | null> {
     ) {
       return null
     }
-    return (await getPlatformManifestReadiness(tag)) === 'ready' ? tag : null
+    return (await getPlatformManifestStatus(tag)).readiness === 'ready' ? tag : null
   } catch {
     return null
   }

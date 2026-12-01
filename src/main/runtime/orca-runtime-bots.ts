@@ -198,7 +198,9 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   private readonly botWorkRuntime: BotWorkRuntime & BotHomeLineage = {
     getOrchestrationDb: () => this.getOrchestrationDb(),
     resolveOrchestrationWorkerServer: (selector) => this.resolveOrchestrationWorkerServer(selector),
-    callOrchestrationWorkerServer: (...args) => this.callOrchestrationWorkerServer(...args),
+    callOrchestrationWorkerServer: (
+      ...args: Parameters<BotWorkRuntime['callOrchestrationWorkerServer']>
+    ) => this.callOrchestrationWorkerServer(...args),
     getOrchestrationFleetAgentStatusSnapshot: (...args) =>
       this.getOrchestrationFleetAgentStatusSnapshot(...args),
     ensureStructuredAgentSessionHost: () => this.ensureStructuredAgentSessionHost(),
@@ -232,6 +234,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   })
 
   protected override structuredMailReportItem = botItemOfReport(this.botItems)
+  protected override structuredMailItemOwner = botItemOwnerOfMail(() => this.bots.list())
 
   /** This profile's work rows, read in the bots DB worker that holds them. */
   private botWorkStore(): BotWorkRemote {

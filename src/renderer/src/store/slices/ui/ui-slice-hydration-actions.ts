@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork s delta rides inside it (+2 code lines), and splitting costs a permanent sync hunk. */
 import { normalizeStatusBarUsageFormat } from '../../../../../shared/status-bar/status-bar-usage-format'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import type { AppState } from '../../types'
@@ -95,6 +94,7 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
         // Migration: one-shot old-'recent'→'smart' runs in main (_sortBySmartMigrated), not here, so a deliberate 'recent' choice survives restart.
         const sortBy = ui.sortBy
         const statusBarItemsWithDefaults = hydrateStatusBarItems(ui)
+        const web = isWebClientLocation()
         const hydrated = {
           // Why: persisted widths may be stale/corrupt/hand-edited; clamp during hydration so invalid values can't break layout.
           sidebarWidth: sanitizePersistedSidebarWidth(
@@ -127,43 +127,13 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
           projectOrderBy: ui.projectOrderBy,
           // Why: Active-only was retired; force the old flag off so an old profile can't invisibly narrow the workspace list.
           showActiveOnly: false,
-          // Why: ignore older positive-form keys so old profiles start from the new default (sleeping workspaces visible).
-          showSleepingWorkspaces: !(ui.hideSleepingWorkspaces ?? DEFAULT_HIDE_SLEEPING_WORKSPACES),
-          workspaceHostScope: normalizeExecutionHostScope(ui.workspaceHostScope),
-          visibleWorkspaceHostIds: normalizeHydratedVisibleWorkspaceHostIds(ui),
-          workspaceHostOrder: normalizeExecutionHostOrder(ui.workspaceHostOrder),
-          // Why: a malformed or legacy filter value must degrade to All hosts, never throw during hydration.
-          automationHostFilter: parsePersistedAutomationHostFilter(ui.automationHostFilter),
-          manualRepoOrder,
-          // Why: apply the desktop-owned overlay immediately since UI state can arrive after a catalog or from another client.
-          repos: orderedRepos,
-          hideDefaultBranchWorkspace: ui.hideDefaultBranchWorkspace ?? false,
-          hideAutomationGeneratedWorkspaces: ui.hideAutomationGeneratedWorkspaces === true,
-          hideCliCreatedWorkspaces: ui.hideCliCreatedWorkspaces === true,
-          hideDetachedHeadWorkspaces: ui.hideDetachedHeadWorkspaces === true,
-          hiddenWorkspaceStatusIds: sanitizePersistedRepoIds(ui.hiddenWorkspaceStatusIds),
-          hideWorkspacesFromOtherDevices: ui.hideWorkspacesFromOtherDevices === true,
-          // Why !== false: absence means on, so profiles that predate the key still consolidate.
-          mergeSameBranchWorkspaces: ui.mergeSameBranchWorkspaces !== false,
-          // Why !== false: profiles written before #8873 have no key, and they are
-          // precisely the ones showing the bug, so absence must mean "exempt".
-          alwaysShowDefaultBranchWorkspace: ui.alwaysShowDefaultBranchWorkspace !== false,
-          ...sanitizePerWorktreePreferences(ui),
-          gitGraphFiltersByWorktree: ui.gitGraphFiltersByWorktree ?? {},
-          // Why: startup hydrates UI before repo catalogs, so defer repo-filter validation to the all-host refresh.
-          filterRepoIds:
-            validRepoIds.size === 0
-              ? persistedFilterRepoIds
-              : persistedFilterRepoIds.filter((repoId) => validRepoIds.has(repoId)),
-          agentsVisibleHostIds: preserveStringArrayIdentity(
-            s.agentsVisibleHostIds,
-            normalizeVisibleExecutionHostIds(ui.agentsVisibleHostIds)
-          ),
-          agentsFilterRepoIds: preserveStringArrayIdentity(
-            s.agentsFilterRepoIds,
-            validRepoIds.size === 0
-              ? persistedAgentsFilterRepoIds
-              : persistedAgentsFilterRepoIds.filter((repoId) => validRepoIds.has(repoId))
+          ...hydrateWorkspaceFilters(
+            ui,
+            s,
+            validRepoIds,
+            { persistedFilterRepoIds, persistedAgentsFilterRepoIds },
+            manualRepoOrder,
+            orderedRepos
           ),
           collapsedGroups: new Set(ui.collapsedGroups ?? []),
           uiZoomLevel: ui.uiZoomLevel ?? 0,
@@ -263,12 +233,13 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
               : s.workspaceCleanupBrowse,
           // Why: restore only on startup; on 'sync' broadcasts it would clobber the window's current per-window view.
           activeView:
-            source === 'startup'
-              ? sanitizeHydratedActiveView(
+            source === 'sync'
+              ? s.activeView
+              : sanitizeHydratedActiveView(
                   ui.activeView,
+                  web,
                   s.settings?.experimentalAgentDashboardPopout === true
-                )
-              : s.activeView,
+                ),
           persistedUIReady: true
         }
         keepUnchangedHydratedFields(s, hydrated as Partial<UISlice>)

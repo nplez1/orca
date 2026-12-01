@@ -22,7 +22,7 @@ import { useTaskPageGitHubListState } from './github/listing/use-task-page-githu
 import { useTaskPageGitHubDetail } from './github/use-task-page-github-detail'
 import { useTaskPageGitHubCacheReconciliation } from './github/cache/use-task-page-github-cache-reconciliation'
 import { useTaskPageSourceDisplay } from './use-task-page-source-display'
-import { TaskPageGitHubFilters } from './github/listing/Filters'
+import { TaskPageGitHubListChrome } from './github/listing/Filters'
 import { useTaskPageSearchActions } from './use-task-page-search-actions'
 import { TaskPageGitHubList } from './github/listing/List'
 import { useTaskPageGitHubListProjection } from './github/listing/use-task-page-github-list-projection'
@@ -148,7 +148,7 @@ export function Harness({
   const filtersModel = filtersFields as unknown as TaskPageComposerActionsModel
   return (
     <TooltipProvider>
-      <TaskPageGitHubFilters model={filtersModel} />
+      <TaskPageGitHubListChrome model={filtersModel} />
       <output data-testid="mounted-rows">
         {model.pages[model.currentPage]?.map((row) => row.title).join(',') ?? ''}
       </output>

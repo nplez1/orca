@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream 81b3c26f073 ships 324 lines here; the fork's rows add 8, and splitting upstream's own host-status builder is a sync conflict for no gain. */
 import {
   BROWSER_GOOGLE_COOKIE_CLEAR_CAPABILITY,
   BROWSER_PROFILE_COOKIE_CLEAR_CAPABILITY,
@@ -77,7 +78,7 @@ import {
   RUNTIME_WORKSPACE_PATH_SEARCH_CAPABILITY_DESCRIPTOR,
   WORKSPACE_PATH_SEARCH_CAPABILITY_DOCUMENT_KEY
 } from '../../../shared/workspace-path-search-capability'
-import { getBundledMobileWebBundleRoot } from '../rpc/methods/mobile-delivery/bundled-mobile-web-bundle'
+import { hasValidBundledMobileWebBundle } from '../rpc/methods/mobile-delivery/bundled-mobile-web-bundle'
 import { runtimeTerminalDegradation } from '../terminal/launch/native-terminal-availability'
 import { isWindowsProcessStartTimeAvailable } from '../../windows/windows-process-table'
 import { WORKTREE_CREATE_MIN_RETENTION_MS } from '../workspaces/creation/worktree-create-idempotency'
@@ -304,8 +305,8 @@ export abstract class OrcaRuntimeWithGetStatus extends RuntimeWorkspaceChangeEve
         [WORKSPACE_PATH_SEARCH_CAPABILITY_DOCUMENT_KEY]:
           RUNTIME_WORKSPACE_PATH_SEARCH_CAPABILITY_DESCRIPTOR
       },
-      ...(degradations.length > 0 ? { degradations } : {}),
-      worktreeCreateIdempotency: { dedupeTtlMs: WORKTREE_CREATE_RESULT_TTL_MS },
+      ...(degradations ? { degradations } : {}),
+      worktreeCreateIdempotency: { dedupeTtlMs: WORKTREE_CREATE_MIN_RETENTION_MS },
       ...(windowsProcessStartTimeAvailable ? { windowsProcessStartTimeAvailable } : {}),
       hostPlatform: process.platform,
       machineName: this.readMachineName(),
