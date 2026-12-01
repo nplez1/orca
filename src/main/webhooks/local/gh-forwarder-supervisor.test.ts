@@ -24,7 +24,12 @@ function harness(url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress000
   const children: FakeChild[] = []
   const timers: { delayMs: number; run: () => void; cancelled: boolean }[] = []
   let ingress = url
+  const cleared: string[] = []
   const supervisor = new GhForwarderSupervisor({
+    clearStaleHook: async (repo) => {
+      cleared.push(repo)
+      return true
+    },
     spawn: (repo) => {
       const exits: ((detail: { code: number | null; stderr: string | null }) => void)[] = []
       const readies: (() => void)[] = []
@@ -74,6 +79,7 @@ function harness(url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress000
   return {
     supervisor,
     children,
+    cleared,
     timers,
     /** Time passing for the supervisor's own clock, not for a timer. */
     advance: (ms: number) => {
@@ -131,6 +137,25 @@ describe('a gh webhook forwarder that dies', () => {
     test.advance(GH_FORWARD_STABLE_MS)
     test.children.at(-1)!.die(1)
     expect(test.runLastTimer()).toBe(GH_FORWARD_BACKOFF_MS[0])
+  })
+
+  it('clears the relay hook a killed forwarder left behind, once, before it retries', async () => {
+    const test = harness()
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    const duplicate =
+      'Error: error creating webhook: HTTP 422: Validation Failed: Hook already exists on this repository\n'
+    test.children[0]!.die(1, duplicate)
+
+    // The duplicate is a leftover, not a broken route: it is removed, and the retry waits for that.
+    expect(test.cleared).toEqual(['nplez1/orca'])
+    test.runLastTimer()
+    // The retry waits on the delete, so it lands a turn after the timer runs.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(test.children).toHaveLength(2)
+
+    // A second duplicate is something else: the repo is not swept on every retry of the ladder.
+    test.children.at(-1)!.die(1, duplicate)
+    expect(test.cleared).toHaveLength(1)
   })
 
   it('treats a spawn that never happened as a death, not as a running forwarder', () => {

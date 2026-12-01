@@ -72,7 +72,9 @@ function entriesOf(
       return [quotedKey, quoted.replace(/\\(.)/g, '$1'), quotedKey]
     }
     if (!word.includes('=')) {
-      throw invalid(`Unknown filter "${word}" in --on "${spec}". Filters are written key=value.`)
+      throw invalid(
+        `Unknown filter "${word}" in --on "${spec}". Filters are written key=value, and a value with spaces is quoted: where="body.action = opened".`
+      )
     }
     return [word.slice(0, word.indexOf('=')), word.slice(word.indexOf('=') + 1), word]
   })

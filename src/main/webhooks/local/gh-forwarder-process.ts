@@ -26,6 +26,38 @@ export type GhForwarderChild = {
   kill: () => void
 }
 
+/** The relay hook the extension creates on the repo. A forwarder killed before it can clean up
+ * leaves it behind, and every later spawn dies with `Hook already exists` until it is gone. */
+const GH_WEBHOOK_RELAY_URL = 'https://webhook-forwarder.github.com/hook'
+
+type GhHookRow = { id?: unknown; config?: { url?: unknown } }
+
+/**
+ * Removes a relay hook a killed forwarder left on the repo — only that URL, only that repo — so the
+ * restart after `Hook already exists` can get its own. True when one was removed.
+ */
+export async function clearStaleGhWebhook(repo: string): Promise<boolean> {
+  try {
+    const { stdout } = await ghExecFileAsync(['api', `repos/${repo}/hooks`, '--paginate'], {
+      timeout: 20_000
+    })
+    const rows: unknown = JSON.parse(stdout)
+    const hooks = Array.isArray(rows) ? (rows as GhHookRow[]) : []
+    const stale = hooks.flatMap((row) =>
+      row.config?.url === GH_WEBHOOK_RELAY_URL && typeof row.id === 'number' ? [row.id] : []
+    )
+    for (const id of stale) {
+      await ghExecFileAsync(['api', '-X', 'DELETE', `repos/${repo}/hooks/${id}`], {
+        timeout: 20_000
+      })
+    }
+    return stale.length > 0
+  } catch (error) {
+    console.warn('[webhooks] could not clear a stale gh webhook hook', error)
+    return false
+  }
+}
+
 /** `url` is handed over so a child can redact it from what it reports; see `spawnGhWebhookForward`. */
 export type GhForwarderSpawn = (repo: string, url: string) => GhForwarderChild
 

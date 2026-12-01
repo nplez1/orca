@@ -2,9 +2,14 @@
 // repo: reference-counted, because one bot's switch-off must not silently kill another's events, and
 // supervised, because a forwarder nobody restarts fails silently — which is the state this route was in.
 // The process itself — argv, readiness, stderr, the group kill — is `gh-forwarder-process.ts`.
-import type { GhForwarderChild, GhForwarderSpawn } from './gh-forwarder-process'
+import {
+  clearStaleGhWebhook,
+  type GhForwarderChild,
+  type GhForwarderSpawn
+} from './gh-forwarder-process'
 
 export {
+  clearStaleGhWebhook,
   ensureGhWebhookExtension,
   KILL_GRACE_MS,
   spawnGhWebhookForward,
@@ -20,6 +25,8 @@ export const GH_FORWARD_STABLE_MS = 60_000
 export const GH_FORWARD_READY_MS = 15_000
 /** The child's own words, kept short: what the panel shows when it will not stay up. */
 const DETAIL_MAX = 200
+/** The extension's refusal when a previous forwarder's relay hook is still on the repo. */
+const DUPLICATE_HOOK = /hook already exists/i
 
 /** `failed`: the ladder is exhausted and it is still coming back at the minute cap. */
 export type GhForwarderStatus =
@@ -54,12 +61,18 @@ type Entry = {
   readyAt: number | null
   cancelRestart: (() => void) | null
   cancelReady: (() => void) | null
+  /** The leftover hook is being cleared, so the retry waits for it instead of racing it. */
+  pendingClear: Promise<unknown> | null
+  /** Cleared once per entry: a second duplicate means something else, and is not a delete loop. */
+  staleCleared: boolean
 }
 
 export type GhForwarderSupervisorDeps = {
   spawn: GhForwarderSpawn
   /** The ingress URL to forward into; null while the listener holds no port. */
   url: () => string | null
+  /** Removes the relay hook a killed forwarder left on a repo; see `clearStaleGhWebhook`. */
+  clearStaleHook?: (repo: string) => Promise<boolean>
   now?: () => number
   setTimer?: (run: () => void, delayMs: number) => () => void
 }
@@ -133,7 +146,9 @@ export class GhForwarderSupervisor {
         startedAt: null,
         readyAt: null,
         cancelRestart: null,
-        cancelReady: null
+        cancelReady: null,
+        pendingClear: null,
+        staleCleared: false
       }
       this.entries.set(key, entry)
       this.start(entry)
@@ -224,11 +239,28 @@ export class GhForwarderSupervisor {
     // Past the ladder it still retries at the cap, but says so instead of looking merely unlucky.
     entry.status = entry.restarts > GH_FORWARD_BACKOFF_MS.length ? 'failed' : 'restarting'
     entry.detail = childDetail(code, stderr)
+    if (entry.detail !== null && DUPLICATE_HOOK.test(entry.detail) && !entry.staleCleared) {
+      // A killed forwarder leaves its relay hook on the repo, and every retry after it dies on the
+      // duplicate: clear it once, and let the retry wait for the delete rather than race it.
+      entry.staleCleared = true
+      entry.pendingClear = (this.deps.clearStaleHook ?? clearStaleGhWebhook)(entry.repo).catch(
+        () => false
+      )
+    }
     entry.cancelRestart = this.setTimer(() => {
       entry.cancelRestart = null
-      if (this.entries.get(entry.repo.toLowerCase()) === entry) {
-        this.start(entry)
+      const restart = (): void => {
+        if (this.entries.get(entry.repo.toLowerCase()) === entry) {
+          this.start(entry)
+        }
       }
+      if (entry.pendingClear === null) {
+        restart()
+        return
+      }
+      const pending = entry.pendingClear
+      entry.pendingClear = null
+      void pending.then(restart)
     }, delay)
   }
 
