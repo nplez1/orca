@@ -137,7 +137,23 @@ export async function appBoundRepoGitLaunchEnv(input: {
   await writeConfigIfChanged(path, text)
   // The marker is what makes `assertAppBoundPushUrl` check a push typed in a bot's terminal: without it a
   // remote that still resolves to the owner's SSH URL would push as the owner without a word.
-  return { GIT_CONFIG_GLOBAL: path, [APP_BOUND_GIT_ENV_MARKER]: '1' }
+  return { GIT_CONFIG_GLOBAL: path, [APP_BOUND_GIT_ENV_MARKER]: '1', ...authorEnv(input.author) }
+}
+
+/**
+ * Who a commit is authored as, in the environment rather than the config: a checkout's own `.git/config`
+ * sets a user and outranks any config file this host writes, while these outrank it.
+ */
+function authorEnv(author: { name: string; email: string } | undefined): Record<string, string> {
+  if (!author) {
+    return {}
+  }
+  return {
+    GIT_AUTHOR_NAME: author.name,
+    GIT_AUTHOR_EMAIL: author.email,
+    GIT_COMMITTER_NAME: author.name,
+    GIT_COMMITTER_EMAIL: author.email
+  }
 }
 
 /**
@@ -162,7 +178,7 @@ export async function appBoundSessionGitEnv(input: {
     ...(input.author ? { author: input.author } : {})
   })
   await writeConfigIfChanged(path, text)
-  return { GIT_CONFIG_GLOBAL: path, [APP_BOUND_GIT_ENV_MARKER]: '1' }
+  return { GIT_CONFIG_GLOBAL: path, [APP_BOUND_GIT_ENV_MARKER]: '1', ...authorEnv(input.author) }
 }
 
 /** One file per session or repository: written only when it changed, and never half-written. */

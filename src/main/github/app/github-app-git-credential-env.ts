@@ -21,12 +21,16 @@ export function appGitCredentialHelper(
   repoFolder: string | null,
   env: NodeJS.ProcessEnv = process.env
 ): string {
-  const command = `!${quotePosixShellUnlessPlain(orcaCommand(env))} git-credential`
+  const cli = quotePosixShellUnlessPlain(orcaCommand(env))
   // No folder means "act as this host's App wherever git is": the installation decides which repositories
   // answer, which is what a bot working across repos needs.
-  return repoFolder === null
-    ? `${command} --as-app`
-    : `${command} --repo ${quotePosixShellUnlessPlain(singleLine(repoFolder))}`
+  const flags =
+    repoFolder === null
+      ? '--as-app'
+      : `--repo ${quotePosixShellUnlessPlain(singleLine(repoFolder))}`
+  // git appends its operation *after* this string, so a function is what puts the subcommand first:
+  // `orca git-credential get --as-app`, never `orca git-credential --as-app get`.
+  return `!f() { ${cli} git-credential "$@" ${flags}; }; f`
 }
 
 /**

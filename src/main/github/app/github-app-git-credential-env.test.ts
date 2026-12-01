@@ -56,7 +56,7 @@ describe('appBoundGitEnv', () => {
     const env = appBoundGitEnv({ repoFolder: REPO, baseEnv: baseEnv() })
     expect(entries(env).slice(0, 2)).toEqual([
       ['credential.helper', ''],
-      ['credential.helper', expect.stringContaining('git-credential --repo')]
+      ['credential.helper', expect.stringContaining('git-credential "$@" --repo')]
     ])
   })
 
@@ -83,7 +83,11 @@ describe('appBoundGitEnv', () => {
 
   it('quotes a repository folder with a space, so the helper still runs one argument', () => {
     const env = appBoundGitEnv({ repoFolder: '/Users/a b/repo', baseEnv: baseEnv() })
-    expect(env.GIT_CONFIG_VALUE_1).toBe("!orca-np git-credential --repo '/Users/a b/repo'")
+    // git appends its operation after this string, so the function puts the subcommand first and the
+    // folder stays one argument.
+    expect(env.GIT_CONFIG_VALUE_1).toBe(
+      '!f() { orca-np git-credential "$@" --repo \'/Users/a b/repo\'; }; f'
+    )
   })
 
   it('rewrites every SSH spelling of github.com, ssh.github.com:443 included, to HTTPS', () => {
@@ -117,9 +121,14 @@ describe('appBoundGitEnv', () => {
 describe('the App’s credential helper', () => {
   it('asks without a project when the bot acts as the App everywhere', async () => {
     const { appGitCredentialHelper } = await import('./github-app-git-credential-env')
-    // No `--repo`: the installation decides which repositories answer, not one project's binding.
-    expect(appGitCredentialHelper(null, { PATH: '/usr/bin' })).toMatch(/git-credential --as-app$/)
-    expect(appGitCredentialHelper('/repo', { PATH: '/usr/bin' })).toMatch(/--repo \/repo$/)
+    // git appends its operation after the helper string, so a function is what keeps the subcommand first:
+    // `orca git-credential get --as-app`, which is the only order Orca's CLI accepts.
+    const asApp = appGitCredentialHelper(null, { PATH: '/usr/bin' })
+    expect(asApp).toContain('git-credential "$@" --as-app')
+    expect(asApp.startsWith('!f() {')).toBe(true)
+    expect(appGitCredentialHelper('/repo', { PATH: '/usr/bin' })).toContain(
+      'git-credential "$@" --repo /repo'
+    )
   })
 })
 
@@ -148,7 +157,7 @@ describe('appGitConfigFile', () => {
       baseEnv: { ...baseEnv(), GIT_CONFIG_GLOBAL: '/dev/null' }
     })
     expect(helpersGitReads(text)).toEqual([
-      "!orca-np git-credential --repo '/Users/o'\\''neil/Code/orca'"
+      "!f() { orca-np git-credential \"$@\" --repo '/Users/o'\\''neil/Code/orca'; }; f"
     ])
   })
 

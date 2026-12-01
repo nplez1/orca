@@ -112,7 +112,10 @@ describe('a bot’s git identity', () => {
 
     const text = readFileSync(String(env.GIT_CONFIG_GLOBAL), 'utf8')
     // The helper asks the installation, so a repository outside the project still answers.
-    expect(text).toContain('git-credential --as-app')
+    // The config quotes the helper, so the value git reads back carries the escaped argument:
+    // `!f() { … git-credential "$@" --as-app; }; f`.
+    expect(text).toContain('f() {')
+    expect(text).toContain('--as-app')
     expect(text).toContain('insteadOf = ssh://git@ssh.github.com:443/')
     expect(text).toContain('name = lab-agent-np[bot]')
   })
@@ -133,5 +136,12 @@ describe('a bot’s git identity', () => {
     expect(text).toContain('email = 356083733+lab-agent-np[bot]@users.noreply.github.com')
     // The credential half is unchanged: the token is still minted when git asks for one.
     expect(text).toContain('[credential]')
+    // A checkout's own .git/config sets a user and would outrank this file, so authorship is also in the
+    // environment — which outranks that.
+    expect(env).toMatchObject({
+      GIT_AUTHOR_NAME: 'lab-agent-np[bot]',
+      GIT_AUTHOR_EMAIL: '356083733+lab-agent-np[bot]@users.noreply.github.com',
+      GIT_COMMITTER_EMAIL: '356083733+lab-agent-np[bot]@users.noreply.github.com'
+    })
   })
 })
