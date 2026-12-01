@@ -7,11 +7,25 @@
   },
   "auto": {
     "components": {
+      "TaskPage": {
+        "eec0c5c079": "Search...",
+        "jiraProjectsEmpty": "No Jira projects available",
+        "jiraProjectsLoadFailed": "Couldn't load Jira projects.",
+        "jiraProjectsLoadFailedTooltip": "Couldn't load Jira projects — retry",
+        "jiraProjectsLoading": "Loading Jira projects…"
+      },
       "right": {
         "sidebar": {
           "AiVaultSessionRow": {
             "subagentSession_one": "{{count}} subagent session",
             "subagentSession_other": "{{count}} subagent sessions"
+          },
+          "ChecksPanel": {
+            "495b2f8c4b": "Started the agent, but could not reply on the selected comments.",
+            "5c1e8f0a7d": "Review the prompt before starting an agent. After the prompt is delivered, Orca resolves the selected host threads.",
+            "7e4b2a19c0": "Could not identify the GitHub PR to reply on.",
+            "aa95b81a3a": "Started the agent. Replied to {{value0}}, left {{value1}} open, failed {{value2}}.",
+            "f273f2271c": "Started the agent. Replied to {{value0}}, left {{value1}} open, failed {{value2}}.{{value3}}"
           }
         }
       },
@@ -78,6 +92,16 @@
     },
     "test": {
       "title": "Orca notifications are on"
+    }
+  },
+  "settings": {
+    "appearance": {
+      "statusBar": {
+        "copilotLabel": "GitHub Copilot Usage",
+        "deepinfraLabel": "DeepInfra Balance",
+        "deepseekLabel": "DeepSeek Balance",
+        "fireworksLabel": "Fireworks.ai Spend"
+      }
     }
   }
 }

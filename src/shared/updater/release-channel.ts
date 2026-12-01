@@ -1,8 +1,14 @@
 import { compareAppVersions, isValidAppVersion } from '../app-lifecycle/identity/app-version'
 
-export type ReleaseChannel = 'stable' | 'rc' | 'hourly' | 'adhoc'
+export type ReleaseChannel = 'stable' | 'rc' | 'hourly' | 'daily' | 'adhoc'
 
-export const RELEASE_CHANNELS: readonly ReleaseChannel[] = ['stable', 'rc', 'hourly', 'adhoc']
+export const RELEASE_CHANNELS: readonly ReleaseChannel[] = [
+  'stable',
+  'rc',
+  'hourly',
+  'daily',
+  'adhoc'
+]
 
 /**
  * LOCAL(nplez1): the channels this fork offers. It publishes a single stream, so the dev channels
@@ -16,16 +22,18 @@ export const RELEASE_CHANNEL_LABELS: Readonly<Record<ReleaseChannel, string>> = 
   stable: 'Stable',
   rc: 'RC',
   hourly: 'Hourly',
+  daily: 'Daily',
   adhoc: 'Adhoc'
 }
 
 /** Keep dev tags out of the 10-entry main releases feed, where hourlies would evict stable/RC updates. */
 export const HOURLY_RELEASE_REPO = 'stablyai/orca-hourly'
+export const DAILY_RELEASE_REPO = 'stablyai/orca-daily'
 export const ADHOC_RELEASE_REPO = 'stablyai/orca-adhoc'
 export const MAIN_RELEASE_REPO = 'nplez1/orca'
 
 /** The dev channels, each published to its own repo rather than the main one. */
-const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const
+const DEDICATED_REPO_CHANNELS = ['hourly', 'daily', 'adhoc'] as const
 
 export type DedicatedRepoChannel = (typeof DEDICATED_REPO_CHANNELS)[number]
 
@@ -36,6 +44,7 @@ const CHANNEL_RELEASE_REPOS: Record<ReleaseChannel, string> = {
   // older build still reaches this map — and resolving it to upstream's repo would update an Orca NP
   // install into an official Orca, which is the one outcome this fork exists to avoid.
   hourly: MAIN_RELEASE_REPO,
+  daily: MAIN_RELEASE_REPO,
   adhoc: MAIN_RELEASE_REPO
 }
 
@@ -52,6 +61,7 @@ export function hasDedicatedReleaseRepo(channel: ReleaseChannel): channel is Ded
 /** Repository separation does not imply platform availability; dev workflows publish macOS/Windows, while Linux retains stable/RC. */
 const DEV_CHANNEL_PLATFORMS: Readonly<Record<DedicatedRepoChannel, readonly NodeJS.Platform[]>> = {
   hourly: ['darwin', 'win32'],
+  daily: ['darwin', 'win32'],
   adhoc: ['darwin', 'win32']
 }
 
