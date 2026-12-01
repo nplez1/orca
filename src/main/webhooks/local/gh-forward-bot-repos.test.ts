@@ -8,37 +8,65 @@ const BOT = 'bot-1'
 const HOME = 'a6d0655b-c3d4-4e98-a8ca-20c243711243'
 const REPO_ID = '3dc59eac-16c0-4abf-a5bd-a9150b7a8adf'
 
+// The resolver reads a handful of fields per record; a fixture says only those, so each case is the
+// one field it is about. These three keep the casts in one place instead of one per case.
+function asRepo(fields: Record<string, unknown>): Repo {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the resolver reads only id, upstream and gitRemoteIdentity.
+  return fields as unknown as Repo
+}
+
+function asProject(fields: Record<string, unknown>): Project {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the resolver reads only id, sourceRepoIds and gitRemoteIdentity.
+  return fields as unknown as Project
+}
+
+function asLineage(fields: Record<string, unknown>): WorkspaceLineage {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: worktreesUnderHomes reads only childWorkspaceKey and parentWorkspaceKey.
+  return fields as unknown as WorkspaceLineage
+}
+
+const FORK_IDENTITY = {
+  canonicalKey: 'github.com/stablyai/orca',
+  remoteName: 'upstream',
+  remoteUrl: 'https://github.com/stablyai/orca.git',
+  remoteKeys: ['github.com/stablyai/orca', 'ssh.github.com/nplez1/orca']
+}
+
 /** The owner's own checkout, imported under the upstream project: the fork case in one record. */
 function source(overrides: { readonly worktreeUnderHome?: boolean } = {}): BotRepoSource {
   const child = `worktree:${REPO_ID}::/Volumes/Storage/Code/orca/wh-e2e-test2`
   const parent =
     overrides.worktreeUnderHome === false ? `worktree:${REPO_ID}::/other` : `folder:${HOME}`
-  const lineage: Record<string, WorkspaceLineage> = {
-    [child]: { childWorkspaceKey: child, parentWorkspaceKey: parent } as unknown as WorkspaceLineage
-  }
   return {
     getBots: () => [{ id: BOT, folderWorkspaceId: HOME }],
-    getAllWorkspaceLineage: () => lineage,
+    getAllWorkspaceLineage: () => ({
+      [child]: asLineage({ childWorkspaceKey: child, parentWorkspaceKey: parent })
+    }),
     getProjects: () => [
-      {
+      asProject({
         id: 'github:stablyai/orca',
         sourceRepoIds: [REPO_ID],
         gitRemoteIdentity: { canonicalKey: 'github.com/stablyai/orca' }
-      } as unknown as Project
+      })
     ],
     getRepos: () => [
-      {
+      asRepo({
         id: REPO_ID,
         // A fork: its own remote is the ssh one, and the upstream is not this computer's to hook.
         upstream: { owner: 'stablyai', repo: 'orca' },
-        gitRemoteIdentity: {
-          canonicalKey: 'github.com/stablyai/orca',
-          remoteName: 'upstream',
-          remoteUrl: 'https://github.com/stablyai/orca.git',
-          remoteKeys: ['github.com/stablyai/orca', 'ssh.github.com/nplez1/orca']
-        }
-      } as unknown as Repo
+        gitRemoteIdentity: FORK_IDENTITY
+      })
     ]
+  }
+}
+
+/** The same bot with one repo record replaced: every case below differs only in that record. */
+function withRepo(repo: Repo, project?: Project): BotRepoSource {
+  const base = source()
+  return {
+    ...base,
+    getRepos: () => [repo],
+    getProjects: () => (project === undefined ? base.getProjects() : [project])
   }
 }
 
@@ -49,5 +77,50 @@ describe("a bot's repos", () => {
 
   it('is empty for a bot with no worktree under its home', () => {
     expect(botRepoFullNames(source({ worktreeUnderHome: false }), BOT)).toEqual([])
+  })
+
+  it('is the fork when the fork probe never resolved but the record still names it', () => {
+    // `repo.upstream` absent is "not a fork, or a fork we could not resolve": the record's own
+    // remoteName still says its canonical key is the upstream.
+    const fork = asRepo({ id: REPO_ID, gitRemoteIdentity: FORK_IDENTITY })
+    expect(botRepoFullNames(withRepo(fork), BOT)).toEqual(['nplez1/orca'])
+  })
+
+  it('is an ordinary repo on its own remote', () => {
+    const plain = asRepo({
+      id: REPO_ID,
+      gitRemoteIdentity: {
+        canonicalKey: 'github.com/stablyai/orca',
+        remoteName: 'origin',
+        remoteUrl: 'https://github.com/stablyai/orca.git'
+      }
+    })
+    expect(botRepoFullNames(withRepo(plain), BOT)).toEqual(['stablyai/orca'])
+  })
+
+  it('falls back to the project when the checkout remote is not GitHub', () => {
+    const gitlab = asRepo({
+      id: REPO_ID,
+      gitRemoteIdentity: {
+        canonicalKey: 'gitlab.com/nplez1/orca',
+        remoteName: 'origin',
+        remoteUrl: 'git@gitlab.com:nplez1/orca.git'
+      }
+    })
+    // A GitLab remote is not a repo `gh webhook forward` may hook; the project's GitHub key is.
+    expect(botRepoFullNames(withRepo(gitlab), BOT)).toEqual(['stablyai/orca'])
+  })
+
+  it('is empty when nothing carries a GitHub name', () => {
+    const gitlab = asRepo({
+      id: REPO_ID,
+      gitRemoteIdentity: {
+        canonicalKey: 'gitlab.com/nplez1/orca',
+        remoteName: 'origin',
+        remoteUrl: 'git@gitlab.com:nplez1/orca.git'
+      }
+    })
+    const project = asProject({ id: 'p', sourceRepoIds: [REPO_ID] })
+    expect(botRepoFullNames(withRepo(gitlab, project), BOT)).toEqual([])
   })
 })

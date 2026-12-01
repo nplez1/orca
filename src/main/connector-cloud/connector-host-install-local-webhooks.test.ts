@@ -131,8 +131,9 @@ describe('a host without Orca Cloud', () => {
     // The installation reads only these fields of an automation, so the store hands it this much.
     automations = [listed(settled.on)]
 
-    // The list a signed-out host answers itself: the cloud has nothing to say, and the base list threw
-    // `webhooks_unavailable` for that, which refused the whole local route.
+    // With no cloud at all, the hook this host just made is the list. The signed-out *cloud* case — the
+    // one that used to throw `webhooks_unavailable` — is pinned in local-webhook-routes.test.ts, which
+    // can hand the route a 401; this fixture mocks the cloud away, so it cannot.
     await expect(service!.list('wh-bot')).resolves.toMatchObject([
       { hookId: expect.stringMatching(/^wh_/), servedHere: true }
     ])

@@ -130,7 +130,10 @@ export function localWebhookRoutes(deps: LocalWebhookRoutesDeps): WebhookCloudCa
       const remote = await cloud.list(botId)
       // A signed-out cloud is not this host's failure: it answers its own hooks, and the local route
       // exists for a host with no Orca account. Any other cloud answer is still the cloud's.
-      const signedOut = remote != null && !remote.ok && remote.status === 401
+      // The cloud signs out and answers `401 signed_out`; any other 401 is a rejected token, which is
+      // the cloud's own failure and must not read as "this host has no webhooks".
+      const signedOut =
+        remote != null && !remote.ok && remote.status === 401 && remote.error === 'signed_out'
       if (here.length === 0) {
         return signedOut
           ? { ok: true, value: { hooks: [] } }

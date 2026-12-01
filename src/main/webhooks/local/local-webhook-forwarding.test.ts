@@ -130,6 +130,9 @@ describe('a switch that cannot work', () => {
     const kept = await noRepos.set(BOT_A, true)
     expect(kept.subscriptions).toEqual([{ botId: BOT_A, repos: [], source: 'workspaces' }])
     expect(kept.repos).toEqual([])
+    // A caller that named no repo at all asked for forwarding with nothing behind it, and an
+    // explicit list is never re-read, so that one is refused instead of stored forever.
+    await expect(noRepos.set(BOT_A, true, [])).rejects.toThrow('no_repos')
     worksIn = ['nplez1/orca']
     await noRepos.refreshSubscriptions()
     expect((await noRepos.state()).subscriptions).toEqual([

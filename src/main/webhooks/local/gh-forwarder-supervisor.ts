@@ -3,14 +3,16 @@
 // supervised, because a forwarder nobody restarts fails silently — which is the state this route was in.
 // The process itself — argv, readiness, stderr, the group kill — is `gh-forwarder-process.ts`.
 import {
-  clearStaleGhWebhook,
+  deleteGhWebhook,
+  forwarderHookId,
   type GhForwarderChild,
   type GhForwarderSpawn
 } from './gh-forwarder-process'
 
 export {
-  clearStaleGhWebhook,
+  deleteGhWebhook,
   ensureGhWebhookExtension,
+  forwarderHookId,
   KILL_GRACE_MS,
   spawnGhWebhookForward,
   type GhForwarderChild,
@@ -25,7 +27,8 @@ export const GH_FORWARD_STABLE_MS = 60_000
 export const GH_FORWARD_READY_MS = 15_000
 /** The child's own words, kept short: what the panel shows when it will not stay up. */
 const DETAIL_MAX = 200
-/** The extension's refusal when a previous forwarder's relay hook is still on the repo. */
+/** The extension's refusal when a relay hook is already on the repo — this host's leftover, or another
+ * computer's live one; GitHub allows one forwarder per repository. */
 const DUPLICATE_HOOK = /hook already exists/i
 
 /** `failed`: the ladder is exhausted and it is still coming back at the minute cap. */
@@ -61,29 +64,38 @@ type Entry = {
   readyAt: number | null
   cancelRestart: (() => void) | null
   cancelReady: (() => void) | null
+  /** The hook id this host's own forwarder created; the only id it may ever delete. */
+  hookId: number | null
   /** The leftover hook is being cleared, so the retry waits for it instead of racing it. */
   pendingClear: Promise<unknown> | null
-  /** Cleared once per entry: a second duplicate means something else, and is not a delete loop. */
-  staleCleared: boolean
+  /** Spent per stable run: a delete that failed, or a later leftover, is retried. */
+  clearSpent: boolean
 }
 
 export type GhForwarderSupervisorDeps = {
   spawn: GhForwarderSpawn
   /** The ingress URL to forward into; null while the listener holds no port. */
   url: () => string | null
-  /** Removes the relay hook a killed forwarder left on a repo; see `clearStaleGhWebhook`. */
-  clearStaleHook?: (repo: string) => Promise<boolean>
+  /** This repo's relay hook id, read after a forwarder streams; see `forwarderHookId`. */
+  readHookId?: (repo: string) => Promise<number | null>
+  /** Deletes one hook id; see `deleteGhWebhook`. */
+  deleteHook?: (repo: string, hookId: number) => Promise<boolean>
   now?: () => number
   setTimer?: (run: () => void, delayMs: number) => () => void
 }
 
-/** The child's last word, or its exit code when it said nothing: never more than a line. */
+/** The child's own reason, or its exit code when it said nothing: never more than a line. */
 function childDetail(code: number | null, stderr: string | null): string | null {
-  const said = stderr
-    ?.split('\n')
-    .findLast((line) => line.trim().length > 0)
-    ?.trim()
-    .slice(0, DETAIL_MAX)
+  const lines = (stderr ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+  // The extension prints cobra's whole usage after its error, so the last line is a flag list. The
+  // "Error:" line is the one that says why, and the row shows that rather than `-U, --url string`.
+  const said = (lines.find((line) => line.startsWith('Error:')) ?? lines.at(-1))?.slice(
+    0,
+    DETAIL_MAX
+  )
   if (said) {
     return said
   }
@@ -147,8 +159,9 @@ export class GhForwarderSupervisor {
         readyAt: null,
         cancelRestart: null,
         cancelReady: null,
+        hookId: null,
         pendingClear: null,
-        staleCleared: false
+        clearSpent: false
       }
       this.entries.set(key, entry)
       this.start(entry)
@@ -217,6 +230,12 @@ export class GhForwarderSupervisor {
   private markRunning(entry: Entry): void {
     entry.status = 'running'
     entry.readyAt = this.now()
+    // Streaming means the extension created this repo's hook, so the id it reports is this host's.
+    void (this.deps.readHookId ?? forwarderHookId)(entry.repo)
+      .then((id) => {
+        entry.hookId = id
+      })
+      .catch(() => {})
   }
 
   private exited(entry: Entry, code: number | null, stderr: string | null): void {
@@ -228,7 +247,10 @@ export class GhForwarderSupervisor {
     entry.startedAt = null
     entry.readyAt = null
     if (stable) {
+      // The ladder starts over, and so does the permission to clear: a hook that is still this
+      // host's stays its id, because a long run can die leaving that same hook behind.
       entry.restarts = 0
+      entry.clearSpent = false
     }
     // Still wanted: a forwarder that gave up for good is exactly what the switch promises not to do.
     if (this.entries.get(entry.repo.toLowerCase()) !== entry) {
@@ -239,13 +261,29 @@ export class GhForwarderSupervisor {
     // Past the ladder it still retries at the cap, but says so instead of looking merely unlucky.
     entry.status = entry.restarts > GH_FORWARD_BACKOFF_MS.length ? 'failed' : 'restarting'
     entry.detail = childDetail(code, stderr)
-    if (entry.detail !== null && DUPLICATE_HOOK.test(entry.detail) && !entry.staleCleared) {
-      // A killed forwarder leaves its relay hook on the repo, and every retry after it dies on the
-      // duplicate: clear it once, and let the retry wait for the delete rather than race it.
-      entry.staleCleared = true
-      entry.pendingClear = (this.deps.clearStaleHook ?? clearStaleGhWebhook)(entry.repo).catch(
-        () => false
-      )
+    // Matched against the whole stderr, not the one-line detail: the extension prints cobra's usage
+    // after its error, so the last line says nothing about the cause.
+    if (DUPLICATE_HOOK.test(stderr ?? '')) {
+      const mine = entry.hookId
+      if (mine !== null && !entry.clearSpent) {
+        // This host's own leftover hook: the one case where the duplicate is ours to remove. The retry
+        // waits for the delete rather than racing it.
+        entry.clearSpent = true
+        entry.hookId = null
+        entry.pendingClear = (this.deps.deleteHook ?? deleteGhWebhook)(entry.repo, mine)
+          .catch(() => false)
+          .then((deleted) => {
+            if (!deleted) {
+              // It did not go, so the refusal is not spent: the next death may try again.
+              entry.clearSpent = false
+            }
+            return deleted
+          })
+      } else if (mine === null) {
+        // Another computer forwards this repo — GitHub allows one at a time. Its hook is not ours to
+        // delete, so the row names the conflict and keeps retrying: it recovers when that one stops.
+        entry.detail = `another computer is forwarding ${entry.repo}`
+      }
     }
     entry.cancelRestart = this.setTimer(() => {
       entry.cancelRestart = null
@@ -273,6 +311,8 @@ export class GhForwarderSupervisor {
     entry.child = null
     entry.startedAt = null
     entry.readyAt = null
+    entry.hookId = null
+    entry.pendingClear = null
     entry.status = 'stopped'
     entry.detail = null
   }

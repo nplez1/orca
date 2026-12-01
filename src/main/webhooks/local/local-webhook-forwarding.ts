@@ -275,6 +275,12 @@ export class LocalWebhookForwarding {
         throw new Error('invalid_repos')
       }
     }
+    if (named !== null && named.length === 0) {
+      // A caller that named no repo asked for forwarding with nothing behind it, and an explicit
+      // subscription is never re-read, so it would stay on forever: refuse it. An empty *derived* list
+      // is the bot's own state, and fills itself in.
+      throw new Error('no_repos')
+    }
     const resolved = named ?? validRepos(this.deps.botRepos?.(botId) ?? [])
     if (!(await this.ensureIngress())) {
       // A switch that is on with no ingress forwards into nothing: refuse it and keep the toggle off.

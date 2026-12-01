@@ -19,15 +19,29 @@ type FakeChild = GhForwarderChild & {
 }
 
 /** A harness: every child it hands out is controllable, and every timer waits for the test. */
-function harness(url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress00000000/token') {
+function harness(
+  url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress00000000/token',
+  options: { readonly hookIds?: readonly (number | null)[]; readonly gatedDelete?: boolean } = {}
+) {
+  const hookIds = [...(options.hookIds ?? [])]
   let now = 1_000_000
   const children: FakeChild[] = []
   const timers: { delayMs: number; run: () => void; cancelled: boolean }[] = []
   let ingress = url
-  const cleared: string[] = []
+  const deleted: { repo: string; id: number }[] = []
+  let releaseDelete: () => void = () => {}
+  let deleteGate: Promise<void> | null = null
+  if (options.gatedDelete) {
+    deleteGate = new Promise<void>((resolve) => {
+      releaseDelete = resolve
+    })
+  }
   const supervisor = new GhForwarderSupervisor({
-    clearStaleHook: async (repo) => {
-      cleared.push(repo)
+    // The ids a forwarder reads back after it streams: the test says which, in order.
+    readHookId: async () => hookIds.shift() ?? null,
+    deleteHook: async (repo, id) => {
+      deleted.push({ repo, id })
+      await deleteGate
       return true
     },
     spawn: (repo) => {
@@ -79,7 +93,8 @@ function harness(url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress000
   return {
     supervisor,
     children,
-    cleared,
+    deleted,
+    release: () => releaseDelete(),
     timers,
     /** Time passing for the supervisor's own clock, not for a timer. */
     advance: (ms: number) => {
@@ -102,6 +117,21 @@ function harness(url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress000
     }
   }
 }
+
+/** A stderr as the extension really writes it: cobra's usage follows the error, last. */
+const DUPLICATE = [
+  'Error: error creating webhook: HTTP 422: Validation Failed (https://api.github.com/repos/o/r/hooks)',
+  'Hook already exists on this repository',
+  'Usage:',
+  '  forward --events=<types> [--url=<url>] [flags]',
+  '',
+  'Flags:',
+  '  -U, --url string           Address of the local server to receive events.',
+  ''
+].join('\n')
+
+/** One macrotask, so a resolved hook-id read or a settled pending clear has landed. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** A readiness timer is the one whose deadline is the child's, not the ladder's. */
 const isReady = (timer: { delayMs: number }): boolean => timer.delayMs === GH_FORWARD_READY_MS
@@ -139,23 +169,55 @@ describe('a gh webhook forwarder that dies', () => {
     expect(test.runLastTimer()).toBe(GH_FORWARD_BACKOFF_MS[0])
   })
 
-  it('clears the relay hook a killed forwarder left behind, once, before it retries', async () => {
-    const test = harness()
+  it('deletes its own leftover hook, and the retry waits for the delete', async () => {
+    const test = harness(undefined, { hookIds: [41], gatedDelete: true })
     test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
-    const duplicate =
-      'Error: error creating webhook: HTTP 422: Validation Failed: Hook already exists on this repository\n'
-    test.children[0]!.die(1, duplicate)
+    test.children[0]!.ready()
+    // The id is read once the child streams: only then did the extension create the hook.
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
 
-    // The duplicate is a leftover, not a broken route: it is removed, and the retry waits for that.
-    expect(test.cleared).toEqual(['nplez1/orca'])
+    // Its own id, not a sweep of the repo: another computer's hook would be the same URL.
+    expect(test.deleted).toEqual([{ repo: 'nplez1/orca', id: 41 }])
+    // The row shows the reason, not the flag list cobra prints after it.
+    expect(test.supervisor.states()[0]?.detail).toMatch(/^Error: /)
     test.runLastTimer()
-    // The retry waits on the delete, so it lands a turn after the timer runs.
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await settle()
+    // The delete has not landed, so nothing has been spawned over it.
+    expect(test.children).toHaveLength(1)
+    test.release()
+    await settle()
     expect(test.children).toHaveLength(2)
+  })
 
-    // A second duplicate is something else: the repo is not swept on every retry of the ladder.
-    test.children.at(-1)!.die(1, duplicate)
-    expect(test.cleared).toHaveLength(1)
+  it('never deletes a hook it did not create: it names the other forwarder', async () => {
+    const test = harness(undefined, { hookIds: [null] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([])
+    expect(test.supervisor.states()[0]?.detail).toBe('another computer is forwarding nplez1/orca')
+  })
+
+  it('may delete again after a run that stayed up, so one failed delete is not permanent', async () => {
+    const test = harness(undefined, { hookIds: [41, 42] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+    test.runLastTimer()
+    await settle()
+    test.children.at(-1)!.ready()
+    await settle()
+    test.advance(GH_FORWARD_STABLE_MS)
+    test.children.at(-1)!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([
+      { repo: 'nplez1/orca', id: 41 },
+      { repo: 'nplez1/orca', id: 42 }
+    ])
   })
 
   it('treats a spawn that never happened as a death, not as a running forwarder', () => {

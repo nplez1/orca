@@ -1,6 +1,7 @@
 // A switch with no list of its own subscribes to the repos the bot works in: the worktrees under its
 // home, each resolved through the project that owns it to the GitHub `owner/name` Orca already knows.
 import { worktreesUnderHomes } from '../../bots/bot-handed-workspaces'
+import { normalizeGitHubRemoteHost } from '../../../shared/git/remotes/git-remote-host-alias'
 import { gitRemoteIdentityKeys } from '../../../shared/git/remotes/git-remote-identity'
 import type { Bot } from '../../../shared/bot-types'
 import { githubRepoFullNameFromRemoteKey } from '../../../shared/github/app/github-app-identity'
@@ -13,10 +14,15 @@ import {
   type WorkspaceKey
 } from '../../../shared/workspace/identity/workspace-scope'
 
-/** `owner/name` from one remote key, any GitHub host: a fork's own remote is `ssh.github.com`. */
+/** `owner/name` from one remote key, folding the SSH-over-443 alias a fork's own remote uses. */
 function nameOfRemoteKey(key: string): string | null {
-  const [host, owner, name] = key.trim().split('/')
-  return host && owner && name ? `${owner}/${name}` : null
+  const [host, ...tail] = key.trim().split('/')
+  if (!host) {
+    return null
+  }
+  // Folded first, or `ssh.github.com/owner/repo` reads as a different repository than it is; and only
+  // github.com survives, because a GitLab or GHES remote is not a repo `gh webhook forward` may hook.
+  return githubRepoFullNameFromRemoteKey([normalizeGitHubRemoteHost(host), ...tail].join('/'))
 }
 
 /**
@@ -27,14 +33,25 @@ function forwardableName(repo: RepoRemoteSource | undefined): string | null {
   if (!repo) {
     return null
   }
+  const identity = repo.gitRemoteIdentity
   const upstream = repo.upstream
     ? `${repo.upstream.owner}/${repo.upstream.repo}`.toLowerCase()
     : null
-  const names = gitRemoteIdentityKeys(repo.gitRemoteIdentity).flatMap((key) => {
-    const name = nameOfRemoteKey(key)
-    return name === null ? [] : [name]
-  })
-  return names.find((name) => name.toLowerCase() !== upstream) ?? null
+  const names = [
+    ...new Set(
+      gitRemoteIdentityKeys(identity).flatMap((key) => {
+        const name = nameOfRemoteKey(key)
+        return name === null ? [] : [name]
+      })
+    )
+  ]
+  const canonical = identity ? nameOfRemoteKey(identity.canonicalKey) : null
+  const pool = names.filter((name) => name.toLowerCase() !== upstream)
+  // `repo.upstream` is absent for a fork whose fork probe did not resolve, and the record still says
+  // its canonical key is the upstream: drop that one too, but only while another key remains.
+  const prefer =
+    identity?.remoteName === 'upstream' ? pool.filter((name) => name !== canonical) : pool
+  return prefer[0] ?? pool[0] ?? names[0] ?? null
 }
 
 /** The one field of a project this resolution reads: which repos it owns, and their remotes. */

@@ -26,40 +26,58 @@ export type GhForwarderChild = {
   kill: () => void
 }
 
-/** The relay hook the extension creates on the repo. A forwarder killed before it can clean up
- * leaves it behind, and every later spawn dies with `Hook already exists` until it is gone. */
+/** `url` is handed over so a child can redact it from what it reports; see `spawnGhWebhookForward`. */
+export type GhForwarderSpawn = (repo: string, url: string) => GhForwarderChild
+
+/** The relay hook `gh webhook forward` creates; every computer's forwarder uses this same URL. */
 const GH_WEBHOOK_RELAY_URL = 'https://webhook-forwarder.github.com/hook'
 
-type GhHookRow = { id?: unknown; config?: { url?: unknown } }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+/** One row of `repos/:repo/hooks` when it is the forwarder relay hook, else null. */
+function relayHookIdOf(row: unknown): number | null {
+  if (!isRecord(row) || typeof row.id !== 'number') {
+    return null
+  }
+  return isRecord(row.config) && row.config.url === GH_WEBHOOK_RELAY_URL ? row.id : null
+}
 
 /**
- * Removes a relay hook a killed forwarder left on the repo — only that URL, only that repo — so the
- * restart after `Hook already exists` can get its own. True when one was removed.
+ * This repo's relay hook id, or null. Read after a forwarder says it is streaming, because only then
+ * did the extension create the hook and only that id is this host's to delete: GitHub allows one
+ * forwarder per repository, so an id found earlier may belong to another computer.
  */
-export async function clearStaleGhWebhook(repo: string): Promise<boolean> {
+export async function forwarderHookId(repo: string): Promise<number | null> {
   try {
     const { stdout } = await ghExecFileAsync(['api', `repos/${repo}/hooks`, '--paginate'], {
       timeout: 20_000
     })
     const rows: unknown = JSON.parse(stdout)
-    const hooks = Array.isArray(rows) ? (rows as GhHookRow[]) : []
-    const stale = hooks.flatMap((row) =>
-      row.config?.url === GH_WEBHOOK_RELAY_URL && typeof row.id === 'number' ? [row.id] : []
-    )
-    for (const id of stale) {
-      await ghExecFileAsync(['api', '-X', 'DELETE', `repos/${repo}/hooks/${id}`], {
-        timeout: 20_000
-      })
-    }
-    return stale.length > 0
+    const ids = (Array.isArray(rows) ? rows : []).flatMap((row) => {
+      const id = relayHookIdOf(row)
+      return id === null ? [] : [id]
+    })
+    return ids[0] ?? null
   } catch (error) {
-    console.warn('[webhooks] could not clear a stale gh webhook hook', error)
-    return false
+    console.warn("[webhooks] could not read this repo's hooks", error)
+    return null
   }
 }
 
-/** `url` is handed over so a child can redact it from what it reports; see `spawnGhWebhookForward`. */
-export type GhForwarderSpawn = (repo: string, url: string) => GhForwarderChild
+/** Deletes one hook by id, never another computer's. True when gh said it went. */
+export async function deleteGhWebhook(repo: string, hookId: number): Promise<boolean> {
+  try {
+    await ghExecFileAsync(['api', '-X', 'DELETE', `repos/${repo}/hooks/${String(hookId)}`], {
+      timeout: 20_000
+    })
+    return true
+  } catch (error) {
+    console.warn("[webhooks] could not delete this host's leftover hook", error)
+    return false
+  }
+}
 
 export async function ensureGhWebhookExtension(): Promise<boolean> {
   try {
