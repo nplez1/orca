@@ -18,10 +18,15 @@ function orcaCommand(env: NodeJS.ProcessEnv): string {
 
 /** `!orca git-credential --repo <folder>`: git's shell form, so the helper gets `get`/`store`/`erase`. */
 export function appGitCredentialHelper(
-  repoFolder: string,
+  repoFolder: string | null,
   env: NodeJS.ProcessEnv = process.env
 ): string {
-  return `!${quotePosixShellUnlessPlain(orcaCommand(env))} git-credential --repo ${quotePosixShellUnlessPlain(singleLine(repoFolder))}`
+  const command = `!${quotePosixShellUnlessPlain(orcaCommand(env))} git-credential`
+  // No folder means "act as this host's App wherever git is": the installation decides which repositories
+  // answer, which is what a bot working across repos needs.
+  return repoFolder === null
+    ? `${command} --as-app`
+    : `${command} --repo ${quotePosixShellUnlessPlain(singleLine(repoFolder))}`
 }
 
 /**
@@ -89,6 +94,8 @@ export function appGitConfigFile(input: {
   baseEnv?: NodeJS.ProcessEnv
   /** Who a commit is authored as. Absent keeps the owner's own identity, as before. */
   author?: { name: string; email: string }
+  /** Act as the host's App for any repository the installation covers, not just this project. */
+  asAnyRepo?: boolean
 }): string {
   const env = input.baseEnv ?? process.env
   const globalConfigs = gitGlobalConfigCandidates(env)
@@ -107,7 +114,7 @@ export function appGitConfigFile(input: {
       : []),
     '[credential]',
     '\thelper =',
-    `\thelper = ${configFileQuoted(appGitCredentialHelper(input.repoFolder, env))}`,
+    `\thelper = ${configFileQuoted(appGitCredentialHelper(input.asAnyRepo ? null : input.repoFolder, env))}`,
     `[credential "https://${GITHUB_APP_HOST}"]`,
     `\tuseHttpPath = ${APP_CREDENTIAL_USE_HTTP_PATH[1]}`,
     `[url "https://${GITHUB_APP_HOST}/"]`,

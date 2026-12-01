@@ -75,4 +75,17 @@ describe('orca git-credential', () => {
     expect(call).toHaveBeenCalledWith({ repo: 'path:/repo', path: 'nplez1/orca.git' })
     expect(write).toHaveBeenCalledWith('username=lab-agent-np[bot]\npassword=ghs_token\n')
   })
+
+  it('asks as the host’s App when no project was named, which is how a bot works across repos', async () => {
+    // A bot's Home Chat is not a repository, and a project binding would be the wrong question there.
+    const call = vi.fn(async () => ({ username: 'lab-agent-np[bot]', password: 'ghs_token' }))
+    const write = vi.fn()
+    await answerGitCredentialRequest({
+      request: await read(OWN_REPO),
+      folder: null,
+      call,
+      write
+    })
+    expect(call).toHaveBeenCalledWith({ asApp: true, path: 'nplez1/orca.git' })
+  })
 })

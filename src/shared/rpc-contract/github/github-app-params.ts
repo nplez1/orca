@@ -26,7 +26,12 @@ export type GithubAppConnectParams = z.infer<typeof GithubAppConnect>
 export const GithubAppGitCredential = RepoSelector.extend({
   path: requiredString(
     'git’s credential request names no repository, so Orca cannot tell which one it is for'
-  )
+  ),
+  /** A bot acting as this host's App for any repository the installation covers, rather than a project's
+   *  own binding. The installation is still the authority: a repository outside it is refused. */
+  asApp: z.boolean().optional(),
+  /** The project is not needed when the caller is acting as the App. */
+  repo: z.string().min(1).optional()
 })
 
 export type GithubAppGitCredentialParams = z.infer<typeof GithubAppGitCredential>

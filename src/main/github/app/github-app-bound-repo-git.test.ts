@@ -28,7 +28,8 @@ vi.mock('./github-app-credentials', () => ({
 const root = mkdtempSync(join(tmpdir(), 'orca-bot-gitconfig-'))
 vi.mock('../../bots/bot-home', () => ({ botsRootFolder: () => root }))
 
-const { appBoundRepoGitLaunchEnv, isAppBoundGitRepo } = await import('./github-app-bound-repo-git')
+const { appBoundRepoGitLaunchEnv, appBoundSessionGitEnv, isAppBoundGitRepo } =
+  await import('./github-app-bound-repo-git')
 const { APP_BOUND_GIT_ENV_MARKER } = await import('./github-app-git-credential-env')
 
 const APP_BINDING = { host: 'github.com', user: 'lab-agent-np[bot]', kind: 'app' as const }
@@ -100,6 +101,20 @@ describe('a bot’s git identity', () => {
 
     expect(error).toBeInstanceOf(Error)
     expect(String(error)).toContain('no App is connected on this computer')
+  })
+
+  it('writes a session-wide config when the bot works outside any bound project', async () => {
+    const env = await appBoundSessionGitEnv({
+      botId: 'bot-3',
+      label: '/bots/bot-3',
+      author: { name: 'lab-agent-np[bot]', email: 'lab-agent-np[bot]@users.noreply.github.com' }
+    })
+
+    const text = readFileSync(String(env.GIT_CONFIG_GLOBAL), 'utf8')
+    // The helper asks the installation, so a repository outside the project still answers.
+    expect(text).toContain('git-credential --as-app')
+    expect(text).toContain('insteadOf = ssh://git@ssh.github.com:443/')
+    expect(text).toContain('name = lab-agent-np[bot]')
   })
 
   it('writes the author a commit in its worktree is made as', async () => {

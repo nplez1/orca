@@ -2,7 +2,7 @@
 // project is bound to. The token is minted here, at the moment git asks, and printed only to git.
 import { resolve } from 'node:path'
 import type { CommandHandler } from '../dispatch/dispatch'
-import { getRequiredStringFlag } from '../arguments/flags'
+import { getOptionalStringFlag } from '../arguments/flags'
 import type { GithubAppGitCredentialResult } from '../../shared/rpc-contract/github/github-app-params'
 import { GITHUB_APP_HOST } from '../../shared/github/app/github-app-identity'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -41,8 +41,13 @@ export function answersCredentialRequest(request: Record<string, string>): boole
 
 export type GitCredentialAnswer = {
   request: Record<string, string>
-  folder: string
-  call: (params: { repo: string; path: string }) => Promise<GithubAppGitCredentialResult>
+  /** The project the push is in, or null when the caller acts as the App across every repository. */
+  folder: string | null
+  call: (params: {
+    repo?: string
+    path: string
+    asApp?: boolean
+  }) => Promise<GithubAppGitCredentialResult>
   write: (text: string) => void
 }
 
@@ -51,10 +56,11 @@ export async function answerGitCredentialRequest(input: GitCredentialAnswer): Pr
   if (!answersCredentialRequest(input.request)) {
     return
   }
-  const { username, password } = await input.call({
-    repo: `path:${input.folder}`,
-    path: input.request.path
-  })
+  const { username, password } = await input.call(
+    input.folder === null
+      ? { asApp: true, path: input.request.path }
+      : { repo: `path:${input.folder}`, path: input.request.path }
+  )
   if (!password) {
     // An empty password makes git report the push as unauthenticated instead of retrying as the user.
     throw new RuntimeClientError(
@@ -67,9 +73,12 @@ export async function answerGitCredentialRequest(input: GitCredentialAnswer): Pr
 
 const answer: CommandHandler = async ({ client, flags, cwd }) => {
   const request = await readCredentialRequest(process.stdin)
+  // `--repo` is a project's binding; without it the caller acts as this host's App wherever git runs,
+  // which is what a bot working across repositories needs.
+  const folder = getOptionalStringFlag(flags, 'repo')
   await answerGitCredentialRequest({
     request,
-    folder: resolve(cwd, getRequiredStringFlag(flags, 'repo')),
+    folder: folder === undefined ? null : resolve(cwd, folder),
     call: async (params) =>
       (await client.call<GithubAppGitCredentialResult>('github.app.gitCredential', params)).result,
     write: (text) => process.stdout.write(text)

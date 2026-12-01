@@ -14,6 +14,7 @@ import {
 } from '../../../../shared/github/app/github-app-identity'
 import { gitRemoteIdentityKeys } from '../../../../shared/git/remotes/git-remote-identity'
 import { githubAppBoundToken } from '../../../github/app/github-app-bound-token'
+import { appCredentialForRepo } from '../../../github/app/github-app-credential-for-repo'
 import { readGithubAppCredentials } from '../../../github/app/github-app-credentials'
 import { getMainHttpClient } from '../../../network/http-client'
 import type { ListWorkItemsResult } from '../../../../shared/github/work-items/work-item-types'
@@ -256,10 +257,21 @@ export class RuntimeGitHubRepositoryQueryCommands {
   }
 
   async appGitCredential(
-    repoSelector: string,
-    requestPath: string
+    repoSelector: string | undefined,
+    requestPath: string,
+    asApp?: boolean
   ): Promise<GithubAppGitCredentialResult> {
-    const repo = await this.deps.resolveRepo(repoSelector)
+    if (asApp) {
+      // A bot acting as this host's App: the installation decides which repositories answer.
+      return appCredentialForRepo(requestPath)
+    }
+    const started = repoSelector
+    if (!started) {
+      throw new Error(
+        'Orca cannot tell which project this push is in, so it cannot read an App binding.'
+      )
+    }
+    const repo = await this.deps.resolveRepo(started)
     const binding = normalizeGhAccountBinding(repo.ghAccount)
     if (!isAppGhAccountBinding(binding) || !binding) {
       throw new Error(

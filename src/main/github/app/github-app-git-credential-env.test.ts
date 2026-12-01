@@ -114,6 +114,15 @@ describe('appBoundGitEnv', () => {
   })
 })
 
+describe('the App’s credential helper', () => {
+  it('asks without a project when the bot acts as the App everywhere', async () => {
+    const { appGitCredentialHelper } = await import('./github-app-git-credential-env')
+    // No `--repo`: the installation decides which repositories answer, not one project's binding.
+    expect(appGitCredentialHelper(null, { PATH: '/usr/bin' })).toMatch(/git-credential --as-app$/)
+    expect(appGitCredentialHelper('/repo', { PATH: '/usr/bin' })).toMatch(/--repo \/repo$/)
+  })
+})
+
 describe('appGitConfigFile', () => {
   it('carries the same directives, and includes the global config so the user keeps their own', () => {
     const text = appGitConfigFile({ repoFolder: REPO, baseEnv: baseEnv() })

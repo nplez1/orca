@@ -24,7 +24,10 @@ import {
   type LaunchedAppIdentity,
   type LaunchRepo
 } from './bot-gh-app-identity'
-import { appBoundRepoGitLaunchEnv } from '../github/app/github-app-bound-repo-git'
+import {
+  appBoundRepoGitLaunchEnv,
+  appBoundSessionGitEnv
+} from '../github/app/github-app-bound-repo-git'
 import { appIdentityEpoch } from '../github/app/github-app-identity-epoch'
 import { botToolsPath } from './bot-tools-path'
 import { botToolEntryExtras, type BotToolEntry } from './bot-tool-entry-extras'
@@ -349,14 +352,22 @@ export async function botLaunchExtras(
     identity
   })
   const launchRepo = launchRepoOf(repos, launchDirectory)
+  // A bot acting as the App must act as it wherever git runs, not only in a worktree it launched from:
+  // its Home Chat is not a repository, and it works in checkouts it opens from there.
   const gitEnv =
-    launchRepo && identity === 'app'
-      ? await appBoundRepoGitLaunchEnv({
-          repo: launchRepo,
-          botId: bot.id,
-          identity,
-          ...(app.author ? { author: app.author } : {})
-        })
+    identity === 'app'
+      ? launchRepo
+        ? await appBoundRepoGitLaunchEnv({
+            repo: launchRepo,
+            botId: bot.id,
+            identity,
+            ...(app.author ? { author: app.author } : {})
+          })
+        : await appBoundSessionGitEnv({
+            botId: bot.id,
+            label: launchDirectory,
+            ...(app.author ? { author: app.author } : {})
+          })
       : {}
   return {
     appIdentity: {
@@ -394,13 +405,19 @@ export async function botLaunchExtras(
     identity
   })
   const gitEnv =
-    launchRepo && identity === 'app'
-      ? await appBoundRepoGitLaunchEnv({
-          repo: launchRepo,
-          botId: bot.id,
-          identity,
-          ...(app.author ? { author: app.author } : {})
-        })
+    identity === 'app'
+      ? launchRepo
+        ? await appBoundRepoGitLaunchEnv({
+            repo: launchRepo,
+            botId: bot.id,
+            identity,
+            ...(app.author ? { author: app.author } : {})
+          })
+        : await appBoundSessionGitEnv({
+            botId: bot.id,
+            label: launchDirectory,
+            ...(app.author ? { author: app.author } : {})
+          })
       : {}
   return {
     tools: (

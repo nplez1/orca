@@ -134,17 +134,48 @@ export async function appBoundRepoGitLaunchEnv(input: {
     ...(input.author ? { author: input.author } : {}),
     ...(input.baseEnv ? { baseEnv: input.baseEnv } : {})
   })
-  const existing = await readFile(path, 'utf8').catch(() => null)
-  if (existing !== text) {
-    await mkdir(dirname(path), { recursive: true })
-    // A session may already be running this file: write beside it and rename, never half a config.
-    const staged = `${path}.${randomUUID()}.tmp`
-    await writeFile(staged, text, { mode: 0o600 })
-    await rename(staged, path)
-  }
+  await writeConfigIfChanged(path, text)
   // The marker is what makes `assertAppBoundPushUrl` check a push typed in a bot's terminal: without it a
   // remote that still resolves to the owner's SSH URL would push as the owner without a word.
   return { GIT_CONFIG_GLOBAL: path, [APP_BOUND_GIT_ENV_MARKER]: '1' }
+}
+
+/**
+ * A bot acting as the App in everything it does, rather than in one bound project: a session-wide config
+ * whose helper asks the installation, so any repository it covers answers and any other is refused.
+ */
+export async function appBoundSessionGitEnv(input: {
+  botId: string
+  /** What the config's own comment names, so a stray file says whose it is. */
+  label: string
+  author?: { name: string; email: string }
+}): Promise<Record<string, string>> {
+  if (!(await readGithubAppCredentials())) {
+    throw new Error(
+      'This bot is set to act as the GitHub App, and no App is connected on this computer, so git cannot act as it. Connect the App in Settings › Bots, or set this bot to use your own GitHub account.'
+    )
+  }
+  const path = join(botsRootFolder(), '.git-config', input.botId, 'session.gitconfig')
+  const text = appGitConfigFile({
+    repoFolder: input.label,
+    asAnyRepo: true,
+    ...(input.author ? { author: input.author } : {})
+  })
+  await writeConfigIfChanged(path, text)
+  return { GIT_CONFIG_GLOBAL: path, [APP_BOUND_GIT_ENV_MARKER]: '1' }
+}
+
+/** One file per session or repository: written only when it changed, and never half-written. */
+async function writeConfigIfChanged(path: string, text: string): Promise<void> {
+  const existing = await readFile(path, 'utf8').catch(() => null)
+  if (existing === text) {
+    return
+  }
+  await mkdir(dirname(path), { recursive: true })
+  // A session may already be running this file: write beside it and rename, never half a config.
+  const staged = `${path}.${randomUUID()}.tmp`
+  await writeFile(staged, text, { mode: 0o600 })
+  await rename(staged, path)
 }
 
 /**
