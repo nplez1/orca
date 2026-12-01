@@ -9,6 +9,8 @@ const { dirname, join, relative, resolve } = require('node:path')
 const MODULE_SPECIFIER_RE = /(?<![.\w$])(from|import|require)\s*\(?\s*['"]([^'"\s]+)['"]/g
 const PACKAGE_SPECIFIER_RE = /^(?:@[\w.-]+\/)?[\w.-]+(?:\/|$)/
 const JS_MODULE_FILE_RE = /\.(?:c|m)?js$/
+// Not loadable as a module: declarations are type-checker input, maps are debugger data.
+const RUNTIME_UNLOADABLE_ARTIFACT_RE = /\.d\.(?:c|m)?ts(?:\.map)?$|\.(?:c|m)?js\.map$/
 const IMPORT_CONDITIONS = new Set(['node', 'import', 'default'])
 const REQUIRE_CONDITIONS = new Set(['node', 'require', 'default'])
 
@@ -127,11 +129,17 @@ function prunedRuntimeModuleReferences(nodeModulesDir, pathsBeforePrune, exemptP
   const problems = []
   const pending = []
   const visited = new Set()
+  // Only a target Node could load counts: a JSDoc type reference or a .d.ts/.map subpath never was.
   const follow = (importer, specifier, candidates) => {
     const found = candidates.find(isFile)
     if (found) {
       pending.push(found)
-    } else if (candidates.some(existedBeforePrune)) {
+    } else if (
+      candidates.some(
+        (candidate) =>
+          existedBeforePrune(candidate) && !RUNTIME_UNLOADABLE_ARTIFACT_RE.test(candidate)
+      )
+    ) {
       problems.push(`${importer} -> ${specifier}`)
     }
   }
@@ -185,6 +193,7 @@ function prunedRuntimeModuleReferences(nodeModulesDir, pathsBeforePrune, exemptP
 
 module.exports = {
   JS_MODULE_FILE_RE,
+  RUNTIME_UNLOADABLE_ARTIFACT_RE,
   isPackagedExternalSpecifier,
   packageNameFromSpecifier,
   prunedRuntimeModuleReferences,
