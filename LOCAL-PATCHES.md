@@ -1826,10 +1826,11 @@ next sync reads a verdict instead of a comment:
 - **One alias, one host.** `add-remote-host-ssh-actions.ts` refuses a manual add that reuses a host name even
   on another port, because the form has no alias field and `configHost` defaults to `host`; a second port needs
   its own config alias. That is deliberate, and the code comment says so.
-- **#169's reply-only ack stays retired.** Upstream #52625 (`90c75554199`) reworked the same path to
-  resolve-only and this build follows it; the fork does not re-port the reply flow. What remains open is only
-  whether the owner wants that reply back — until then the tree, the ledger and this file agree, and the
-  prompt says who resolves a thread for the reviews that are not desktop GitHub or GitLab.
+- **#169's reply-only ack is retired — decided, not pending.** Upstream #52625 (`90c75554199`) reworked the
+  same path to resolve-only, and this build follows upstream: launching an agent on review comments resolves
+  the selected host threads and posts no reply. Re-porting #169 would be a feature request with its own review,
+  not a restoration this sync owes; the tree, the ledger and this file agree on that, and
+  `use-checks-panel-ai-acknowledgement.test.tsx` is the one fork suite the sync lost.
 
 ### `local(unit-known-red)`: the 2026-12-01 sync's one machine-bound red
 
