@@ -14,6 +14,7 @@ import {
   NewBotNameSchema,
   BotNotificationsSchema,
   BotGitHubSchema,
+  BotGithubIdentitySchema,
   BotLinearSchema,
   BotSlackAppSchema
 } from '../bot-types'
@@ -158,6 +159,8 @@ export const BotUpdate = lazyZodSchema(() =>
         linear: BotLinearSchema.nullable().optional(),
         linearWorkspaces: z.array(BotLinearSchema).max(BOT_MAX_CONNECTOR_WORKSPACES).optional(),
         github: BotGitHubSchema.nullable().optional(),
+        /** null puts back the default (the App when one is connected, the owner otherwise). */
+        githubIdentity: BotGithubIdentitySchema.nullable().optional(),
         skillProjects: z.array(z.string().min(1)).max(BOT_MAX_SKILL_PROJECTS).optional(),
         // Only the changed fields; the host merges them into the saved setting.
         lookAround: BotLookAroundSchema.omit({ since: true }).partial().optional(),

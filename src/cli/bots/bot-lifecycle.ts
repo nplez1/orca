@@ -4,6 +4,7 @@ import {
   AGENT_CHAT_PERMISSION_MODES,
   isAgentChatPermissionMode
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { BOT_GITHUB_IDENTITIES } from '../../shared/bots/bot-record-schemas'
 import type { Bot } from '../../shared/bot-types'
 import { applyBotAgentSetupEdit, getBotAgentSetupEdit } from '../automations/automation-bot-create'
 import { getOptionalStringFlag, getPresentStringFlag } from '../arguments/flags'
@@ -132,10 +133,25 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
       changes.push(`permission ${permission === 'default' ? 'the chat default' : permission}`)
     }
 
+    // Which GitHub identity its gh and its git act as; `default` puts back the host's answer.
+    const identity = getPresentStringFlag(flags, 'github-identity')
+    if (identity !== undefined) {
+      if (identity !== 'default' && !BOT_GITHUB_IDENTITIES.some((entry) => entry === identity)) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          `--github-identity is one of: ${BOT_GITHUB_IDENTITIES.join(', ')}, or default.`
+        )
+      }
+      updates.githubIdentity = identity === 'default' ? null : identity
+      changes.push(
+        `GitHub identity ${identity === 'default' ? 'the default' : identity === 'app' ? 'the App' : 'your own account'}`
+      )
+    }
+
     if (changes.length === 0) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Nothing to change: pass --name, --agent, --model, --effort or --permission-mode.'
+        'Nothing to change: pass --name, --agent, --model, --effort, --permission-mode or --github-identity.'
       )
     }
     const result = await callBots<{ bot: Bot }>(client, 'bots.update', { botId: bot.id, updates })

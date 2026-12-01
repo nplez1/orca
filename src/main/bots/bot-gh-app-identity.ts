@@ -1,8 +1,10 @@
 // A bot's `gh` acting as the connected GitHub App, so a bot's comments, reviews and pull requests are
 // authored by `slug[bot]` and never by the person who happens to be signed in.
 import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
+import type { BotGithubIdentity } from '../../shared/bots/bot-record-schemas'
 import type { GhAccountBinding } from '../../shared/github/accounts/account-binding'
 import {
+  githubAppBotLogin,
   githubAppInstallationFor,
   githubAppTokenNeedsRefresh,
   githubRepoFullNameFromRemoteKey
@@ -15,6 +17,20 @@ import { getMainHttpClient } from '../network/http-client'
 export const BOT_GH_APP_TOKEN_ENV = 'GH_TOKEN'
 
 /**
+ * What a bot's `gh` and its git act as. The bot's own choice wins; absent, an App connected on this host is
+ * the default and the owner is the fallback, so a bot on an App host writes as `<slug>[bot]` unless told
+ * otherwise and a bot on a plain host is unchanged.
+ */
+export async function resolveBotGithubIdentity(bot: {
+  githubIdentity?: BotGithubIdentity | null
+}): Promise<BotGithubIdentity> {
+  if (bot.githubIdentity) {
+    return bot.githubIdentity
+  }
+  return (await readGithubAppCredentials()) ? 'app' : 'owner'
+}
+
+/**
  * What one launch's `gh` acts as: the env its commands need, the installation they act as (null when no App
  * is connected), and the identity epoch they launched under, so a later change can be told apart.
  */
@@ -24,6 +40,8 @@ export type BotGithubAppLaunch = {
   /** When the token in `env` dies: the session's own deadline, not whatever the shared cache holds later. */
   expiresAtMs: number | null
   epoch: number
+  /** Who a commit made in this bot's worktree is authored as, while it acts as the App. */
+  author?: { name: string; email: string }
 }
 
 /**
@@ -36,11 +54,25 @@ export async function botGithubAppLaunch(
   input: {
     /** `owner/name` of the repo this launch is for, when Orca knows one. */
     repoFullName?: string
+    /** The bot's own choice; absent is the default, which follows whether an App is connected. */
+    identity?: BotGithubIdentity | null
   } = {}
 ): Promise<BotGithubAppLaunch> {
   const epoch = appIdentityEpoch()
+  if (input.identity === 'owner') {
+    // Chosen deliberately, so the App is not even read: a bot told to act as its owner must not fail
+    // because an App on this host is unreadable.
+    return { env: {}, installationId: null, expiresAtMs: null, epoch }
+  }
   const credentials = await readGithubAppCredentials()
   if (!credentials) {
+    if (input.identity === 'app') {
+      // Told to act as an App that is not here: refuse, because the ambient sign-in would write as the owner
+      // while the bot believed it was the bot identity.
+      throw new Error(
+        'This bot is set to act as the GitHub App, and no App is connected on this computer. Connect the App in Settings › Bots, or set this bot to use your own GitHub account.'
+      )
+    }
     return { env: {}, installationId: null, expiresAtMs: null, epoch }
   }
   const installation = githubAppInstallationFor(credentials.installations, input.repoFullName)
@@ -60,7 +92,65 @@ export async function botGithubAppLaunch(
     env: { [BOT_GH_APP_TOKEN_ENV]: token, GH_PROMPT_DISABLED: '1' },
     installationId: installation.id,
     expiresAtMs,
-    epoch
+    epoch,
+    author: {
+      name: githubAppBotLogin(credentials.slug),
+      email: await botNoreplyEmail(credentials.slug, token)
+    }
+  }
+}
+
+/** A bot user's id is in its noreply address; read once per slug, and only for a commit author. */
+const botUserIds = new Map<string, number | null>()
+
+/**
+ * The address GitHub links to a bot account: `<id>+<slug>[bot]@users.noreply.github.com`. The id needs one
+ * lookup; without it the address is still the bot's login form, so a failed lookup never fabricates a person.
+ */
+async function botNoreplyEmail(slug: string, token: string): Promise<string> {
+  const login = githubAppBotLogin(slug)
+  const known = botUserIds.get(slug)
+  if (known === null) {
+    return `${login}@users.noreply.github.com`
+  }
+  if (known === undefined) {
+    const id = await fetchBotUserId(login, token)
+    botUserIds.set(slug, id)
+    return id === null
+      ? `${login}@users.noreply.github.com`
+      : `${id}+${login}@users.noreply.github.com`
+  }
+  return `${known}+${login}@users.noreply.github.com`
+}
+
+/** An account's numeric id, when the answer is shaped like GitHub's. */
+function githubIdOf(value: unknown): number | null {
+  return typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'number'
+    ? value.id
+    : null
+}
+
+async function fetchBotUserId(login: string, token: string): Promise<number | null> {
+  try {
+    const answer = await getMainHttpClient().fetch(
+      `https://api.github.com/users/${encodeURIComponent(login)}`,
+      {
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Bearer ${token}`,
+          'user-agent': 'orca'
+        }
+      }
+    )
+    if (!answer.ok) {
+      return null
+    }
+    return githubIdOf(await answer.json())
+  } catch {
+    return null
   }
 }
 

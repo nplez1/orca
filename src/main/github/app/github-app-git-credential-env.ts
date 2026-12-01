@@ -87,6 +87,8 @@ export function appBoundGitEnv(input: {
 export function appGitConfigFile(input: {
   repoFolder: string
   baseEnv?: NodeJS.ProcessEnv
+  /** Who a commit is authored as. Absent keeps the owner's own identity, as before. */
+  author?: { name: string; email: string }
 }): string {
   const env = input.baseEnv ?? process.env
   const globalConfigs = gitGlobalConfigCandidates(env)
@@ -95,6 +97,13 @@ export function appGitConfigFile(input: {
     '# The token is minted when git asks for one, never stored here.',
     ...(globalConfigs.length > 0
       ? ['[include]', ...globalConfigs.map((p) => `\tpath = ${configFileQuoted(p)}`)]
+      : []),
+    ...(input.author
+      ? [
+          '[user]',
+          `\tname = ${singleLine(input.author.name)}`,
+          `\temail = ${singleLine(input.author.email)}`
+        ]
       : []),
     '[credential]',
     '\thelper =',

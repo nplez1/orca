@@ -7,12 +7,17 @@ import {
   isAppGhAccountBinding,
   type GhAccountBinding
 } from '../../../shared/github/accounts/account-binding'
+import type { BotGithubIdentity } from '../../../shared/bots/bot-record-schemas'
 import { createGhBoundAccountUnavailableError } from '../accounts/gh-bound-account-errors'
 import { botsRootFolder } from '../../bots/bot-home'
 import { hasAppEnvironment, getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { resolvePathEnvKey } from '../../pty/environment/windows-path-segment-merge'
 import { readGithubAppCredentials } from './github-app-credentials'
-import { appBoundGitEnv, appGitConfigFile } from './github-app-git-credential-env'
+import {
+  APP_BOUND_GIT_ENV_MARKER,
+  appBoundGitEnv,
+  appGitConfigFile
+} from './github-app-git-credential-env'
 
 type AppBoundRepo = {
   path: string
@@ -96,11 +101,23 @@ function withOrcaCliOnPath(): NodeJS.ProcessEnv {
 export async function appBoundRepoGitLaunchEnv(input: {
   repo: AppBoundRepo
   botId: string
+  /** This bot's own choice. `owner` outranks a project bound to the App: that is the point of the setting. */
+  identity: BotGithubIdentity
+  /** Who its commits are authored as, when it acts as the App. */
+  author?: { name: string; email: string }
   baseEnv?: NodeJS.ProcessEnv
 }): Promise<Record<string, string>> {
-  const binding = input.repo.ghAccount
-  if (!binding || !isAppGhAccountBinding(binding)) {
+  if (input.identity === 'owner') {
+    // A bot told to act as its owner must not commit or push as the App, whatever the project is bound to.
     return {}
+  }
+  const binding = input.repo.ghAccount
+  // Acting as the App is the bot's choice, so an unbound project still gets it — but only when an App
+  // exists: a launch that cannot produce a token is refused here rather than falling back to the owner.
+  if ((!binding || isAppGhAccountBinding(binding)) && !(await readGithubAppCredentials())) {
+    throw new Error(
+      'This bot is set to act as the GitHub App, and no App is connected on this computer, so git cannot act as it. Connect the App in Settings › Bots, or set this bot to use your own GitHub account.'
+    )
   }
   // A bot's own `gh` works over WSL; only its git cannot run the helper, so the push is refused, not the launch.
   if (input.repo.wslDistro) {
@@ -114,6 +131,7 @@ export async function appBoundRepoGitLaunchEnv(input: {
   )
   const text = appGitConfigFile({
     repoFolder: input.repo.path,
+    ...(input.author ? { author: input.author } : {}),
     ...(input.baseEnv ? { baseEnv: input.baseEnv } : {})
   })
   const existing = await readFile(path, 'utf8').catch(() => null)
@@ -124,7 +142,9 @@ export async function appBoundRepoGitLaunchEnv(input: {
     await writeFile(staged, text, { mode: 0o600 })
     await rename(staged, path)
   }
-  return { GIT_CONFIG_GLOBAL: path }
+  // The marker is what makes `assertAppBoundPushUrl` check a push typed in a bot's terminal: without it a
+  // remote that still resolves to the owner's SSH URL would push as the owner without a word.
+  return { GIT_CONFIG_GLOBAL: path, [APP_BOUND_GIT_ENV_MARKER]: '1' }
 }
 
 /**

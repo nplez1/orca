@@ -113,6 +113,11 @@ export const BotLinearSchema = lazyZodSchema(() =>
 )
 
 /** The bot answers on GitHub, in every installation of Orca's one shared GitHub app the owner's link can see but the removed ones. */
+/** The two identities a bot may act as; `app` needs an App connected on its host. */
+export const BOT_GITHUB_IDENTITIES = ['app', 'owner'] as const
+export const BotGithubIdentitySchema = lazyZodSchema(() => z.enum(BOT_GITHUB_IDENTITIES))
+export type BotGithubIdentity = z.infer<typeof BotGithubIdentitySchema>
+
 export const BotGitHubSchema = lazyZodSchema(() =>
   z.object({
     removedInstallationIds: z.array(z.string().min(1)).max(100).optional()
@@ -175,6 +180,10 @@ export const BotSchema = lazyZodSchema(() =>
     linear: BotLinearLinkSchema.nullable().default(null),
     linearWorkspaces: z.array(BotLinearLinkSchema).max(BOT_MAX_CONNECTOR_WORKSPACES).optional(),
     github: BotGitHubSchema.extend(createBotLinkOwner()).nullable().default(null),
+    /** Which GitHub identity its `gh` and its git act as: `app` writes as `<slug>[bot]`, `owner` as the
+     *  person signed in. Absent is the default — the App when one is connected, the owner otherwise — and
+     *  null clears an explicit choice back to it. A malformed value reads as unset. Older hosts drop it. */
+    githubIdentity: BotGithubIdentitySchema.nullable().optional().catch(undefined),
     /** Whether a new Slack thread the owner starts posts the owner's Orca messages back to it; absent is on.
      *  Threads others start, and the owner's teammates' DMs, start off whatever this says. */
     slackMirror: z.boolean().optional().catch(undefined),

@@ -35,6 +35,9 @@ export {
   type BotSlackApp,
   type BotLinear,
   type BotGitHub,
+  type BotGithubIdentity,
+  BotGithubIdentitySchema,
+  BOT_GITHUB_IDENTITIES,
   type Bot,
   type BotSlackLink,
   type BotLinearLink
