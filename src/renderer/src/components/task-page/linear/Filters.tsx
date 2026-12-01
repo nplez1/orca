@@ -189,7 +189,7 @@ export function TaskPageLinearFilters({
                   'auto.components.TaskPage.linearHasWorktreeSearchPlaceholder',
                   'Filter issues linked to an Orca workspace...'
                 )
-              : t('auto.components.TaskPage.eec0c5c079', 'Search...')
+              : t('auto.components.TaskPage.eec0c5c079', 'Search Linear issues...')
           }
           aria-label={
             linearMode === 'in-orca'
