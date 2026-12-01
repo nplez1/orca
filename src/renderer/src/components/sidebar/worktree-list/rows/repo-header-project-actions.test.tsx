@@ -14,9 +14,7 @@ import {
 const addToHost = vi.hoisted(() => ({ addToHost: vi.fn(), getAddToHostOptions: vi.fn() }))
 // Why: the menu's content is lazy and mounts only once the dropdown reports open, so the mock keeps
 // the callback the way Radix does and the test opens it explicitly.
-const dropdown = vi.hoisted(() => ({
-  onOpenChange: undefined as ((open: boolean) => void) | undefined
-}))
+const dropdown: { onOpenChange?: (open: boolean) => void } = vi.hoisted(() => ({}))
 
 vi.mock('../../use-project-add-to-host', () => ({ useProjectAddToHost: () => addToHost }))
 
