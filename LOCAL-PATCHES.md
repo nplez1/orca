@@ -3525,7 +3525,7 @@ Still deleted, deliberately:
   keeps it deliberately: a remote that cannot vouch for its usage is named, so the chip says which host has
   no reading instead of showing a bare `--`. The label is not truncated on narrow hosts — recorded here, not
   fixed.
-- the fork's own `right-sidebar/checks-panel/review-actions/use-checks-panel-ai-acknowledgement.test.tsx`
+- the fork's own `right-sidebar/checks-panel/use-checks-panel-ai-acknowledgement.test.tsx`
   (#169's test for a flow upstream never tested). Its subject is restored, but as upstream's file, and the
   case it makes is the reply-only ack retired below — it is the one fork suite this sync lost, and
   `local/sync/upstream-deleted-fork-tests-baseline.json` records it.
