@@ -19,7 +19,7 @@ function pauseEffect(name: string, alreadyPaused: boolean): string {
   return `${opening} Its chats hold the mail they get until it is resumed, its runs are skipped at the claim, and asks it never read are dropped now. A run or turn already started finishes.`
 }
 
-/** Named, not pathed: this fork's bots root is its own data folder, not upstream's `~/.orca/bots`. */
+/** Named, not pathed: this fork's bots root is its own data folder, not the official client's. */
 function folderLabel(bot: Pick<Bot, 'folder'>): string {
   return `The folder (${bot.folder})`
 }

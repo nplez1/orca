@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 290 of its 300-line budget at the sync base; the fork's index-first list path with query filtering and source forgetting rides inside it, and splitting costs a permanent sync hunk. */
 import { setActiveSink } from '../../observability/tracer'
 import { requestSessionSearchRoots } from './session-scanner-service-root-request'
 import { aiVaultSessionsMatchingQuery } from '../../../shared/ai-vault/session-display/ai-vault-session-filters'

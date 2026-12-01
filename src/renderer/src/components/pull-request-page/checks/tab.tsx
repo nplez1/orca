@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 399 of its 400-line budget at the sync base; the fork's check-details cache TTL refresh on expand and on rebuild ride inside it, and splitting costs a permanent sync hunk. */
 import { isCompletePRCheckOwner } from '../../../../../shared/github/checks/complete-pr-check-owner'
 import { usePRCheckRefreshOwner } from '@/lib/work-items/github/use-pr-check-refresh-owner'
 import { getChecksTabSummaryPresentation } from '@/components/github-item-dialog/inspect-pull-request/checks-tab-summary'

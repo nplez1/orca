@@ -32,7 +32,6 @@ export default defineConfig({
     include: [...contractGlobs, ...namedContracts],
     // Upstream ships no contract of its own yet; keep the job green until the first one lands.
     passWithNoTests: true,
-    include: contractGlobs,
     benchmark: { include: [] },
     retry: 0
   }

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 287 of its 300-line budget at the sync base; the fork's host leg sync and bounded scope-key narrowing ride inside it, and splitting costs a permanent sync hunk. */
 import { scanLocalAiVaultSessionsAsIssue } from './ai-vault-local-scan'
 import {
   captureRuntimeAiVaultProjectionDependency,

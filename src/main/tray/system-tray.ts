@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at its 300-line budget at the sync base; the fork's display-name constants in the tray tooltip ride inside it, and splitting costs a permanent sync hunk. */
 import { APP_DEV_DISPLAY_NAME, APP_DISPLAY_NAME } from '../../shared/app-display-name'
 import { Menu, Tray, nativeTheme, type NativeImage } from 'electron'
 import { deferAppKitSceneMutation } from '../window/desktop-integration/appkit-scene-mutation'

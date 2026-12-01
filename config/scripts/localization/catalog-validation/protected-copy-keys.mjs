@@ -7,6 +7,7 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
 import { collectSourceFiles, LOCALIZATION_SOURCE_ROOTS } from './verify-localization-catalog.mjs'
+import { readEnglishCatalog } from './fork-english-catalog.mjs'
 import { collectKeyLiterals } from '../source-extraction/verify-localization-extraction.mjs'
 
 export const PROTECTED_COPY_KEYS_PATH = path.join(
@@ -16,7 +17,6 @@ export const PROTECTED_COPY_KEYS_PATH = path.join(
   'languages',
   'protected-copy-keys.json'
 )
-const EN_CATALOG_PATH = path.join('src', 'renderer', 'src', 'i18n', 'locales', 'en.json')
 const SYNC_COMMAND = 'pnpm run sync:localization-protected-copy'
 
 const SECURITY_SURFACE_RE =
@@ -206,7 +206,9 @@ async function readSources(root) {
 }
 
 export async function main(root = process.cwd(), args = process.argv.slice(2)) {
-  const english = JSON.parse(await fs.readFile(path.join(root, EN_CATALOG_PATH), 'utf8'))
+  // Why the merged catalog: the fork ships its English copy from the i18n/fork overlay, so reading
+  // upstream's locales/en.json alone silently unprotects every key the overlay carries.
+  const english = await readEnglishCatalog(root)
   const englishPaths = flattenCatalog(english)
   const sources = await readSources(root)
   const generated = collectProtectedCopyKeys(sources, englishPaths)

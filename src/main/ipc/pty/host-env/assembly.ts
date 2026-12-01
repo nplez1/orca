@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 297 of its 300-line budget at the sync base; the fork's ORCA_CLI_COMMAND and managed WSL launcher-name routing ride inside it, and splitting costs a permanent sync hunk. */
 import { applyClaudeAgentViewEnv, stripInheritedClaudePluginDir } from './claude-agent-view'
 import { resolveSetupAgentSequenceLaunchCommand } from '../../../../shared/agent-launch/startup/setup-agent-sequencing'
 import {

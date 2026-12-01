@@ -48,17 +48,10 @@ export function useBotHomeWorkers(homes: readonly FolderWorkspace[]): BotHomeWor
   )
   const own = useWorktreeActivityStatuses(homeIds)
   const workerStatuses = useBotWorkerWorkspaceStatuses(workerIds)
-  return homes.map((home, index) => ({
-    own: asSharedWorktreeStatus(own.get(folderWorkspaceKey(home.id)) ?? 'inactive'),
-    workers: workersByHome[index]!,
-    workerStatuses: workersByHome[index]!.map(
-      (worker) => workerStatuses.get(worker.id) ?? 'inactive'
-    )
-  }))
   return useMemo(
     () =>
       homes.map((home, index) => ({
-        own: own.get(folderWorkspaceKey(home.id)) ?? 'inactive',
+        own: asSharedWorktreeStatus(own.get(folderWorkspaceKey(home.id)) ?? 'inactive'),
         workers: workersByHome[index]!,
         workerStatuses: workersByHome[index]!.map(
           (worker) => workerStatuses.get(worker.id) ?? 'inactive'

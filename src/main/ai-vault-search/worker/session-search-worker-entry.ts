@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at its 300-line budget at the sync base; the fork's list op and writer-store opener ride inside it, and splitting costs a permanent sync hunk. */
 import { SessionSearchToolPurge } from '../storage/session-search-tool-purge'
 import { readIndexGeneration } from '../storage/session-search-index-generation'
 import { parentPort } from 'node:worker_threads'

@@ -39,7 +39,6 @@ import {
   findSlotProblems,
   readManifest
 } from '../prebuilds/orcad-prebuild-slot-contents.mjs'
-import { runProcess } from '@orca/process-host'
 import { verifyPackagedOrcadTemplate } from './verify-packaged-orcad-template.cjs'
 import { readOrcadMobileWebAssetFilenames } from '../server-bundle/orcad-mobile-web-bundle.mjs'
 import { assertNotDarkBuild, darkBuildMarkers } from '../../../dark-build-switches.cjs'
@@ -58,32 +57,6 @@ function copy(source, destination, executable = false) {
 
 function sha256(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex')
-}
-
-/** One full package per target; each needs that target's node-pty slot in out/orcad-prebuilds. */
-async function buildTargetPackage(target) {
-  const packageDir = join(buildDir, target, 'orcad')
-  const result = await runProcess({
-    program: process.execPath,
-    args: [
-      '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
-      join(root, 'config/scripts/orcad-distribution/prebuilds/build-orcad-node.mjs'),
-      '--target',
-      target,
-      '--out-dir',
-      packageDir
-    ],
-    cwd: root,
-    // Desktop template omits optional ~10MB browsers per target; packaging references the app's own copy instead.
-    // A checkout has no app copy, so ORCAD_OMIT_AGENT_BROWSER=0 keeps drivers for local Chromium serve.
-    env: { ...process.env, ORCAD_OMIT_AGENT_BROWSER: process.env.ORCAD_OMIT_AGENT_BROWSER ?? '1' },
-    stdio: 'inherit',
-    timeoutMs: null
-  })
-  if (result.code !== 0) {
-    throw new Error(`orcad ${target} package build failed with exit ${result.code ?? 'unknown'}`)
-  }
-  return packageDir
 }
 
 function stageTarget(target, packageDir, extraCommonFiles) {

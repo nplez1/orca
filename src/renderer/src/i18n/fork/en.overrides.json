@@ -1,10 +1,6 @@
 {
-  "auto.components.right.sidebar.ChecksPanel.495b2f8c4b": "Started the agent, but could not resolve or reply on the selected comments.",
-  "auto.components.right.sidebar.ChecksPanel.5eb2163b6b": "Review the prompt before starting an agent. After the prompt is delivered, Orca resolves the selected host threads and replies to comments it cannot resolve.",
-  "auto.components.right.sidebar.ChecksPanel.7e4b2a19c0": "Could not resolve the GitHub PR to reply on.",
-  "auto.components.right.sidebar.ChecksPanel.aa95b81a3a": "Started the agent. Marked {{value0}} resolved, replied to {{value1}}, skipped {{value2}}, failed {{value3}}.",
   "auto.components.right.sidebar.ChecksPanel.d00ebdc402": "Resolve {{value0}} Comments With AI",
-  "auto.components.right.sidebar.ChecksPanel.f273f2271c": "Started the agent. Marked {{value0}} resolved, replied to {{value1}}, skipped {{value2}}, failed {{value3}}.{{value4}}",
+  "auto.components.TaskPage.eec0c5c079": "Search...",
   "auto.components.settings.BrowserLinkRoutingBackgroundSetting.description": "Links from the terminal, chat, and markdown join the browser without taking focus from where you clicked.",
   "auto.components.settings.BrowserLinkRoutingSetting.description": "Open http(s) links from anywhere in Orca in its built-in browser. Sign-in pages and {{shortcut}} always use your system browser.",
   "auto.components.settings.BrowserLinkRoutingSetting.descriptionBase": "Open http(s) links from anywhere in Orca in its built-in browser. Sign-in pages still open in your system browser.",

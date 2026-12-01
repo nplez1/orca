@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 297 of its 300-line budget at the sync base; the fork's script-action flags, host-support assertion and cloud rules ride inside it, and splitting costs a permanent sync hunk. */
 import {
   EVENT_ONLY_SCHEDULE,
   isConnectorTrigger,

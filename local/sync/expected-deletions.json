@@ -2571,6 +2571,55 @@
       "status": "expected-deletion",
       "supersededBy": "nothing — upstream retired Antigravity usage reading (289e3c029e2)",
       "reason": "Member of the deleted `antigravity` row; upstream retired Antigravity usage reading (289e3c029e2) and the fork accepted it; the manifest row went with the RateLimitState slot."
+    },
+    {
+      "path": "src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts",
+      "symbol": "usageFailureResult",
+      "status": "expected-deletion",
+      "supersededBy": "usageErrorResult(error, credentials, metadata) in the same file",
+      "reason": "Relocation, not a loss: upstream extracted its inline catch-block failure handling into usageErrorResult, which carries the same retryAfterMs / rate-limited / missing-scope message logic the fork's usageFailureResult held, adds the stale-token split, and is what both call sites use at HEAD (claude-active-usage-fetch.ts:227 and :253). The fork's name was only its own spelling of the same function."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-full-cycle-application.ts",
+      "symbol": "RateLimitServiceFullCycleApplication.applyForkProviderResult",
+      "status": "expected-deletion",
+      "supersededBy": "settleForkProviderCycleSlots in src/main/rate-limits/fork/fork-provider-cycle.ts",
+      "reason": "Re-homed by the merge's tc repair (d49cd164299) rather than dropped: the private method became the fork module's settleForkProviderCycleSlots, which keeps all three of its rules (gated keeps the current slot, configChanged takes the fresh reading, otherwise the shared stale policy) and adds a fetch-generation check. The class now publishes its four fork slots through that function (service-full-cycle-application.ts:227)."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PRCommentAiLaunchAckCounts.leftOpen",
+      "status": "expected-deletion",
+      "supersededBy": "PRCommentAiLaunchAckCounts.resolved/skipped, the resolve-only counts upstream #52625 (90c75554199) restored",
+      "reason": "Genuine loss, accepted with the sibling row already recorded in local/sync/upstream-deleted-fork-tests-baseline.json: this sync took upstream #52625 ('Stop posting a Fixing reply when sending review comments to an agent'), which deleted the reply path this fork's #169 had turned into a reply-only ack, so HEAD resolves the selected host threads on launch again and posts nothing. Re-landing #169 is a feature port onto upstream's rewritten hook, not a re-home. OWNED FOLLOW-UP: the composer copy this fork kept (use-checks-panel-ai-queue.tsx:280, ChecksPanel.5eb2163b6b) still promises that Orca replies to comments it cannot resolve on the host and leaves every thread open, and the fork's five reply keys are orphaned in en.json — either port #169 or revert that copy to upstream's resolve wording."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "EMPTY_ACK_COUNTS.leftOpen",
+      "status": "expected-deletion",
+      "supersededBy": "EMPTY_ACK_COUNTS is gone; upstream #52625 (90c75554199) builds the resolve-only counts inline",
+      "reason": "Same accepted loss as PRCommentAiLaunchAckCounts.leftOpen: the empty-counts table held the reply-only counter set, and upstream #52625 removed both the reply path and the table. See that entry for the follow-up this fork still owes its own copy."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "acknowledgePRCommentsAfterAiLaunch.leftOpen",
+      "status": "expected-deletion",
+      "supersededBy": "the resolve-only outcome tally in acknowledgePRCommentsAfterAiLaunch, upstream #52625 (90c75554199)",
+      "reason": "Same accepted loss as PRCommentAiLaunchAckCounts.leftOpen: the ack reported how many groups it deliberately left open because it never wrote review state. At HEAD that function resolves closable threads and counts resolved/skipped/failed instead, so the counter and the behaviour behind it went together."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-ai-acknowledgement.tsx",
+      "symbol": "useChecksPanelAiAcknowledgement.refreshCommentsAfterReplies",
+      "status": "expected-deletion",
+      "supersededBy": "refreshCommentsAfterBulkResolve in the same hook, upstream #52625 (90c75554199)",
+      "reason": "Same accepted loss as the reply-only ack it served: upstream #52625 replaced the post-reply refresh with refreshCommentsAfterBulkResolve, which also has to hit the GitLab details path now that the ack resolves MR discussions. The latest-consumer refresh ref survives under the new name (convergence-ledger § 'Comment acknowledgements keep the latest-consumer refresh ref'), so the hazard that entry describes is still guarded."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-ai-acknowledgement.tsx",
+      "symbol": "useChecksPanelAiAcknowledgement.replyToSelectedCommentsAfterLaunch",
+      "status": "expected-deletion",
+      "supersededBy": "resolveSelectedThreadsAfterLaunch in the same hook, upstream #52625 (90c75554199)",
+      "reason": "Same accepted loss as the reply-only ack it drove: #169's post-launch step posted fixing replies and never touched review state; upstream's replacement resolves the snapshotted threads through buildSnapshottedThreadResolver, which this sync's merge brought back with the file. Its own hook suite came back with it, which is why the fork's six cases are recorded in local/sync/upstream-deleted-fork-tests-baseline.json rather than re-homed."
     }
   ]
 }

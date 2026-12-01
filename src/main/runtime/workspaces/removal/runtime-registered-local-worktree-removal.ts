@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 298 of its 300-line budget at the sync base; the fork's removal acceptance fields, include-path staging cleanup and remote-branch delete ride inside it, and splitting costs a permanent sync hunk. */
 import { worktreeRemovalLifetime } from '../../../workspaces/removal/worktree-removal-lifetime'
 import {
   CheckoutIdentityRefusal,

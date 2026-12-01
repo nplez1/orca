@@ -293,9 +293,7 @@ export function useMobileSourceControlNextStep({
             : presentPrMerge(pr, mergeIntent.method).confirmMessage,
           confirmLabel: adminBypassRequired
             ? t('pullRequest.prActionsSection.adminBypassConfirmLabel', 'Merge anyway')
-            : t('pullRequest.prActionsSection.mergeButton', 'Merge'),
-          message: presentPrMerge(pr, mergeIntent.method, t).confirmMessage,
-          confirmLabel: t('pullRequest.prActionsSection.mergeButton', 'Merge'),
+            : presentPrMerge(pr, mergeIntent.method, t).confirmMessage,
           onConfirm: () => {
             setMergeIntent(null)
             // Both arguments, always: the head fence still applies to a merge that bypasses protection.

@@ -251,6 +251,17 @@ import {
   BotTakeOverParams
 } from './bots-params'
 import {
+  PhotonAddMemberParams,
+  PhotonConnectParams,
+  PhotonCreateBotParams,
+  PhotonDeleteProjectParams,
+  PhotonReconcileParams,
+  PhotonReleaseBotParams,
+  PhotonReleaseMemberParams,
+  PhotonSpectrumConnectParams,
+  PhotonStatusParams
+} from './bots-photon-params'
+import {
   BotSharePartView,
   BotSharePrepare,
   BotSharePublish,
@@ -593,6 +604,7 @@ import {
   GmailModifyParams,
   GmailSendParams
 } from './google-write-params'
+import { HostGraphExchangeParams } from './host-graph-params'
 import {
   AgentCliUpdateCheckParams,
   AgentCliUpdateRunParams
@@ -616,6 +628,20 @@ import {
 import { RecipeVmWakeParams } from './host-management/recipe-vm-wake-params'
 import { ClientCapabilitiesUpdate } from './host-management/runtime-client-capabilities-params'
 import { StatusGetParams } from './host-management/status-params'
+import {
+  HostMeshIntroduceParamsSchema,
+  HostMeshJoinParamsSchema,
+  HostMeshLocalJoinParamsSchema,
+  HostMeshLocalRemoveParamsSchema,
+  HostMeshLocalSnapshotParamsSchema,
+  HostMeshOfferBackParamsSchema,
+  HostMeshPendingParamsSchema,
+  HostMeshRelayParamsSchema,
+  HostMeshRemoveParamsSchema,
+  HostMeshSettingsPatchParamsSchema,
+  HostMeshSyncParamsSchema
+} from './host-mesh-params'
+import { ApplyHostSettingsReplicationParams } from './host-settings-params'
 import { JiraFavouriteFilterParams } from './jira/jira-favourite-filter-params'
 import {
   AssignableUsers,
@@ -865,6 +891,11 @@ import {
 } from './projects/repo-params'
 import { ReferenceFind, ReferenceList } from './references/reference-params'
 import { BrowserTarget, ExpectUrlBrowserTarget } from './rpc-param-primitives'
+import {
+  SessionSummaryCloseOnHostParams,
+  SessionSummaryOpenOnHostParams,
+  SessionSummarySnapshotOnHostParams
+} from './session-summary-params'
 import {
   SessionTabsSubscribeAllParams,
   SessionTabsUnsubscribeAllParams
@@ -1426,6 +1457,15 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.memory.history': BotChat,
   'bots.memory.undo': BotMemoryUndo,
   'bots.offer.answer': BotOfferAnswerParams,
+  'bots.photon.bot.release': PhotonReleaseBotParams,
+  'bots.photon.connect': PhotonConnectParams,
+  'bots.photon.create': PhotonCreateBotParams,
+  'bots.photon.member.add': PhotonAddMemberParams,
+  'bots.photon.member.release': PhotonReleaseMemberParams,
+  'bots.photon.project.delete': PhotonDeleteProjectParams,
+  'bots.photon.reconcile': PhotonReconcileParams,
+  'bots.photon.spectrum.connect': PhotonSpectrumConnectParams,
+  'bots.photon.status': PhotonStatusParams,
   'bots.request.outcome': BotRequestOutcomeParams,
   'bots.roster': BotRoster,
   'bots.sendRunAgain': BotRunSendAgainParams,
@@ -1893,6 +1933,22 @@ export const RPC_PARAMS_BY_METHOD = {
   'host.pwsh.isAvailable': null,
   'host.wsl.isAvailable': null,
   'host.wsl.listDistros': null,
+  'hostGraph.exchange': HostGraphExchangeParams,
+  'hostMesh.introduce': HostMeshIntroduceParamsSchema,
+  'hostMesh.join': HostMeshJoinParamsSchema,
+  'hostMesh.joinGroup': HostMeshLocalJoinParamsSchema,
+  'hostMesh.leaveGroup': HostMeshLocalSnapshotParamsSchema,
+  'hostMesh.offerBack': HostMeshOfferBackParamsSchema,
+  'hostMesh.pending': HostMeshPendingParamsSchema,
+  'hostMesh.relayIntroductions': HostMeshRelayParamsSchema,
+  'hostMesh.remove': HostMeshRemoveParamsSchema,
+  'hostMesh.removeMember': HostMeshLocalRemoveParamsSchema,
+  'hostMesh.settings': HostMeshSettingsPatchParamsSchema,
+  'hostMesh.snapshot': HostMeshLocalSnapshotParamsSchema,
+  'hostMesh.sync': HostMeshSyncParamsSchema,
+  'hostMesh.syncNow': HostMeshLocalSnapshotParamsSchema,
+  'hostSettings.applyReplication': ApplyHostSettingsReplicationParams,
+  'hostSettings.replicationState': null,
   'hostedReview.create': HostedReviewCreate,
   'hostedReview.createStacked': HostedReviewCreate,
   'hostedReview.forBranch': HostedReviewForBranch,
@@ -2235,6 +2291,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'session.tabs.unsubscribe': SessionTabsUnsubscribe,
   'session.tabs.unsubscribeAll': SessionTabsUnsubscribeAllParams,
   'session.tabs.updatePaneLayout': UpdatePaneLayout,
+  'sessionSummary.closeOnHost': SessionSummaryCloseOnHostParams,
+  'sessionSummary.openOnHost': SessionSummaryOpenOnHostParams,
+  'sessionSummary.snapshotOnHost': SessionSummarySnapshotOnHostParams,
   'settings.get': null,
   'settings.getAgentLaunch': null,
   'settings.getTerminalQuickCommands': null,

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 387 of its 400-line budget at the sync base; the fork's hosted-review merge-readiness marker and its split of the checks label from the state label ride inside it, and splitting costs a permanent sync hunk. */
 import { getProviderChecksOutcome } from '../../../../../../shared/source-control/checks/provider-check-summary'
 import React from 'react'
 import { Bell, GitBranch, Moon } from 'lucide-react'

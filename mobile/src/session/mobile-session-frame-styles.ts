@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native'
 
-import { colors } from '../theme/mobile-theme'
 import { themedStyleSheet } from '../theme/themed-styles'
 
 export const mobileSessionFrameStylesSheet = themedStyleSheet((colors) => ({

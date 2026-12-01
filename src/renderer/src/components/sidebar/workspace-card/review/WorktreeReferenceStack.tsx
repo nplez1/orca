@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 388 of its 400-line budget at the sync base; the fork's hosted-review merge verdict suffix and GitHub reference icon ride inside it, and splitting costs a permanent sync hunk. */
 import React from 'react'
 import { CircleDot, Github } from 'lucide-react'
 import { LinearIcon } from '@/components/icons/LinearIcon'

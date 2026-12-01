@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 280 of its 300-line budget at the sync base; the fork's per-provider credential invalidation for DeepSeek, Fireworks, DeepInfra and Copilot and its disabled-Codex reset-credit refusal ride inside it, and splitting costs a permanent sync hunk. */
 import { RateLimitServiceInactiveAccounts } from './service-inactive-accounts'
 import { hasUsageWindows } from './service-result-policy'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'

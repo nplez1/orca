@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 289 of its 300-line budget at the sync base; the fork's .orca-np runtime-home branch matchers ride inside it, and splitting costs a permanent sync hunk. */
 import {
   HOME_DIRECTORY_NAME,
   LEGACY_HOME_DIRECTORY_NAME

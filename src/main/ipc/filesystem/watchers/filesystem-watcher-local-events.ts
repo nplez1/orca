@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 294 of its 300-line budget at the sync base; the fork's workspace path-index reconciliation and quick-open inventory invalidation ride inside it, and splitting costs a permanent sync hunk. */
 import { statWithoutArchiveLock } from '../../../filesystem/asar-transparent-fs'
 import type {
   FsChangeEvent,

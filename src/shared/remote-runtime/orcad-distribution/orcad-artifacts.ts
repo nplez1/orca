@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned and at 295 of its 300-line budget at the sync base; the fork's orca-terminal-host and orca-sidecar executable artifacts, schemaVersion 5 packagedCommonPaths validation and brotli-only mobile-web assets ride inside it, and splitting costs a permanent sync hunk. */
 /** Build, hash and install probe share this manifest; order determines the hash. Keep erasable-only TypeScript:
  * Node build scripts import via type stripping, which rejects enums, namespaces and parameter properties. */
 import { readFile } from 'node:fs/promises'

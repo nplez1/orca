@@ -135,6 +135,7 @@
       },
       "TaskPage": {
         "16d73d88ad": "Backlog",
+        "eec0c5c079": "Search Linear issues...",
         "jiraAllFilter": "All",
         "jiraBacklogCount": "Backlog · {{value0}} issues",
         "jiraBacklogEmpty": "No backlog issues match this filter.",
@@ -189,16 +190,10 @@
         "jiraTransitionFieldsDescription": "Jira requires these fields before it will apply the {{value0}} transition.",
         "jiraTransitionFieldsTitle": "Update fields to move {{value0}}",
         "jiraUnassignedFilter": "Unassigned",
-        "jiraProjectsLoadFailedTooltip": "Couldn't load Jira projects — retry",
-        "jiraProjectsLoading": "Loading Jira projects…",
-        "jiraProjectsEmpty": "No Jira projects available",
-        "jiraProjectsLoadFailed": "Couldn't load Jira projects.",
         "linearTeamsLoadFailedTooltip": "Couldn't load Linear teams — retry",
         "linearTeamsLoadFailed": "Couldn't load Linear teams.",
         "pageLoadFailedUnknownReason": "GitHub did not return this page.",
-        "pageLoadFailedWithReason": "Couldn’t load page {{value0}} — {{value1}}",
-        "1a06219d5c": null,
-        "4826fd1ad8": null
+        "pageLoadFailedWithReason": "Couldn’t load page {{value0}} — {{value1}}"
       },
       "activity": {
         "ActivityPrototypePage": {
@@ -369,13 +364,9 @@
             "subagentSession_other": "{{count}} subagent sessions"
           },
           "ChecksPanel": {
-            "430f1a62d4": null,
-            "495b2f8c4b": "Started the agent, but could not reply on the selected comments.",
+            "5c1e8f0a7d": null,
             "5eb2163b6b": "Review the prompt before starting an agent. After the prompt is delivered, Orca replies to comments it cannot resolve on the host and leaves every thread open for you to close.",
-            "7e4b2a19c0": "Could not identify the GitHub PR to reply on.",
-            "aa95b81a3a": "Started the agent. Replied to {{value0}}, left {{value1}} open, failed {{value2}}.",
-            "d00ebdc402": "Fix {{value0}} Comments With AI",
-            "f273f2271c": "Started the agent. Replied to {{value0}}, left {{value1}} open, failed {{value2}}.{{value3}}"
+            "d00ebdc402": "Fix {{value0}} Comments With AI"
           },
           "FileExplorer": {
             "filterScannedPartialWorkspace": "Only part of this workspace was searched — add more of the name to narrow it down",
@@ -500,6 +491,10 @@
           "retentionTitle": "History range",
           "title": "Session History Search"
         },
+        "AgentsPane": {
+          "24e032fa34": "Default",
+          "5f986a9b92": "Set as default"
+        },
         "BrowserDefaultZoomSetting": {},
         "BrowserLinkRoutingBackgroundSetting": {
           "description": "Links join the browser without taking focus from where you clicked."
@@ -578,6 +573,10 @@
           "8e832829e7": "Let Orca query {{value0}}",
           "e3340ac4e1": "When off, Orca never asks {{value0}} for usage and never reads its sign-in from software installed on this computer.",
           "e9b8e0fc2e": "{{value0}} is off. Orca will not query it or read its sign-in from software installed on this computer."
+        },
+        "ReleaseChannelSection": {
+          "dailyDescription": "Built once a day from main.",
+          "dailyLabel": "Daily"
         },
         "ShortcutsPane": {
           "d8c988dab4": "~/.orca-np/keybindings.json"
@@ -1000,8 +999,7 @@
           "copyRefusedFolderProject": "Folder projects have no branch to copy to another host.",
           "copyRefusedNoSharedRemote": "Add a remote to this project first — another host can only find it through one.",
           "copyRefusedPublishRemote": "This workspace's branch lives on a remote another host can't recreate.",
-          "439fa94d53": "Update",
-          "editDetails": null
+          "439fa94d53": "Update"
         },
         "WorktreeIssueLinkField": {},
         "WorktreeList": {
@@ -1062,9 +1060,7 @@
       "status": {
         "bar": {
           "NativeChatResumeStatusSegment": {},
-          "ResourceUsageStatusSegment": {
-            "288a4dd177": null
-          },
+          "ResourceUsageStatusSegment": {},
           "StatusBar": {},
           "SshStatusSegment": {
             "hostGraphOlderPeer_one": "{{count}} host can't share its host list yet",
@@ -1543,6 +1539,8 @@
       }
     },
     "agents": {
+      "clearDefault": "Clear default agent",
+      "defaultAutoBadge": "Default · Auto",
       "undetectedDefaultHint": "Install one, then Refresh: an agent needs to be detected on this host before a new tab can launch it as your default."
     },
     "aiGeneration": {
@@ -1573,13 +1571,9 @@
         "usdKeyword": "usd"
       },
       "statusBar": {
-        "copilotLabel": "GitHub Copilot Usage",
         "copilotToggleDescription": "Show GitHub Copilot AI credit usage in the status bar.",
-        "deepseekLabel": "DeepSeek Balance",
         "deepseekToggleDescription": "Show DeepSeek account balance in the status bar.",
-        "fireworksLabel": "Fireworks.ai Spend",
         "fireworksToggleDescription": "Show Fireworks.ai rated spend in the status bar.",
-        "deepinfraLabel": "DeepInfra Balance",
         "deepinfraToggleDescription": "Show DeepInfra credit balance in the status bar."
       }
     },
@@ -1796,11 +1790,33 @@
       "organizationIdHint": "From your Photon dashboard. Photon assigns the numbers; Orca asks it for one when a bot needs a line.",
       "accountKey": "Account key",
       "storesKey": "Keep the key on this computer, sealed by its keyring. Otherwise it lasts this session.",
-      "cannotStoreKey": "This computer has no keyring to seal a key with, so it is not written: the key lasts this session."
+      "cannotStoreKey": "This computer has no keyring to seal a key with, so it is not written: the key lasts this session.",
+      "spectrumProjectId": "Spectrum project ID",
+      "spectrumProjectSecret": "Project secret",
+      "spectrumStoresSecret": "Keep the secret on this computer, sealed by its keyring. Otherwise it lasts this session.",
+      "spectrumCannotStoreSecret": "This computer has no keyring to seal a secret with, so it is not written: the secret lasts this session.",
+      "spectrumConnect": "Connect this project",
+      "spectrumPasteSecret": "Save the secret",
+      "spectrumReplaceSecret": "Replace the project secret",
+      "spectrumRelease": "Stop reading this project",
+      "spectrumReleaseTitle": "Stop reading {{bot}}’s project?",
+      "spectrumReleaseBody": "Orca stops reading the project and forgets the secret it kept. The project itself, its lines and everyone who can reach them are untouched: nothing of yours is released or deleted.",
+      "spectrumAnswersOn": "Answers on your own Spectrum project “{{slug}}”. Its lines, and who may reach them, stay in Spectrum.",
+      "spectrumAnswersOnId": "Answers on your own Spectrum project {{projectId}}. Its lines, and who may reach them, stay in Spectrum.",
+      "spectrumSecretMissing": "Its project secret is not on this computer any more, because it was kept for one session only. Nothing reaches this bot until you paste it again.",
+      "spectrumSecretRefused": "Spectrum refused the project secret Orca has for this bot, so nothing reaches it. Paste the project’s current secret from its Settings page in Spectrum.",
+      "spectrumSecretGone": "Spectrum has no project {{projectId}} any more, so nothing reaches this bot. Paste the project id and secret it should read again.",
+      "spectrumRow": "Answers on your own Spectrum project."
     },
     "settingsView": {
       "githubIdentity": {
-        "appUnreadable": "The App (unreadable)"
+        "app": "The App ({{login}})",
+        "appUnreadable": "The App (unreadable)",
+        "default": "Default (the App)",
+        "description": "What its gh and its git act as, together: comments, pull requests, commits and pushes. Choosing your own account writes them as you.",
+        "group": "GitHub identity",
+        "owner": "My own account",
+        "title": "GitHub identity"
       }
     }
   },
