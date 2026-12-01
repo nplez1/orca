@@ -68,7 +68,7 @@ type Entry = {
   hookId: number | null
   /** The leftover hook is being cleared, so the retry waits for it instead of racing it. */
   pendingClear: Promise<unknown> | null
-  /** Spent per stable run, and again after a failed delete: the next death may try the same id. */
+  /** Whether this hook id's one clear is used up; a failed delete or a fresh id starts it over. */
   clearSpent: boolean
 }
 
@@ -219,12 +219,15 @@ export class GhForwarderSupervisor {
     }, GH_FORWARD_READY_MS)
     child.onExit(({ code, stderr }) => this.exited(entry, code, stderr))
     child.onReady?.(() => {
-      if (entry.child === child && entry.status === 'starting') {
+      if (entry.child !== child) {
+        return
+      }
+      // The hook exists the moment the child streams, whatever the entry's own status says.
+      this.captureHookId(entry, child)
+      if (entry.status === 'starting') {
         entry.cancelReady?.()
         entry.cancelReady = null
         this.markRunning(entry)
-        // Only this line means the extension created the hook; the graceful timer does not.
-        this.captureHookId(entry, child)
       }
     })
   }
@@ -243,6 +246,8 @@ export class GhForwarderSupervisor {
       .then((id) => {
         if (entry.child === child) {
           entry.hookId = id
+          // A fresh id is this host's to remove, so the permission to clear starts over with it.
+          entry.clearSpent = id === null
         }
       })
       .catch(() => {})
@@ -292,11 +297,13 @@ export class GhForwarderSupervisor {
             return deleted
           })
       } else if (mine === null) {
-        // Another computer forwards this repo — GitHub allows one at a time. Its hook is not ours to
-        // delete, so the row names the conflict and keeps retrying: it recovers when that one stops.
+        // GitHub allows one forwarder per repository and this host holds no id of its own, so the hook is
+        // either another computer's or a leftover from this one. Deleting it could break the first case,
+        // so the row says what is known and the one check that settles which it is.
         entry.detail =
-          `${entry.repo} already has a forwarder hook: another computer, or this one from before a restart ` +
-          `(gh api -X DELETE repos/${entry.repo}/hooks/<id>)`
+          `${entry.repo} already has a forwarder hook: another computer, or a leftover from this one. ` +
+          `List repos/${entry.repo}/hooks and remove it with gh api -X DELETE only if its config.url is ` +
+          `webhook-forwarder.github.com/hook and no other computer is forwarding this repo`
       }
     }
     entry.cancelRestart = this.setTimer(() => {

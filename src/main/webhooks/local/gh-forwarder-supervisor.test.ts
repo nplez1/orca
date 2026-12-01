@@ -24,6 +24,7 @@ function harness(
   options: {
     readonly hookIds?: readonly (number | null)[]
     readonly gatedDelete?: boolean
+    readonly gatedRead?: boolean
     readonly deleteResults?: readonly boolean[]
   } = {}
 ) {
@@ -34,6 +35,13 @@ function harness(
   let ingress = url
   const deleted: { repo: string; id: number }[] = []
   const deleteResults: boolean[] = [...(options.deleteResults ?? [])]
+  let releaseRead: (id: number | null) => void = () => {}
+  let readGate: Promise<number | null> | null = null
+  if (options.gatedRead) {
+    readGate = new Promise<number | null>((resolve) => {
+      releaseRead = resolve
+    })
+  }
   let releaseDelete: () => void = () => {}
   let deleteGate: Promise<void> | null = null
   if (options.gatedDelete) {
@@ -43,7 +51,7 @@ function harness(
   }
   const supervisor = new GhForwarderSupervisor({
     // The ids a forwarder reads back after it streams: the test says which, in order.
-    readHookId: async () => hookIds.shift() ?? null,
+    readHookId: async () => (readGate === null ? (hookIds.shift() ?? null) : await readGate),
     deleteHook: async (repo, id) => {
       deleted.push({ repo, id })
       await deleteGate
@@ -100,6 +108,18 @@ function harness(
     children,
     deleted,
     release: () => releaseDelete(),
+    releaseRead: (id: number | null) => releaseRead(id),
+    /** The grace timer, which marks a silent child up without any streaming line. */
+    runReadyTimer: () => {
+      const timer = timers.find(
+        (entry) => !entry.cancelled && entry.delayMs === GH_FORWARD_READY_MS
+      )
+      if (!timer) {
+        throw new Error('no readiness timer was scheduled')
+      }
+      timer.cancelled = true
+      timer.run()
+    },
     timers,
     /** Time passing for the supervisor's own clock, not for a timer. */
     advance: (ms: number) => {
@@ -237,6 +257,52 @@ describe('a gh webhook forwarder that dies', () => {
     test.children.at(-1)!.die(1, DUPLICATE)
 
     expect(test.deleted).toEqual([{ repo: 'nplez1/orca', id: 41 }])
+  })
+
+  it('does not take an id from the grace timer, which runs without any streaming line', async () => {
+    const test = harness(undefined, { hookIds: [41] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    // Nothing streamed: the timer marks it up, and the hook on the repo may be anyone's.
+    test.runReadyTimer()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([])
+    expect(test.supervisor.states()[0]?.detail).toContain('already has a forwarder hook')
+  })
+
+  it('drops an id that arrives after its child is gone', async () => {
+    const test = harness(undefined, { gatedRead: true })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    // The read is still in flight when the child dies; another computer could own the hook by now.
+    test.children[0]!.die(1, DUPLICATE)
+    test.releaseRead(41)
+    await settle()
+    test.runLastTimer()
+    await settle()
+    test.children.at(-1)!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([])
+  })
+
+  it('clears again when a new child made a new hook, without waiting to look stable', async () => {
+    const test = harness(undefined, { hookIds: [41, 42] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+    test.runLastTimer()
+    await settle()
+    // Under the stable window, so the ladder has not reset: the new id is what lets the clear run.
+    test.children.at(-1)!.ready()
+    await settle()
+    test.children.at(-1)!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([
+      { repo: 'nplez1/orca', id: 41 },
+      { repo: 'nplez1/orca', id: 42 }
+    ])
   })
 
   it('may delete again after a run that stayed up, so one failed delete is not permanent', async () => {

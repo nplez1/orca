@@ -77,7 +77,7 @@ export async function deleteGhWebhook(repo: string, hookId: number): Promise<boo
     // Already gone counts as deleted: a retry would otherwise chase a hook that is not there, and the
     // next duplicate would look like another computer's.
     const said = error instanceof Error ? error.message : String(error)
-    if (/HTTP 404|Not Found/i.test(said)) {
+    if (/HTTP 404/.test(said)) {
       return true
     }
     console.warn("[webhooks] could not delete this host's leftover hook", error)
@@ -132,7 +132,9 @@ export function spawnGhWebhookForward(repo: string, url: string): GhForwarderChi
       `--events=${GH_FORWARD_EVENTS.join(',')}`,
       `--url=${url}`
     ],
-    stdio: ['ignore', 'ignore', 'pipe'],
+    // stdout is piped as well as stderr: the extension's readiness line names which stream it uses,
+    // and this host must not depend on that answer.
+    stdio: ['ignore', 'pipe', 'pipe'],
     // POSIX needs its own group so the kill reaches the extension `gh` runs; on Windows that would
     // drop the child's console hiding and libuv's kill-on-parent-exit, so it stays attached there.
     detached: process.platform !== 'win32',
