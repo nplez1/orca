@@ -1,6 +1,7 @@
 // One shell command on a host: a local spawn or an SSH channel, with a timeout, a tree kill, and a
 // tail-truncated capture. Prechecks and command automations both run through it.
 import type { ChildProcess } from 'node:child_process'
+import { createOutputSink } from '@orca/process-host/bounded-output-sink'
 import { spawnProcess } from '@orca/process-host'
 import type { ClientChannel } from 'ssh2'
 import type { AutomationPrecheckResult } from '../../../shared/automations/history/automation-run'
@@ -9,6 +10,7 @@ import { getSshConnectionManager } from '../../ssh/targets/ssh-target-registry'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { killLocalCommandProcessTree, type HostCommandKillSite } from './command-process-tree-kill'
+import { decodeWindowsShellOutput } from '../../windows/windows-shell-output-decoding'
 
 /** A command as it is stored: one shell string and its own deadline. */
 export type HostCommand = {
@@ -58,6 +60,21 @@ function appendTail(buffer: TailBuffer, chunk: string): TailBuffer {
     content: content.slice(-MAX_AUTOMATION_PRECHECK_OUTPUT_CHARS),
     truncated: true
   }
+}
+
+/** Four bytes per character keeps enough raw output to fill the character cap after decoding. */
+const MAX_COMMAND_OUTPUT_BYTES = MAX_AUTOMATION_PRECHECK_OUTPUT_CHARS * 4
+
+/** Decode once at the end so cmd.exe messages can be decoded in its own code page. */
+function decodeByteTail(sink: ReturnType<typeof createOutputSink>): TailBuffer {
+  const bytes = sink.buffer()
+  const truncated = sink.truncated()
+  let start = 0
+  // Drop the rest of a UTF-8 character the cut split, or its whole line would fail UTF-8 and decode as OEM.
+  while (truncated && start < 3 && (bytes[start] & 0xc0) === 0x80) {
+    start++
+  }
+  return appendTail({ content: '', truncated }, decodeWindowsShellOutput(bytes.subarray(start)))
 }
 
 function timeoutMessage(run: HostCommandRun): string {
@@ -146,8 +163,8 @@ function runLocalCommand(
     return Promise.resolve(failedCommandResult(run, startedAt, stoppedMessage(run)))
   }
   return new Promise((resolve) => {
-    let stdout: TailBuffer = { content: '', truncated: false }
-    let stderr: TailBuffer = { content: '', truncated: false }
+    const stdoutSink = createOutputSink(MAX_COMMAND_OUTPUT_BYTES, 'tail')
+    const stderrSink = createOutputSink(MAX_COMMAND_OUTPUT_BYTES, 'tail')
     let timedOut = false
     let stopped = false
     let settled = false
@@ -180,7 +197,16 @@ function runLocalCommand(
         clearTimeout(forceKillTimer)
         forceKillTimer = null
       }
-      resolve(createCommandResult(run, { startedAt, stdout, stderr, exitCode, timedOut, error }))
+      resolve(
+        createCommandResult(run, {
+          startedAt,
+          stdout: decodeByteTail(stdoutSink),
+          stderr: decodeByteTail(stderrSink),
+          exitCode,
+          timedOut,
+          error
+        })
+      )
     }
 
     timeout = setTimeout(() => {
@@ -188,14 +214,8 @@ function runLocalCommand(
       forceKillTimer = killLocalCommandProcessTree(child, run.killSite)
     }, timeoutMs)
 
-    child.stdout?.setEncoding('utf8')
-    child.stderr?.setEncoding('utf8')
-    child.stdout?.on('data', (chunk: string) => {
-      stdout = appendTail(stdout, chunk)
-    })
-    child.stderr?.on('data', (chunk: string) => {
-      stderr = appendTail(stderr, chunk)
-    })
+    child.stdout?.on('data', stdoutSink.write)
+    child.stderr?.on('data', stderrSink.write)
     child.on('error', (error) => {
       settle(null, error.message)
     })

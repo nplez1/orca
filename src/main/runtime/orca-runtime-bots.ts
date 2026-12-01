@@ -306,6 +306,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
           this.botSessions.turnEnded(sessionId, turnId, ended),
         outsideTurnEnded: (sessionId, turnId, readItems) =>
           photonChatTurnEnded(this, { sessionId, turnId, readItems }),
+        turnReplied: (sessionId, turnId) => this.botSessions.turnReplied(sessionId, turnId),
         recentChats: (botId, sessionId) => this.botSessions.recentChats(botId, sessionId),
         unansweredQuestionNote: (sessionId, botId, clientMessageId) =>
           this.botSessions.unansweredQuestionNote(sessionId, botId, clientMessageId),

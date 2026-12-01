@@ -58,6 +58,7 @@ export function selectSidebarFilterState(
       state.hideAutomationGeneratedWorkspaces &&
     cachedSidebarFilterState.hideCliCreatedWorkspaces === state.hideCliCreatedWorkspaces &&
     cachedSidebarFilterState.hideDetachedHeadWorkspaces === state.hideDetachedHeadWorkspaces &&
+    cachedSidebarFilterState.hiddenWorkspaceStatusIds === state.hiddenWorkspaceStatusIds &&
     cachedSidebarFilterState.hideWorkspacesFromOtherDevices ===
       state.hideWorkspacesFromOtherDevices &&
     cachedSidebarFilterState.alwaysShowDefaultBranchWorkspace ===

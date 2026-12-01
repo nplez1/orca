@@ -244,8 +244,8 @@ export function useChecksPanelAiQueue(model: ChecksPanelAiQueueInput) {
             ownerHostId
           }
         : undefined
-    // Why: the reply lands after delivery, so pin the review the agent is fixing now — the
-    // panel may already be showing a different review by then. Replies are GitHub-only today.
+    // Why: the resolve lands after delivery, so pin the review the agent is fixing now — the
+    // panel may already be showing a different review by then.
     const commentResolution = {
       reviewContextKey: stateRequestKey,
       provider: activeReview.provider,
@@ -260,13 +260,13 @@ export function useChecksPanelAiQueue(model: ChecksPanelAiQueueInput) {
         'Fix {{value0}} Comments With AI',
         { value0: activeReview.provider === 'gitlab' ? 'MR' : 'PR' }
       ),
-      // Why: only GitHub with a resolved PR target posts fixing replies; other providers
-      // must not be promised a reply the ack never sends. Nothing here resolves a thread.
+      // Why: the ack resolves closable host threads, so the copy must promise a resolve and
+      // nothing else — only when a pinned target can reach a resolvable selected thread.
       description:
         (githubResolveTarget || gitlabTarget) && selectedGroups.some(isResolvablePRCommentGroup)
           ? t(
               'auto.components.right.sidebar.ChecksPanel.5eb2163b6b',
-              'Review the prompt before starting an agent. After the prompt is delivered, Orca replies to comments it cannot resolve on the host and leaves every thread open for you to close.'
+              'Review the prompt before starting an agent. After the prompt is delivered, Orca resolves the selected host threads.'
             )
           : t(
               'auto.components.right.sidebar.ChecksPanel.abf59262fb',

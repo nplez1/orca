@@ -365,7 +365,7 @@
           },
           "ChecksPanel": {
             "5c1e8f0a7d": null,
-            "5eb2163b6b": "Review the prompt before starting an agent. After the prompt is delivered, Orca replies to comments it cannot resolve on the host and leaves every thread open for you to close.",
+            "5eb2163b6b": "Review the prompt before starting an agent. After the prompt is delivered, Orca resolves the selected host threads.",
             "d00ebdc402": "Fix {{value0}} Comments With AI"
           },
           "FileExplorer": {

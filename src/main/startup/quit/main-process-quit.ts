@@ -33,13 +33,8 @@ function installBeforeQuitHandler(): void {
         message: 'before-quit allowed for update install'
       })
     }
+    // Only the latch: the irreversible teardown waits for will-quit, past every renderer veto (A6).
     state.isQuitting = true
-    fenceDesktopCore(state.core, () => {
-      state.unsubscribeAgentAwakeStatusChanges?.()
-      state.unsubscribeAgentAwakeStatusChanges = null
-      state.agentAwakeService?.dispose()
-      state.agentAwakeService = null
-    })
   })
 }
 
@@ -102,6 +97,25 @@ function installWillQuitHandler(): void {
     // Not awaited: signals catalog git to stop without delaying quit; the startup sweep catches leftovers.
     void import('../../plugins/installation/plugin-git-repository')
       .then(({ abortPluginGitForShutdown }) => abortPluginGitForShutdown())
+      .catch(() => {})
+    // Why here and not before-quit: a renderer close guard can still veto, and fencing there left the
+    // app open with no agent-awake service and no rate-limit polling (A6). will-quit is past every veto.
+    fenceDesktopCore(state.core, () => {
+      state.unsubscribeAgentAwakeStatusChanges?.()
+      state.unsubscribeAgentAwakeStatusChanges = null
+      state.agentAwakeService?.dispose()
+      state.agentAwakeService = null
+    })
+    // A Claude OAuth exchange spends the old refresh token server-side, so a rotation the keychain
+    // refused is the only copy of a working login (#212). Why guarded and not awaited: the startup flush
+    // has already hydrated the queue, so this is one in-memory check unless something is really waiting,
+    // and quit must not wait on a keychain prompt.
+    void import('../../claude-accounts/claude-oauth-pending-rotations')
+      .then((rotations) =>
+        rotations.hasPendingClaudeOAuthRotations()
+          ? rotations.flushPendingClaudeOAuthRotations()
+          : undefined
+      )
       .catch(() => {})
     const updateQuitInProgress = isQuittingForUpdate()
     void (async () => {

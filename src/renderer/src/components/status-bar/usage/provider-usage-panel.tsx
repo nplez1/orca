@@ -300,12 +300,18 @@ export function ProviderPanel({
     )
   }
 
-  // Why: an allowance-only plan has no window and no credits, and still has a
-  // cached readout worth showing instead of the empty-error branch.
+  // Why: an allowance-only plan, or a bucket-only one (Cursor pools with no monthly), has no window
+  // and no credits, and still has a cached readout worth showing instead of the empty-error branch.
   if (
     p.status === 'error' &&
     (signInRequired ||
-      (!p.session && !p.weekly && !p.fableWeekly && !p.monthly && !p.credits && !p.allowance))
+      (!p.session &&
+        !p.weekly &&
+        !p.fableWeekly &&
+        !p.monthly &&
+        !p.credits &&
+        !p.allowance &&
+        !p.buckets?.length))
   ) {
     return (
       <div className={`text-xs ${className ?? 'w-full'}`}>
@@ -348,14 +354,15 @@ export function ProviderPanel({
   const creditItems = credits ? creditsItemRows(credits) : []
   const hasWindowRows = windowSections.some((section) => section.window)
   // Why: an allowance-only plan's readout must survive a refresh failure the way
-  // a credits-only one does, or a stale error drops it instead of marking it stale.
+  // a credits-only one does, or a stale error drops it instead of marking it stale; so must buckets.
   const hasCachedData = !!(
     p.session ||
     p.weekly ||
     p.fableWeekly ||
     p.monthly ||
     credits ||
-    p.allowance
+    p.allowance ||
+    p.buckets?.length
   )
   // Why: the fork's credits and allowance readouts are data, not header chrome, so the embedded
   // surface (which drops the header) still shows them.

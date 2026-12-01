@@ -38,10 +38,7 @@ import {
   resolveDefaultAppOpenTarget,
   resolveOwnedPathTarget
 } from './shell-owned-path-target'
-import {
-  registerContextualLinkRouterHandshake,
-  relayContextualLink
-} from '../../window/contextual-link-relay'
+import { relayContextualLink } from '../../window/contextual-link-relay'
 import { inspectLinkedFile } from './linked-file-inspection'
 import { registerShellPathExistenceHandlers } from './shell-path-existence-handlers'
 
@@ -191,12 +188,11 @@ export function registerShellHandlers(
       openInExternalEditor(store, request, listRuntimeEnvironments)
   )
 
-  registerForwardedUrlOpenHandler()
-  registerContextualLinkRouterHandshake()
+  registerForwardedUrlOpenHandler(ipc)
 
   // Every in-app link open funnels here, so the user's link-routing preference decides the
   // destination and a window without a router still falls back to the OS browser.
-  ipcMain.handle('shell:openUrl', (event, rawUrl: string): Promise<void> | undefined => {
+  ipc.handle('shell:openUrl', (event, rawUrl: string): Promise<void> | undefined => {
     const url = httpUrl(rawUrl)
     if (!url) {
       return undefined
@@ -209,7 +205,7 @@ export function registerShellHandlers(
 
   // Explicit handoff to the OS browser: used by the "Open in System Browser" actions and by the
   // router's own system-browser branch, which must not relay back into the router.
-  ipcMain.handle(
+  ipc.handle(
     'shell:openUrlInSystemBrowser',
     (_event, rawUrl: string): Promise<void> | undefined => {
       const url = httpUrl(rawUrl)
@@ -217,7 +213,7 @@ export function registerShellHandlers(
     }
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'shell:openFilePath',
     async (
       _event,

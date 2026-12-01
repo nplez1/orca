@@ -139,11 +139,11 @@ export function registerRepoCloneHandlers(
     destination: resolveCloneDestination(args.destination, homedir())
   })
 
-  ipcMain.handle('repos:checkCloneTarget', (_event, args: CloneTargetArgs) =>
+  ipc.handle('repos:checkCloneTarget', (_event, args: CloneTargetArgs) =>
     checkCloneTarget(withResolvedDestination(args), findLocalSaved, LOCAL_EXECUTION_HOST_ID)
   )
 
-  ipcMain.handle('repos:clone', async (_event, rawArgs: CloneTargetArgs): Promise<Repo> => {
+  ipc.handle('repos:clone', async (_event, rawArgs: CloneTargetArgs): Promise<Repo> => {
     const args = withResolvedDestination(rawArgs)
     // A nested layout puts the checkout under its project folder rather than at the destination.
     const placement = await resolveCloneTargetPlacement({

@@ -110,7 +110,9 @@ export async function reuseAutomationChat(
       }
       throw new Error('send refused')
     } catch (error) {
+      gate.check()
       const accepted = await automationRunAcceptedTarget(runtime, run, target, error, agent)
+      gate.accept({ ...accepted })
       if (host && accepted.chatSessionId) {
         await openReusedAutomationChat(runtime, host, accepted.chatSessionId)
       }

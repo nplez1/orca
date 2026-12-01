@@ -48,6 +48,8 @@ export function TaskPageJiraFilters({
     setActiveJiraPreset,
     setJiraRefreshNonce,
     jiraProjectsLoading,
+    jiraProjectsError,
+    retryJiraProjects,
     setNewJiraIssueOpen,
     setNewJiraIssueTitle,
     setNewJiraIssueBody,
@@ -58,6 +60,20 @@ export function TaskPageJiraFilters({
     sortedAvailableJiraProjects
   } = model
   const inputRef = useRef<HTMLInputElement>(null)
+  const jiraNewIssueDisabled = sortedAvailableJiraProjects.length === 0 || jiraProjectsLoading
+  // Why: a disabled New button has to name its reason, and a failed project read is the one this page can
+  // recover from — Refresh retries that read as well as the issue list.
+  const newJiraIssueLabel =
+    jiraProjectsError && sortedAvailableJiraProjects.length === 0
+      ? t(
+          'auto.components.TaskPage.jiraProjectsLoadFailedTooltip',
+          "Couldn't load Jira projects — retry"
+        )
+      : jiraProjectsLoading
+        ? t('auto.components.TaskPage.jiraProjectsLoading', 'Loading Jira projects…')
+        : sortedAvailableJiraProjects.length === 0
+          ? t('auto.components.TaskPage.jiraProjectsEmpty', 'No Jira projects available')
+          : t('auto.components.TaskPage.0c11ca0b6d', 'New Jira issue')
   const selectView = (view: typeof activeJiraPreset | 'workspace'): void => {
     setJiraSearchInput('')
     setAppliedJiraSearch('')
@@ -96,12 +112,15 @@ export function TaskPageJiraFilters({
           <RailPageRefreshButton
             label={t('auto.components.TaskPage.2ff9fd71fd', 'Refresh Jira issues')}
             busy={jiraLoading}
-            onRefresh={() => setJiraRefreshNonce((n) => n + 1)}
+            onRefresh={() => {
+              setJiraRefreshNonce((n) => n + 1)
+              retryJiraProjects()
+            }}
           />
           <RailPagePrimaryButton
             label={t('common.new', 'New')}
-            aria-label={t('auto.components.TaskPage.0c11ca0b6d', 'New Jira issue')}
-            disabled={sortedAvailableJiraProjects.length === 0 || jiraProjectsLoading}
+            aria-label={newJiraIssueLabel}
+            disabled={jiraNewIssueDisabled}
             icon={
               jiraProjectsLoading ? (
                 <LoaderCircle className="size-3.5 animate-spin" />
@@ -257,12 +276,33 @@ export function TaskPageJiraFilters({
         </>
       }
       notices={
-        jiraSavedFiltersError || (!jiraHasWorkspace && model.jiraQuickFiltersError) ? (
+        jiraSavedFiltersError ||
+        jiraProjectsError ||
+        (!jiraHasWorkspace && model.jiraQuickFiltersError) ? (
           <>
             {jiraSavedFiltersError ? (
               <p role="alert" className="text-xs text-destructive">
                 {jiraSavedFiltersError}
               </p>
+            ) : null}
+            {jiraProjectsError ? (
+              <div role="alert" className="flex items-center gap-2 text-xs text-destructive">
+                <span>
+                  {t(
+                    'auto.components.TaskPage.jiraProjectsLoadFailed',
+                    "Couldn't load Jira projects."
+                  )}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={jiraProjectsLoading}
+                  onClick={retryJiraProjects}
+                >
+                  {t('auto.components.TaskPage.0bfbf62f75', 'Retry')}
+                </Button>
+              </div>
             ) : null}
             {!jiraHasWorkspace && model.jiraQuickFiltersError ? (
               <div role="alert" className="flex items-center gap-2 text-xs text-destructive">

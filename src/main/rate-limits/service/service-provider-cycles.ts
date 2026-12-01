@@ -19,8 +19,8 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     const allowDisabled = options?.allowDisabled === true
     // Why: a disabled provider is never polled; clear any prior reading and stop.
     if (
-      !allowDisabled &&
-      (this.isUsageProviderDisabled('codex') || !this.isProviderUsageEnabled('codex'))
+      this.isUsageProviderDisabled('codex') ||
+      (!allowDisabled && !this.isProviderUsageEnabled('codex'))
     ) {
       this.updateState({ ...this.state, codex: providerDisabledUsageSnapshot('codex') })
       return
@@ -123,8 +123,8 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     const allowDisabled = options?.allowDisabled === true
     // Why: a disabled provider is never polled; clear any prior reading and stop.
     if (
-      !allowDisabled &&
-      (this.isUsageProviderDisabled('claude') || !this.isProviderUsageEnabled('claude'))
+      this.isUsageProviderDisabled('claude') ||
+      (!allowDisabled && !this.isProviderUsageEnabled('claude'))
     ) {
       this.updateState({ ...this.state, claude: providerDisabledUsageSnapshot('claude') })
       return

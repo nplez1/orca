@@ -1,6 +1,10 @@
+/* eslint-disable max-lines -- Why: upstream 81b3c26f073 ships 281 lines; the review's fix restores upstream's removeMissingWorktreeRegistration path and the fork's onTrashed wiring, which together take it to 324 — splitting upstream's removal module is conflict adjacency for rows the fork needs. */
 import { worktreeRemovalLifetime } from '../../../workspaces/removal/worktree-removal-lifetime'
 import type { AcceptedCheckoutGuard } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
-import { CheckoutIdentityRefusal } from '../../../workspaces/removal/worktree-removal-leftover'
+import {
+  CheckoutIdentityRefusal,
+  isCheckoutRegisteredOrUnknown
+} from '../../../workspaces/removal/worktree-removal-leftover'
 import { prepareRegisteredLocalWorktreeRemoval } from './registered-local-worktree-preflight'
 import { getWorktreeSharedLinkPaths } from '../../../git/worktrees/content-paths/worktree-shared-directories'
 import type { Repo } from '../../../../shared/repository/repo-types'
@@ -34,6 +38,7 @@ import {
   stopPtysForDestructiveWorktreeRemoval
 } from './worktree-removal-ownership'
 import * as backgroundRemoval from '../../../workspaces/removal/worktree-background-removal'
+import { recordWorktreeTrashPath } from '../../../workspaces/removal/worktree-removal-table'
 import { worktreeHostIdentity } from '../../../persistence/worktree-meta-host-identity'
 
 export async function removeRegisteredLocalWorktree(
@@ -227,6 +232,7 @@ async function finishLocalWorktreeRemoval({
   }
   let removalResult: RemoveWorktreeResult | undefined
   let removalCompleted = false
+  let skipPurge = false
   try {
     try {
       const removeOptions = {
@@ -252,6 +258,19 @@ async function finishLocalWorktreeRemoval({
       ) {
         throw error
       }
+      // Keeps a failed trash delete owned, and a checkout re-registered at the path un-purged (skipPurge).
+      let trashed = false
+      const onTrashed = (trashPath: string) => {
+        trashed = true
+        return recordWorktreeTrashPath(args.worktreeId, trashPath)
+      }
+      const checkReplacedAfterTrash = () =>
+        trashed
+          ? isCheckoutRegisteredOrUnknown(
+              { repoPath: repo.path, worktreePath: canonicalWorktreePath },
+              { ...localWorktreeGitOptions, signal: checkoutDeleteSignal }
+            )
+          : Promise.resolve(false)
       // Git deregisters even when its recursive filesystem deletion fails partway.
       const recoveredRemovalResult = await recoverPartialLocalWorktreeRemoval({
         error,
@@ -263,15 +282,17 @@ async function finishLocalWorktreeRemoval({
         deleteBranch,
         closeWatcher: (worktreePath) => context.runtime.closeFileWatchersForRemoval(worktreePath),
         signal: checkoutDeleteSignal,
+        onTrashed,
         ...guard.markerOptions
       })
       if (recoveredRemovalResult) {
         removalResult = recoveredRemovalResult
+        skipPurge = await checkReplacedAfterTrash()
         removalCompleted = true
       } else if (isOrphanedWorktreeError(error)) {
         await guard.verify()
         // If git no longer tracks this worktree, clean up the directory and metadata
-        await cleanupOrphanedLocalWorktreeRemoval({
+        const orphaned = await cleanupOrphanedLocalWorktreeRemoval({
           context,
           canonicalWorktreePath,
           removalHostId,
@@ -282,11 +303,16 @@ async function finishLocalWorktreeRemoval({
           snapshotPruneBatchId: args.snapshotPruneBatchId,
           // Pin the marker `guard.verify()` accepted, or a checkout swapped in since can pass on this recursive delete.
           signal: checkoutDeleteSignal,
-          markerOptions: guard.markerOptions
+          markerOptions: guard.markerOptions,
+          onTrashed,
+          isCheckoutReplaced: checkReplacedAfterTrash
         })
-        invalidateAuthorizedRootsCacheForRepo(context.store, repoId)
+        skipPurge = orphaned.skipPurge
+        if (!skipPurge) {
+          invalidateAuthorizedRootsCacheForRepo(context.store, repoId)
+        }
         removalCompleted = true
-        return { result: {}, notifyRemoved: true }
+        return { result: {}, notifyRemoved: !skipPurge }
       } else {
         throw new Error(
           formatWorktreeRemovalError(error, canonicalWorktreePath, args.force ?? false)
@@ -299,15 +325,15 @@ async function finishLocalWorktreeRemoval({
   } finally {
     await removalGate.finish(removalCompleted)
   }
-  rememberPreservedBranchCleanupTarget(
-    args.worktreeId,
-    removalHostId,
-    removalResult,
-    refreshedRegisteredWorktree.head,
-    removedPushTarget
-  )
-  await purgeRemoved(true)
-  // fork-comment-ok: `notifyRemoved: true` contradicts the guard's own result, and only the
-  // trash-tracking guard knows why — the fork's extracted orphan path reports no trash path yet.
-  return { result: removalResult ?? {}, notifyRemoved: true }
+  if (!skipPurge) {
+    rememberPreservedBranchCleanupTarget(
+      args.worktreeId,
+      removalHostId,
+      removalResult,
+      refreshedRegisteredWorktree.head,
+      removedPushTarget
+    )
+    await purgeRemoved(true)
+  }
+  return { result: removalResult ?? {}, notifyRemoved: !skipPurge }
 }

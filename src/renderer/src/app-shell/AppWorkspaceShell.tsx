@@ -64,14 +64,11 @@ const GitHubInstallMount = lazy(() =>
 const Terminal = lazy(() => import('../components/terminal/workbench/Terminal'))
 
 // Views whose page renders its own top row and reserves the window-controls band itself, so the shell
-// must not stack an empty titlebar above it. Automations, artifacts and skills are deliberately absent:
-// they are `RailPage` views that rely on that stripe for the band (upstream #47038).
+// must not stack an empty titlebar above it. Tasks, automations, artifacts and skills are deliberately
+// absent: they are `RailPage` views whose 52px header band relies on that stripe to sit clear of the fixed
+// window controls (upstream #47038) — Tasks stopped reserving the band itself when it became one.
 // The landing page still takes the stripe; converting it is a separate change.
-const VIEWS_OWNING_CONTENT_HEADER: ReadonlySet<TopLevelView> = new Set([
-  'tasks',
-  'dashboard',
-  'mobile'
-])
+const VIEWS_OWNING_CONTENT_HEADER: ReadonlySet<TopLevelView> = new Set(['dashboard', 'mobile'])
 
 type WorktreeSidebarScrollRefs = {
   scrollOffsetRef: React.MutableRefObject<number>

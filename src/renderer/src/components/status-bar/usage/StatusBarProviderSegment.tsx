@@ -322,6 +322,9 @@ export function ProviderSegment({
     )
   }
 
+  const credits = p.credits ?? null
+  const hasCredits = credits !== null
+
   const description = getUsageChipDescription(p, t)
   if (description) {
     // Why "--", not the alert: not set up, unavailable and similar states are not failures to fix.
@@ -333,16 +336,16 @@ export function ProviderSegment({
         </span>
       )
     }
-    return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
-        <UsageErrorAlert label={description} />
-        <ProviderIcon provider={provider} size={12} />
-      </span>
-    )
+    // Why: a balance kept through a failed refresh is data, so the alert must not swallow it.
+    if (!hasCredits) {
+      return (
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
+          <UsageErrorAlert label={description} />
+          <ProviderIcon provider={provider} size={12} />
+        </span>
+      )
+    }
   }
-
-  const credits = p.credits ?? null
-  const hasCredits = credits !== null
 
   if (p.status === 'error' && !tightest && !hasCredits) {
     return (

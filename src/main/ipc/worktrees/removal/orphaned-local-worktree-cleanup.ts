@@ -1,7 +1,7 @@
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { GitPushTarget } from '../../../../shared/worktree/types'
 import type { LocalProjectWorktreeGitOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
-import { pruneGitWorktrees } from '../../../git/worktrees/removal/worktree-prune-guard'
+import { removeMissingWorktreeRegistration } from '../../../git/worktrees/removal/worktree-removal'
 import { cleanupLocalOrphanedWorktreeDirectory } from '../../../workspaces/removal/local-orphaned-worktree-cleanup'
 import { cleanupUnusedWorktreePushTargetRemote } from '../worktree-remote'
 import { preservedBranchCleanupScopeKey } from '../../../../shared/git/branches/preserved-branch-cleanup'
@@ -13,6 +13,7 @@ import { removeDeletedCheckoutMetadataAndTransientState } from './worktree-remov
  * Finishes a removal Git refused because it no longer tracks the worktree: the directory, the
  * stale admin record, the push-target remote, and the metadata all have to go, or `git worktree
  * remove` failed with nothing left to remove it.
+ * @returns `skipPurge` when a checkout was re-registered at the path after the trash rename.
  */
 export async function cleanupOrphanedLocalWorktreeRemoval(args: {
   context: WorktreeIpcContext
@@ -25,7 +26,9 @@ export async function cleanupOrphanedLocalWorktreeRemoval(args: {
   snapshotPruneBatchId?: string
   signal?: AbortSignal
   markerOptions?: { expectedMarker?: string; forbidAnyMarker?: boolean }
-}): Promise<void> {
+  onTrashed?: (trashPath: string) => Promise<void>
+  isCheckoutReplaced?: () => Promise<boolean>
+}): Promise<{ skipPurge: boolean }> {
   const { store, runtime } = args.context
   console.warn(
     `[worktrees] Orphaned worktree detected at ${args.canonicalWorktreePath}, cleaning up`
@@ -36,10 +39,20 @@ export async function cleanupOrphanedLocalWorktreeRemoval(args: {
     args.localWorktreeGitOptions,
     (path) => runtime.closeFileWatchersForRemoval(path),
     args.signal,
-    args.markerOptions
+    args.markerOptions,
+    args.onTrashed
   )
-  // Why: remove failed so git still tracks it (.git/worktrees/<name>); prune or the stale entry keeps its branch locked.
-  await pruneGitWorktrees({ cwd: args.repoPath, ...args.localWorktreeGitOptions }).catch(() => {})
+  // Why not `git worktree prune`: remove failed so git still tracks this entry, and a repo-wide prune
+  // would also unregister every other worktree whose folder is missing, e.g. on an unmounted volume.
+  await removeMissingWorktreeRegistration(
+    args.repoPath,
+    args.canonicalWorktreePath,
+    args.localWorktreeGitOptions
+  ).catch(() => {})
+  const skipPurge = (await args.isCheckoutReplaced?.()) ?? false
+  if (skipPurge) {
+    return { skipPurge }
+  }
   await cleanupUnusedWorktreePushTargetRemote(
     args.repoPath,
     args.worktreeId,
@@ -65,4 +78,5 @@ export async function cleanupOrphanedLocalWorktreeRemoval(args: {
   // Why no cache invalidation here: the caller owns it, and upstream scoped it to the repo
   // (`invalidateAuthorizedRootsCacheForRepo`). A global clear here re-invalidated every repo's
   // allowlist on one orphan removal, which is the narrower call upstream replaced.
+  return { skipPurge }
 }

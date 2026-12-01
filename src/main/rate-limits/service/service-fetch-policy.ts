@@ -130,7 +130,7 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
     limits: ProviderRateLimits | null
   ): boolean {
     return (
-      provider === 'claude' &&
+      (provider === 'claude' || provider === 'antigravity') &&
       this.isRetryAfterActive(limits) &&
       !this.canRefreshThroughRetryAfter(provider)
     )

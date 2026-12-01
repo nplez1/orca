@@ -96,8 +96,12 @@ describe('shell link opening', () => {
     }
   )
 
-  it('registers the router-ready handshake as a listener', () => {
-    handlerFor('shell:openUrl')
+  // The renderer announces readiness once from a mount effect, so the listener must exist before
+  // the lazy shell group is first invoked.
+  it('registers the router-ready handshake before any shell channel runs', async () => {
+    const { registerLazySetupIpcHandlers } =
+      await import('./register-core-handlers/lazy-setup-ipc-handlers')
+    registerLazySetupIpcHandlers(store as never, {} as never)
 
     expect(onMock).toHaveBeenCalledWith('link:routerReady', expect.any(Function))
   })

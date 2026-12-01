@@ -1,6 +1,7 @@
 import type { CodexAccountService } from '../../codex-accounts/service'
 import type { KeybindingService } from '../../keybindings/keybinding-service'
 import type { Store } from '../../persistence/loading-store/store'
+import { registerContextualLinkRouterHandshake } from '../../window/contextual-link-relay'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 
 export const CLI_IPC_CHANNELS = [
@@ -37,6 +38,7 @@ export const SHELL_IPC_CHANNELS = [
   'shell:openInExternalEditor',
   'shell:openForwardedUrl',
   'shell:openUrl',
+  'shell:openUrlInSystemBrowser',
   'shell:openFilePath',
   'shell:openFileUri',
   'shell:pathsExist',
@@ -63,6 +65,9 @@ export function registerLazySetupIpcHandlers(
   codexAccounts: CodexAccountService,
   keybindings?: KeybindingService
 ): void {
+  // The renderer announces its link router once from a mount effect, so the listener must exist
+  // before the lazy shell group is first invoked.
+  registerContextualLinkRouterHandshake()
   registerLazyIpcHandleGroup(CLI_IPC_CHANNELS, async (ipc) => {
     const { registerCliHandlers } = await import('../cli')
     registerCliHandlers(ipc)
