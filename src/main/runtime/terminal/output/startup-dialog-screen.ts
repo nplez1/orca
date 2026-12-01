@@ -186,7 +186,8 @@ export function startupDialogPrompt(
   }
   if (TRUST_REASONS.has(reason)) {
     const keys = trustChoiceKeys(lines)
-    return { prompt: buildNativeChatFolderTrustPrompt(keys), aimed: keys !== null }
+    const escBack = TRUST_DIALOG_FOOTER_RE.exec(lines.at(-1) ?? '')?.groups?.escBack !== undefined
+    return { prompt: buildNativeChatFolderTrustPrompt(keys, escBack), aimed: keys !== null }
   }
   // Only Claude's menu keys are verified (2.1.316); other agents' menus get a card without answers.
   if (agent !== 'claude' || reason !== 'agent-startup-menu-prompt') {

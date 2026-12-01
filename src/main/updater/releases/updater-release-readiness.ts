@@ -1,29 +1,49 @@
 import { net } from 'electron'
 import { parse } from 'yaml'
-import {
-  FETCH_TIMEOUT_MS,
-  getPlatformManifestName,
-  getReleaseAssetUrl,
-  getReleaseDownloadUrl
-} from '../../updater-release-targets'
+import { WINDOWS_ARM64_UPDATE_CHANNEL } from '../../../shared/updater/release-channel'
+import { readManifestDaemonProtocolVersion } from '../../../shared/updater/daemon-protocol-downgrade'
+import { isWindowsArm64 } from '../../windows-arm64'
 
-// Updater tests mock this module's download URL, so the release target surface stays on it.
-export { FETCH_TIMEOUT_MS, getReleaseDownloadUrl }
+const RELEASES_DOWNLOAD_BASE = 'https://github.com/stablyai/orca/releases/download'
+export const FETCH_TIMEOUT_MS = 5000
 
-/** Whether a tag has the platform manifest and installer assets an installed build could fetch. */
-export type ReleaseReadiness = 'ready' | 'not-ready' | 'unavailable'
+export function getReleaseDownloadUrl(tag: string): string {
+  return `${RELEASES_DOWNLOAD_BASE}/${encodeURIComponent(tag)}`
+}
+
+function getPlatformManifestName(): string {
+  if (process.platform === 'darwin') {
+    return 'latest-mac.yml'
+  }
+  if (process.platform === 'linux') {
+    // Match electron-updater getChannelFilePrefix(): non-x64 Linux appends -${arch}.
+    return process.arch === 'x64' ? 'latest-linux.yml' : `latest-linux-${process.arch}.yml`
+  }
+  if (isWindowsArm64()) {
+    return `${WINDOWS_ARM64_UPDATE_CHANNEL}.yml`
+  }
+  return 'latest.yml'
+}
+
+function getReleaseManifestUrl(tag: string): string {
+  return `${getReleaseDownloadUrl(tag)}/${getPlatformManifestName()}`
+}
+
+function getReleaseAssetUrl(tag: string, assetName: string): string {
+  return `${getReleaseDownloadUrl(tag)}/${encodeURIComponent(assetName)}`
+}
 
 type ManifestAssetEntry = {
   url?: unknown
   path?: unknown
 }
 
-function getManifestAssetNames(manifestText: string): string[] {
-  const parsed = parse(manifestText) as {
+function getManifestAssetNames(
+  parsed: {
     files?: ManifestAssetEntry[]
     path?: unknown
   } | null
-
+): string[] {
   const names = new Set<string>()
   for (const file of Array.isArray(parsed?.files) ? parsed.files : []) {
     const value = typeof file.url === 'string' ? file.url : file.path
@@ -35,6 +55,13 @@ function getManifestAssetNames(manifestText: string): string[] {
     names.add(parsed.path.trim())
   }
   return [...names]
+}
+
+type ReleaseReadiness = 'ready' | 'not-ready' | 'unavailable'
+
+export type PlatformManifestStatus = {
+  readiness: ReleaseReadiness
+  daemonProtocolVersion: number | null
 }
 
 type ReleaseHeadResponse = { statusCode: number; redirectUrl?: string }
@@ -88,7 +115,7 @@ async function getReleaseAssetReadiness(tag: string, assetName: string): Promise
   const isGitHubReleaseAsset =
     process.platform === 'win32' &&
     (isRelativeAsset ||
-      /^https:\/\/github\.com\/nplez1\/orca\/releases\/download\//i.test(assetName))
+      /^https:\/\/github\.com\/stablyai\/orca\/releases\/download\//i.test(assetName))
   const assetUrl = isRelativeAsset
     ? getReleaseAssetUrl(tag, assetName.split('/').findLast(Boolean) ?? assetName)
     : assetName
@@ -104,36 +131,43 @@ async function getReleaseAssetReadiness(tag: string, assetName: string): Promise
   return response.statusCode === 404 ? 'not-ready' : ready ? 'ready' : 'unavailable'
 }
 
-/** Probe a tag's platform manifest and the assets it names: a feed entry may precede its upload. */
-export async function getPlatformManifestReadiness(tag: string): Promise<ReleaseReadiness> {
+export async function getPlatformManifestStatus(tag: string): Promise<PlatformManifestStatus> {
+  const status = (readiness: ReleaseReadiness, daemonProtocolVersion: number | null = null) => ({
+    readiness,
+    daemonProtocolVersion
+  })
   try {
-    const manifestUrl = `${getReleaseDownloadUrl(tag)}/${getPlatformManifestName()}`
+    // Feed entries may precede manifests or installer assets; do not offer downloads that would 404.
+    const manifestUrl = getReleaseManifestUrl(tag)
     const res = await net.fetch(manifestUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
     if (res.status === 404) {
-      return 'not-ready'
+      return status('not-ready')
     }
     if (!res.ok) {
-      return 'unavailable'
+      return status('unavailable')
     }
     const manifestText = await res.text()
+    let manifest: Parameters<typeof getManifestAssetNames>[0]
     let assetNames: string[]
     try {
-      assetNames = getManifestAssetNames(manifestText)
+      manifest = parse(manifestText)
+      assetNames = getManifestAssetNames(manifest)
     } catch {
-      return 'not-ready'
+      return status('not-ready')
     }
     if (assetNames.length === 0) {
-      return 'not-ready'
+      return status('not-ready')
     }
     const assetResults = await Promise.all(
       assetNames.map((assetName) => getReleaseAssetReadiness(tag, assetName))
     )
+    const daemonProtocolVersion = readManifestDaemonProtocolVersion(manifest)
     return assetResults.includes('not-ready')
-      ? 'not-ready'
+      ? status('not-ready', daemonProtocolVersion)
       : assetResults.includes('unavailable')
-        ? 'unavailable'
-        : 'ready'
+        ? status('unavailable', daemonProtocolVersion)
+        : status('ready', daemonProtocolVersion)
   } catch {
-    return 'unavailable'
+    return status('unavailable')
   }
 }

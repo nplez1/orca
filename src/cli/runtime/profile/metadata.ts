@@ -30,7 +30,7 @@ export function readMetadata(userDataPath: string): RuntimeMetadata {
       denied ??
       new RuntimeClientError(
         'runtime_unavailable',
-        `Could not read Orca runtime metadata at ${metadataPath}. Start the Orca app first.`
+        `Could not read Orca runtime metadata at ${metadataPath}.`
       )
     )
   }

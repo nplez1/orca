@@ -1,4 +1,5 @@
 import { normalizeSshConfigAlias } from '../../../../../../shared/remote-runtime/ssh/ssh-config-alias'
+import { isSshConfigSourcedTarget } from '../../../../../../shared/remote-runtime/ssh/ssh-target-source'
 import type { SshTarget } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
 
 /** Alias-owning fields, plus visibility when the caller has the full row. */
@@ -40,7 +41,12 @@ export function findDuplicateSshTargetAlias({
 }
 
 /** Both configHost and label reserve aliases, matching the picker’s disabled choices. */
-function getOccupiedAliases(target: Pick<SshTarget, 'configHost' | 'label' | 'host'>): string[] {
+function getOccupiedAliases(target: SshTargetIdentity): string[] {
   const occupied = [target.configHost, target.label].map(normalizeSshConfigAlias).filter(Boolean)
   return occupied.length > 0 ? occupied : [normalizeSshConfigAlias(target.host)].filter(Boolean)
+}
+
+/** A blank user matches any user; otherwise users compare case-sensitively. */
+function isSameSshUser(left: string, right: string): boolean {
+  return !left || !right || left === right
 }

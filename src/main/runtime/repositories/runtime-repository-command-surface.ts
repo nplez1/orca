@@ -1,12 +1,16 @@
-import type { RuntimeGitHubRepositoryQueryCommands } from '../integrations/github/runtime-github-repository-query-commands'
-import type { RuntimeHostedReviewCommands } from '../integrations/reviews/runtime-hosted-review-commands'
+import type {
+  GitHubRepositoryQueryCommandName,
+  HostedReviewCommandName,
+  RuntimeGitHubRepositoryQuerySurface,
+  RuntimeHostedReviewSurface,
+  RuntimeRepositoryHooksSurface,
+  RuntimeRepositoryIssueCommandSurface
+} from './lazy-runtime-repository-review-commands'
 import type { RuntimeNestedRepoImport } from './runtime-nested-repo-import'
 import type { RuntimeProjectGroupController } from './runtime-project-group-controller'
 import type { RuntimeProjectHostSetupController } from './runtime-project-host-setup-controller'
 import type { RuntimeRepositoryForkBackfill } from './runtime-repository-fork-backfill'
 import type { RuntimeRepositoryCloneController } from './runtime-repository-clone-controller'
-import type { RuntimeRepositoryHooksCommands } from './runtime-repository-hooks-commands'
-import type { RuntimeRepositoryIssueCommand } from './runtime-repository-issue-command'
 import type { RuntimeRepositoryRefQueries } from './runtime-repository-ref-queries'
 import type { RuntimeRepositoryRegistrationController } from './runtime-repository-registration-controller'
 import type { RuntimeRepositoryRelocationController } from '../runtime-repository-relocation-controller'
@@ -51,6 +55,7 @@ export type RuntimeRepositoryCommandSurface = {
   listFolderWorkspaces: RuntimeProjectGroupController['listFolderWorkspaces']
   listVisibleProjectGroups: RuntimeProjectGroupController['listVisibleGroups']
   listVisibleFolderWorkspaces: RuntimeProjectGroupController['listVisibleFolderWorkspaces']
+  getVisibleFolderWorkspace: RuntimeProjectGroupController['getVisibleFolderWorkspace']
   checkProjectGroupHooks: RuntimeProjectGroupController['checkGroupHooks']
   createProjectGroup: RuntimeProjectGroupController['createGroup']
   updateProjectGroup: RuntimeProjectGroupController['updateGroup']
@@ -82,13 +87,13 @@ export type RuntimeRepositoryCommandSurface = {
   removeProject: RuntimeRepositorySettingsController['remove']
   reorderRepos: RuntimeRepositorySettingsController['reorder']
   getRepoBaseRefDefault: RuntimeRepositoryRefQueries['getDefault']
-  getRepoHooks: RuntimeRepositoryHooksCommands['getRepoHooks']
-  checkRepoHooks: RuntimeRepositoryHooksCommands['checkRepoHooks']
-  inspectRepoSetupScriptImports: RuntimeRepositoryHooksCommands['inspectRepoSetupScriptImports']
-  readRepoIssueCommand: RuntimeRepositoryIssueCommand['read']
-  writeRepoIssueCommand: RuntimeRepositoryIssueCommand['write']
-} & Pick<RuntimeHostedReviewCommands, HostedReviewCommandName> &
-  Pick<RuntimeGitHubRepositoryQueryCommands, GitHubRepositoryQueryCommandName>
+  getRepoHooks: RuntimeRepositoryHooksSurface['getRepoHooks']
+  checkRepoHooks: RuntimeRepositoryHooksSurface['checkRepoHooks']
+  inspectRepoSetupScriptImports: RuntimeRepositoryHooksSurface['inspectRepoSetupScriptImports']
+  readRepoIssueCommand: RuntimeRepositoryIssueCommandSurface['read']
+  writeRepoIssueCommand: RuntimeRepositoryIssueCommandSurface['write']
+} & Pick<RuntimeHostedReviewSurface, HostedReviewCommandName> &
+  Pick<RuntimeGitHubRepositoryQuerySurface, GitHubRepositoryQueryCommandName>
 
 type RuntimeRepositoryCommandOwners = {
   projectHostSetups: RuntimeProjectHostSetupController
@@ -109,7 +114,10 @@ type RuntimeRepositoryCommandOwners = {
 
 export function installRuntimeRepositoryCommandSurface(
   target: RuntimeRepositoryCommandSurface & {
-    readonly repositoryForkBackfill: RuntimeRepositoryForkBackfill
+    readonly repositoryForkBackfill: Pick<
+      RuntimeRepositoryForkBackfill,
+      keyof RuntimeRepositoryForkBackfill
+    >
   },
   owners: RuntimeRepositoryCommandOwners
 ): void {
@@ -141,6 +149,7 @@ export function installRuntimeRepositoryCommandSurface(
     listFolderWorkspaces: groups.listFolderWorkspaces.bind(groups),
     listVisibleProjectGroups: groups.listVisibleGroups.bind(groups),
     listVisibleFolderWorkspaces: groups.listVisibleFolderWorkspaces.bind(groups),
+    getVisibleFolderWorkspace: groups.getVisibleFolderWorkspace.bind(groups),
     checkProjectGroupHooks: groups.checkGroupHooks.bind(groups),
     createProjectGroup: groups.createGroup.bind(groups),
     updateProjectGroup: groups.updateGroup.bind(groups),

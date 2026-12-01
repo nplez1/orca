@@ -1,35 +1,17 @@
 import type { TaskPageComposerActionsModel } from '../../use-task-page-composer-actions'
-import { cn } from '@/lib/class-names'
-import TaskProjectSourceCombobox from '@/components/task-page/source-selection/task-project-source-combobox'
-import { normalizeTaskRepoSelection } from '../../../../../../shared/work-items/task-repo-selection'
-import { toast } from 'sonner'
+import { RailPageViews } from '@/components/rail-page/RailPageToolbar'
 import { useTranslate } from '@/i18n/use-translate'
-import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
-import { Button } from '@/components/ui/button'
-import { ExternalLink } from 'lucide-react'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
-export function TaskPageGitHubModeControls({
-  model
-}: {
-  model: TaskPageComposerActionsModel
-}): React.JSX.Element | null {
+
+type Props = { model: TaskPageComposerActionsModel }
+
+export function TaskPageGitHubViews({ model }: Props): React.JSX.Element | null {
   const t = useTranslate()
   const {
-    setTaskResumeState,
-    updateSettings,
-    eligibleRepos,
-    repoSelection,
-    setRepoSelection,
-    taskPickerGroups,
-    taskPickerRepos,
     githubModeButtons,
-    taskSource,
-    getTaskPickerRepoHostLabel,
-    projectModeVisible,
     githubMode,
-    setGithubMode,
     activeGithubTaskKind,
-    selectedGitHubRepoExternalLink,
+    setGithubMode,
+    setTaskResumeState,
     handleSelectGithubTaskKind
   } = model
   return taskSource === 'github' ? (

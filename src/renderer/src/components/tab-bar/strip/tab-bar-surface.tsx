@@ -5,12 +5,8 @@ import type { Translate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ProjectedAgentMenuItems } from '../../agent/launch-menu/AgentMenuItems'
-import { OpenAgentSettingsMenuItem } from '../../agent/launch-menu/OpenAgentSettingsMenuItem'
-import { TabBarAgentPickerEntry } from '../create-entry/TabBarAgentPickerEntry'
 import { TabStripScrollIndicator } from './TabStripScrollIndicator'
 import { TabStripTooltipProvider } from './TabStripTooltipProvider'
-import { getTabStripScrollMaskClassName } from './tab-strip-scroll-metrics'
 import type { useTabStripOverflowNavigation } from './tab-strip-overflow-navigation'
 import type { useTabStripDragScrollHandlers } from './tab-strip-drag-scroll'
 import type { TabBarProps } from '../tab-bar-props'
@@ -23,20 +19,38 @@ import type { TabBarItemActions } from '../model/use-tab-bar-item-actions'
 import { renderTabBarItems } from '../model/tab-bar-item-surface'
 import { WindowedTabStrip } from './WindowedTabStrip'
 import type { TabStripSegment } from './tab-strip-window'
-import { TabBarStaticCreateMenu } from '../create-menu/tab-bar-static-create-menu'
-import { NewTabMenuContent } from '../menu-fit/NewTabMenuContent'
 import ClientHostedBrowserTabRows from '../browser-tabs/ClientHostedBrowserTabRows'
-import { BotNewChatMenuItems } from '../../bots/BotNewChatMenuItems'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
-import { BotGroupNewThreadMenuItems } from '../../bots/BotGroupNewThreadMenuItems'
-import { advanceAgentSessionsTourPastNewTab } from '@/components/contextual-tours/agent-sessions-tour-new-tab'
+import type { TabBarNewTabMenuContentProps } from '../create-menu/TabBarNewTabMenuContent'
 import { PinnedHomeTabSlot } from './PinnedHomeTabSlot'
 import {
   newTabButtonHideClassName,
   type RenderedTabStrip,
   stripSizeClassName
 } from './rendered-tab-strip'
+
+const LazyTabBarNewTabMenuContent = lazyWithRetry(
+  () =>
+    import('../create-menu/TabBarNewTabMenuContent').then((module) => ({
+      default: module.TabBarNewTabMenuContent
+    })),
+  { reloadKey: 'tab-bar-new-tab-menu-content' }
+)
+
+function TabBarNewTabMenuContentHost(
+  menuProps: TabBarNewTabMenuContentProps
+): React.JSX.Element | null {
+  const hasOpened = useLatchedOpen(menuProps.createMenu.newTabMenuOpen)
+  if (!hasOpened) {
+    return null
+  }
+  return (
+    <React.Suspense fallback={null}>
+      <LazyTabBarNewTabMenuContent {...menuProps} />
+    </React.Suspense>
+  )
+}
 
 export function renderTabBarSurface(
   {
@@ -120,13 +134,8 @@ export function renderTabBarSurface(
     clientHostedBrowserRows,
     pinnedCount
   } = strip
-  const {
-    tabStripRef,
-    tabStripOverflowState,
-    activeTabDockSide,
-    scrollTabStrip,
-    subscribeToStripResize
-  } = tabStripNavigation
+  const { tabStripRef, tabStripOverflowState, scrollTabStrip, subscribeToStripResize } =
+    tabStripNavigation
   const singleTab = orderedItems.length + clientHostedBrowserRows.length === 1
   const includeTopTabBorder = tabStripChrome !== 'floating-panel'
   const renderItems = (
@@ -199,15 +208,8 @@ export function renderTabBarSurface(
               ref={tabStripRef}
               // Tab drags clip drop targets to this box (tab-drag-collision.ts).
               data-tab-strip-scroller=""
-              data-active-tab-docked={activeTabDockSide ?? undefined}
               // Why: only `border-r` here — a strip-level `border-l` would render a heavier L-corner than the first tab's own `border-l`.
-              className={[
-                'terminal-tab-strip flex h-full min-w-0 max-w-full flex-1 items-stretch overflow-x-auto overflow-y-hidden',
-                'border-r border-border/70',
-                getTabStripScrollMaskClassName(tabStripOverflowState, activeTabDockSide)
-              ]
-                .filter(Boolean)
-                .join(' ')}
+              className="terminal-tab-strip flex h-full min-w-0 max-w-full flex-1 items-stretch overflow-x-auto overflow-y-hidden border-r border-border/70"
             >
               <TabStripTooltipProvider>
                 {renderItems(segments)}
@@ -227,6 +229,8 @@ export function renderTabBarSurface(
               scrollContainerRef={tabStripRef}
               subscribeToStripResize={subscribeToStripResize}
               disabled={tabStripDragScroll.isTabDragActive}
+              // Why: the thumb signals overflow when the chevrons are hidden.
+              idleClassName="@max-[260px]/tab-strip:opacity-100"
             />
           </div>
         )}

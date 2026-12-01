@@ -1,7 +1,4 @@
-import { sanitizeRendererSettingsUpdate } from './renderer-settings-update'
-import { confirmBrowserPasswordOwner } from '../../browser-passwords/browser-password-reauth'
-import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
-import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { BrowserWindow, ipcMain } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -12,56 +9,18 @@ import { rebuildAppMenu } from '../../menu/register-app-menu'
 import { rebuildSystemTrayMenu } from '../../tray/system-tray'
 import { trackAgentDashboardToggle, trackSettingsChanged } from '../settings-update-telemetry'
 import type { AgentAwakeService } from '../../power/agent-awake-service'
-import { sanitizeFloatingWorkspaceDirectorySetting } from '../worktrees/floating-workspace-directory'
-import { applyAgentStatusHooksEnabled } from '../../agent-hooks/installation/managed-agent-hook-controls'
-import { isAgentStatusHooksEnabledForAgent } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
-import { recordManagedHookInstallFailure } from '../../agent-hooks/installation/install-telemetry'
-import { applyElectronProxySettings } from '../../network/proxy-settings'
-import { applyBrowserSessionProxies } from '../../browser/sessions/proxy/browser-session-proxy'
-import { applyProxyToElectronUpdaterSession } from '../../updater/lifecycle/electron-updater-proxy-session'
-import { applyAutomaticUpdatesSetting } from '../../updater/updater-service'
-import { browserSessionRegistry } from '../../browser/sessions/profiles/browser-session-registry'
-import { sanitizeNetworkSettings } from './network-settings-sanitization'
-import { normalizeAppIconId } from '../../../shared/app-lifecycle/identity/app-icon'
-import { normalizeUiLanguage } from '../../../shared/i18n/ui-language'
-import { applyAppIcon } from '../../window/desktop-integration/app-icon'
-import { registerCustomAppIconHandlers } from '../custom-app-icon'
-import { normalizeTerminalCustomThemes } from '../../../shared/terminal-themes/terminal-custom-themes'
-import { normalizeDesktopTerminalScrollbackRows } from '../../../shared/terminal/replay/terminal-scrollback-policy'
-import { normalizeTerminalLineHeight } from '../../../shared/terminal/appearance/terminal-line-height-settings'
-import { prepareLocalWorktreeRootsForRepos } from '../../workspaces/creation/worktree-root-preparation'
-import { scheduleCurrentWorktreeBaseDirectoryWatcherSync } from '../worktrees/creation/worktree-base-directory-watcher'
-import { applyPRBotAuthorOverride } from '../../../shared/source-control/review-comments/pr-bot-author-overrides'
-import { resolveEnvironment } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
+import { applyAutomaticUpdatesSetting } from '../../updater/updater-service-slot'
 import { readSettingsWithRuntimeEnvironmentPreference } from '../runtime-environments/catalog/runtime-environment-preference'
-import { haveSameDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
-import {
-  normalizeMobilePairingCustomAddress,
-  normalizeMobilePairingCustomAddresses
-} from '../../../shared/remote-runtime/pairing/mobile-pairing-custom-address'
-import {
-  computerAwakeSettingsForMode,
-  normalizeComputerAwakeMode
-} from '../../../shared/app-lifecycle/computer-awake-mode'
-import { resolveAiVaultSearchSettings } from '../../../shared/ai-vault/search/ai-vault-search-settings'
-import { applySessionSearchSettingsChange } from '../../ai-vault-search/session-search-enablement'
 import { getRuntimeEnvironmentRegistryRoot } from '../runtime-environments/catalog/runtime-environment-registry-root'
+import { keepMainRecordedPREntries } from '../../github/pull-requests/refresh/main-recorded-pr-entries'
 
 const registryRoot = getRuntimeEnvironmentRegistryRoot
-
-// Electron menus do not react to settings; rebuild appearance checkboxes after writes.
-const APPEARANCE_MENU_KEYS: readonly (keyof GlobalSettings)[] = [
-  'showTasksButton',
-  'showAutomationsButton',
-  'showMobileButton',
-  'showTitlebarAppName'
-]
 
 export function registerSettingsHandlers(
   store: Store,
   agentAwakeService?: AgentAwakeService
 ): void {
-  registerCustomAppIconHandlers(store)
+  registerLazySettingsImportAndAppIconHandlers(store)
   ipcMain.handle(
     'agentAwake:getStatus',
     () => agentAwakeService?.getStatus() ?? { mode: 'off', active: false }
@@ -75,7 +34,9 @@ export function registerSettingsHandlers(
   })
 
   store.onSettingsChanged((updates, _settings, originWebContentsId) => {
-    applyAutomaticUpdatesSetting(updates.automaticUpdates)
+    if ('automaticUpdateMode' in updates || 'automaticUpdates' in updates) {
+      applyAutomaticUpdatesSetting()
+    }
     for (const window of BrowserWindow.getAllWindows()) {
       const isOrigin =
         originWebContentsId !== undefined && window.webContents.id === originWebContentsId
@@ -92,7 +53,9 @@ export function registerSettingsHandlers(
 
   ipcMain.handle(
     'settings:update-pr-bot-author-override',
-    (event, args: { author: string; isBot: boolean }) => {
+    async (event, args: { author: string; isBot: boolean }) => {
+      const { applyPRBotAuthorOverride } =
+        await import('../../../shared/source-control/review-comments/pr-bot-author-overrides')
       const current = store.getSettings().prBotAuthorOverrides
       const next = applyPRBotAuthorOverride(current, args.author, args.isBot)
       store.updateSettings(
@@ -253,9 +216,12 @@ export function registerSettingsHandlers(
       rebuildAppMenu()
     }
     if ('appIcon' in sanitizedArgs && before.appIcon !== result.appIcon) {
+      const { applyAppIcon } = await import('../../window/desktop-integration/app-icon')
       applyAppIcon(result.appIcon)
     }
     if ('aiVaultSearch' in sanitizedArgs) {
+      const { applySessionSearchSettingsChange } =
+        await import('../../ai-vault-search/session-search-enablement')
       applySessionSearchSettingsChange(before, result)
     }
 
@@ -272,8 +238,12 @@ export function registerSettingsHandlers(
         throw new Error('Invalid default host for new projects')
       }
       const requestedId = requestedEnvironmentId?.trim() || null
-      const environmentId =
-        requestedId === null ? null : (await resolveEnvironment(registryRoot(), requestedId)).id
+      let environmentId: string | null = null
+      if (requestedId !== null) {
+        const { resolveEnvironment } =
+          await import('../../../shared/remote-runtime/host-store/runtime-environment-store')
+        environmentId = (await resolveEnvironment(registryRoot(), requestedId)).id
+      }
       return store.updateSettings(
         { activeRuntimeEnvironmentId: environmentId },
         { notifyListeners: true, originWebContentsId: event.sender.id }
@@ -281,15 +251,16 @@ export function registerSettingsHandlers(
     }
   )
 
-  ipcMain.handle('settings:listFonts', () => listSystemFontFamilies())
-
-  registerSettingsImportHandlers(store)
+  ipcMain.handle('settings:listFonts', async () => {
+    const { listSystemFontFamilies } = await import('../../window/desktop-integration/system-fonts')
+    return listSystemFontFamilies()
+  })
 
   ipcMain.handle('cache:getGitHub', () => {
     return store.getGitHubCache()
   })
 
   ipcMain.handle('cache:setGitHub', (_event, args: { cache: PersistedState['githubCache'] }) => {
-    store.setGitHubCache(args.cache)
+    store.setGitHubCache(keepMainRecordedPREntries(store, args.cache, store.getGitHubCache()))
   })
 }

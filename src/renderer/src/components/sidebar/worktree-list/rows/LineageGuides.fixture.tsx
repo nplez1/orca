@@ -1,4 +1,3 @@
-import React from 'react'
 import { useAppStore } from '@/store'
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
@@ -9,10 +8,8 @@ import {
   seedWorkspaces,
   type WorkspaceSeed
 } from '../../worktree-card-slot-fixture-seeds'
-import { buildLineageRowProjection } from '../listing/lineage-row-projection'
-import type { RenderRow } from '../listing/render-row'
-import { renderWorktreeItemRow, type WorktreeItemRowContext } from './item-row'
-import { LineageGuides } from './lineage-guides'
+import type { WorktreeItemRow } from '../listing/renderable-rows'
+import { LineageGuidesFixturePreview } from './lineage-guides-fixture-preview'
 
 // A nested family like the one users struggle to read: a child that has children of its own.
 const TREE: { seed: WorkspaceSeed; depth: number }[] = [
@@ -65,7 +62,7 @@ function childIds(index: number): string[] {
   return ids
 }
 
-const rows: RenderRow[] = TREE.map(({ seed, depth }, index) => {
+const rows: WorktreeItemRow[] = TREE.map(({ seed, depth }, index) => {
   const children = childIds(index)
   return {
     type: 'item',
@@ -167,11 +164,11 @@ function setup(newCardStyle: boolean) {
 export const newCardStyle = defineFixture({
   width: 300,
   setup: setup(true),
-  render: () => <Tree newCardStyle />
+  render: () => <LineageGuidesFixturePreview rows={rows} newCardStyle />
 })
 
 export const legacyCardStyle = defineFixture({
   width: 300,
   setup: setup(false),
-  render: () => <Tree newCardStyle={false} />
+  render: () => <LineageGuidesFixturePreview rows={rows} newCardStyle={false} />
 })

@@ -26,7 +26,10 @@ export const USAGE_PROVIDER_IDS = [
   'grok',
   'cursor',
   'zcode',
-  'muse'
+  'muse',
+  // Upstream still publishes an empty Antigravity list so older clients' menus load; the fork's own
+  // usage fetcher stays retired (convergence-ledger 2026-11-27), so this reads nothing.
+  'antigravity'
 ] as const
 
 export type DisableableUsageProviderId = (typeof USAGE_PROVIDER_IDS)[number]

@@ -29,6 +29,7 @@ import { useWorkspaceBoardPanel } from './workspace-board/surface/useWorkspaceBo
 import { useWorkspaceRevealBodyRedirect } from './worktree-list/navigation/use-workspace-reveal-body-redirect'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { SidebarActivityBody } from './sidebar-activity-body'
 import { LocalGitToolchainScanBanner } from '../repo/toolchain/LocalGitToolchainScanBanner'
 import { SeveredTerminalDaemonBanner } from '../maintenance/terminal-daemon/SeveredTerminalDaemonBanner'
 import { StalledTerminalDaemonBanner } from '../maintenance/terminal-daemon/StalledTerminalDaemonBanner'
@@ -39,6 +40,7 @@ import { SidebarContentViewport } from './SidebarContentViewport'
 import { SidebarSectionDragOverlay } from './SidebarSectionDragOverlay'
 import { PROJECTS_SECTION_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
 import { useBotsEnabled } from '@/lib/bot-catalog'
+import { selectActivityInboxEnabled } from '@/lib/activity-center-enabled'
 import { StartupWorktreeRefreshStatus } from './worktree-list/listing/StartupWorktreeRefreshStatus'
 import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
 import {
@@ -48,29 +50,19 @@ import {
 } from '@/components/app-rail/app-rail-layout'
 import { useRailPageListFocusRelease } from '@/components/app-rail/rail-page-list-focus-loss'
 import { setWorkspaceListRegionPresent } from '@/components/app-rail/workspace-list-region-presence'
+import { SidebarModalHost } from './SidebarModalHost'
 import { WorktreeCardsUpdateNotice } from './workspace-card/template/WorktreeCardsUpdateNotice'
 
-// Load the shared Activity badge/list pipeline after the sidebar shell.
-const SidebarAgentsList = lazyWithRetry(() => import('../activity/sidebar/SidebarAgentsList'))
+const SidebarBotsSection = lazyWithRetry(() =>
+  import('@/components/bots/SidebarBotsSection').then((module) => ({
+    default: module.SidebarBotsSection
+  }))
+)
 
-const WorktreeMetaDialog = lazyWithRetry(
-  () => import('./workspace-card/metadata/WorktreeMetaDialog')
+const AgentDashboardSidebarHost = lazyWithRetry(
+  () => import('../dashboard/sidebar/AgentDashboardSidebarHost')
 )
-const RemoveFolderDialog = lazyWithRetry(
-  () => import('./workspace-actions/deletion/RemoveFolderDialog')
-)
-const SleepTwinWorkspaceDialog = lazyWithRetry(
-  () => import('./workspace-actions/sleep/SleepTwinWorkspaceDialog')
-)
-const WorktreeVisibilityDialog = lazyWithRetry(
-  () => import('./workspace-visibility/dialog/WorktreeVisibilityDialog')
-)
-const OrcaYamlTrustDialog = lazyWithRetry(
-  () => import('./workspace-creation/hook-trust/OrcaYamlTrustDialog')
-)
-const ForgetSshWorkspaceDialog = lazyWithRetry(
-  () => import('./workspace-actions/deletion/ForgetSshWorkspaceDialog')
-)
+
 const MIN_WIDTH = 220
 const MAX_WIDTH = 500
 const sidebarSectionDragModifiers: Modifier[] = [
@@ -118,6 +110,11 @@ function Sidebar({
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
   const settings = useAppStore((s) => s.settings)
   const sidebarBody = useAppStore((s) => s.sidebarBody ?? 'workspaces')
+  const showAgentDashboard = settings?.experimentalAgentDashboardPopout === true
+  // With the experimental Activity Center and app rail on, Activity is an inbox opened from the rail; it mounts only while open.
+  const activityInbox = useAppStore(selectActivityInboxEnabled)
+  const agentDashboardDrawerOpen = useAppStore((s) => s.agentDashboardDrawerOpen)
+  const setAgentDashboardDrawerOpen = useAppStore((s) => s.setAgentDashboardDrawerOpen)
   const agentReadFilter = useAppStore((s) => s.agentsReadFilter)
   const setAgentReadFilter = useAppStore((s) => s.setAgentsReadFilter)
   const agentGroupBy = useAppStore((s) => s.agentsGroupBy)
@@ -128,6 +125,8 @@ function Sidebar({
     null
   )
   const [agentBadgeTarget, setAgentBadgeTarget] = React.useState<HTMLSpanElement | null>(null)
+  const [agentBadgeTooltipTarget, setAgentBadgeTooltipTarget] =
+    React.useState<HTMLSpanElement | null>(null)
   const agentsScrollTopRef = React.useRef(0)
   // Retain collapse state and scroll geometry across Agents-list unmounts.
   const [agentsCollapsedGroupKeys, setAgentsCollapsedGroupKeys] = React.useState<
@@ -224,13 +223,17 @@ function Sidebar({
       projectsCollapsed={projectsCollapsed}
       projectsFirst={projectsFirst}
     >
-      <SidebarBotsSection onOpenBot={closeWorkspaceBoard} reorderable />
+      <React.Suspense fallback={null}>
+        <SidebarBotsSection onOpenBot={closeWorkspaceBoard} reorderable />
+      </React.Suspense>
     </SidebarBotsSplit>
   ) : null
   const projectsSection = (
     <React.Fragment key="projects">
       <SidebarHeader
+        activityInbox={activityInbox}
         activityBadgeTarget={setAgentBadgeTarget}
+        activityTooltipTarget={setAgentBadgeTooltipTarget}
         onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
         activityOptionsTarget={setAgentOptionsTarget}
         collapsible={botsShown}
@@ -242,7 +245,8 @@ function Sidebar({
         fallback={sidebarBody === 'agents' ? <div className="min-h-0 flex-1" /> : null}
       >
         <ActivityThreadCollapseContext.Provider value={agentsCollapseState}>
-          <SidebarAgentsList
+          <SidebarActivityBody
+            inbox={activityInbox}
             active={sidebarBody === 'agents'}
             readFilter={agentReadFilter}
             setReadFilter={setAgentReadFilter}
@@ -252,6 +256,7 @@ function Sidebar({
             setQuery={setAgentQuery}
             optionsTarget={agentOptionsTarget}
             badgeTarget={agentBadgeTarget}
+            badgeTooltipTarget={agentBadgeTooltipTarget}
             scrollTopRef={agentsScrollTopRef}
           />
         </ActivityThreadCollapseContext.Provider>
@@ -314,7 +319,8 @@ function Sidebar({
                 }}
               >
                 <SidebarContentViewport>
-                  <SidebarNav />
+                  {/* The inbox lists only what needs you; workspace search stays with Workspaces. */}
+                  {activityInbox && sidebarBody === 'agents' ? null : <SidebarNav />}
                   {projectsFirst ? [projectsSection, botsSection] : [botsSection, projectsSection]}
                 </SidebarContentViewport>
                 <SidebarSectionDragOverlay sidebarStyle={leftSidebarStyle} />
@@ -374,15 +380,7 @@ function Sidebar({
         )}
       </div>
 
-      {/* Render dialogs outside the sidebar to avoid clipping; mount each flow only while its modal is active. */}
-      <React.Suspense fallback={null}>
-        {activeModal === 'edit-meta' ? <WorktreeMetaDialog /> : null}
-        {activeModal === 'confirm-remove-folder' ? <RemoveFolderDialog /> : null}
-        {activeModal === 'confirm-sleep-twin' ? <SleepTwinWorkspaceDialog /> : null}
-        {activeModal === 'worktree-visibility' ? <WorktreeVisibilityDialog /> : null}
-        {activeModal === 'confirm-orca-yaml-hooks' ? <OrcaYamlTrustDialog /> : null}
-        {activeModal === 'forget-ssh-workspace' ? <ForgetSshWorkspaceDialog /> : null}
-      </React.Suspense>
+      <SidebarModalHost activeModal={activeModal} />
       {sidebarOpen ? (
         <WorkspaceKanbanDrawer
           leftSidebarStyle={leftSidebarStyle}

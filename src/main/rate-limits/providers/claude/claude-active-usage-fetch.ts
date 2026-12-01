@@ -46,6 +46,16 @@ const PROBE_ANSWERS_FAILURE: ReadonlySet<UsageRateLimitFailureKind> = new Set([
 export async function fetchActiveClaudeRateLimits(
   options?: ClaudeRateLimitFetchOptions
 ): Promise<ProviderRateLimits> {
+  // Name the login a reading came from so its plan and errors never follow another account's.
+  return withUsageReadingAccount(
+    await readActiveClaudeRateLimits(options),
+    options?.authPreparation?.readingAccount
+  )
+}
+
+async function readActiveClaudeRateLimits(
+  options?: ClaudeRateLimitFetchOptions
+): Promise<ProviderRateLimits> {
   const usageError = options?.authPreparation?.usageError
   if (usageError) {
     return makeClaudeUsageResult('error', usageError, {
@@ -139,6 +149,23 @@ async function readClaudeUsage(
   if (gatedRetryAtMs !== null) {
     return claudeUsageEndpointGatedResult(metadata, gatedRetryAtMs)
   }
+  // An idle login's lapsed token stays rejected; re-sending it each pass draws an hour-long 429.
+  const hold =
+    options?.rejectedTokensByHome && options.authPreparation
+      ? {
+          byHome: options.rejectedTokensByHome,
+          home: options.authPreparation.configDir,
+          fingerprint: createHash('sha256').update(credentials.token).digest('hex')
+        }
+      : null
+  const rejection = hold?.byHome.get(hold.home)
+  if (
+    hold &&
+    rejection?.fingerprint === hold.fingerprint &&
+    Date.now() - rejection.rejectedAt < REJECTED_TOKEN_RETRY_MS
+  ) {
+    return usageErrorResult(rejection.error, credentials, metadata)
+  }
   try {
     const authPreparation = options?.authPreparation
     const usage = await fetchClaudeOAuthUsage(
@@ -152,18 +179,11 @@ async function readClaudeUsage(
           }
         : undefined
     )
-    // Name the login a reading came from so its plan never follows another account's reading.
     return usage.status === 'ok'
       ? {
           ...usage,
           ...(credentials.planType ? { planType: credentials.planType } : {}),
-          usageMetadata: {
-            ...usage.usageMetadata,
-            ...metadata,
-            ...(options?.authPreparation?.readingAccount
-              ? { readingAccount: options.authPreparation.readingAccount }
-              : {})
-          }
+          usageMetadata: { ...usage.usageMetadata, ...metadata }
         }
       : usage
   } catch (error) {
@@ -290,3 +310,6 @@ function usageFailureResult(
     ...(retryAfterMs ? { retryAtMs: Date.now() + retryAfterMs } : {})
   })
 }
+
+// Rare enough that a stale stored expiry still recovers without drawing a 429.
+const REJECTED_TOKEN_RETRY_MS = 60 * 60 * 1000

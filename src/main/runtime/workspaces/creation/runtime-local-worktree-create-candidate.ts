@@ -6,6 +6,7 @@ import type { getPRForBranch } from '../../../github/client/lookup/get-pr-for-br
 import {
   computeWorktreePath,
   ensurePathWithinWorkspace,
+  getWorktreeNameGitPlatform,
   sanitizeWorktreeName,
   sanitizeWorktreeBranchName,
   type getWorktreePathSettings

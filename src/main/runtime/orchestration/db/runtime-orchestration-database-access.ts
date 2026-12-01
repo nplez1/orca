@@ -3,6 +3,8 @@ import { getWorkerTerminalAutoReleaseScheduler } from '../terminal-authority/rel
 import { OrchestrationDb } from './orchestration-db'
 import { OrchestrationSchemaNewerThanBuildError } from './schema/migrate'
 import { OrchestrationDbMaintenance } from './maintenance/orchestration-db-maintenance'
+import { closeOrchestrationReader } from './reader-worker/orchestration-reader-client'
+import type { IncrementalConversion } from './maintenance/orchestration-db-incremental-conversion'
 import { structuredWorkerSession } from '../terminal-authority/structured-sessions/structured-worker-authority'
 import { structuredWorkerIdentityFromRow } from '../terminal-authority/structured-sessions/structured-worker-identity'
 import { isStructuredWorkerHandle } from '../../../../shared/orchestration/workers/structured-worker-handle'
@@ -14,6 +16,8 @@ import { OrcaRuntimeWithAutomationApiOperations } from '../../workspaces/persist
 
 export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWithAutomationApiOperations {
   private orchestrationDbMaintenance: OrchestrationDbMaintenance | undefined
+  private orchestrationDbConversionAllowed = false
+  private orchestrationDbClosedForQuit = false
 
   abstract ensureOrchestrationFederationRelay(
     runId?: string,
@@ -60,7 +64,8 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
           isLiveHandle: (handle) => this.isLiveOrchestrationHandle(handle),
           isLivePane: (paneKey) => this.hasLiveTerminalForPaneKey(paneKey),
           waitedMailboxes: () => this.messageWaiters.map.keys()
-        }
+        },
+        filename
       )
       this.orchestrationDbMaintenance.start()
       this.bindMailHandBack(this._orchestrationDb)
@@ -79,13 +84,66 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
 
   /** The database, opened only if it already exists: a profile without one has no mail to redrive. */
   getExistingOrchestrationDb(): OrchestrationDb | null {
+    if (this.orchestrationDbClosedForQuit) {
+      return null
+    }
     return this._orchestrationDb || existsSync(this.orchestrationDbPath())
       ? this.getOrchestrationDb()
       : null
   }
 
+  /** Desktop only: only the desktop quit converts the file. */
+  allowOrchestrationDbConversion(): void {
+    this.orchestrationDbConversionAllowed = true
+  }
+
+  /**
+   * At the end of a clean quit or host stop, when no cache can be read again: returns an incremental file's
+   * free pages, or, with `convert` on a desktop, switches a small legacy file to incremental auto-vacuum (3 tries per file).
+   */
+  async maintainOrchestrationDbForQuit(convert: boolean): Promise<IncrementalConversion> {
+    const db = this._orchestrationDb
+    if (!db || db.db.isTransaction) {
+      return { kind: 'none' }
+    }
+    const filename = this.orchestrationDbPath()
+    const { convertToIncrementalAtQuit, legacyLiveBytes, mayConvertAtQuit } =
+      await import('./maintenance/orchestration-db-incremental-conversion')
+    const liveBytes = legacyLiveBytes(db.db)
+    if (liveBytes === null) {
+      const reclaimed = await this.orchestrationDbMaintenance?.reclaimFreePagesAtQuit()
+      return reclaimed ? { kind: 'reclaimed', ...reclaimed } : { kind: 'none' }
+    }
+    if (
+      !convert ||
+      !this.orchestrationDbConversionAllowed ||
+      !(await mayConvertAtQuit(filename, liveBytes))
+    ) {
+      return { kind: 'none' }
+    }
+    return convertToIncrementalAtQuit(filename, async (childHoldsFile) => {
+      // Never reopened: a write through a kept reference now fails instead of waiting on the VACUUM.
+      this.orchestrationDbClosedForQuit = true
+      this.workerTurnStopReportDeps.usageLimitStall?.dispose()
+      this._orchestrationDb = null
+      const stopped = this.orchestrationDbMaintenance?.stop() ?? Promise.resolve()
+      this.orchestrationDbMaintenance = undefined
+      await Promise.all([stopped, closeOrchestrationReader()])
+      // As the last connection its close would checkpoint on main; the process exits with it open instead.
+      if (childHoldsFile()) {
+        db.close()
+      }
+    })
+  }
+
+  /** A reset removed the escalations held workers' reminders keep: none is owed any more. */
+  releaseUsageLimitStalls(): void {
+    this.workerTurnStopReportDeps.usageLimitStall?.dispose()
+  }
+
   setOrchestrationDb(db: OrchestrationDb): void {
-    this.orchestrationDbMaintenance?.stop()
+    this.releaseUsageLimitStalls()
+    void this.orchestrationDbMaintenance?.stop()
     this.orchestrationDbMaintenance = undefined
     this.orchestrationFederation.resetForDatabaseChange()
     this.mailPointerRepointScheduler.clear()

@@ -24,14 +24,10 @@ import { useWorkspaceKanbanNativeDrag } from '../drag/use-workspace-kanban-nativ
 import { isWorkspaceKanbanColumnRefused } from '../drag/workspace-kanban-foreign-column-refusal'
 import { useWorkspaceKanbanRenderLifecycle } from './use-workspace-kanban-render-lifecycle'
 import { useWorkspaceKanbanDrawerLingering } from './use-workspace-kanban-drawer-lingering'
-import { buildWorktreeManualOrderCatalog } from '../../worktree-list/drag/worktree-manual-order-catalog'
-import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
-import {
-  useAllOfferedWorkspaceStatuses,
-  useWorkspaceBoardStatuses
-} from '../../workspace-status/presentation/use-workspace-board-statuses'
 
-type WorkspaceKanbanDrawerProps = {
+const WorkspaceKanbanDrawerContent = lazy(() => import('./WorkspaceKanbanDrawerContent'))
+
+export type WorkspaceKanbanDrawerProps = {
   leftSidebarStyle?: React.CSSProperties
   open: boolean
   statusBarVisible: boolean

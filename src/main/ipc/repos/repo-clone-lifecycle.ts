@@ -106,9 +106,10 @@ function settleCloneAbortCleanup(metadata: ActiveCloneMetadata): void {
 export function registerRepoCloneHandlers(
   mainWindow: BrowserWindow,
   store: Store,
-  enqueueMetadata: RepositoryMetadataOwner['enqueueRepositoryMetadata']
+  enqueueMetadata: RepositoryMetadataOwner['enqueueRepositoryMetadata'],
+  ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
-  ipcMain.handle('repos:cloneAbort', async () => {
+  ipc.handle('repos:cloneAbort', async () => {
     for (const controller of pendingLocalCloneControllers) {
       controller.abort()
     }

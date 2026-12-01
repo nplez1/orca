@@ -5,7 +5,9 @@ import { runWorktreeChangeInvalidators } from './worktree-change-invalidators'
 
 type WorktreeCatalogRemoteClientNotifier = Pick<
   OrcaRuntimeService,
-  'notifyWorktreeCatalogChangedForRemoteClients' | 'notifyGitStatusChangedForRemoteClients'
+  | 'notifyWorktreeCatalogChangedForRemoteClients'
+  | 'notifyWorktreeHeadsPatchedForRemoteClients'
+  | 'notifyGitStatusChangedForRemoteClients'
 >
 
 let remoteClientNotifier: WorktreeCatalogRemoteClientNotifier | null = null
@@ -50,6 +52,25 @@ export function notifyWatchedWorktreeCatalogChanged(
 export function notifyWatchedWorktreeHeadsMoved(repoId: string): void {
   runWorktreeChangeInvalidators(repoId)
   notifyWorktreeCatalogChangedForPairedClients(repoId)
+  notifyRemoteClientsOfWatchedCatalogChange(repoId)
+}
+
+/** Notify remote clients after spawn-free head reads patched the cached catalog in place. */
+export function notifyWatchedWorktreeHeadsPatched(repoId: string): void {
+  try {
+    remoteClientNotifier?.notifyWorktreeHeadsPatchedForRemoteClients(repoId)
+  } catch (error) {
+    console.error('[worktrees] failed to notify remote clients of patched worktree heads', error)
+  }
+}
+
+function notifyRemoteClientsOfWatchedCatalogChange(repoId: string): void {
+  try {
+    remoteClientNotifier?.notifyWorktreeCatalogChangedForRemoteClients(repoId)
+  } catch (error) {
+    // Remote fanout failure must not block host renderer refresh.
+    console.error('[worktrees] failed to notify remote clients of watched catalog change', error)
+  }
 }
 
 export function notifyGitStatusChangedForRemoteClients(

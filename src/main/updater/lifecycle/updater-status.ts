@@ -1,7 +1,11 @@
+import { app } from 'electron'
 import { loadElectronAutoUpdater, type ElectronAutoUpdater } from '../electron-updater-loader'
 import { UpdaterWindowBinding } from '../updater-window-binding'
 import { statusesEqual } from '../releases/updater-fallback'
 import type { UpdateCheckOptions, UpdateStatus } from '../../../shared/updater/update-status-types'
+import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
+import { isTeamUpdatesDisabled, requiredMinimumVersion } from '../releases/updater-release-policy'
+import { UpdaterState as BaseUpdaterState } from './updater-state'
 import { isMacInstallerReady } from '../mac-install/updater-mac-install'
 
 export abstract class UpdaterStatus extends UpdaterWindowBinding {

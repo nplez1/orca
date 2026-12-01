@@ -6,29 +6,25 @@ import {
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import type { ExecutionHostRegistryEntry } from '../../../../../shared/execution-host/execution-host-registry-entry'
+import { getHostHealthUnavailableDetail } from './project-host-health-detail'
 import { getNeedsSetupDetail } from './project-host-needs-setup-detail'
 import { isHostLocalProjectId } from '../../../../../shared/project/host-setup/project-host-setup-projection'
 import { isEphemeralVmRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { isMergedAwayExecutionHost } from '../../../../../shared/execution-host/managed-orcad-execution-host'
 import {
-  isMergedAwayExecutionHost,
-  machineHostIds
-} from '../../../../../shared/execution-host/managed-orcad-execution-host'
+  PROJECT_HOST_SETUP_RUNTIME_CAPABILITY,
+  WORKSPACE_RUN_CONTEXT_RUNTIME_CAPABILITY
+} from '../../../../../shared/remote-runtime/protocol/worktree-runtime-capabilities'
 import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
 import type { Repo, RepoKind } from '../../../../../shared/repository/repo-types'
 import { getRepoKind } from '../../../../../shared/repository/repo-kind'
+import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
 import { translateHostDisplayLabel } from '@/runtime/hosts/display/execution-host-label'
-import {
-  canSetProjectLocation,
-  getHostHealthUnavailableDetail,
-  getHostSetupUnavailableDetail,
-  getProjectLocationUnavailableDetail
-} from '../../project-host-setup-availability'
 import {
   dedupeReadySetupRows,
   type SelectedProjectHostSetup
 } from './project-host-setup-row-dedupe'
-
-export { getHostSetupUnavailableDetail }
 
 export type ProjectHostSetupSelection = { id: string; hostId: ExecutionHostId }
 
@@ -57,8 +53,6 @@ export type ProjectHostSetupOption =
       attention: boolean
       // Available pathless hosts can set up in place; connecting/in-progress/unsupported hosts need another step.
       canSetLocation: boolean
-      /** Every id this machine answers to, so a folder stored under a merged alias is found. */
-      equivalentHostIds?: readonly ExecutionHostId[]
       connectAction?: { kind: 'ssh'; targetId: string } | { kind: 'runtime'; environmentId: string }
     }
 
@@ -214,10 +208,6 @@ function buildNeedsSetupOptions({
       const unavailableDetail =
         getHostHealthUnavailableDetail(host.health) ?? getHostSetupUnavailableDetail(host)
       const isAvailable = unavailableDetail === null
-      // fork-comment-ok: a host-local project has a kind-specific line, and the generic "add a remote"
-      // would tell a folder project to add a remote it can never have.
-      const locationUnavailableDetail =
-        hostLocalKind === null ? getProjectLocationUnavailableDetail(projectId, host.id) : null
       const connectAction = getHostConnectAction(host)
       return {
         id: `needs-setup:${host.id}`,
@@ -225,14 +215,10 @@ function buildNeedsSetupOptions({
         projectId,
         hostId: host.id,
         label: host.label ? translateHostDisplayLabel(host) : getExecutionHostLabel(host.id),
-        detail:
-          unavailableDetail ??
-          locationUnavailableDetail ??
-          getNeedsSetupDetail(hostLocalKind, pendingSetup),
+        detail: unavailableDetail ?? getNeedsSetupDetail(hostLocalKind, pendingSetup),
         isAvailable,
         attention: host.health === 'error',
-        canSetLocation: canSetProjectLocation(projectId, isAvailable, pendingSetup, host.id),
-        equivalentHostIds: machineHostIds(host),
+        canSetLocation: canSetProjectLocation(hostLocalKind !== null, isAvailable, pendingSetup),
         ...(connectAction ? { connectAction } : {})
       }
     })
@@ -248,7 +234,53 @@ function isRuntimeOwnedSshSetupHost(hostId: ExecutionHostId): boolean {
   return parsed?.kind === 'ssh' && isRuntimeOwnedSshTargetId(parsed.targetId)
 }
 
-export function getHostConnectAction(
+export function getHostSetupUnavailableDetail(
+  host: ExecutionHostRegistryEntry,
+  t: Translate = translate
+): string | null {
+  if (host.health === 'blocked') {
+    return t(
+      'auto.components.settings.RepositoryPane.hostSetupBlockedVersion',
+      'Orca server version is incompatible'
+    )
+  }
+  if (host.kind !== 'runtime') {
+    return null
+  }
+  if (!host.capabilities) {
+    return t(
+      'auto.components.settings.RepositoryPane.hostSetupCheckingCapability',
+      'Checking host capabilities'
+    )
+  }
+  if (
+    !host.capabilities.includes(PROJECT_HOST_SETUP_RUNTIME_CAPABILITY) ||
+    !host.capabilities.includes(WORKSPACE_RUN_CONTEXT_RUNTIME_CAPABILITY)
+  ) {
+    return t(
+      'auto.components.settings.RepositoryPane.hostSetupMissingCapability',
+      'Update Orca on this host to set up projects'
+    )
+  }
+  return null
+}
+
+function canSetProjectLocation(
+  isHostLocal: boolean,
+  isAvailable: boolean,
+  pendingSetup: ProjectHostSetup | undefined
+): boolean {
+  // Cross-host setup links project identity; host-local repo:<id> has no match, so show status instead of a guaranteed error button.
+  if (!isAvailable || isHostLocal) {
+    return false
+  }
+  if (!pendingSetup) {
+    return true
+  }
+  return pendingSetup.setupState === 'not-set-up' || pendingSetup.setupState === 'error'
+}
+
+function getHostConnectAction(
   host: ExecutionHostRegistryEntry
 ): NeedsSetupProjectHostOption['connectAction'] | undefined {
   if (host.health !== 'disconnected' && host.health !== 'error') {

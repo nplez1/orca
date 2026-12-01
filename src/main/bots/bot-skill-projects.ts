@@ -236,7 +236,9 @@ export function relinkBotSkills(
         console.warn("[bots] the bot's linked project skills could not be relinked", bot.id, error)
       }
     )
-    .finally(() => {
+    .finally(async () => {
+      const { clearSkillDiscoveryCaches } =
+        await import('../skills/discovery/skill-discovery-target')
       clearSkillDiscoveryCaches()
       retireAtRestCommandContext(folderWorkspaceKey(bot.folderWorkspaceId))
     })

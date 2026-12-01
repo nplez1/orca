@@ -69,7 +69,7 @@ export function registerRuntimeWindowLifecycle(
       startup?: WorktreeStartupLaunch,
       defaultTabs?: CreateWorktreeResult['defaultTabs'],
       providesInitialSurface?: boolean
-    ) => {
+    ) =>
       send('ui:activateWorktree', {
         repoId,
         worktreeId,
@@ -77,8 +77,7 @@ export function registerRuntimeWindowLifecycle(
         ...(startup ? { startup } : {}),
         ...(defaultTabs ? { defaultTabs } : {}),
         ...(providesInitialSurface ? { providesInitialSurface } : {})
-      })
-    },
+      }),
     createTerminal: (worktreeId, opts) =>
       send('ui:createTerminal', {
         worktreeId,
@@ -252,7 +251,7 @@ export function registerRuntimeWindowLifecycle(
       send('runtime:browserRemoteViewersChanged', { browserPageId, hasRemoteViewers }),
     clientHostedBrowserRowsChanged: (event) =>
       send('runtime:clientHostedBrowserRowsChanged', event),
-    claudeAccountSelected: (change) => send('claudeAccounts:selectedElsewhere', change)
+    accountSelectedElsewhere: (agent, change) => send(`${agent}Accounts:selectedElsewhere`, change)
   })
   relayClientEventNoticesToWindow(mainWindow, runtime)
   // Only this window's live document speaks for the Agents list; a gone one leaves no verdicts behind.

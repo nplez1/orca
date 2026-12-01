@@ -1,6 +1,6 @@
 # React Compiler diagnostics (functions it skips) per renderer file. Generated; never hand-edit.
 # Lower after a fix: pnpm check:react-compiler-compat-ratchet --prune. Regenerate (compiler bump, reviewed exception): --update
-3 src/renderer/src/app-shell/startup/use-app-startup-hydration.ts
+1 src/renderer/src/app-shell/startup/use-app-startup-hydration.ts
 1 src/renderer/src/components/activity/thread-list/activity-thread-list-pane.tsx
 1 src/renderer/src/components/activity/thread-list/use-activity-thread-action-bindings.ts
 1 src/renderer/src/components/agent-session-continuation/AgentSessionContinuationDialog.tsx
@@ -12,7 +12,6 @@
 1 src/renderer/src/components/agent/launch-settings/AgentLaunchChoiceEditor.tsx
 2 src/renderer/src/components/agent/use-agent-launch-picker-inventory.ts
 1 src/renderer/src/components/artifacts/ArtifactPublishButton.tsx
-2 src/renderer/src/components/artifacts/ArtifactsPage.tsx
 2 src/renderer/src/components/artifacts/useArtifactPagination.ts
 1 src/renderer/src/components/automations/AutomationsPageSurface.tsx
 2 src/renderer/src/components/automations/authoring/AutomationEditorPromptEditor.tsx
@@ -45,6 +44,7 @@
 1 src/renderer/src/components/bots/linear/BotLinearSetupFlow.tsx
 1 src/renderer/src/components/bots/slack/use-bot-slack-setup.ts
 1 src/renderer/src/components/bots/use-bot-group-transcript.ts
+1 src/renderer/src/components/bots/use-bot-sidebar-arrangement.ts
 1 src/renderer/src/components/bots/use-bot-workspace-order.ts
 1 src/renderer/src/components/bots/webhooks/WebhookRotateDialog.tsx
 1 src/renderer/src/components/bots/webhooks/WebhookSecretDialog.tsx
@@ -73,11 +73,9 @@
 1 src/renderer/src/components/dashboard/board/use-agent-kanban-lane-virtualizer.ts
 1 src/renderer/src/components/dashboard/snapshot/useLiveDashboardSnapshot.ts
 1 src/renderer/src/components/dictation/use-audio-capture.ts
-2 src/renderer/src/components/diff-comments/DiffCommentCard.tsx
+1 src/renderer/src/components/diff-comments/DiffCommentCard.tsx
 5 src/renderer/src/components/diff-comments/DiffCommentPopover.tsx
 2 src/renderer/src/components/diff-comments/diff-comment-draft-zone.ts
-1 src/renderer/src/components/diff-comments/useDiffCommentDecorator.tsx
-3 src/renderer/src/components/dismiss/confirmation/confirmation-dialog.tsx
 3 src/renderer/src/components/editor/check-details/actions/check-run-details-fix-with-ai.ts
 1 src/renderer/src/components/editor/check-details/reading/use-check-details-reading-position.ts
 3 src/renderer/src/components/editor/combined-diff/CombinedDiffViewer.tsx
@@ -98,7 +96,6 @@
 4 src/renderer/src/components/editor/loading/log-tail/useLocalLogTail.ts
 1 src/renderer/src/components/editor/loading/useEditorPanelActiveTabContentLoad.ts
 3 src/renderer/src/components/editor/loading/useEditorPanelFileContentLoader.ts
-1 src/renderer/src/components/editor/markdown-preview/render-tree/use-markdown-preview-components.tsx
 1 src/renderer/src/components/editor/markdown-preview/surface/use-markdown-preview-foundation.ts
 1 src/renderer/src/components/editor/markdown-preview/viewport/VirtualMarkdownPreviewBody.tsx
 1 src/renderer/src/components/editor/markdown-preview/viewport/usePreserveSectionDuringExternalEdit.ts
@@ -170,7 +167,6 @@
 1 src/renderer/src/components/integrations/source-control/bitbucket-credentials-dialog.tsx
 1 src/renderer/src/components/integrations/source-control/bitbucket-integration-card.tsx
 1 src/renderer/src/components/link-actions/LinkActionPopover.tsx
-3 src/renderer/src/components/link-actions/link-routing-preference-dialog.tsx
 1 src/renderer/src/components/macos-permissions/useMacTccAttributionSeveredNotice.ts
 1 src/renderer/src/components/maintenance/terminal-daemon/SeveredTerminalDaemonBanner.tsx
 1 src/renderer/src/components/maintenance/terminal-daemon/StalledTerminalDaemonBanner.tsx
@@ -183,14 +179,13 @@
 8 src/renderer/src/components/native-chat/attachments/chips/use-native-chat-composer-attachments.ts
 2 src/renderer/src/components/native-chat/attachments/intake/use-native-chat-resolved-path-attachments.ts
 2 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerToolbar.tsx
-9 src/renderer/src/components/native-chat/composer/editor/NativeChatPromptEditor.tsx
+8 src/renderer/src/components/native-chat/composer/editor/NativeChatPromptEditor.tsx
 1 src/renderer/src/components/native-chat/composer/editor/use-native-chat-composer-keydown.ts
 2 src/renderer/src/components/native-chat/composer/pickers/NativeChatAutocompleteMenus.tsx
 2 src/renderer/src/components/native-chat/composer/pickers/use-native-chat-skills.ts
 1 src/renderer/src/components/native-chat/conversation/projection/use-native-chat-context-clear-floor.ts
 2 src/renderer/src/components/native-chat/conversation/projection/use-native-chat-transcript-projection.ts
 4 src/renderer/src/components/native-chat/host-access/NativeChatSessionGate.tsx
-1 src/renderer/src/components/native-chat/host-access/use-native-chat-mobile-hold-notice.ts
 2 src/renderer/src/components/native-chat/host-access/use-native-chat-provisional-launch.ts
 2 src/renderer/src/components/native-chat/media/visuals/NativeChatVisualFrame.tsx
 1 src/renderer/src/components/native-chat/media/visuals/use-native-chat-visual-theme.ts
@@ -199,14 +194,14 @@
 6 src/renderer/src/components/native-chat/messages/notices/use-structured-agent-session-start-failure-facts.ts
 1 src/renderer/src/components/native-chat/pane/actions/use-native-chat-hand-off.tsx
 1 src/renderer/src/components/native-chat/paste/native-chat-paste-destination.ts
-2 src/renderer/src/components/native-chat/paste/use-native-chat-paste-lifetime.ts
+1 src/renderer/src/components/native-chat/paste/use-native-chat-paste-lifetime.ts
 5 src/renderer/src/components/native-chat/queue/editing/use-structured-agent-session-queued-edit.ts
 1 src/renderer/src/components/native-chat/selection-quotes/AddToChatMenu.tsx
 1 src/renderer/src/components/native-chat/session/options/controls/NativeChatSessionOptionRows.tsx
 1 src/renderer/src/components/native-chat/session/options/structured/use-structured-agent-session-options.ts
 1 src/renderer/src/components/native-chat/session/options/terminal/use-native-chat-session-option-command.ts
 3 src/renderer/src/components/native-chat/session/structured/delivery/use-structured-agent-session-delivery-notices.ts
-2 src/renderer/src/components/native-chat/session/structured/use-structured-agent-session.ts
+1 src/renderer/src/components/native-chat/session/structured/use-structured-agent-session.ts
 1 src/renderer/src/components/native-chat/session/structured/writes/use-structured-agent-session-mutate.ts
 16 src/renderer/src/components/native-chat/session/terminal/assembly/use-native-chat-assembled-messages.ts
 1 src/renderer/src/components/native-chat/session/terminal/delivery/use-native-chat-launch-prompt-delivery-notice.ts
@@ -225,11 +220,12 @@
 1 src/renderer/src/components/new-workspace/composer/NewWorkspaceComposerModal.tsx
 2 src/renderer/src/components/new-workspace/name-field/use-smart-workspace-name-field-actions.ts
 1 src/renderer/src/components/new-workspace/name-field/use-smart-workspace-name-field-controller.ts
-3 src/renderer/src/components/new-workspace/project-location/SetProjectLocationDialog.tsx
+2 src/renderer/src/components/new-workspace/project-location/SetProjectLocationDialog.tsx
+1 src/renderer/src/components/new-workspace/run-target/RunTargetRowActions.tsx
 1 src/renderer/src/components/new-workspace/source-search/use-smart-workspace-secondary-searches.ts
 2 src/renderer/src/components/onboarding/AgentStep.tsx
 2 src/renderer/src/components/onboarding/NotificationStep.tsx
-8 src/renderer/src/components/onboarding/OnboardingFlow.tsx
+3 src/renderer/src/components/onboarding/OnboardingFlow.tsx
 1 src/renderer/src/components/onboarding/ThemeLookCarousel.tsx
 1 src/renderer/src/components/onboarding/ThemeLookGallery.tsx
 1 src/renderer/src/components/onboarding/ThemeStep.tsx
@@ -264,13 +260,11 @@
 1 src/renderer/src/components/pull-request-page/page/surface.tsx
 1 src/renderer/src/components/pull-request-page/reviewers/panel.tsx
 1 src/renderer/src/components/repo/RepoCombobox.tsx
-1 src/renderer/src/components/repo/toolchain/LocalGitToolchainScanBanner.tsx
 1 src/renderer/src/components/right-sidebar/activity-bar/use-right-sidebar-activity-items.ts
 3 src/renderer/src/components/right-sidebar/activity-bar/use-right-sidebar-tab-routing.ts
 1 src/renderer/src/components/right-sidebar/ai-vault/panel/AiVaultPanel.tsx
 2 src/renderer/src/components/right-sidebar/ai-vault/scanning/AiVaultScanProgressStrip.tsx
 1 src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-association-observation.ts
-6 src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-session-refresh.ts
 1 src/renderer/src/components/right-sidebar/ai-vault/search/AiVaultPanelSearch.tsx
 1 src/renderer/src/components/right-sidebar/ai-vault/search/use-ai-vault-search.ts
 2 src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-delete-action.ts
@@ -282,7 +276,7 @@
 1 src/renderer/src/components/right-sidebar/checks-panel/presentation/check-run-time.tsx
 1 src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-list-state.tsx
 2 src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-panel-entry-refresh-and-title-actions.tsx
-1 src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-check-and-review-actions.tsx
+3 src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-panel-polling.tsx
 1 src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-composer-state.tsx
 2 src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-create-review.tsx
 2 src/renderer/src/components/right-sidebar/checks-panel/review-data/use-checks-panel-review-data.tsx
@@ -316,7 +310,7 @@
 1 src/renderer/src/components/right-sidebar/source-control/sync/git-status-file-watch-refresh.ts
 1 src/renderer/src/components/runtime-access/RuntimeRepairDialog.tsx
 1 src/renderer/src/components/session-search/use-session-search-status.ts
-6 src/renderer/src/components/settings/accounts/AccountsPane.tsx
+3 src/renderer/src/components/settings/accounts/AccountsPane.tsx
 1 src/renderer/src/components/settings/accounts/providers/CursorAccountsSection.tsx
 2 src/renderer/src/components/settings/accounts/providers/GrokAccountsSection.tsx
 2 src/renderer/src/components/settings/accounts/providers/ManagedDataAccountsSection.tsx
@@ -395,11 +389,10 @@
 1 src/renderer/src/components/settings/voice/VoiceMicrophoneSetting.tsx
 2 src/renderer/src/components/settings/voice/VoicePane.tsx
 1 src/renderer/src/components/settings/wsl/hosts/WslHostsSection.tsx
-4 src/renderer/src/components/setup-guide/SetupGuideSidebarEntry.tsx
 1 src/renderer/src/components/setup-guide/use-setup-guide-progress.ts
 2 src/renderer/src/components/setup-guide/use-setup-guide-telemetry.ts
 2 src/renderer/src/components/shared/useDaemonActions.tsx
-15 src/renderer/src/components/sidebar/project-admission/create/useCreateProjectDefaults.ts
+16 src/renderer/src/components/sidebar/project-admission/create/useCreateProjectDefaults.ts
 2 src/renderer/src/components/sidebar/project-admission/create/useCreateRepo.ts
 3 src/renderer/src/components/sidebar/project-admission/dialog/AddProjectFromFolderDialog.tsx
 2 src/renderer/src/components/sidebar/project-admission/dialog/useAddRepoCloneFlow.ts
@@ -409,8 +402,9 @@
 1 src/renderer/src/components/sidebar/workspace-actions/context-menu/use-worktree-context-menu-secondary-actions.ts
 1 src/renderer/src/components/sidebar/workspace-actions/parenting/WorktreeParentPickerPopover.tsx
 3 src/renderer/src/components/sidebar/workspace-actions/parenting/use-worktree-parent-picker-transition.ts
-7 src/renderer/src/components/sidebar/workspace-board/drag/use-workspace-kanban-card-pointer-drag.ts
+8 src/renderer/src/components/sidebar/workspace-board/drag/use-workspace-kanban-card-pointer-drag.ts
 3 src/renderer/src/components/sidebar/workspace-board/selection/use-workspace-kanban-area-selection.ts
+1 src/renderer/src/components/sidebar/workspace-board/surface/WorkspaceKanbanDrawer.tsx
 1 src/renderer/src/components/sidebar/workspace-board/surface/WorkspaceKanbanDrawerView.tsx
 2 src/renderer/src/components/sidebar/workspace-board/surface/useWorkspaceBoardPanel.ts
 1 src/renderer/src/components/sidebar/workspace-board/viewport/WorkspaceKanbanLaneCardList.tsx
@@ -451,6 +445,7 @@
 2 src/renderer/src/components/star-nag/StarNagCard.tsx
 1 src/renderer/src/components/stats/ShareUsageButton.tsx
 1 src/renderer/src/components/status-bar/accounts/use-provider-account-list.ts
+1 src/renderer/src/components/status-bar/composition/use-status-bar-controller.ts
 1 src/renderer/src/components/status-bar/host-connections/use-relayed-fleet-hosts.ts
 1 src/renderer/src/components/status-bar/resources/use-resource-view-visible.ts
 1 src/renderer/src/components/status-bar/usage/use-owner-usage-rate-limits.ts
@@ -469,8 +464,9 @@
 21 src/renderer/src/components/task-page/github/issue-creation/use-task-page-github-issue-draft.ts
 1 src/renderer/src/components/task-page/github/issue-status/StatusCell.tsx
 1 src/renderer/src/components/task-page/github/listing/AssigneesCell.tsx
+2 src/renderer/src/components/task-page/github/listing/ModeControls.tsx
 3 src/renderer/src/components/task-page/github/listing/use-task-page-github-list-state.ts
-3 src/renderer/src/components/task-page/github/listing/use-task-page-github-search-pagination.ts
+2 src/renderer/src/components/task-page/github/listing/use-task-page-github-search-pagination.ts
 7 src/renderer/src/components/task-page/github/mutations/use-task-page-github-mutation-state.ts
 1 src/renderer/src/components/task-page/github/mutations/useTaskPageGitHubWorkItemMutation.ts
 2 src/renderer/src/components/task-page/github/pull-requests/MergeCell.tsx
@@ -487,7 +483,6 @@
 2 src/renderer/src/components/task-page/jira/filters/use-task-page-jira-favourite-filters.ts
 2 src/renderer/src/components/task-page/jira/filters/use-task-page-jira-quick-filters.ts
 2 src/renderer/src/components/task-page/jira/filters/use-task-page-jira-saved-filters.ts
-1 src/renderer/src/components/task-page/jira/issue-workspace/JiraIssueWorkspace.tsx
 2 src/renderer/src/components/task-page/jira/issue-workspace/jira-issue-assignee-control.tsx
 1 src/renderer/src/components/task-page/jira/issue-workspace/jira-user-picker.tsx
 2 src/renderer/src/components/task-page/jira/issue-workspace/use-jira-issue-comment-submission.ts
@@ -512,14 +507,12 @@
 3 src/renderer/src/components/task-page/linear/use-task-page-linear-context-actions.ts
 1 src/renderer/src/components/task-page/linear/use-task-page-linear-context-state.ts
 1 src/renderer/src/components/task-page/linear/use-task-page-linear-view-state.ts
-10 src/renderer/src/components/task-page/use-task-page-composer-actions.ts
 3 src/renderer/src/components/task-page/use-task-page-detail-routing.ts
 1 src/renderer/src/components/task-page/use-task-page-global-effects.ts
-8 src/renderer/src/components/task-page/use-task-page-provider-metadata.ts
+9 src/renderer/src/components/task-page/use-task-page-provider-metadata.ts
 38 src/renderer/src/components/task-page/use-task-page-provider-state.ts
 31 src/renderer/src/components/task-page/use-task-page-repo-selection.ts
 13 src/renderer/src/components/task-page/use-task-page-runtime-hosts.ts
-7 src/renderer/src/components/task-page/use-task-page-search-actions.ts
 3 src/renderer/src/components/task-page/use-task-page-source-summary.ts
 1 src/renderer/src/components/task-page/use-task-page-store-bindings.ts
 5 src/renderer/src/components/task-page/use-task-page-workspace-actions.ts
@@ -546,6 +539,7 @@
 1 src/renderer/src/components/terminal-pane/pty-transport/remote-runtime/recovery/TerminalPaneRecoveryPortals.tsx
 1 src/renderer/src/components/terminal-pane/titles/use-terminal-pane-title-state.ts
 2 src/renderer/src/components/terminal-pane/viewport/visibility/use-terminal-pane-process-visibility.ts
+1 src/renderer/src/components/terminal-pane/viewport/visibility/use-terminal-window-wake-recovery.ts
 1 src/renderer/src/components/terminal-quick-commands/TerminalQuickCommandAdvancedSection.tsx
 9 src/renderer/src/components/terminal-quick-commands/TerminalQuickCommandDialog.tsx
 1 src/renderer/src/components/terminal/keyboard-shortcuts/use-terminal-keyboard-shortcuts.ts

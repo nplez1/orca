@@ -150,7 +150,7 @@ function parseReleaseEntry(
   if (!hasInstallableArtifactForPlatform(platform, assetNames, arch)) {
     return null
   }
-  const installerAsset = findInstallerAssetName(platform, assetNames)
+  const installerAsset = findInstallerAssetName(platform, assetNames, arch)
   const name = typeof entry.name === 'string' ? entry.name.trim() : ''
   return {
     tag,
@@ -174,7 +174,8 @@ async function fetchReleaseBuildsPage(
   platform: NodeJS.Platform,
   arch: NodeJS.Architecture,
   page: ReleasePage,
-  budget?: AbortSignal
+  budget?: AbortSignal,
+  arch: string = process.arch
 ): Promise<{ builds: ReleaseBuild[]; isLastPage: boolean }> {
   const repo = getReleaseRepoForChannel(channel)
   // Skip a known-exhausted token bucket and try the separate per-IP quota.
@@ -237,7 +238,8 @@ export async function listMainRepoReleaseBuildsUntil(
       platform,
       arch,
       { perPage: DELAY_LOOKUP_PAGE_SIZE, page },
-      budget
+      budget,
+      arch
     )
     builds.push(...result.builds)
     if (result.isLastPage || hasEnough(builds)) {

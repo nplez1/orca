@@ -90,6 +90,8 @@ export function createConnectorCloud({
     // A chat worker's newest journal write, else when its Dispatch settled. Only this host's workers
     // match a PR today, so a paired server's never reach here.
     workerActivity: async (dispatchId) => {
+      const { readDispatchWorkers } =
+        await import('../runtime/rpc/methods/orchestration/worker/session-workers-method')
       const [worker] = await readDispatchWorkers(runtime, [dispatchId])
       if (!worker) {
         return null

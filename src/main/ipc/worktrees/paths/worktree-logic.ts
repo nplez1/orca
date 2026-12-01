@@ -31,7 +31,11 @@ export {
   resolveNestedRepoContainerName,
   resolveProjectFolderName
 } from '../../project-folder-placement'
-export { sanitizeWorktreeName, sanitizeWorktreeBranchName } from './worktree-name-sanitization'
+export {
+  getWorktreeNameGitPlatform,
+  sanitizeWorktreeName,
+  sanitizeWorktreeBranchName
+} from './worktree-name-sanitization'
 
 type WorktreePathSettings = BaseWorktreePathSettings & {
   /** Required, not optional: a placement path that forgot the mode would silently fall back

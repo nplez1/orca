@@ -21,9 +21,9 @@ export function SourceControlHeaderIconButton({
       <TooltipTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant="ghost-muted"
           size="icon-xs"
-          className="text-muted-foreground hover:text-foreground"
+          className={className}
           aria-label={label}
           data-link-url={linkUrl}
           onClick={onClick}

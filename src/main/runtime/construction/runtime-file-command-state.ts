@@ -148,21 +148,23 @@ export abstract class OrcaRuntimeWithFileCommands extends OrcaRuntimeWithPreserv
     this.runtimeFileCommandHost
   )
 
-  protected readonly terminalArtifacts = new RuntimeTerminalArtifacts(this.runtimeFileCommandHost)
-
-  protected readonly fileAccess = new RuntimeFileAccess(this.runtimeFileCommandHost)
-
-  protected readonly fileReads = new RuntimeFileReads(this.runtimeFileCommandHost)
-
-  protected readonly fileMutations = new RuntimeFileMutations(this.runtimeFileCommandHost)
-
-  protected readonly stagedFileSaveCommands = new RuntimeStagedFileSaves(
+  protected readonly terminalArtifacts = new LazyRuntimeTerminalArtifacts(
     this.runtimeFileCommandHost
   )
 
-  protected readonly fileWatches = new RuntimeFileWatches(this.runtimeFileCommandHost)
+  protected readonly fileAccess = new LazyRuntimeFileAccess(this.runtimeFileCommandHost)
 
-  protected readonly terminalPaths = new RuntimeTerminalPathResolver(
+  protected readonly fileReads = new LazyRuntimeFileReads(this.runtimeFileCommandHost)
+
+  protected readonly fileMutations = new LazyRuntimeFileMutations(this.runtimeFileCommandHost)
+
+  protected readonly stagedFileSaveCommands = new LazyRuntimeStagedFileSaves(
+    this.runtimeFileCommandHost
+  )
+
+  protected readonly fileWatches = new LazyRuntimeFileWatches(this.runtimeFileCommandHost)
+
+  protected readonly terminalPaths = new LazyRuntimeTerminalPathResolver(
     this.runtimeFileCommandHost,
     this.terminalArtifacts
   )

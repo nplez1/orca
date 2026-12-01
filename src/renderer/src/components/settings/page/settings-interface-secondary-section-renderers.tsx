@@ -42,6 +42,7 @@ export function renderAppearanceSettingsSection(
           systemPrefersDark={model.systemPrefersDark}
           terminalConfigImport={model.terminalConfigImport}
           warpThemes={model.warpThemes}
+          hostScope={model.settingsHostScope}
         />
       ) : null}
     </SettingsSection>

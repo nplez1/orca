@@ -215,10 +215,18 @@ export const USAGE_PROVIDER_MANIFEST = {
       }
     ]
   },
+  // The fork retired its Antigravity usage fetcher (convergence-ledger 2026-11-27); upstream still
+  // publishes an empty list so older clients' menus load, so the slot stays classified and reads nothing.
+  antigravity: {
+    owner: 'upstream',
+    stateKey: 'antigravity',
+    configuredFlags: [],
+    pendingReadout: [],
+    credentials: []
+  },
   grok: {
     owner: 'upstream',
-    stateKey: 'grok',
-    configuredFlags: ['grokAuthConfigured'],
+    stateKey: 'grok',    configuredFlags: ['grokAuthConfigured'],
     pendingReadout: [],
     credentials: [
       {

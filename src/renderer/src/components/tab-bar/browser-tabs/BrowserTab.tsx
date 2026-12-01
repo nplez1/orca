@@ -1,13 +1,9 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
-import { CopyX, Files, X, Pin, PinOff, Volume2, VolumeX } from 'lucide-react'
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger
-} from '@/components/ui/context-menu'
+import { X, Volume2, VolumeX } from 'lucide-react'
+import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { TabHoverCard } from '../strip/TabHoverCard'
 import '../../../../../shared/orca-profiles/constants'
 import { redactKagiSessionToken } from '../../../../../shared/browser/navigation/browser-url'
@@ -26,20 +22,21 @@ import '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { TAB_LABEL_WIDTH_CLASSES } from '../strip/tab-width-rules'
 import { useTabStripSlotProps } from '../strip/use-tab-strip-slot-props'
-import { TabWorkspaceLayoutMenuSection } from '../pane-actions/TabWorkspaceLayoutMenuSection'
 import { useTabStripPointerActivation } from '../strip/tab-strip-pointer-activation'
 import { useTabContextMenuOpening } from '../strip/tab-context-menu-opening'
-import { cn } from '@/lib/class-names'
 import { BrowserFavicon } from '@/components/browser-pane/describe-page/browser-favicon'
 import { AgentCursorGlyph } from '../../browser-pane/agent-cursor/agent-cursor-glyph'
 import {
   useBrowserAgentControllerHost,
   useBrowserAgentDrivesAnyPage
 } from '../../browser-pane/agent-cursor/browser-agent-activity-state'
-import { CopyTabIdMenuItem } from '../pane-actions/CopyTabIdMenuItem'
-import { BrowserTabOpenExternallyItem } from './browser-tab-open-externally-item'
-import { CloseSplitPaneMenuItem } from '../pane-actions/CloseSplitPaneMenuItem'
+import { useBrowserPagesHaveHeldPrompt } from '../../browser-pane/page-prompts/browser-page-prompt-held-state'
 import { useAppStore } from '@/store/index'
+
+const LazyBrowserTabContextMenu = lazyWithRetry(
+  () => import('./BrowserTabContextMenu').then((m) => ({ default: m.BrowserTabContextMenu })),
+  { reloadKey: 'browser-tab-context-menu' }
+)
 
 import { formatBrowserTabUrlLabel, getBrowserTabLabel } from './browser-tab-label'
 import { isBlankBrowserUrl } from '@/lib/browser/palette/browser-palette-search'
@@ -85,6 +82,7 @@ export default function BrowserTab({
     data: dragData
   })
   const [menuOpen, setMenuOpen] = useState(false)
+  const hasOpenedMenu = useLatchedOpen(menuOpen)
 
   const tabLabel = getBrowserTabLabel(tab, t)
   const audible = useAppStore((s) =>
@@ -97,12 +95,15 @@ export default function BrowserTab({
   const toggleAudioMutedLabel = audioMuted
     ? t('components.tab.bar.BrowserTab.unmuteTab', 'Unmute Tab')
     : t('components.tab.bar.BrowserTab.muteTab', 'Mute Tab')
-  const tabPageIds = tab.pageIds ?? [tab.activePageId]
+  const tabPageIds =
+    tab.pageIds && tab.pageIds.length > 0 ? tab.pageIds : [tab.activePageId ?? tab.id]
   const agentDriving = useBrowserAgentDrivesAnyPage(tabPageIds)
   const controllerHost = useBrowserAgentControllerHost(tabPageIds)
+  const hasPendingPrompt = useBrowserPagesHaveHeldPrompt(tabPageIds)
   const agentDrivingLabel = controllerHost
     ? t('browserTab.controlledByHost', 'Controlled by {{host}}', { host: controllerHost })
     : t('browserTab.agentDriving', 'An agent is using this page')
+  const pendingPromptLabel = t('browserTab.pendingPrompt', 'Page is waiting for a response')
 
   useEffect(() => {
     const closeMenu = (): void => setMenuOpen(false)
@@ -180,6 +181,14 @@ export default function BrowserTab({
         />
       )}
       <span className={`${TAB_LABEL_WIDTH_CLASSES} mr-1`}>{tabLabel}</span>
+      {hasPendingPrompt && (
+        <span
+          data-browser-tab-prompt-badge=""
+          role="img"
+          aria-label={pendingPromptLabel}
+          className="mr-1 size-1.5 shrink-0 rounded-full bg-unread"
+        />
+      )}
       {showAudioControl && (
         // Why: unlike close, stays visible on inactive tabs; finding the playing tab is the point.
         <button
@@ -197,6 +206,8 @@ export default function BrowserTab({
       )}
       {!isPinned && (
         <button
+          type="button"
+          aria-label={t('auto.components.tab.bar.SortableTab.95db5f2f7d', 'Close tab')}
           className={`flex items-center justify-center w-4 h-4 rounded-sm shrink-0 ${
             isActive
               ? 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -229,14 +240,16 @@ export default function BrowserTab({
           ) : (
             <TabHoverCard
               title={tabLabel}
-              showWhenUnclipped={controllerHost !== null}
+              showWhenUnclipped={controllerHost !== null || hasPendingPrompt}
               icon={<BrowserFavicon faviconUrl={tab.faviconUrl} className="size-4" />}
               programName={
-                agentDriving
-                  ? agentDrivingLabel
-                  : isBlankBrowserUrl(tab.url)
-                    ? t('tabHoverCard.browser', 'Browser')
-                    : formatBrowserTabUrlLabel(redactKagiSessionToken(tab.url), t)
+                hasPendingPrompt
+                  ? pendingPromptLabel
+                  : agentDriving
+                    ? agentDrivingLabel
+                    : isBlankBrowserUrl(tab.url)
+                      ? t('tabHoverCard.browser', 'Browser')
+                      : formatBrowserTabUrlLabel(redactKagiSessionToken(tab.url), t)
               }
             >
               {tabRoot}

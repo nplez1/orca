@@ -12,6 +12,7 @@ import {
   WebhookSecret,
   WebhooksList
 } from '../../../../shared/rpc-contract/webhooks-params'
+import { deleteAutomationRecordingCancelledWait } from '../../../bots/bot-wait-cancel'
 import type { WebhookHostService } from '../../../webhooks/webhook-host-service'
 import { dropWebhookRule } from '../../../webhooks/webhook-hooks'
 import type { OrcaRuntimeService } from '../../orca-runtime'
@@ -84,7 +85,7 @@ export const WEBHOOK_METHODS = [
       // The cloud deletes the hook once nothing here lists its rule.
       await dropWebhookRule<Promise<unknown>>(webhooks(runtime).automationOf(hookId), {
         setTriggers: (id, on) => runtime.updateAutomation(id, { on }),
-        remove: (id) => runtime.deleteAutomation(id)
+        remove: (id) => deleteAutomationRecordingCancelledWait(runtime, id, undefined)
       })
       return { removed: true, pending: await webhooks(runtime).lifecyclePending(hookId) }
     }

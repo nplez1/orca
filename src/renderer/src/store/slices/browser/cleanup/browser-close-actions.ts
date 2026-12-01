@@ -11,13 +11,20 @@ import { findWorkspace } from '../pages/browser-page-records'
 import { pickNeighbor } from '../../tabs/tab-selection-history'
 import { getRecentlyClosedTabPosition } from '../../tabs/recently-closed-tab-position'
 import { pushRecentlyClosedTabKind } from '../../tabs/recently-closed-tabs'
-import { getFallbackTabTypeForWorktree, isLocalBrowserPageOwner } from '../hosts/browser-host-state'
+import {
+  getFallbackTabTypeForWorktree,
+  isDesktopActiveTrackedBrowserPage
+} from '../hosts/browser-host-state'
 import { closeRemoteBrowserPageInOwningEnvironment } from '../hosts/browser-remote-close'
 import { releaseDocPreviewGrant } from '@/lib/browser/documents/doc-preview-grants'
 import { destroyWorkspaceWebviews } from './browser-webview-cleanup'
 import { omitRecordKeys } from '../../worktrees/teardown/record-key-omission'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 import { forgetDesktopCreatedServerTab } from '@/store/workspace-layout/frames/desktop-created-server-tabs'
+import {
+  forgetBrowserAgentPage,
+  forgetBrowserAgentWorktree
+} from '@/components/browser-pane/agent-cursor/browser-agent-activity-state'
 import {
   closeBrowserTabThroughLayoutOwner,
   withDrawnBrowserPages,
@@ -234,9 +241,10 @@ export function createBrowserCloseActions(
             : undefined
           if (
             activeWorkspace?.activePageId &&
-            isLocalBrowserPageOwner(
+            isDesktopActiveTrackedBrowserPage(
               state,
               activeBrowserWorktreeIdToNotify,
+              activeWorkspace.activePageId,
               activePage?.browserRuntimeEnvironmentId
             ) &&
             typeof window !== 'undefined' &&
@@ -272,6 +280,7 @@ export function createBrowserCloseActions(
         get().closeBrowserTab(workspace.id)
         destroyWorkspaceWebviews(browserPagesByWorkspace, workspace.id)
       }
+      forgetBrowserAgentWorktree(worktreeId)
       set((s) => {
         const removedWorktreeIds = [worktreeId]
         const nextBrowserTabsByWorktree = omitRecordKeys(

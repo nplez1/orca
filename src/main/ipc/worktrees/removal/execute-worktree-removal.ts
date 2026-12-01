@@ -76,6 +76,18 @@ export async function executeWorktreeRemoval(
       args.expectedCheckout
     ])
   }
+  if (
+    await retryFailedRemovalUnlessRegistered(
+      args.worktreeId,
+      worktreePath,
+      registeredWorktrees,
+      localWorktreeGitOptions,
+      () => retryFailedLocalWorktreeRemoval(context, args, removalHostId),
+      args.force
+    )
+  ) {
+    return { removing: true }
+  }
   await authorizeUnregisteredWindowsRemoval(
     !!registeredWorktree,
     repo.path,
@@ -83,17 +95,6 @@ export async function executeWorktreeRemoval(
     args.force ?? false,
     localWorktreeGitOptions
   )
-  if (
-    await retryFailedRemovalUnlessRegistered(
-      args.worktreeId,
-      worktreePath,
-      registeredWorktrees,
-      localWorktreeGitOptions,
-      () => retryFailedLocalWorktreeRemoval(context, args, removalHostId)
-    )
-  ) {
-    return { removing: true }
-  }
   if (!registeredWorktree) {
     const unregisteredResult = await removeUnregisteredWorktree(
       context,

@@ -17,7 +17,7 @@ import { requireAutomationAgent } from '../../../shared/automations/launch/autom
 
 export async function reuseAutomationChat(
   runtime: OrcaRuntimeService,
-  { automation, run, runs }: AutomationChatLaunchRequest
+  { automation, run, runs, gate }: AutomationChatLaunchRequest
 ): Promise<AutomationChatAgentLaunch | null> {
   const agent = requireAutomationAgent(automation)
   let preparationError: { error: unknown } | undefined
@@ -75,17 +75,25 @@ export async function reuseAutomationChat(
       }
       const operationId = automationRunOperationId(run, 'reuse-send')
       const callerKey = rpcCallerOperationKey(AUTOMATION_AGENT_CALLER)
+      gate.check()
       const sent = await host.send(
         { callerKey },
-        structuredAgentSessionMessageSendMutation({
-          sessionId: id,
-          clientOperationId: operationId,
-          expectedRuntimeFence: current.currentFence,
-          delivery: 'queue-if-active',
-          body: structuredAgentSessionSendBody(automation.prompt, [])
-        })
+        {
+          ...structuredAgentSessionMessageSendMutation({
+            sessionId: id,
+            clientOperationId: operationId,
+            expectedRuntimeFence: current.currentFence,
+            delivery: 'queue-if-active',
+            body: structuredAgentSessionSendBody(automation.prompt, [])
+          }),
+          // Asked again once a mutation queued ahead of it lets the send run, and as it commits.
+          beforeRun: gate.check,
+          admitting: gate.check,
+          admitted: () => gate.accept({ ...target })
+        }
       )
       if (sent.ok) {
+        gate.accept({ ...target })
         await openReusedAutomationChat(runtime, host, id)
         return target
       }

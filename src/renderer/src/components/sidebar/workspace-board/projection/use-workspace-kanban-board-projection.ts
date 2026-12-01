@@ -1,5 +1,9 @@
 import { useLayoutEffect, useMemo } from 'react'
-import type { useAppStore } from '@/store'
+import { useAppStore } from '@/store'
+import {
+  NO_ACTIVITY_STAMPS,
+  withWorkspaceActivityStamps
+} from '@/store/slices/worktrees/session/workspace-activity-stamps'
 import { useVisibleWorkspaceKanbanWorktreeIds } from '../surface/use-visible-workspace-kanban-worktree-ids'
 import {
   groupHiddenWorkspaceKanbanWorktrees,
@@ -31,15 +35,28 @@ export function useWorkspaceKanbanBoardProjection(args: {
     allWorktrees: args.allWorktrees,
     repoMap: args.repoMap
   })
+  // Why worktree stamps only, outside Manual: the board shows no folders and Manual reads no activity.
+  const worktreeActivityStamps = useAppStore((s) =>
+    args.sortBy === 'manual' ? NO_ACTIVITY_STAMPS : s.worktreeActivityStamps
+  )
   const worktreesByStatus = useMemo(
     () =>
       groupWorkspaceKanbanWorktrees({
-        worktrees: args.allWorktrees,
+        worktrees: withWorkspaceActivityStamps(args.allWorktrees, {
+          worktreeActivityStamps,
+          folderActivityStamps: NO_ACTIVITY_STAMPS
+        }),
         visibleWorktreeIds,
         workspaceStatuses: args.workspaceStatuses,
         sortBy: args.sortBy
       }),
-    [args.allWorktrees, args.sortBy, args.workspaceStatuses, visibleWorktreeIds]
+    [
+      worktreeActivityStamps,
+      args.allWorktrees,
+      args.sortBy,
+      args.workspaceStatuses,
+      visibleWorktreeIds
+    ]
   )
   // Counted before search: a card the filters hide is never a search result, so a lane reports the
   // hidden ones alongside whatever the query left visible.

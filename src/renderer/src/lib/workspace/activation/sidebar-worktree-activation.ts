@@ -34,6 +34,7 @@ export function activateWorktreeFromSidebar(
   if (workspaceScope?.type === 'folder') {
     return activateAndRevealFolderWorkspace(workspaceScope.folderWorkspaceId, {
       navigationIntent: 'user-open',
+      showWorkspaceList: true,
       ...options,
       ...(executionHostId ? { executionHostId } : {})
     })
@@ -41,6 +42,7 @@ export function activateWorktreeFromSidebar(
   // Keep navigation independent from an optional runtime wake IPC.
   const activation = activateAndRevealWorktree(worktreeId, {
     navigationIntent: 'user-open',
+    showWorkspaceList: true,
     revealInSidebar: false,
     ...(executionHostId ? { executionHostId } : {})
   })

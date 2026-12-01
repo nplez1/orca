@@ -107,6 +107,7 @@ export const TopLevelViewSchema = lazyZodSchema(() =>
       'automations',
       'space',
       'skills',
+      'plugins',
       // Bot templates was a view before it became a dialog; an older peer can still send it.
       'botTemplates',
       'artifacts',
@@ -231,6 +232,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
               kimi: z.string().optional(),
               minimax: z.string().optional(),
               grok: z.string().optional(),
+              antigravity: z.string().optional(),
               cursor: z.string().optional(),
               zcode: z.string().optional(),
               muse: z.string().optional()

@@ -7,7 +7,6 @@ import {
   toRuntimeExecutionHostId,
   toSshExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-import { RuntimeDefaultHostRow } from './runtime-default-host-row'
 
 function environment(index: number): PublicKnownRuntimeEnvironment {
   const id = `server-${index}`
@@ -52,19 +51,6 @@ const fixture = {
     frame.querySelector<HTMLButtonElement>('button[role="combobox"]')?.click()
   }
 }
-
-export const runtimeDefaultHostMenu = defineFixture({
-  ...fixture,
-  render: () => (
-    <RuntimeDefaultHostRow
-      allowLocalRuntime
-      activeValue={selectedHostId}
-      environments={environments}
-      isBusy={false}
-      onValueChange={() => {}}
-    />
-  )
-})
 
 export const settingsHostScopeMenu = defineFixture({
   ...fixture,

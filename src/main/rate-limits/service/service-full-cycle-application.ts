@@ -2,26 +2,11 @@ import { RateLimitServiceFullCyclePreparation } from './service-full-cycle-prepa
 import { providerResultSnapshot } from './service-provider-result-snapshot'
 import { applyForkProviderCycle } from '../fork/fork-provider-cycle'
 import { isZcodeUsageCredentialCurrent } from '../providers/zcode/zcode-usage-credentials'
-import {
-  settleSiblingProviderResult,
-  type SettledProviderResult
-} from './service-sibling-provider-result'
-import { disabledUsageSnapshot } from './disabled-usage-snapshot'
-import { prepareMuseUsageFetch } from './service-muse-usage-fetch'
+import { settleSiblingProviderResult } from './service-sibling-provider-result'
+import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
+import { hasKnownProvenanceChange } from './service-result-policy'
+import { resolveMuseCycleState, startMuseUsageFetch } from './service-muse-usage-fetch'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-
-function hasKnownProvenanceChange(
-  previous: ProviderRateLimits | null,
-  fresh: ProviderRateLimits
-): boolean {
-  const previousProvenance = previous?.usageMetadata?.authProvenance
-  const freshProvenance = fresh.usageMetadata?.authProvenance
-  return (
-    previousProvenance !== undefined &&
-    freshProvenance !== undefined &&
-    previousProvenance !== freshProvenance
-  )
-}
 
 export abstract class RateLimitServiceFullCycleApplication extends RateLimitServiceFullCyclePreparation {
   protected async runFetchAllCycle(
@@ -29,7 +14,16 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     options?: { force?: boolean }
   ): Promise<void> {
     const museBeforeFetch = this.state.muse
-    const museResultPromise = this.startMuseUsageFetch(signal)
+    const museEnabled = this.isProviderUsageEnabled('muse')
+    const museProviderSignal = this.providerUsageAbortSignal('muse')
+    const museResultPromise = startMuseUsageFetch({
+      signal: this.providerUsageFetchSignal('muse', signal),
+      enabled: museEnabled,
+      previous: museBeforeFetch,
+      hasDisabledMuseOverride: this.providerUsageGate.hasDisabledMuseOverride(),
+      withFetchingStatus: (prev) => this.withFetchingStatus(prev, 'muse'),
+      onBeforeFetch: (muse) => this.updateState({ ...this.state, muse })
+    })
     const prepared = await this.prepareFetchAllCycle(signal, options)
     if (!prepared) {
       return
@@ -41,17 +35,23 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       codexTarget,
       previousState,
       codexFetchGated,
+      codexDisabled,
       codexStateBeforeFetch,
       codexProvenance,
       codexGeneration,
       opencodeConfigChanged,
       opencodeGeneration,
+      opencodeSkipped,
       miniMaxConfigChanged,
       miniMaxGeneration,
+      miniMaxDisabled,
+      grokDisabled,
+      cursorDisabled,
       zcodeConfigChanged,
       zcodeGeneration,
       forkProviderCycle,
       claudeFetchGated,
+      providerSignals,
       results: [claudeResult, codexResult, opencodeGoResult, kimiResult, miniMaxResult],
       grokResultPromise,
       cursorResultPromise,
@@ -86,10 +86,16 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       return
     }
     const latestClaudeProvenance = latestClaudeAuthPreparation?.provenance ?? 'system'
+    const claudeEnabledNow = this.isProviderUsageEnabled('claude')
+    const codexEnabledNow = this.isProviderUsageEnabled('codex')
+    const opencodeEnabledNow = this.isProviderUsageEnabled('opencode-go')
+    const miniMaxEnabledNow = this.isProviderUsageEnabled('minimax')
     // Skips have no provenance and must not reattribute in-flight usage to System Default (#STA-4422).
     const shouldApplyCodex =
       !codexDisabled &&
       !codexFetchGated &&
+      codexEnabledNow &&
+      !providerSignals.codex.aborted &&
       !latestCodexHome.skip &&
       codexGeneration === this.codexFetchGeneration &&
       codexProvenance === this.getCodexProvenance(codexTarget, latestCodexHome.homePath)
@@ -102,11 +108,21 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     const shouldApplyClaude =
       !claudeDisabled &&
       !claudeFetchGated &&
+      claudeEnabledNow &&
+      !providerSignals.claude.aborted &&
       claudeGeneration === this.claudeFetchGeneration &&
       claudeProvenance === latestClaudeProvenance &&
       this.isSameClaudeTarget(claudeTarget, this.claudeFetchTarget)
-    const shouldApplyOpencode = opencodeGeneration === this.opencodeFetchGeneration
-    const shouldApplyMiniMax = miniMaxGeneration === this.minimaxFetchGeneration
+    const shouldApplyOpencode =
+      !opencodeSkipped &&
+      opencodeEnabledNow &&
+      !providerSignals['opencode-go'].aborted &&
+      opencodeGeneration === this.opencodeFetchGeneration
+    const shouldApplyMiniMax =
+      !miniMaxDisabled &&
+      miniMaxEnabledNow &&
+      !providerSignals.minimax.aborted &&
+      miniMaxGeneration === this.minimaxFetchGeneration
 
     if (shouldApplyClaude) {
       this.trackActiveFailureStreak('claude', claude)
@@ -129,27 +145,42 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     // Both generation and provenance must match before an in-flight Codex result can publish.
     this.updateState({
       ...this.state,
-      claude: shouldApplyClaude
-        ? this.resolveClaudeFetchApply(claude, previousState.claude)
-        : this.state.claude,
-      codex: shouldApplyCodex
-        ? this.applyStalePolicy(codex, previousState.codex)
-        : codexBecameUnavailable
-          ? codexStateBeforeFetch
-          : this.state.codex,
-      opencodeGo: shouldApplyOpencode
-        ? opencodeConfigChanged
-          ? opencodeGo
-          : this.applyStalePolicy(opencodeGo, previousState.opencodeGo)
-        : this.state.opencodeGo,
+      claude: !claudeEnabledNow
+        ? this.state.claude?.updatedAt
+          ? this.state.claude
+          : providerDisabledUsageSnapshot('claude')
+        : shouldApplyClaude
+          ? this.resolveClaudeFetchApply(claude, previousState.claude)
+          : this.state.claude,
+      codex: !codexEnabledNow
+        ? this.state.codex?.updatedAt
+          ? this.state.codex
+          : providerDisabledUsageSnapshot('codex')
+        : shouldApplyCodex
+          ? this.applyStalePolicy(codex, previousState.codex)
+          : codexBecameUnavailable
+            ? codexStateBeforeFetch
+            : this.state.codex,
+      opencodeGo:
+        !opencodeEnabledNow || this.providerUsageGate.isConfiguredOnlySkipped('opencode-go')
+          ? providerDisabledUsageSnapshot('opencode-go')
+          : shouldApplyOpencode
+            ? opencodeConfigChanged
+              ? opencodeGo
+              : this.applyStalePolicy(opencodeGo, previousState.opencodeGo)
+            : this.state.opencodeGo,
       kimi: this.applyStalePolicy(kimi, previousState.kimi),
-      minimax: shouldApplyMiniMax
-        ? miniMaxConfigChanged
-          ? miniMax
-          : this.applyStalePolicy(miniMax, previousState.minimax)
-        : this.state.minimax
+      minimax: !miniMaxEnabledNow
+        ? providerDisabledUsageSnapshot('minimax')
+        : shouldApplyMiniMax
+          ? miniMaxConfigChanged
+            ? miniMax
+            : this.applyStalePolicy(miniMax, previousState.minimax)
+          : this.state.minimax
     })
 
+    // Bind the gate to the Codex reading this cycle published before other providers settle.
+    const codexReading = this.state.codex
     const [grokSettled, cursorSettled, zcodeSettled] = await Promise.all([
       grokResultPromise,
       cursorResultPromise,
@@ -160,20 +191,30 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     if (signal.aborted) {
       return
     }
+    const grokEnabledNow = this.isProviderUsageEnabled('grok')
+    const cursorEnabledNow = this.isProviderUsageEnabled('cursor')
+    const zcodeEnabledNow = this.isProviderUsageEnabled('zcode')
+    const shouldApplyGrok = !grokDisabled && grokEnabledNow && !providerSignals.grok.aborted
+    const shouldApplyCursor = !cursorDisabled && cursorEnabledNow && !providerSignals.cursor.aborted
     const grok = settleSiblingProviderResult('grok', grokSettled)
     const cursor = settleSiblingProviderResult('cursor', cursorSettled)
     const settledZcode = settleSiblingProviderResult('zcode', zcodeSettled)
-    const zcode = isZcodeUsageCredentialCurrent(settledZcode)
-      ? settledZcode
-      : {
-          ...settledZcode,
-          status: 'unavailable' as const,
-          session: null,
-          weekly: null,
-          monthly: null,
-          error: 'ZCode Coding Plan account changed during refresh'
-        }
-    const shouldApplyZcode = zcodeGeneration === this.zcodeFetchGeneration
+    const zcode =
+      !zcodeSkipped && !isZcodeUsageCredentialCurrent(settledZcode)
+        ? {
+            ...settledZcode,
+            status: 'unavailable' as const,
+            session: null,
+            weekly: null,
+            monthly: null,
+            error: 'ZCode Coding Plan account changed during refresh'
+          }
+        : settledZcode
+    const shouldApplyZcode =
+      !zcodeSkipped &&
+      zcodeEnabledNow &&
+      !providerSignals.zcode.aborted &&
+      zcodeGeneration === this.zcodeFetchGeneration
     // Discard Cursor stale usage only for a known account change; unidentified transient failures retain their last reading.
     const cursorAccountChanged = hasKnownProvenanceChange(previousState.cursor, cursor)
     const previousZcodeAccount = previousState.zcode?.usageMetadata?.authProvenance
@@ -253,16 +294,21 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       })
     })
 
-    // Published separately so a slow Muse CLI never delays the sibling batch above.
+    // Published separately so slow CLI probes never delay the sibling batch above.
     const museSettled = await museResultPromise
     if (signal.aborted) {
       return
     }
-    const muse = settleSiblingProviderResult('muse', museSettled)
-    this.trackActiveFailureStreak('muse', muse)
-    this.updateState({
-      ...this.state,
-      muse: this.applyStalePolicy(muse, museBeforeFetch)
+    const muse = resolveMuseCycleState({
+      museEnabledAtStart: museEnabled,
+      museEnabledNow: this.isProviderUsageEnabled('muse'),
+      aborted: museProviderSignal.aborted,
+      settled: museSettled,
+      beforeFetch: museBeforeFetch,
+      current: this.state.muse,
+      hasDisabledMuseOverride: this.providerUsageGate.hasDisabledMuseOverride(),
+      applyStalePolicy: (fresh, prev) => this.applyStalePolicy(fresh, prev),
+      onSettled: (reading) => this.trackActiveFailureStreak('muse', reading)
     })
   }
 

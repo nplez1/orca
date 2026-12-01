@@ -9,6 +9,7 @@ import type { AppState } from '../store/types'
 import type { StartupActions } from '../app-shell/startup/startup-actions-selector'
 import { useAppStore } from '../store'
 import { purgeHydratedWorktrees } from '../store/slices/worktrees/listing/hydrated-worktree-purge'
+import { listNonRuntimeReposAddedSince } from '../store/slices/worktrees/listing/added-repo-worktree-listing'
 import type { WorktreeRefreshResult } from '../store/slices/worktrees/listing/worktree-refresh-result'
 import { timeRendererStartupStep } from './startup-diagnostics'
 
@@ -69,6 +70,8 @@ export async function refreshStartupWorktrees(
       console.warn(`Startup worktree refresh failed for host ${hostId}:`, err)
     }
   }
+  // The local scan reads this same list synchronously below.
+  const scanRepos = useAppStore.getState().repos
   const localRefresh = refreshHost('local')
   let catalogsSucceeded = true
   try {
@@ -102,6 +105,8 @@ export async function refreshStartupWorktrees(
   } finally {
     if (!isCancelled()) {
       useAppStore.setState({ startupWorktreeRefreshCompleted: true })
+      // A project added after the scan read its list (e.g. by the CLI) has no rows yet.
+      listNonRuntimeReposAddedSince(useAppStore.getState(), scanRepos)
     }
   }
   if (!isCancelled()) {

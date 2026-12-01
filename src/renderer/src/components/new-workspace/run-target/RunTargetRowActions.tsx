@@ -35,10 +35,10 @@ export function ConnectHostButton({
   return (
     <Button
       type="button"
-      variant="ghost"
-      size="xs"
+      variant="ghost-muted"
+      size="xs-compact"
       disabled={connecting}
-      className="ml-1 shrink-0 gap-1 self-center text-muted-foreground/70 hover:text-foreground"
+      className="ml-1 -my-[2px] shrink-0 self-center"
       onMouseDown={(event) => {
         event.preventDefault()
         event.stopPropagation()

@@ -24,6 +24,8 @@ export type SshApi = {
   removeTarget: (args: { id: string }) => Promise<void>
   /** Hide or unhide a ~/.ssh/config-imported host. Null when the target is gone. */
   setTargetHidden: (args: SshTargetVisibilityInput) => Promise<SshTarget | null>
+  /** Rejects with the refusal removeTarget would give right now; changes nothing. */
+  checkRemoveTarget: (args: { id: string }) => Promise<void>
   importConfig: (args?: { reAdopt?: boolean }) => Promise<SshConfigImportResult>
   listConfigHosts: (args?: SshConfigHostListArgs) => Promise<SshConfigHostListResult>
   resolveConfigHost: (args: { alias: string }) => Promise<SshConfigHostResolution | null>

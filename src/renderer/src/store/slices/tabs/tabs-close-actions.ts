@@ -1,7 +1,9 @@
 import { editorTabRetirement } from '../editor/tabs/editor-tab-retirement'
-import { structuredAgentSessionAddressTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
-import { retireRemovedNativeChatTabs } from '@/components/native-chat/session/native-chat-removed-tab-retirement'
+import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import { retireNativeChatTab } from '@/components/native-chat/session/native-chat-removed-tab-retirement'
+import { releaseRemovedChatTabsLater } from '@/components/native-chat/session/native-chat-removed-tab-releaser'
 import { retireStructuredAgentSessionReadOwner } from '@/components/native-chat/session/structured/read/structured-agent-session-read-owner-registry'
+import { anotherChatTabInWorktree, closedChatPaneTabIds } from './closed-chat-pane-ownership'
 import type { TabsSlice, TabsSliceGet, TabsSliceSet } from './tabs-slice-contract'
 import { collapseWorktreeGroupLayout } from '../../../../../shared/workspace-layout/tab-groups/tab-group-layout-tree'
 import { findGroupForTab, findTabAndWorktree } from './tab-group-state'
@@ -69,13 +71,13 @@ export function createTabsCloseActions(
       const remainingOrder = dedupeTabOrder(dedupedGroupOrder.filter((id) => id !== tabId))
       const wasLastTab = remainingOrder.length === 0
       const retainedChatView =
+        tab.contentType === 'agent-session' &&
         opts?.preserveAgentSession &&
-        (state.unifiedTabsByWorktree[worktreeId] ?? []).some(
-          (other) =>
-            other.id !== tab.id &&
-            other.contentType === 'agent-session' &&
-            other.entityId === tab.entityId &&
-            other.executionHostId === tab.executionHostId
+        anotherChatTabInWorktree(
+          state,
+          tab,
+          worktreeId,
+          (other) => other.executionHostId === tab.executionHostId
         )
       if (tab.contentType === 'agent-session' && !retainedChatView) {
         const provisional =
@@ -97,6 +99,7 @@ export function createTabsCloseActions(
             target,
             worktreeId,
             sessionId: tab.entityId,
+            tabId: tab.id,
             provisional,
             layoutOwner: state,
             // Switch point: main's frames draw this machine's chats, so main opens it again.
@@ -133,11 +136,13 @@ export function createTabsCloseActions(
       const closeHere = (): void =>
         settleAttentionRemovedBy(set, get, () =>
           set((current) => {
+            let closed: Tab | undefined
             const nextTabs = (current.unifiedTabsByWorktree[worktreeId] ?? []).filter((item) => {
-              if (item.id === tabId) {
-                retireRemovedNativeChatTabs([item], [])
+              if (item.id !== tabId) {
+                return true
               }
-              return item.id !== tabId
+              closed = item
+              return false
             })
             // Bulk closes bypass terminals.closeTab, so clear entity-keyed unread markers here too.
             const nextUnreadTerminalTabs = terminalEntityId
@@ -145,7 +150,9 @@ export function createTabsCloseActions(
               : current.unreadTerminalTabs
             // Why: a structured chat tab owns its markers directly; nothing else retires them.
             const structuredAttention =
-              tab.contentType === 'agent-session' ? removeTabsAttention(current, [tabId]) : null
+              tab.contentType === 'agent-session'
+                ? removeTabsAttention(current, [tabId], closedChatPaneTabIds(current, tab))
+                : null
             let nextGroups = (current.groupsByWorktree[worktreeId] ?? []).map((candidate) =>
               candidate.id === group?.id
                 ? {
@@ -177,6 +184,10 @@ export function createTabsCloseActions(
             const nextUnifiedTabsByWorktree = replaceTabBuckets(current.unifiedTabsByWorktree, [
               [worktreeId, nextTabs]
             ])
+            if (closed?.contentType === 'agent-session') {
+              retireNativeChatTab(closed, nextUnifiedTabsByWorktree, current)
+              releaseRemovedChatTabsLater([closed])
+            }
             const nextGroupsByWorktree = replaceRecordEntries(current.groupsByWorktree, [
               [worktreeId, nextGroups]
             ])
@@ -228,10 +239,7 @@ export function createTabsCloseActions(
                     // The tab is gone by now, so its chat's pane address is named here.
                     () =>
                       set((current) =>
-                        removeTabsAttention(current, [
-                          tabId,
-                          structuredAgentSessionAddressTabId(tabId, tab.entityId)
-                        ])
+                        removeTabsAttention(current, [tabId], closedChatPaneTabIds(current, tab))
                       ),
                     { tabsBefore: state }
                   )

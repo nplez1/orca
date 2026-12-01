@@ -43,6 +43,7 @@ export function DiffSectionItem({
   openSectionTitle,
   openSectionUrl,
   onOpenPreview,
+  previewTarget,
   renderHeaderTrailingContent,
   imageUploadAddress,
   onAddLineComment,
@@ -317,6 +318,7 @@ export function DiffSectionItem({
   useEffect(() => {
     loadSection(index)
   }, [index, loadSection])
+  const sectionPreviewTarget = previewTarget?.(section) ?? null
 
   return (
     <div ref={setSectionRootNode} className="border-b border-border">

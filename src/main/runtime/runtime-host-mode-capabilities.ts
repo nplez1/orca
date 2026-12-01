@@ -4,7 +4,7 @@ import { darkSwitchRuntimeCapabilities } from './construction/dark-switch-runtim
 import { MOBILE_WEB_BUNDLE_CAPABILITY } from '../../shared/mobile-web-bundle/mobile-web-bundle-capability'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import { WORKSPACE_UNREAD_HOST_RAISES_CAPABILITY } from '../../shared/worktree/metadata/workspace-unread-raise-capability'
-import { getBundledMobileWebBundleRoot } from './rpc/methods/mobile-delivery/bundled-mobile-web-bundle'
+import { hasValidBundledMobileWebBundle } from './rpc/methods/mobile-delivery/bundled-mobile-web-bundle'
 import { isDesktopBrowserBridgeHostEnabled } from './desktop-browser-bridge/desktop-browser-bridge-registry'
 
 /** Capabilities that follow how this host is running, not what its build contains. */
@@ -22,8 +22,7 @@ export function hostModeRuntimeCapabilities(): RuntimeCapability[] {
   // Why not a static capability: dev trees and `orca serve` installs may carry no
   // out/mobile-web, and advertising a bundle this install cannot produce would promise a
   // download that only ever answers mobile_web_bundle_unavailable.
-  // Presence, not parse: a bundle this install ships is one it can serve, and the probe is sync.
-  if (getBundledMobileWebBundleRoot()) {
+  if (hasValidBundledMobileWebBundle()) {
     capabilities.push(MOBILE_WEB_BUNDLE_CAPABILITY)
   }
   return capabilities

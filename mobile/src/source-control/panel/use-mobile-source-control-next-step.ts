@@ -6,7 +6,6 @@ import {
   resolveMobileAdminMergeBypassRequired
 } from '../review/pull-request/actions/pr-actions-state'
 import { useMobilePrActions } from '../review/pull-request/actions/use-mobile-pr-actions'
-import '../review/pull-request/actions/pr-actions-engine'
 import type { PrActionBusyKey } from '../review/pull-request/actions/pr-actions-engine'
 import { prActionSlices, type PrSlice } from '../review/pull-request/mobile-pr-queries'
 import {
@@ -209,6 +208,7 @@ export function useMobileSourceControlNextStep({
         prDetails: readyPr?.details ?? null,
         createBlocked: reviewAbsent && createPrAction.visible && Boolean(createPrAction.hint),
         agentName,
+        t,
         busy: {
           completingMerge: busyAction === MOBILE_COMPLETE_MERGE_ACTION_ID,
           agentLaunch: triage.isBusy('fix-checks') || triage.isBusy('resolve-conflicts'),
@@ -245,7 +245,6 @@ export function useMobileSourceControlNextStep({
             )
         }
       }),
-    // t: labels are translated inside the builder.
     [
       actions,
       agentName,
@@ -295,6 +294,8 @@ export function useMobileSourceControlNextStep({
           confirmLabel: adminBypassRequired
             ? t('pullRequest.prActionsSection.adminBypassConfirmLabel', 'Merge anyway')
             : t('pullRequest.prActionsSection.mergeButton', 'Merge'),
+          message: presentPrMerge(pr, mergeIntent.method, t).confirmMessage,
+          confirmLabel: t('pullRequest.prActionsSection.mergeButton', 'Merge'),
           onConfirm: () => {
             setMergeIntent(null)
             // Both arguments, always: the head fence still applies to a merge that bypasses protection.

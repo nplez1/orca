@@ -17,26 +17,7 @@ export type RuntimeFileCommandSurface = Pick<
   | 'listRuntimeFiles'
 > &
   Pick<
-    RuntimeFileAccess,
-    | 'openMobileFile'
-    | 'openMobileDiff'
-    | 'listRuntimeMarkdownDocuments'
-    | 'pathsExistRuntimeFiles'
-    | 'statRuntimeFile'
-  > &
-  Pick<
-    RuntimeFileReads,
-    | 'readMobileFile'
-    | 'readFileExplorerPreview'
-    | 'readChatImagePreview'
-    | 'readFileExplorerChunk'
-    | 'readHostFileChunk'
-    | 'readDocPreviewFile'
-    | 'readDocPreviewChunk'
-  > &
-  Pick<RuntimeTerminalPathResolver, 'resolveTerminalPath'> &
-  Pick<
-    RuntimeTerminalArtifacts,
+    RuntimeTerminalArtifactsSurface,
     | 'readTerminalArtifactFile'
     | 'readTerminalArtifactPreview'
     | 'statTerminalArtifact'
@@ -44,22 +25,8 @@ export type RuntimeFileCommandSurface = Pick<
     | 'writeTerminalArtifactFile'
     | 'revokeTerminalFileGrantsForClient'
   > &
-  Pick<RuntimeFileWatches, 'readFileExplorerDir' | 'watchFileExplorer'> &
-  Pick<
-    RuntimeFileMutations,
-    | 'writeFileExplorerFile'
-    | 'formatFileExplorerText'
-    | 'writeFileExplorerFileBase64'
-    | 'writeFileExplorerFileBase64Chunk'
-    | 'createFileExplorerFile'
-    | 'createFileExplorerDir'
-    | 'createFileExplorerDirNoClobber'
-    | 'commitFileExplorerUpload'
-    | 'replaceFileExplorerFileWithUpload'
-    | 'renameFileExplorerPath'
-    | 'copyFileExplorerPath'
-    | 'deleteFileExplorerPath'
-  > & { readonly stagedFileSaves: RuntimeStagedFileSaves }
+  Pick<RuntimeFileWatchesSurface, 'readFileExplorerDir' | 'watchFileExplorer'> &
+  RuntimeFileMutationsSurface & { readonly stagedFileSaves: RuntimeStagedFileSavesSurface }
 
 export function installRuntimeFileCommandSurface(
   target: RuntimeFileCommandSurface,

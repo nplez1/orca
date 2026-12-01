@@ -1,13 +1,15 @@
 import { worktreeRemovalLifetime } from '../../../workspaces/removal/worktree-removal-lifetime'
-import type { AcceptedCheckoutGuard } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
-import { CheckoutIdentityRefusal } from '../../../workspaces/removal/worktree-removal-leftover'
+import {
+  CheckoutIdentityRefusal,
+  isCheckoutRegisteredOrUnknown
+} from '../../../workspaces/removal/worktree-removal-leftover'
 import { prepareRegisteredLocalWorktreeRemoval } from './registered-local-worktree-preflight'
 import { getWorktreeSharedLinkPaths } from '../../../git/worktrees/content-paths/worktree-shared-directories'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { usesNativeWindowsRemoval } from '../../../git/worktrees/removal/windows-worktree-removal'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
-import type { GitPushTarget, GitWorktreeInfo } from '../../../../shared/worktree/types'
+import type { GitPushTarget } from '../../../../shared/worktree/types'
 import type { LocalProjectWorktreeGitOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
 import { removeWorktree } from '../../../git/worktrees/removal/worktree-removal'
 import { getConfiguredWorktreeIncludePaths } from '../../../git/worktrees/content-paths/worktree-include-file'
@@ -34,6 +36,7 @@ import {
   stopPtysForDestructiveWorktreeRemoval
 } from './worktree-removal-ownership'
 import * as backgroundRemoval from '../../../workspaces/removal/worktree-background-removal'
+import { recordWorktreeTrashPath } from '../../../workspaces/removal/worktree-removal-table'
 import { worktreeHostIdentity } from '../../../persistence/worktree-meta-host-identity'
 
 export async function removeRegisteredLocalWorktree(
@@ -130,7 +133,7 @@ export async function removeRegisteredLocalWorktree(
         guard
       })
     if (!background) {
-      const result = await finish()
+      const { result } = await finish()
       context.runtime.publishWorktreeRemovalChange(repoId)
       return result
     }
@@ -146,13 +149,15 @@ export async function removeRegisteredLocalWorktree(
         force: args.force ?? false
       },
       run: async (stopSignal) => {
-        const result = await finish(stopSignal)
-        context.options?.onWorktreeLifecycle?.({
-          kind: 'removed',
-          worktreeId: args.worktreeId,
-          path: canonicalWorktreePath,
-          ...removedIdentity
-        })
+        const { result, notifyRemoved } = await finish(stopSignal)
+        if (notifyRemoved) {
+          context.options?.onWorktreeLifecycle?.({
+            kind: 'removed',
+            worktreeId: args.worktreeId,
+            path: canonicalWorktreePath,
+            ...removedIdentity
+          })
+        }
         return result
       },
       publish: () => context.runtime.publishWorktreeRemovalChange(repoId),

@@ -1,5 +1,4 @@
 import type { TaskPageComposerActionsModel } from './use-task-page-composer-actions'
-import { TaskPageGitHubFilters } from './github/listing/Filters'
 import { TaskPageLinearFilters } from './linear/Filters'
 import { TaskPageJiraFilters } from './jira/Filters'
 import { TaskPageGitLabFilters } from './gitlab/Filters'
@@ -28,5 +27,7 @@ export function TaskPageProviderFilters({
     <TaskPageJiraFilters model={model} />
   ) : taskSource === 'gitlab' ? (
     <TaskPageGitLabFilters model={model} />
-  ) : null
+  ) : (
+    <TaskPageListBands model={model} />
+  )
 }

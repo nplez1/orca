@@ -69,6 +69,7 @@ import {
 } from '../remote-runtime/orcad-lifecycle/orcad-peer-desktops-contract'
 import { OrcadTerminalCensusParamsSchema } from '../remote-runtime/orcad-lifecycle/orcad-terminal-census'
 import { DelegatedMobileDeviceSyncParamsSchema } from '../remote-runtime/pairing/delegated-mobile-device-contract'
+import { DelegatedPhoneServerOfferParamsSchema } from '../remote-runtime/pairing/delegated-phone-server-offer-contract'
 import { RegisterDeviceKeyParamsSchema } from '../remote-runtime/pairing/device-key-registration-contract'
 import { DeclareOrcaAccountParamsSchema } from '../remote-runtime/pairing/paired-desktop-account-contract'
 import { PairingCreateOfferParamsSchema } from '../remote-runtime/pairing/pairing-create-offer-contract'
@@ -80,7 +81,6 @@ import {
 } from '../remote-runtime/relay/mobile-relay-credential-contract'
 import { MobileRelayHostWorktreesParamsSchema } from '../remote-runtime/relay/mobile-relay-hosts-contract'
 import {
-  AccountsSubscribeParams,
   AccountsUnsubscribeParams,
   AddClaudeFromConfigDirParams,
   AddCodexFromHomeParams,
@@ -93,7 +93,6 @@ import {
   HostAccountSignInStartParams,
   HostAccountSignInWaitParams,
   ListAccountsParams,
-  ListDataAccountsParams,
   RemoveAccountParams,
   RemoveDataAccountParams,
   RenameAccountParams,
@@ -105,11 +104,14 @@ import {
 import { PrepareCodexForWslPaneParams } from './accounts/agent-hooks-params'
 import {
   AntigravityAccountMutationParams,
+  AntigravityAccountSelectParams,
   AntigravityAccountTargetParams,
   AntigravityChatApiKeySaveParams,
   AntigravityChatSignInCompleteParams,
   AntigravityChatSignInFlowParams,
-  AntigravityChatSignInStartParams
+  AntigravityChatSignInStartParams,
+  AntigravityLoginUnsubscribeParams,
+  AntigravityUnheldTerminalsParams
 } from './accounts/antigravity-accounts-params'
 import {
   UsageCredentialApiKeyParams,
@@ -120,7 +122,13 @@ import {
   AgentActivityOrchestrationParams,
   AgentActivitySetReadParams
 } from './agent-activity/agent-activity-params'
-import { AgentListParams, AgentReadParams, AgentShowParams } from './agent-conversation-params'
+import {
+  AgentListParams,
+  AgentReadParams,
+  AgentSendParams,
+  AgentShowParams,
+  AgentWaitParams
+} from './agent-conversation-params'
 import { AgentLaunch, AgentLaunchReplay } from './agent-launch/agent-launch-params'
 import { AgentLaunchSettingsMutation } from './agent-launch/agent-launch-settings-params'
 import {
@@ -241,17 +249,6 @@ import {
   BotTakeOverParams
 } from './bots-params'
 import {
-  PhotonAddMemberParams,
-  PhotonConnectParams,
-  PhotonCreateBotParams,
-  PhotonDeleteProjectParams,
-  PhotonReconcileParams,
-  PhotonReleaseBotParams,
-  PhotonReleaseMemberParams,
-  PhotonSpectrumConnectParams,
-  PhotonStatusParams
-} from './bots-photon-params'
-import {
   BotSharePartView,
   BotSharePrepare,
   BotSharePublish,
@@ -371,6 +368,7 @@ import {
   PRBotAuthorOverrideUpdate,
   SettingsUpdate
 } from './client-ui/client-settings-params'
+import { UiSetWorkspaceNotificationMuted } from './client-ui/client-ui-notification-mute-params'
 import { FeatureInteractionIdParam, UiUpdate } from './client-ui/client-ui-params'
 import { ClientWorkspaceViewParams } from './client-ui/client-workspace-view-params'
 import { SidebarSessionBeginParams } from './client-ui/sidebar-session-params'
@@ -465,7 +463,8 @@ import {
   FileSaveAbort,
   FileSaveBegin,
   FileSaveChunk,
-  FileSaveCommit
+  FileSaveCommit,
+  FileUploadCommit
 } from './filesystem/files-staged-save-params'
 import { FileOpen, FileWatch, WorktreeSelector } from './filesystem/files-target-params'
 import {
@@ -474,7 +473,6 @@ import {
   TerminalArtifactFileWrite
 } from './filesystem/files-terminal-artifact-params'
 import { BindableAccounts, ValidateAccountBinding } from './github/github-account-binding-params'
-import { GithubAppConnect, GithubAppGitCredential } from './github/github-app-params'
 import { UploadGitHubAttachment } from './github/github-attachment-params'
 import { CreateIssue, Issue, IssueComment, UpdateIssue } from './github/github-issue-params'
 import {
@@ -592,7 +590,6 @@ import {
   GmailModifyParams,
   GmailSendParams
 } from './google-write-params'
-import { HostGraphExchangeParams } from './host-graph-params'
 import {
   AgentCliUpdateCheckParams,
   AgentCliUpdateRunParams
@@ -605,6 +602,7 @@ import {
 import {
   ManagedServerRecover,
   ManagedServerSelector,
+  ManagedServerStatus,
   ManagedServerUpdate
 } from './host-management/managed-server-params'
 import {
@@ -615,42 +613,22 @@ import {
 import { RecipeVmWakeParams } from './host-management/recipe-vm-wake-params'
 import { ClientCapabilitiesUpdate } from './host-management/runtime-client-capabilities-params'
 import { StatusGetParams } from './host-management/status-params'
-import {
-  HostMeshIntroduceParamsSchema,
-  HostMeshJoinParamsSchema,
-  HostMeshLocalJoinParamsSchema,
-  HostMeshLocalRemoveParamsSchema,
-  HostMeshLocalSnapshotParamsSchema,
-  HostMeshOfferBackParamsSchema,
-  HostMeshPendingParamsSchema,
-  HostMeshRelayParamsSchema,
-  HostMeshRemoveParamsSchema,
-  HostMeshSettingsPatchParamsSchema,
-  HostMeshSyncParamsSchema
-} from './host-mesh-params'
-import { ApplyHostSettingsReplicationParams } from './host-settings-params'
 import { JiraFavouriteFilterParams } from './jira/jira-favourite-filter-params'
 import {
   AssignableUsers,
   AttachmentImage,
-  BoardIdentifier,
-  BoardIssuePage,
-  BoardListQuery,
   CancelGenerateIssueSummary,
   Connect,
   CreateIssue as CreateIssueOfJiraParams,
   GenerateIssueSummary,
   IssueComment as IssueCommentOfJiraParams,
   IssueKey,
-  IssueSprintAssignment,
   IssueUpdate,
   ListIssues,
-  ListIssuesPage,
   ProjectIssueTypeFields,
   ProjectIssueTypes,
   ProjectStatusOrder,
   SearchIssues,
-  SearchIssuesPage,
   SelectSite,
   SiteSelection,
   UserSearch
@@ -708,6 +686,7 @@ import {
   McpServerMove,
   McpServerPreviewPaste,
   McpServerProblems,
+  McpServerProblemsCancel,
   McpServerSessions,
   McpServerSetAgentEnabled,
   McpServerSetSharedProcess,
@@ -866,7 +845,6 @@ import {
   RepoIssueCommandWrite,
   RepoList,
   RepoPath,
-  RepoRelocate,
   RepoReorder,
   RepoSearchRefs,
   RepoSetBaseRef,
@@ -878,11 +856,9 @@ import {
 import { ReferenceFind, ReferenceList } from './references/reference-params'
 import { BrowserTarget, ExpectUrlBrowserTarget } from './rpc-param-primitives'
 import {
-  SessionSummaryCloseOnHostParams,
-  SessionSummaryOpenOnHostParams,
-  SessionSummarySnapshotOnHostParams
-} from './session-summary-params'
-import { SessionTabsUnsubscribeAllParams } from './session-tabs/session-tabs-params'
+  SessionTabsSubscribeAllParams,
+  SessionTabsUnsubscribeAllParams
+} from './session-tabs/session-tabs-params'
 import {
   ActivateTab,
   BotLinkActivateTab,
@@ -903,7 +879,9 @@ import {
   SkillsDiscoverParams,
   SkillsGetInstallProgressParams
 } from './skills/skills-params'
+import { BitbucketConnectParams } from './source-control/bitbucket-params'
 import {
+  GitAbortOperation,
   GitBlame,
   GitBranchCompare,
   GitBranchDiff,
@@ -973,6 +951,7 @@ import {
   DictationStart,
   OpenAiSpeechKeySet,
   SpeechModelAction,
+  SpeechModelDelete,
   SpeechSetupRead
 } from './speech/speech-params'
 import {
@@ -1013,6 +992,7 @@ import {
   AcknowledgeAttentionParams,
   AgentsParams,
   AvailabilityParams,
+  BackgroundCommandParams,
   ConversationCommandParams,
   HandoffStatusParams,
   HistoryParams,
@@ -1097,7 +1077,6 @@ import {
   WebhookCard,
   WebhookCheck,
   WebhookDelete,
-  WebhookForwardSet,
   WebhookPause,
   WebhookReveal,
   WebhookRotate,
@@ -1124,6 +1103,7 @@ import {
   FolderWorkspaceCreate,
   FolderWorkspaceDelete,
   FolderWorkspacePathStatus,
+  FolderWorkspaceSelector,
   FolderWorkspaceUpdate
 } from './workspaces/folder-workspace-params'
 import {
@@ -1199,8 +1179,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.antigravityChatSignInStart': AntigravityChatSignInStartParams,
   'accounts.antigravityChatSignInSubscribe': null,
   'accounts.antigravityList': AntigravityAccountTargetParams,
+  'accounts.antigravityLoginSubscribe': null,
+  'accounts.antigravityLoginUnsubscribe': AntigravityLoginUnsubscribeParams,
+  'accounts.antigravityMoveUnheldTerminals': AntigravityUnheldTerminalsParams,
+  'accounts.antigravityReadCurrent': AntigravityAccountTargetParams,
   'accounts.antigravityRemove': AntigravityAccountMutationParams,
-  'accounts.antigravitySelect': AntigravityAccountMutationParams,
+  'accounts.antigravitySelect': AntigravityAccountSelectParams,
   'accounts.beginClaudeSignIn': BeginClaudeSignInParams,
   'accounts.cancelClaudeSignIn': FinishClaudeSignInParams,
   'accounts.consumeCodexResetCredit': ConsumeCodexResetCreditParams,
@@ -1210,7 +1194,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.hostSignInSubmitCode': HostAccountSignInCodeParams,
   'accounts.hostSignInWait': HostAccountSignInWaitParams,
   'accounts.list': ListAccountsParams,
-  'accounts.listData': ListDataAccountsParams,
+  'accounts.listData': null,
   'accounts.minimaxClearApiKey': null,
   'accounts.minimaxClearSessionCookie': null,
   'accounts.minimaxCredentialsStatus': null,
@@ -1226,7 +1210,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.selectCodexForTarget': SelectCodexAccountForTargetParams,
   'accounts.selectData': SelectDataAccountParams,
   'accounts.setHostLaunchEnv': HostAccountLaunchEnvParams,
-  'accounts.subscribe': AccountsSubscribeParams,
+  'accounts.subscribe': null,
   'accounts.unsubscribe': AccountsUnsubscribeParams,
   'accounts.zcodePlanClearApiKey': null,
   'accounts.zcodePlanCredentialsStatus': null,
@@ -1235,7 +1219,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'agent.launchReplay': AgentLaunchReplay,
   'agent.list': AgentListParams,
   'agent.read': AgentReadParams,
+  'agent.send': AgentSendParams,
   'agent.show': AgentShowParams,
+  'agent.wait': AgentWaitParams,
   'agentActivity.clear': AgentActivityClearParams,
   'agentActivity.orchestration': AgentActivityOrchestrationParams,
   'agentActivity.setRead': AgentActivitySetReadParams,
@@ -1247,6 +1233,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.acknowledgeAttention': AcknowledgeAttentionParams,
   'agentSession.agents': AgentsParams,
   'agentSession.approveAutoReviewDenial': AutoReviewApprovalParams,
+  'agentSession.backgroundCommand': BackgroundCommandParams,
   'agentSession.cancel': CancelParams,
   'agentSession.cancelUsageLimitContinue': CancelUsageLimitContinueParams,
   'agentSession.close': OptionsParams,
@@ -1330,6 +1317,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.runs': AutomationRuns,
   'automation.show': AutomationId,
   'automation.update': AutomationUpdate,
+  'bitbucket.connect': BitbucketConnectParams,
+  'bitbucket.disconnect': null,
+  'bitbucket.status': null,
   'bots.access.decide': BotAccessDecide,
   'bots.access.list': null,
   'bots.access.redeem': BotAccessRedeem,
@@ -1425,15 +1415,6 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.memory.history': BotChat,
   'bots.memory.undo': BotMemoryUndo,
   'bots.offer.answer': BotOfferAnswerParams,
-  'bots.photon.bot.release': PhotonReleaseBotParams,
-  'bots.photon.connect': PhotonConnectParams,
-  'bots.photon.create': PhotonCreateBotParams,
-  'bots.photon.member.add': PhotonAddMemberParams,
-  'bots.photon.member.release': PhotonReleaseMemberParams,
-  'bots.photon.project.delete': PhotonDeleteProjectParams,
-  'bots.photon.reconcile': PhotonReconcileParams,
-  'bots.photon.spectrum.connect': PhotonSpectrumConnectParams,
-  'bots.photon.status': PhotonStatusParams,
   'bots.request.outcome': BotRequestOutcomeParams,
   'bots.roster': BotRoster,
   'bots.sendRunAgain': BotRunSendAgainParams,
@@ -1705,6 +1686,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'files.stat': FileTreePath,
   'files.statTerminalArtifact': TerminalArtifactFile,
   'files.unwatch': FileUnwatch,
+  'files.uploadBegin': FileSaveBegin,
+  'files.uploadCommit': FileUploadCommit,
   'files.watch': FileWatch,
   'files.write': FileWrite,
   'files.writeBase64': FileWriteBase64,
@@ -1715,9 +1698,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'folderWorkspace.delete': FolderWorkspaceDelete,
   'folderWorkspace.getPathStatus': FolderWorkspacePathStatus,
   'folderWorkspace.list': null,
+  'folderWorkspace.show': FolderWorkspaceSelector,
   'folderWorkspace.update': FolderWorkspaceUpdate,
-  'git.abortMerge': WorktreeSelectorOfGitCoreParams,
-  'git.abortRebase': WorktreeSelectorOfGitCoreParams,
+  'git.abortMerge': GitAbortOperation,
+  'git.abortRebase': GitAbortOperation,
   'git.atRiskLocalFiles': WorktreeSelectorOfGitCoreParams,
   'git.blame': GitBlame,
   'git.branchCompare': GitBranchCompare,
@@ -1768,11 +1752,6 @@ export const RPC_PARAMS_BY_METHOD = {
   'github.addIssueComment': IssueComment,
   'github.addPRReviewComment': PRReviewComment,
   'github.addPRReviewCommentReply': PRReviewCommentReply,
-  'github.app.connect': GithubAppConnect,
-  'github.app.disconnect': null,
-  'github.app.gitCredential': GithubAppGitCredential,
-  'github.app.refresh': null,
-  'github.app.status': null,
   'github.countWorkItems': WorkItemsCount,
   'github.createIssue': CreateIssue,
   'github.issue': Issue,
@@ -1898,22 +1877,6 @@ export const RPC_PARAMS_BY_METHOD = {
   'host.pwsh.isAvailable': null,
   'host.wsl.isAvailable': null,
   'host.wsl.listDistros': null,
-  'hostGraph.exchange': HostGraphExchangeParams,
-  'hostMesh.introduce': HostMeshIntroduceParamsSchema,
-  'hostMesh.join': HostMeshJoinParamsSchema,
-  'hostMesh.joinGroup': HostMeshLocalJoinParamsSchema,
-  'hostMesh.leaveGroup': HostMeshLocalSnapshotParamsSchema,
-  'hostMesh.offerBack': HostMeshOfferBackParamsSchema,
-  'hostMesh.pending': HostMeshPendingParamsSchema,
-  'hostMesh.relayIntroductions': HostMeshRelayParamsSchema,
-  'hostMesh.remove': HostMeshRemoveParamsSchema,
-  'hostMesh.removeMember': HostMeshLocalRemoveParamsSchema,
-  'hostMesh.settings': HostMeshSettingsPatchParamsSchema,
-  'hostMesh.snapshot': HostMeshLocalSnapshotParamsSchema,
-  'hostMesh.sync': HostMeshSyncParamsSchema,
-  'hostMesh.syncNow': HostMeshLocalSnapshotParamsSchema,
-  'hostSettings.applyReplication': ApplyHostSettingsReplicationParams,
-  'hostSettings.replicationState': null,
   'hostedReview.create': HostedReviewCreate,
   'hostedReview.createStacked': HostedReviewCreate,
   'hostedReview.forBranch': HostedReviewForBranch,
@@ -1925,29 +1888,22 @@ export const RPC_PARAMS_BY_METHOD = {
   'jira.createIssue': CreateIssueOfJiraParams,
   'jira.disconnect': SiteSelection,
   'jira.generateIssueSummary': GenerateIssueSummary,
-  'jira.getBoardOverview': BoardIdentifier,
   'jira.getIssue': IssueKey,
-  'jira.getIssueSprintAssignment': IssueSprintAssignment,
   'jira.getIssueStream': IssueKey,
   'jira.getProjectStatusOrder': ProjectStatusOrder,
   'jira.issueComments': IssueKey,
   'jira.issueCommentsStream': IssueKey,
   'jira.listAssignableUsers': AssignableUsers,
-  'jira.listBoardIssues': BoardIssuePage,
-  'jira.listBoards': BoardListQuery,
   'jira.listCreateFields': ProjectIssueTypeFields,
-  'jira.listEditFields': IssueKey,
   'jira.listFavouriteFilters': JiraFavouriteFilterParams,
   'jira.listIssueTypes': ProjectIssueTypes,
   'jira.listIssues': ListIssues,
-  'jira.listIssuesPage': ListIssuesPage,
   'jira.listPriorities': SiteSelection,
   'jira.listProjects': SiteSelection,
   'jira.listTransitions': IssueKey,
   'jira.lookupIssueSummary': IssueKey,
   'jira.readStatus': null,
   'jira.searchIssues': SearchIssues,
-  'jira.searchIssuesPage': SearchIssuesPage,
   'jira.searchUsers': UserSearch,
   'jira.selectSite': SelectSite,
   'jira.status': null,
@@ -2012,14 +1968,14 @@ export const RPC_PARAMS_BY_METHOD = {
   'managedServer.forget': ManagedServerSelector,
   'managedServer.recover': ManagedServerRecover,
   'managedServer.rollback': ManagedServerSelector,
-  'managedServer.status': ManagedServerSelector,
+  'managedServer.status': ManagedServerStatus,
   'managedServer.stop': ManagedServerSelector,
   'managedServer.update': ManagedServerUpdate,
   'markdown.readTab': ActivateTab,
   'markdown.saveTab': SaveMarkdownTab,
   'mcpServers.add': McpServerAdd,
   'mcpServers.agentFiles.allow': McpServerAgentFilesAllow,
-  'mcpServers.cancelProblems': McpServersList,
+  'mcpServers.cancelProblems': McpServerProblemsCancel,
   'mcpServers.connect': McpServerConnect,
   'mcpServers.copy': McpServerImport,
   'mcpServers.details': McpServerTarget,
@@ -2149,6 +2105,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pairedServerAsks.introduce': PairedServerAskIntroduceParams,
   'pairedServerAsks.list': PairedServerAskListParams,
   'pairing.createOffer': PairingCreateOfferParamsSchema,
+  'pairing.delegatedMobileDevice.createOffer': DelegatedPhoneServerOfferParamsSchema,
   'pairing.delegatedMobileDevice.sync': DelegatedMobileDeviceSyncParamsSchema,
   'pairing.exchangeTicket': ExchangePairingTicketParamsSchema,
   'pairing.getDirectEndpoints': PairingGetDirectEndpointsParamsSchema,
@@ -2221,7 +2178,6 @@ export const RPC_PARAMS_BY_METHOD = {
   'repo.issueCommandRead': RepoIssueCommandRead,
   'repo.issueCommandWrite': RepoIssueCommandWrite,
   'repo.list': RepoList,
-  'repo.relocate': RepoRelocate,
   'repo.removeSparsePreset': RepoSparsePresetRemove,
   'repo.reorder': RepoReorder,
   'repo.rm': RepoSelector,
@@ -2250,14 +2206,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'session.tabs.movePaneToNewTab': MovePaneToNewTab,
   'session.tabs.setTabProps': SetTabProps,
   'session.tabs.subscribe': WorktreeTabSelector,
-  'session.tabs.subscribeAll': null,
+  'session.tabs.subscribeAll': SessionTabsSubscribeAllParams,
   'session.tabs.terminalShellChoices': WorktreeTabSelector,
   'session.tabs.unsubscribe': SessionTabsUnsubscribe,
   'session.tabs.unsubscribeAll': SessionTabsUnsubscribeAllParams,
   'session.tabs.updatePaneLayout': UpdatePaneLayout,
-  'sessionSummary.closeOnHost': SessionSummaryCloseOnHostParams,
-  'sessionSummary.openOnHost': SessionSummaryOpenOnHostParams,
-  'sessionSummary.snapshotOnHost': SessionSummarySnapshotOnHostParams,
   'settings.get': null,
   'settings.getAgentLaunch': null,
   'settings.getTerminalQuickCommands': null,
@@ -2300,7 +2253,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'speech.dictation.finish': DictationHandle,
   'speech.dictation.setup': DictationSetup,
   'speech.dictation.start': DictationStart,
-  'speech.models.delete': SpeechModelAction,
+  'speech.models.delete': SpeechModelDelete,
   'speech.models.download': SpeechModelAction,
   'speech.models.list': SpeechSetupRead,
   'speech.openAiKey.clear': null,
@@ -2377,18 +2330,18 @@ export const RPC_PARAMS_BY_METHOD = {
   'ui.set': UiUpdate,
   'ui.setCollapsed': SetCollapsedParams,
   'ui.setJiraQuickFilters': JiraQuickFilterStateParam,
+  'ui.setWorkspaceNotificationMuted': UiSetWorkspaceNotificationMuted,
   'updater.check': UpdaterCheckParams,
   'updater.download': null,
   'updater.getStatus': null,
   'updater.install': null,
+  'updater.restartImpact': null,
   'usage.call': UsageCallParams,
   'webhooks.call': WebhookCallShow,
   'webhooks.calls': WebhookCalls,
   'webhooks.card': WebhookCard,
   'webhooks.check': WebhookCheck,
   'webhooks.delete': WebhookDelete,
-  'webhooks.forwardSet': WebhookForwardSet,
-  'webhooks.forwardState': null,
   'webhooks.list': WebhooksList,
   'webhooks.pause': WebhookPause,
   'webhooks.reveal': WebhookReveal,
@@ -2396,6 +2349,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'webhooks.sample': WebhookSample,
   'webhooks.secret': WebhookSecret,
   'workspaceCleanup.codexHistoryDiskUsage': WorkspaceCleanupCodexHistoryDiskUsageParams,
+  'workspaceCleanup.getCachedScan': null,
   'workspaceCleanup.preview': WorkspaceCleanupPreviewParams,
   'workspaceCleanup.releaseCodexHistoryDiskUsage':
     WorkspaceCleanupReleaseCodexHistoryDiskUsageParams,
@@ -2403,6 +2357,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'workspaceCleanup.reportUnsavedEditors': WorkspaceCleanupReportUnsavedEditorsParams,
   'workspaceCleanup.runNow': WorkspaceCleanupRunNowParams,
   'workspaceCleanup.scan': WorkspaceCleanupScanParams,
+  'workspaceCleanup.scanStream': WorkspaceCleanupScanParams,
   'workspacePorts.kill': WorkspacePortKillParams,
   'workspacePorts.killHost': WorkspacePortKillHostParams,
   'workspacePorts.probePage': WorkspacePortProbePageParams,

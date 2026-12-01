@@ -7,7 +7,7 @@ import type {
 } from '../../../../../shared/agent-accounts/managed-account-types'
 import type { CodexConfigSyncStatus } from '../../../../../shared/agent-accounts/codex/codex-config-sync-types'
 import type { RateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { useObservedAccountPlans } from './use-observed-account-plans'
+import { useObservedAccountUsage } from './use-observed-account-usage'
 import { toast } from 'sonner'
 import { useAppStore } from '../../../store/index'
 import { translate } from '@/i18n/i18n'
@@ -23,7 +23,7 @@ import { getAccountsLocationSearchEntries } from './accounts-search'
 import { getRemoteAccountsPaneScope } from '../../provider-accounts/provider-account-scope'
 import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostScopeControl'
 import { matchesSettingsSearch } from '../search/settings-search'
-import { getCodexAccountAuthWarning } from './codex/codex-account-auth-warning'
+import { getCodexAccountAuthWarning } from '../../../../../shared/agent-accounts/codex/codex-account-auth-warning'
 import { getCodexConfigSyncWarning } from './codex/codex-config-sync-warning'
 import {
   getProviderAccountActiveIdForView,
@@ -347,8 +347,8 @@ export function AccountsPane({
     codexConfigSyncWarning,
     codexRateLimits,
     codexRateLimitTarget,
-    claudeAccountPlans,
-    codexAccountPlans,
+    claudeAccountUsage,
+    codexAccountUsage,
     setRemoveCodexTarget,
     runCodexAccountAction,
     recordOpenCodeSettingEdit,

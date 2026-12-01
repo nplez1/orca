@@ -14,7 +14,22 @@ import { prepareForkProviderCycle } from '../fork/fork-provider-cycle'
 import { RateLimitServiceCycleFetchState } from './service-cycle-fetch-state'
 import { trackSettledProviderResult } from './service-sibling-provider-result'
 import type { FetchAllCyclePrepared } from './full-cycle-prepared'
-import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { GatedUsageProvider } from './service-types'
+import { buildFullCycleStartState, resolveZcodePlanCredential } from './full-cycle-start-state'
+import {
+  hasOpenCodeGoConfiguredCredential,
+  hasZcodeConfiguredCredential
+} from './provider-usage-gate'
+import {
+  applyOpenCodeGoApiKeyErrorFallback,
+  EMPTY_MINIMAX_CONFIG_RESULT,
+  EMPTY_OPENCODE_GO_CONFIG,
+  EMPTY_ZCODE_PLAN_CONFIG_RESULT,
+  hashMiniMaxConfig,
+  hashOpenCodeGoConfig,
+  hashZcodePlanConfig,
+  startFullCycleProviderFetches
+} from './service-full-cycle-fetchers'
 
 export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServiceCycleFetchState {
   protected async prepareFetchAllCycle(
@@ -50,7 +65,9 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     if (signal.aborted) {
       return null
     }
-    this.rememberClaudeAuthSnapshot(claudeAuthPreparation, claudeGeneration, claudeTarget)
+    if (!claudeDisabledAtStart && !isBlocked('claude')) {
+      this.rememberClaudeAuthSnapshot(claudeAuthPreparation, claudeGeneration, claudeTarget)
+    }
     const claudeProvenance = claudeAuthPreparation?.provenance ?? 'system'
     const codexTarget = this.codexFetchTarget
     const codexGeneration = this.codexFetchGeneration
@@ -83,16 +100,24 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     if (signal.aborted) {
       return null
     }
+    const claudeDisabled = claudeDisabledAtStart || isBlocked('claude')
+    const codexDisabled = isBlocked('codex')
+    const opencodeSkipped = opencodeSkippedAtPrep || isBlocked('opencode-go')
+    const miniMaxDisabled = isBlocked('minimax')
+    const grokDisabled = isBlocked('grok')
+    const cursorDisabled = isBlocked('cursor')
+    const zcodeSkipped = zcodeSkippedAtPrep || isBlocked('zcode')
+    const codexFetchGated = codexDisabled || codexHome.skip
+    const codexHomePath = codexHome.homePath
+    const codexProvenance = codexFetchGated
+      ? null
+      : this.getCodexProvenance(codexTarget, codexHomePath)
     if (
       claudeGeneration !== this.claudeFetchGeneration ||
       codexGeneration !== this.codexFetchGeneration ||
-      credentialGenerations.some(
-        (generation, index) =>
-          generation !==
-          [this.opencodeFetchGeneration, this.minimaxFetchGeneration, this.zcodeFetchGeneration][
-            index
-          ]
-      )
+      opencodeGen0 !== this.opencodeFetchGeneration ||
+      miniMaxGen0 !== this.minimaxFetchGeneration ||
+      zcodeGen0 !== this.zcodeFetchGeneration
     ) {
       // Retry through the existing queue with current account homes and credentials.
       this.fullFetchQueued ??= { force: options?.force ?? false }
@@ -194,6 +219,67 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       !this.isClaudeOAuthUsageEnabled() ||
       claudeGeneration !== this.claudeFetchGeneration ||
       (!options?.force && this.shouldSkipAutomatedFetch('claude', previousState.claude))
+    // A Retry-After hold can expire during preparation, so pace the read from here.
+    if (
+      !claudeFetchGated &&
+      !options?.force &&
+      previousState.claude?.usageMetadata?.retryAtMs !== undefined
+    ) {
+      this.lastActiveFailureRetryAtByProvider.claude = Date.now()
+    }
+    const { resultsPromise, grokResultPromise, cursorResultPromise, zcodeResultPromise } =
+      startFullCycleProviderFetches({
+        force,
+        previousState,
+        cycleSignal: signal,
+        providerSignals,
+        claudeFetchSignal: AbortSignal.any([
+          signal,
+          this.claudeUsageAbortController.signal,
+          providerSignals.claude
+        ]),
+        networkProxySettings: this.networkProxySettingsResolver?.(),
+        claudeDisabled,
+        claudeFetchGated,
+        claudeAuthPreparation,
+        allowClaudePtyFallback: this.shouldAllowClaudePtyFallback(claudeAuthPreparation),
+        allowClaudeUsagePanelSupplement: this.shouldAllowClaudeUsagePanelSupplement(),
+        codexDisabled,
+        codexFetchGated,
+        codexHomePath,
+        codexReadingAccount: codexHome.readingAccount,
+        missingWslCodexHome,
+        opencodeSkipped,
+        openCodeGoApiKey: openCodeGoConfig.apiKey,
+        openCodeGoCookie: openCodeGoConfig.sessionCookie,
+        openCodeGoWorkspaceIdOverride: openCodeGoConfig.workspaceIdOverride,
+        onOpenCodeGoApiKeyResolved: (resolution) => {
+          // A credential change invalidates stale in-flight presence results.
+          if (
+            opencodeGeneration !== this.opencodeFetchGeneration ||
+            providerSignals['opencode-go'].aborted
+          ) {
+            return
+          }
+          // An undecryptable or briefly unreadable saved key still counts, so the bar stays up.
+          this.openCodeGoApiKeyConfigured =
+            resolution.status === 'found' ||
+            openCodeGoConfig.apiKeyError !== null ||
+            openCodeGoConfig.apiKeyReadSkipped
+        },
+        fetchKimi: () => this.fetchKimiWithResolvedHome(),
+        miniMaxDisabled,
+        miniMaxConfigResult,
+        grokDisabled,
+        grokAuthReadResult,
+        cursorDisabled,
+        onCursorAuthConfigured: (configured) => {
+          this.cursorAuthConfigured = configured
+        },
+        zcodeSkipped,
+        zcodePlanConfigResult,
+        zcodePlanCredential
+      })
     const [claudeResult, codexResult, opencodeGoResult, kimiResult, miniMaxResult] =
       await Promise.allSettled([
         claudeFetchGated
@@ -258,18 +344,11 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     if (signal.aborted) {
       return null
     }
-    // Decryption diagnosis fills only an otherwise undiagnosed empty result; preserve actual cookie failures.
-    if (
-      openCodeGoApiKeyError &&
-      opencodeGoResult.status === 'fulfilled' &&
-      opencodeGoResult.value.status === 'unavailable'
-    ) {
-      opencodeGoResult.value = {
-        ...opencodeGoResult.value,
-        error: openCodeGoApiKeyError,
-        status: 'error'
-      }
-    }
+    applyOpenCodeGoApiKeyErrorFallback(
+      opencodeGoResult,
+      opencodeSkipped,
+      openCodeGoConfig.apiKeyError
+    )
     return {
       claudeTarget,
       claudeGeneration,
@@ -278,18 +357,24 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       codexTarget,
       previousState,
       codexFetchGated,
+      codexDisabled,
       codexStateBeforeFetch,
       codexProvenance,
       codexHomePath,
       codexGeneration,
       opencodeConfigChanged,
       opencodeGeneration,
+      opencodeSkipped,
       miniMaxConfigChanged,
       miniMaxGeneration,
+      miniMaxDisabled,
+      grokDisabled,
+      cursorDisabled,
       zcodeConfigChanged,
       zcodeGeneration,
       forkProviderCycle,
       claudeFetchGated,
+      providerSignals,
       results: [claudeResult, codexResult, opencodeGoResult, kimiResult, miniMaxResult],
       grokResultPromise,
       cursorResultPromise,

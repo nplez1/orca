@@ -9,6 +9,7 @@ import {
   AcpAgentError,
   AcpAuthRequiredError,
   AcpRpcError,
+  isAcpAuthenticateFailure,
   temporaryAcpProviderAnswer
 } from '../../transport/acp-errors'
 import type { AcpDialect } from '../../acp-dialects/acp-dialect'
@@ -38,7 +39,12 @@ export async function acpReopenTakeover(
   }
   // A replacement session cannot resolve sign-in failure, a missed deadline or an abandoned start;
   // its own answer would replace the failure the user must see.
-  if (error instanceof AcpAuthRequiredError || providerRequestTimeoutOf(error) || start.over) {
+  if (
+    error instanceof AcpAuthRequiredError ||
+    isAcpAuthenticateFailure(error) ||
+    providerRequestTimeoutOf(error) ||
+    start.over
+  ) {
     throw error
   }
   if (
@@ -67,6 +73,7 @@ export async function acpSessionOtherFolder(
 ): Promise<string | null> {
   if (
     !(error instanceof AcpAgentError) ||
+    isAcpAuthenticateFailure(error) ||
     !input.dialect.sessionInOtherFolder?.(error, sessionId, cwd)
   ) {
     return null
@@ -80,11 +87,15 @@ export async function acpListedSessionFolder(
   sessionId: string,
   input: {
     initialized: InitializeResponse
-    connection: Pick<AcpStructuredConnection, 'listSessions'>
+    connection: Pick<AcpStructuredConnection, 'listSessions' | 'kept'>
     assertStarting: () => void
   }
 ): Promise<string | null> {
-  if (input.initialized.agentCapabilities?.sessionCapabilities?.list == null) {
+  // A kept agent still runs the session where it is; nothing moved.
+  if (
+    input.connection.kept ||
+    input.initialized.agentCapabilities?.sessionCapabilities?.list == null
+  ) {
     return null
   }
   let cursor: string | undefined

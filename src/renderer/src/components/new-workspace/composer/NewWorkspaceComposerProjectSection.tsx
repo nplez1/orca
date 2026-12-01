@@ -9,6 +9,10 @@ import ProjectCombobox from '@/components/new-workspace/project-selection/Projec
 import type { ProjectComboboxAddProjectMenu } from '../project-selection/ProjectComboboxAddProjectOption'
 import { resolveComposerAddProjectDefaultHostId } from '../project-selection/composer-add-project-default-host'
 import WorkspaceRunTargetCombobox from '../run-target/WorkspaceRunTargetCombobox'
+import {
+  openManageHostsSettings,
+  openManageProjectsSettings
+} from '../type-ahead/manage-settings-navigation'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { RepoKind } from '../../../../../shared/repository/repo-types'
@@ -42,6 +46,8 @@ type NewWorkspaceComposerProjectSectionProps = Pick<
   | 'onEphemeralVmRecipeChange'
   | 'selectedEphemeralVmRecipeId'
   | 'ephemeralVmRecipeError'
+  | 'onManageProjects'
+  | 'onManageHosts'
 > & {
   disabled?: boolean
   identityLocked?: boolean
@@ -109,7 +115,9 @@ export function NewWorkspaceComposerProjectSection({
   onConnectSelectedRepo,
   sshStatusLabel,
   connectButtonLabel,
-  selectedProjectName
+  selectedProjectName,
+  onManageProjects = openManageProjectsSettings,
+  onManageHosts = openManageHostsSettings
 }: NewWorkspaceComposerProjectSectionProps): React.JSX.Element {
   const t = useTranslate()
   const addProjectLabel = t('auto.components.NewWorkspaceComposerCard.d6b0a96f32', 'Add project')
@@ -217,6 +225,41 @@ export function NewWorkspaceComposerProjectSection({
                 describedBy={projectDescriptionId}
               />
             )}
+            <ProjectCombobox
+              options={projectOptions}
+              value={getSelectedNewWorkspaceProjectOptionId(
+                projectOptions,
+                selectedProjectId,
+                selectedProjectHostSetupId,
+                selectedRepoExecutionHostId
+              )}
+              onValueChange={onProjectChange}
+              onValueSelected={focusNameInput}
+              onAddProject={comboboxAddProjectMenu ? undefined : onAddProject}
+              onManageProjects={() => {
+                const selectedOption = projectOptions.find(
+                  (option) =>
+                    option.id ===
+                    getSelectedNewWorkspaceProjectOptionId(
+                      projectOptions,
+                      selectedProjectId,
+                      selectedProjectHostSetupId,
+                      selectedRepoExecutionHostId
+                    )
+                )
+                onManageProjects(
+                  selectedOption?.kind === 'project' ? (selectedOption.repo?.id ?? null) : null
+                )
+              }}
+              addProjectMenu={comboboxAddProjectMenu}
+              placeholder={
+                projectPlaceholder ??
+                t('auto.components.NewWorkspaceComposerCard.dccd26d4e4', 'Choose project')
+              }
+              triggerClassName="h-9 w-full border-input text-sm focus:border-ring focus:ring-[3px] focus:ring-ring/50"
+              invalid={Boolean(projectError)}
+              describedBy={projectDescriptionId}
+            />
             {projectError ? (
               <p id={projectDescriptionId} className="text-[11px] text-destructive">
                 {projectError}
@@ -250,6 +293,7 @@ export function NewWorkspaceComposerProjectSection({
               onAddWslDistro={
                 handleAddWslDistro ? (distro) => handleAddWslDistro(distro.name) : undefined
               }
+              onManageHosts={onManageHosts}
               onConnectHost={handleConnectRunTargetHost}
               projectKind={cloneProjectKind}
               cloneUrl={cloneUrl}

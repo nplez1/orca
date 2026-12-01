@@ -1,3 +1,4 @@
+import { useAppStore } from '@/store'
 import type { TaskPageLinearBoardModel } from '../../linear/issues/use-task-page-linear-board'
 import { useMemo, useCallback } from 'react'
 import { resolveTaskPageJiraIssues } from '@/components/task-page/jira/listing/task-page-jira-cache-selectors'
@@ -13,7 +14,7 @@ import { useEnvironmentRuntimeContextKey } from '@/runtime/hosts/observations/pr
 import {
   buildJiraIssueWorkspaceAttachmentIndex,
   collectLinkedJiraIssueRefs,
-  findJiraIssueWorkspaceAttachmentsForIssue
+  findJiraIssueWorkspaceAttachmentsInIndex
 } from '@/lib/work-items/jira/jira-issue-workspace-attachment'
 import { filterLinkedJiraIssues } from './task-page-jira-linked-issues'
 import { sortJiraIssues } from './jira-issue-sorter'
@@ -48,14 +49,17 @@ export function useTaskPageJiraListProjection(model: TaskPageLinearBoardModel) {
     () => buildJiraIssueWorkspaceAttachmentIndex(linearAttachmentWorkspaces),
     [linearAttachmentWorkspaces]
   )
+  const worktreeActivityStamps = useAppStore((state) => state.worktreeActivityStamps)
+  const folderActivityStamps = useAppStore((state) => state.folderActivityStamps)
   const getJiraIssueWorkspaces = useCallback(
-    (issue: Parameters<typeof findJiraIssueWorkspaceAttachmentsForIssue>[1]) =>
-      findJiraIssueWorkspaceAttachmentsForIssue(
-        jiraIssueAttachmentIndex.get(issue.key.toUpperCase()) ?? [],
+    (issue: Parameters<typeof findJiraIssueWorkspaceAttachmentsInIndex>[1]) =>
+      findJiraIssueWorkspaceAttachmentsInIndex(
+        jiraIssueAttachmentIndex,
         issue,
+        { worktreeActivityStamps, folderActivityStamps },
         jiraTaskSourceContext
       ),
-    [jiraIssueAttachmentIndex, jiraTaskSourceContext]
+    [jiraIssueAttachmentIndex, jiraTaskSourceContext, worktreeActivityStamps, folderActivityStamps]
   )
   const linkedJiraIssueRefs = useMemo(
     () =>

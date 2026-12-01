@@ -30,6 +30,8 @@ export type AiVaultScanWork = {
    * the only record that can name it when the child faults.
    */
   readingFiles?: { agent: AiVaultAgent; path: string }[]
+  /** Transcript bytes this scan read from disk (parses and scope cwd probes); cache hits add none. */
+  contentBytesRead: number
 }
 
 /** One local Session History scan entry, as main pushes it to windows. */

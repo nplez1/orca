@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import { listQuickOpenFiles } from './filesystem-list-files'
 import {
   isFileNameFilterQueryTooLarge,
@@ -20,7 +21,7 @@ export function registerFilesystemSearchHandlers(context: FilesystemHandlerConte
   registerFilesystemContentSearchHandler(context)
   const { store } = context
   const { listFilesCancellations } = context
-  ipcMain.handle(
+  ipc.handle(
     'fs:listFiles',
     async (
       event,
@@ -79,7 +80,7 @@ export function registerFilesystemSearchHandlers(context: FilesystemHandlerConte
     }
   )
 
-  ipcMain.handle('fs:cancelListFiles', (event, args: { requestToken: string }): void => {
+  ipc.handle('fs:cancelListFiles', (event, args: { requestToken: string }): void => {
     listFilesCancellations.cancel(event, args.requestToken)
     if (isWorkspacePathIndexEnabled()) {
       // Why: only a request still in flight under this token owns a worker query. A settled or

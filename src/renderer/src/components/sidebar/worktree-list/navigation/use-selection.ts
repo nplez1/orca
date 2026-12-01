@@ -8,7 +8,10 @@ import {
   isActiveSidebarWorkspace,
   type ActiveSidebarWorkspace
 } from '../../../../../../shared/sidebar-list/selection/active-workspace'
-import { getRenderedWorkspaceRowsInSidebarOrder } from './worktree-sidebar-row-preference'
+import {
+  getRenderedWorkspaceRowsInSidebarOrder,
+  type RenderedWorkspaceRow
+} from './worktree-sidebar-row-preference'
 import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
   setVisibleLineageFoldKeys,
@@ -20,6 +23,7 @@ import { useListMultiSelection } from '@/lib/list-interaction/use-list-multi-sel
 import { useReusedArrayIdentity } from '../listing/use-reused-array-identity'
 import { useAppStore } from '@/store'
 import { focusActiveWorkspaceSurfaceFromSidebar } from './focus-workspace-surface'
+import { markSidebarListPointerFocus } from './list-pointer-focus'
 
 const getSidebarContainer = (): Element | null =>
   document.querySelector('[data-worktree-sidebar-container]')
@@ -37,17 +41,22 @@ export function useSidebarWorktreeSelection(args: {
     () => getRenderedWorkspaceRowsInSidebarOrder(sectionRows, pinnedDisplayPolicy),
     [pinnedDisplayPolicy, sectionRows]
   )
-  const renderedWorktrees = useMemo(() => renderedRows.map((row) => row.worktree), [renderedRows])
-  const repoByWorktree = useMemo(
-    () => new Map(renderedRows.map((row) => [row.worktree, row.repo])),
-    [renderedRows]
-  )
-  const renderedWorktreeIds = useReusedArrayIdentity(
-    useMemo(
-      () => Array.from(new Set(renderedWorktrees.map((worktree) => worktree.id))),
-      [renderedWorktrees]
-    )
-  )
+  const { renderedWorktrees, repoByWorktree, uniqueWorktreeIds } = useMemo(() => {
+    const worktrees: Worktree[] = []
+    const repoMap = new Map<Worktree, RenderedWorkspaceRow['repo']>()
+    const seenIds = new Set<string>()
+    const ids: string[] = []
+    for (const row of renderedRows) {
+      worktrees.push(row.worktree)
+      repoMap.set(row.worktree, row.repo)
+      if (!seenIds.has(row.worktree.id)) {
+        seenIds.add(row.worktree.id)
+        ids.push(row.worktree.id)
+      }
+    }
+    return { renderedWorktrees: worktrees, repoByWorktree: repoMap, uniqueWorktreeIds: ids }
+  }, [renderedRows])
+  const renderedWorktreeIds = useReusedArrayIdentity(uniqueWorktreeIds)
   const selection = useListMultiSelection({
     items: renderedWorktrees,
     getKey: getWorktreeHostIdentity,
@@ -79,6 +88,7 @@ export function useSidebarWorktreeSelection(args: {
       const list = event.currentTarget?.closest<HTMLElement>('[data-worktree-sidebar]')
       // Why: a plain click opens the workspace, whose terminal or chat takes the keys; only multi-select keeps them in the list.
       if (selectionOnly) {
+        markSidebarListPointerFocus(list)
         list?.focus({ preventScroll: true })
         list?.setAttribute('data-keyboard-navigation', '')
       } else if (list) {
@@ -122,6 +132,7 @@ export function useSidebarWorktreeSelection(args: {
   // Why layout effect: the Cmd/Ctrl+1–9 handler can fire right after commit; publishing after paint would leave the shortcut cache stale.
   useLayoutEffect(() => {
     setVisibleWorktreeIds(renderedWorktreeIds)
+    const hasLineageChips = chipKeysByIdentity.size > 0
     setVisibleWorktreeShortcutTargets(
       renderedWorktrees.map((worktree) => ({
         id: worktree.id,

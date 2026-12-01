@@ -9,7 +9,7 @@ import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-ag
 import { launchDefaultAgentInNewTab } from '../launch-default-agent-in-new-tab'
 import type { WindowsTerminalCapabilities } from '@/runtime/hosts/capabilities/windows-terminal-capabilities'
 import { useAppStore } from '../../../store/index'
-import { useTabAgentMenuLaunch } from '../../agent/launch-menu/AgentMenuItems'
+import { useTabAgentMenuLaunch } from '../../agent/launch-menu/use-tab-agent-menu-launch'
 import { requestNativeChatComposerFocus } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
 import { useNewTabAgentMenuRows } from '../../agent/launch-menu/use-new-tab-agent-menu-rows'
 import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
@@ -29,8 +29,10 @@ export type TabBarCreateMenuController = SharedTabBarCreateMenuController & {
   /** The split new-tab button's action: the agent the user's Chat UI setting picks a surface for. */
   launchDefaultAgentFromSplitButton: (agent: TuiAgent) => void
 }
+import { useTabCreateMenuOpenBodyFlag } from './use-tab-create-menu-body-flag'
 const NEW_TAB_MENU_TERMINAL_FOCUS_RETRY_MS = 50
 const NEW_TAB_MENU_TERMINAL_FOCUS_TIMEOUT_MS = 5000
+
 export function useTabBarCreateMenuController({
   worktreeId,
   resolvedGroupId,
@@ -78,6 +80,7 @@ export function useTabBarCreateMenuController({
 }): TabBarCreateMenuController {
   // Why: <webview> clicks are out-of-process, so Radix's document-pointerdown outside-click check misses them; use window blur.
   const [newTabMenuOpen, setNewTabMenuOpen] = useState(false)
+  useTabCreateMenuOpenBodyFlag(newTabMenuOpen)
   // Only whether the search holds a query: the search keeps its own text, so a keystroke that
   // leaves this unchanged doesn't re-render the tab bar and rebuild its agent menu.
   const [createMenuHasQuery, setCreateMenuHasQuery] = useState(false)

@@ -6,7 +6,6 @@ import {
   sidebarWorkspaceRowFilters
 } from '../controls/sidebar-filter-actions'
 import { clearSidebarFiltersKeepingActiveRow } from '../controls/sleeping-workspaces-visibility'
-import { useShallow } from 'zustand/react/shallow'
 import type { AppState } from '@/store/types'
 import {
   readRuntimeStatuses,
@@ -156,7 +155,7 @@ export function revealWorkspaceRowFilters(worktree: Worktree): void {
 }
 
 export function useSidebarWorktreeFilters() {
-  const filterState = useAppStore(useShallow(selectSidebarFilterState))
+  const filterState = useAppStore(selectSidebarFilterState)
 
   const revealWorkspaceFilters = useCallback((worktree: Worktree) => {
     revealWorkspaceRowFilters(worktree)

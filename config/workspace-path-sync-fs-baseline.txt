@@ -6,10 +6,13 @@
 # Detection is lexical (see the script): an argument named something else is invisible to it, and
 # sync writes are out of scope. Rows below that say "app data" are not workspace paths at all.
 1 src/main/bots/bot-tool-secret-scrub.ts # upstream: probes the CLI sign-in folder before scrubbing a bot secret; adopted at the 2026-11-20 sync (0c6207e3d7)
-1 src/main/bots/bot-tools-host.ts # upstream: existsSync on <folder>/.git to place a bot tool; adopted at the 2026-11-20 sync (0c6207e3d7)
+1 src/main/bots/bot-tools-claude-sign-in-folder.ts # sync 2026-12-01: merge
 2 src/main/bots/bot-work-runtime.ts # upstream: existsSync on repo.path and the parsed worktreePath while resolving a bot's work runtime; adopted at the 2026-11-20 sync (0c6207e3d7)
 2 src/main/browser/extensions/profile-storage/browser-extension-data-removal.ts # app data: Chromium's per-extension storage folder, not a workspace path
 1 src/main/codex/history/disk-usage/codex-history-disk-usage-worker-entry.ts # upstream: realpathSync of the folder inside the disk-usage worker entry, which shares this source tree; adopted at the 2026-11-20 sync (0c6207e3d7)
+1 src/main/codex/history/shared-store/codex-account-copies-trash.ts # sync 2026-12-01: merge
+3 src/main/codex/history/shared-store/codex-account-copy-checks.ts # sync 2026-12-01: merge
+1 src/main/codex/history/shared-store/codex-account-copy-roots.ts # sync 2026-12-01: merge
 2 src/main/lib/hidden-probe-cwd.ts # app data: the user-data directory of the hidden usage PTY, not a workspace path (moved out of hidden-rate-limit-pty-cwd.ts)
 2 src/main/node-runtime/managed-runtime-release-install.ts # app data: the fork managed runtime folder, not a workspace path
 2 src/main/node-runtime/managed-runtime-release.ts # app data: the fork managed runtime folder, not a workspace path

@@ -1,13 +1,8 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { toast } from 'sonner'
-import { mergePRCommentIntoList } from '@/store/github/comments/pr-comment-cache'
 import {
   acknowledgePRCommentsAfterAiLaunch,
-  attachPRReviewReplyParent,
-  canPostPRReviewThreadReply,
   checksPanelReviewStableKey,
-  hasPRCommentGroupNeedingReply,
-  resolvePRReviewReplyThreadId,
   setPendingPRCommentAiAck,
   takePendingPRCommentAiAck
 } from '../comments/pr-comments-ai-launch-ack'
@@ -21,11 +16,8 @@ import { codeHostErrorText } from '@/lib/source-control/remote/code-host-error-c
 
 type ChecksPanelAiAcknowledgementInput = Pick<
   ChecksPanelControllerState,
-  | 'addPRConversationComment'
-  | 'addPRReviewCommentReply'
   | 'asyncResultKeyRef'
   | 'claimedCommentResolutionRef'
-  | 'commentsRef'
   | 'commentsSelectionClearTokenRef'
   | 'pendingCommentResolutionRef'
   | 'setCommentResolutionAckBusyNow'
@@ -38,11 +30,8 @@ type ChecksPanelAiAcknowledgementInput = Pick<
 export function useChecksPanelAiAcknowledgement(model: ChecksPanelAiAcknowledgementInput) {
   const t = useTranslate()
   const {
-    addPRConversationComment,
-    addPRReviewCommentReply,
     asyncResultKeyRef,
     claimedCommentResolutionRef,
-    commentsRef,
     commentsSelectionClearTokenRef,
     fetchComments,
     pendingCommentResolutionRef,
@@ -78,7 +67,7 @@ export function useChecksPanelAiAcknowledgement(model: ChecksPanelAiAcknowledgem
       clearSentCommentSelection(resolution.reviewContextKey)
       // Why: ignore headSha churn; only abort the UI refresh if the user left this PR/panel.
       const launchStableKey = checksPanelReviewStableKey(resolution.reviewContextKey)
-      // Host calls keep the snapshotted target; gate UI writes so replies cannot appear in another review.
+      // Host calls keep the snapshotted target; gate UI writes so resolves cannot appear in another review.
       const isPanelStillOnLaunchReview = (): boolean =>
         checksPanelReviewStableKey(asyncResultKeyRef.current) === launchStableKey
       const githubTarget = resolution.githubTarget
