@@ -133,34 +133,8 @@ export const FORK_SCHEDULES = {
  * is disabled.
  */
 export const ACCEPTED_RUNNER_LABELS = {
-  '.github/workflows/node-server-tests.yml': {
-    labels: [
-      'blacksmith-2vcpu-ubuntu-2404',
-      'blacksmith-4vcpu-ubuntu-2404',
-      'blacksmith-6vcpu-macos-15',
-      'blacksmith-8vcpu-ubuntu-2204',
-      'blacksmith-8vcpu-ubuntu-2404',
-      'blacksmith-8vcpu-ubuntu-2404-arm'
-    ],
-    reason:
-      'behind `fast_runners`, true only for dispatch and call; PR and schedule events pass no input'
-  },
-  '.github/workflows/ci-cache-warmup-platform-jobs.yml': {
-    labels: [
-      'blacksmith-4vcpu-ubuntu-2404',
-      'blacksmith-4vcpu-ubuntu-2404-arm',
-      'blacksmith-8vcpu-ubuntu-2404'
-    ],
-    reason: 'reachable only through workflow_call, and both of its callers are disabled'
-  },
-  '.github/workflows/unit-tests.yml': {
-    labels: ['blacksmith-4vcpu-ubuntu-2404'],
-    reason:
-      'the `runner` input default; fork-main-tests and fork-release both pass ubuntu-24.04-arm'
-  },
-  '.github/workflows/e2e.yml': {
-    labels: ['blacksmith-4vcpu-ubuntu-2404', 'blacksmith-8vcpu-ubuntu-2404'],
-    reason:
-      'each `runs-on` is gated on `inputs.fast_runners`, which defaults false; reached only from dispatch-only lanes'
-  }
+  // Empty, by fact: after sync 81b3c26f073 no workflow in this tree names a `blacksmith-*` label where
+  // runs-on reads one — upstream routes runners through `needs.changes.outputs.runners` and a dispatch
+  // input default instead. An entry here for a file that yields no labels is what the ratchet below calls
+  // dead weight, so the table starts empty and grows only when a file names a label again.
 }

@@ -164,7 +164,7 @@ describe('a lane that grew a trigger', () => {
   })
 
   it('disables a lane that is allowed to be inert, because disabled is fine for one', () => {
-    const path = '.github/workflows/layout-owner-e2e.yml'
+    const path = '.github/workflows/ci-cache-warmup-platform-jobs.yml'
     const verdict = judge([active(path)], factsFor(path, ['workflow_dispatch', 'pull_request']), {
       required: [],
       allowedInert: [path],
@@ -344,8 +344,10 @@ describe('triggers and runners that must never reach an active file', () => {
   })
 
   it('fails a new label in an excepted file, so the exception cannot cover a job added later', () => {
-    const path = '.github/workflows/node-server-tests.yml'
-    const accepted = ACCEPTED_RUNNER_LABELS[path].labels
+    // The table is empty in this tree, so the rule is pinned against a table of this test's own: an
+    // exception covers the labels it lists and nothing a later job adds.
+    const path = '.github/workflows/unit-tests.yml'
+    const accepted = ['blacksmith-4vcpu-ubuntu-2404']
     const verdict = judge(
       [active(path)],
       {
@@ -354,7 +356,12 @@ describe('triggers and runners that must never reach an active file', () => {
           runnerLabels: [...accepted, 'blacksmith-16vcpu-ubuntu-2404']
         }
       },
-      { required: [path], allowedInert: [], expected: { [path]: EXPECTED_TRIGGERS[path] } }
+      {
+        required: [path],
+        allowedInert: [],
+        expected: { [path]: EXPECTED_TRIGGERS[path] },
+        acceptedRunners: { [path]: { labels: accepted, reason: 'pinned by this test' } }
+      }
     )
 
     expect(verdict.unapprovedRunners).toEqual([

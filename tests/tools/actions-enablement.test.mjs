@@ -85,7 +85,7 @@ describe('judging enablement', () => {
 
   it('fails an allowed-inert entry that gained a trigger no human starts', () => {
     const state = healthy()
-    state.facts['.github/workflows/layout-owner-e2e.yml'] = {
+    state.facts['.github/workflows/ci-cache-warmup-platform-jobs.yml'] = {
       triggers: ['workflow_dispatch', 'pull_request'],
       runnerLabels: [],
       callees: []
@@ -96,27 +96,27 @@ describe('judging enablement', () => {
     expect(verdict.ok).toBe(false)
     expect(verdict.triggerDrift).toEqual([
       {
-        path: '.github/workflows/layout-owner-e2e.yml',
-        expected: ['workflow_dispatch'],
+        path: '.github/workflows/ci-cache-warmup-platform-jobs.yml',
+        expected: ['workflow_call'],
         all: ['workflow_dispatch', 'pull_request']
       }
     ])
     // And --fix is allowed to turn it off: "disabled is also fine" is the entry's own contract.
     expect(verdict.disableTargets.map((target) => target.path)).toContain(
-      '.github/workflows/layout-owner-e2e.yml'
+      '.github/workflows/ci-cache-warmup-platform-jobs.yml'
     )
   })
 
   it('fails an allowed-inert entry with no trigger facts at all, rather than assuming inert', () => {
     const state = healthy()
-    delete state.facts['.github/workflows/zcode-account-contract.yml']
+    delete state.facts['.github/workflows/ci-cache-warmup-platform-jobs.yml']
 
     const verdict = judgeEnablement(state)
 
     expect(verdict.ok).toBe(false)
     expect(verdict.unreadable).toEqual([
       {
-        path: '.github/workflows/zcode-account-contract.yml',
+        path: '.github/workflows/ci-cache-warmup-platform-jobs.yml',
         reason: 'not read, so its triggers are unproven'
       }
     ])
@@ -135,7 +135,7 @@ describe('judging enablement', () => {
 
   it('fails an allowed-inert entry whose triggers cannot be read, rather than assuming inert', () => {
     const state = healthy()
-    state.facts['.github/workflows/zcode-account-contract.yml'] = {
+    state.facts['.github/workflows/ci-cache-warmup-platform-jobs.yml'] = {
       error: 'not in this checkout'
     }
 
@@ -143,7 +143,10 @@ describe('judging enablement', () => {
 
     expect(verdict.ok).toBe(false)
     expect(verdict.unreadable).toEqual([
-      { path: '.github/workflows/zcode-account-contract.yml', reason: 'not in this checkout' }
+      {
+        path: '.github/workflows/ci-cache-warmup-platform-jobs.yml',
+        reason: 'not in this checkout'
+      }
     ])
   })
 
