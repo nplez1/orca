@@ -307,7 +307,7 @@ async function finishLocalWorktreeRemoval({
     removedPushTarget
   )
   await purgeRemoved(true)
-  // Why always: this host notifies unless a replacement checkout claimed the path, which only the
-  // trash-tracking guard knows; the fork's extracted orphan path does not report a trash path yet.
+  // fork-comment-ok: `notifyRemoved: true` contradicts the guard's own result, and only the
+  // trash-tracking guard knows why — the fork's extracted orphan path reports no trash path yet.
   return { result: removalResult ?? {}, notifyRemoved: true }
 }

@@ -177,8 +177,9 @@ function isManagedPowerShellScript(script: string, scriptNames: ReadonlySet<stri
     )
   }
 
-  // Why both: upstream's branch also accepts the `$env:USERPROFILE` form, ours carries this build's
-  // `.orca-np` home child; either match settles the script name.
+  // fork-comment-ok: both arms are load-bearing — upstream's `$env:USERPROFILE` branch and this
+  // build's `.orca-np` home child. Dropping the note invites dropping our arm, which then stops
+  // recognising the runtime-home command this build itself writes.
   const homeMatch =
     trimmed.match(POWERSHELL_HOME_BRANCH) ?? trimmed.match(POWERSHELL_RUNTIME_HOME_BRANCH)
   return homeMatch !== null && scriptNames.has(homeMatch[1]) && isOrcaPowerShellTail(homeMatch[2])

@@ -34,7 +34,13 @@
 23 src/main/bitbucket/credential-store.ts
 1 src/main/bitbucket/pull-request-creation.ts
 1 src/main/bitbucket/resolve-auth.ts
+1 src/main/bots/photon/photon-cursor.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/bots/photon/photon-files.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/bots/photon/photon-inbox.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/bots/photon/photon-outbox.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/bots/photon/photon-spectrum-secrets.ts # once per connect or release of an owner's own Spectrum project, through writePhotonJson, the seventh module in local(bots): on POSIX only writeSecureFileAsync's publishing renameSync blocks, and on win32 the helper writes, chmods and fsyncs synchronously; every read here is node:fs/promises, and LOCAL-PATCHES § `local(bots)` carries the measurement for the class
+2 src/main/bots/photon/photon-store.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/bots/photon/photon-thread-map.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 3 src/main/claude-accounts/claude-oauth-credential-store.ts
 24 src/main/claude-accounts/claude-oauth-pending-rotations.ts
 12 src/main/claude-accounts/claude-oauth-token-refresh.ts
@@ -74,12 +80,15 @@
 23 src/main/ephemeral-vm/runtime-service.ts
 1 src/main/fireworks/fireworks-credentials-store.ts
 2 src/main/floating-workspace-launch-directory.ts
+2 src/main/github/app/github-app-connection.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/github/app/github-app-credentials.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/grok/grok-hook-config-cleanup.ts
 1 src/main/grok/grok-hook-config.ts
 12 src/main/home-directory-migration.ts
 1 src/main/host-graph/host-graph-local-adjacency.ts
 2 src/main/host-graph/host-graph-self-identity.ts
 1 src/main/host-mesh/host-mesh-driver.ts
+1 src/main/host-mesh/host-mesh-owned-device-rows.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/host-mesh/host-mesh-pairing-endpoint.ts # why: repairing a moved member rewrites one pairing endpoint, and no async store path exists for pairing rows in this build — every write of that file is synchronous, including the owner's own pairings; it runs at most once per member per repair, after a dial already failed. Reviewer: claude/opus, high (R2 delta, MINOR not BLOCKER: the write is the build's only pairing-row mechanism).
 1 src/main/host-mesh/host-mesh-rpc-service.ts
 3 src/main/host-mesh/host-mesh-runtime-deps.ts
@@ -104,7 +113,6 @@
 3 src/main/ipc/pty/register-handlers.ts
 3 src/main/ipc/quick-open-path-inventory.ts
 1 src/main/ipc/quick-open-rg-path-scan.ts
-7 src/main/ipc/register-core-handlers/register-core-handlers.ts # the fork registerForkHandlers hop after upstream moved the rest to lazy registrars
 1 src/main/ipc/session-summary.ts
 1 src/main/ipc/ui-hang-diagnostics.ts
 1 src/main/ipc/workspace-path-catalog-builder.ts
@@ -133,14 +141,14 @@
 1 src/main/perf-notices/perf-notice-signals.ts # the fork's getWorktreePathSettings probes readdirSync in ipc/project-folder-placement.ts
 7 src/main/pi/managed-extensions/titlebar-extension-service.ts
 1 src/main/project-folder-relocation.ts
-2 src/main/providers/accounts/provider-account-services.ts # readZcodePlanApiKey probes home-directory-migration at construction
+1 src/main/providers/accounts/provider-account-services.ts # readZcodePlanApiKey probes home-directory-migration at construction
 5 src/main/providers/local-pty/local-pty-spawn.ts
 2 src/main/rate-limits/fork/claude-cli-usage-probe.ts
+1 src/main/rate-limits/fork/usage-provider-presence.ts # the zcode presence probe moved here from service/rate-limit-service.ts (now 0), same hasZcodePlanApiKey hop; the split is not a rename, so --prune could not carry the row
 2 src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts
 7 src/main/rate-limits/providers/codex/codex-fetcher.ts
 0 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
-1 src/main/rate-limits/service/rate-limit-service.ts
-7 src/main/rate-limits/service/service-full-cycle-preparation.ts # the fork resolvers and fetchers this file keeps
+2 src/main/rate-limits/service/service-provider-cycles.ts # upstream lazified its grok imports (#40116) and dropped the row this file held at 3 before the sync; the fork's static shape is unchanged and now counts 2
 3 src/main/runtime/orca-runtime-get-status.ts
 12 src/main/runtime/orchestration/db/orchestration-db.ts
 5 src/main/runtime/orchestration/db/schema/migrate.ts
@@ -155,7 +163,6 @@
 1 src/main/session-summary/session-summary-store.ts
 1 src/main/speech/openai-compatible-speech-provider-store.ts
 2 src/main/startup/main-process-ipc-bootstrap.ts
-14 src/main/startup/main-process-ready-foundation.ts # one more second-hop caller after the 2026-12-01 merge
 2 src/main/startup/open-routing/os-opened-documents.ts
 1 src/main/text-generation/execution/source-control-local-process.ts
 0 src/main/text-generation/execution/source-control-remote-generation.ts
@@ -163,6 +170,8 @@
 0 src/main/text-generation/failures/source-control-agent-failure.ts
 0 src/main/text-generation/models/commit-message-model-discovery-policy.ts
 3 src/main/text-generation/models/commit-message-model-discovery.ts
+1 src/main/webhooks/local/local-webhook-listener.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/webhooks/local/local-webhook-store.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/window/main-window/main-window-visual-lifecycle.ts
 2 src/main/window/ui-hang-window-observer.ts
 2 src/main/workspace-path-index/workspace-path-index-runtime.ts
@@ -179,16 +188,4 @@
 1 src/shared/ephemeral-vm-recipe-extend-runner.ts
 1 src/shared/managed-pi-extension-file.ts
 6 src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-doctor.ts
-
-1 src/main/bots/photon/photon-cursor.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/bots/photon/photon-files.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/bots/photon/photon-inbox.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/bots/photon/photon-outbox.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-2 src/main/bots/photon/photon-store.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/bots/photon/photon-thread-map.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-2 src/main/github/app/github-app-connection.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/github/app/github-app-credentials.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/host-mesh/host-mesh-owned-device-rows.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/webhooks/local/local-webhook-listener.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/webhooks/local/local-webhook-store.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/shared/remote-runtime/host-store/runtime-environment-rename.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync

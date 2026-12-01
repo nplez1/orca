@@ -32,7 +32,8 @@ function makeTab(
 }
 
 function makeStatus(paneKey: string, agentType: AgentStatusEntry['agentType']): AgentStatusEntry {
-  const now = Date.now()
+  // Fixed clock: these fields only have to be present, so a wall-clock read would add flakiness.
+  const now = 1_700_000_000_000
   return {
     paneKey,
     agentType,

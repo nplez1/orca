@@ -307,7 +307,8 @@ function usageErrorResult(
   metadata: UsageRateLimitMetadata
 ): ProviderRateLimits {
   const { failureKind } = classifyClaudeOAuthUsageError(error)
-  // A lapsed access token is not a lapsed login: Claude refreshes it when it next runs.
+  // fork-comment-ok: read as a lapsed login this branch would answer SIGN_IN_AGAIN; Claude renews
+  // the access token itself, and that is why the copy below stays calm.
   if (failureKind === 'stale-token') {
     return canClaudeRenewLogin(credentials, error)
       ? makeClaudeUsageResult('error', 'Claude usage updates the next time Claude runs.', {

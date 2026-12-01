@@ -2129,6 +2129,252 @@ Anchors: `config/main-blocking-helper-baseline.txt` (+10 restored rows) and its 
 `local/upstream-file-comments-baseline.json`, `local/lint-known-red.json`,
 `src/main/host-mesh/fork-rpc-methods.ts`.
 
+### `local(ratchets)`: the 2026-12-01 sync's agent-status-map ratchet — an upstream output cap, not a finding
+
+The merge of upstream `81b3c26f073` over `acc45632bef` (1535 commits) leaves one step red at
+`2095ea8d192`: `check:agent-status-map-ratchet`. It is not a finding, and not this branch's to fix in
+the tree — the checker cannot reach its inputs at this tree's size at all.
+
+- **What breaks.** `config/scripts/static-analysis/ratchets/renderer-state/check-agent-status-map-ratchet.mjs`
+  collects its inputs with one `execFileSync('git', ['ls-files', '-z', …, 'src/renderer/src', 'tests'])`
+  in `collect` and passes no `maxBuffer`, so it inherits the 1 MiB default (1048576 bytes). The path
+  list is **1062607 bytes over 13569 paths** — 14031 past the cap — and the call aborts with
+  `Error: spawnSync git ENOBUFS` before a single file is read. The script is upstream's, added by
+  `e516efcb61c` ("Keep finished agents marked Done while their panes sleep", #41793) and byte-identical
+  at `81b3c26f073`; the fork wrote none of it.
+- **Why it reds only now.** At the fork tip `acc45632bef`, before the merge, those two trees listed
+  **12936 paths / 1011215 bytes**, 37361 under the cap. The sync added 633 upstream files beneath them,
+  which is the whole of the crossing; no fork edit is in it. The step was green in 21 earlier gate runs
+  at 0.5 s each, every one of them before this sync.
+- **The ratchet has nothing to report.** Driven directly through its own `violations()` export over the
+  same file set — with a `maxBuffer` large enough to read the list — it scans 13223 source files, 336
+  of which carry `agentStatusByPaneKey` / `AcceptedAgentStatuses` / `AgentStatusEntry` /
+  `acceptedAgentStatuses`, and returns **0 violations** at `2095ea8d192`. So the entry masks no defect:
+  there is no finding behind it, only a crash in front of the inputs.
+- **Why recorded rather than patched, and the shape it had to take.** The fix is one option on that call
+  (`maxBuffer: 16 * 1024 * 1024`), and it belongs upstream, where it is one hunk and serves every
+  12.5k-path tree; the fork does not patch upstream's checker, and `config/**` is a global-input path
+  that would carry a unit-gate obligation at each sync. The same shape was recorded rather than patched
+  for `check:code-quality:changed`'s E2BIG in the 2026-11-20 sync. The key is `wholeStep: true` because
+  `extractFailureLines` finds no `::error::` line and no ratchet count row in a crash trace, and
+  `classifyRun` accepts only that form for a step whose output it could not split.
+- **The cost, stated rather than hidden.** A whole-step entry also absorbs a _new_ violation in this
+  step until it is pruned. That is tolerable only because the step currently reports nothing whatsoever,
+  and it is why the prune trigger is upstream shipping the `maxBuffer`: on the sync that brings it,
+  re-run the step, prune this entry, and confirm the zero above still holds.
+
+Anchors: `local/lint-known-red.json` (the entry), and the unchanged upstream checker
+`config/scripts/static-analysis/ratchets/renderer-state/check-agent-status-map-ratchet.mjs`.
+
+### `local(lint)`: the 2026-12-01 sync scores a merge commit, so the mesh seam register reds on thirteen files
+
+The merge of upstream `81b3c26f073` over `acc45632bef` (1535 commits) leaves
+`check-host-mesh-upstream-seams` red at `2095ea8d192` on every one of the thirteen upstream files its
+register declares. None of the thirteen grew, and no red is this sync's work.
+
+- **What the step measures, and why a sync cannot pass it.**
+  `local/checks/host-mesh-upstream-seams.mjs` compares
+  `git diff merge-base(HEAD, origin/main)..HEAD --numstat` against the per-file budget in its `SEAMS`
+  array. On a pull request that range is the branch's own diff. On this branch `origin/main`'s tip
+  `acc45632bef` is the merge's **first parent**, so the range is the whole upstream import — 9231
+  changed paths — and every upstream rewrite of a declared seam is charged to the fork's budget. The
+  step's own note in `LOCAL-PATCHES.md` § `local(lint)`: the 2026-11-26 sync's lint gate records the
+  same artifact for the same step at the previous merge.
+- **The proof that no seam grew: each file's fork lines are the same before and after.** The fork's
+  added-line set was measured twice — `git diff 27a700fd8d6..origin/main` (the fork tip against its own
+  synced upstream base) and `git diff 81b3c26f073..HEAD` (the merged tree against this sync's base) —
+  and eleven of the thirteen are byte-identical. The step's charge is upstream's churn in each:
+  `mobile.ts` 5+/1- now and 5+/1- then (40 charged), `rpc-method-registry.ts` 2+/0- twice (347),
+  `pairing-offer-requests.ts` 6+/1- twice (57), `runtime-rpc-pairing.ts` 6+/3- twice (16),
+  `main-process-runtime-launch.ts` 3+/0- twice (175), `ServerListRow.tsx` 1+/1- twice (187),
+  `RuntimeEnvironmentsPane.tsx`, `runtime-server-row-menu.tsx` and `runtime-server-row.tsx` 3+/0- each
+  twice (52, 18, 150), `protocol-version.ts` 10+/12- twice (4), `zod-prefer-lazy-baseline.txt` 0+/1-
+  twice (135).
+- **The same seams against the merged upstream sit at or inside their budgets.** Measured with
+  `git diff 81b3c26f073..HEAD` instead of against the fork's old tip: 2, 9, 9, 3, 2, 3, 3 and 3 lines
+  against budgets of 2, 9, 10, 3, 2, 3, 3 and 3.
+  `protocol-version.ts`'s 22 lines are not this register's 2 at all — they are other features' seams
+  (host-settings replication, host graph, Jira, workspace-path search, the runtime-protocol-versions
+  re-export) in a file the register budgets only for its own capability entry.
+- **The two ratchet baselines moved because they are generated, not because the feature grew.**
+  `config/main-blocking-helper-baseline.txt` **shrank**: 13+/1- before, 1+/1- now, because the fork's
+  rows moved to `config/main-blocking-helper-baseline.fork.txt`, an overlay `measureSurface` skips,
+  leaving only the 21→22 raise on `bot-tools-file.ts`. `config/react-compiler-bailout-baseline.txt` says
+  `Generated; never hand-edit` and every sync re-takes it with
+  `pnpm check:react-compiler-compat-ratchet --update` (5+/5- before, 20+/17- now), and no row in it names
+  a `host-mesh` or `host-graph` file now or at `origin/main` — the register's own row records that the
+  mesh hook stopped bailing out and its row was pruned.
+- **Why thirteen per-file entries rather than one `wholeStep`.** `4217349f72c` made this step print
+  `::error file=<path>::`, which is what lets each breach be attributed to its file, and `classifyRun`
+  matches one entry per failure line. Thirteen entries pin exactly the thirteen declared seams; a file
+  outside them, a step that stops parsing its own output, or a crash still reds. A `wholeStep` entry
+  would have covered all of that.
+- **The cost, stated rather than hidden.** While these entries are in place, a genuine breach _in one of
+  these thirteen files_ is absorbed. That is tolerable because the artifact dies with the branch: once
+  this sync is on `main`, a branch's diff base stops spanning upstream, and any growth in these files is
+  a red again. Prune all thirteen on the first run after the sync lands —
+  `node local/gate-lint.mjs --prune` drops the entries that stopped reproducing.
+- **The one real staleness this artifact would otherwise hide, said out loud.** `src/main/ipc/mobile.ts`
+  carries 5+/1- — six lines — against a declared budget of 3 whose `why` names one import and one
+  predicate, and it did that at `origin/main` too (`git diff 27a700fd8d6..origin/main` on the file), so
+  it is not this sync's doing. The check cannot see it on `main` because the diff there is empty, so only
+  a branch that touches that file reds on it. It is recorded here rather than spent: raising the
+  register's row is a decision for the branch that changes that file, not for a sync.
+
+Anchors: `local/lint-known-red.json` (the thirteen entries), the unchanged register
+`local/checks/host-mesh-upstream-seams.mjs`, and the budgets it declares.
+
+### `local(ratchets)`: the 2026-12-01 sync's main-blocking-helper ratchet — ten allowances lowered, two rows that moved
+
+The merge of upstream `81b3c26f073` over `acc45632bef` reds `check:main-blocking-helper-ratchet` at
+`2095ea8d192` with five shrunk rows and two grown ones. Neither half is a new blocking call: the step was
+**green at `acc45632bef` (total 6366)**, the merged baseline allowed **6283**, and the merged tree counts
+**6276**. Ten of the rows' drop is the merge's own work and three refs are charges that changed file.
+
+- **The five shrunk rows are lower counts, and `--prune` was the whole fix.**
+  `ipc/register-core-handlers/register-core-handlers.ts` 7 → 6, `providers/accounts/provider-account-services.ts`
+  2 → 1, `rate-limits/service/rate-limit-service.ts` 1 → 0,
+  `rate-limits/service/service-full-cycle-preparation.ts` 7 → 1, `startup/main-process-ready-foundation.ts`
+  14 → 13. The fork overlay was lowered to the measured counts by the step's own `--prune`
+  (`node config/scripts/static-analysis/ratchets/runtime-lifecycle/check-main-blocking-helper-ratchet.mjs
+  --prune`), which rewrote **only** `config/main-blocking-helper-baseline.fork.txt`: exactly those five
+  rows moved, 6283 → 6273, and `config/main-blocking-helper-baseline.txt` — upstream's file — was not
+  touched. A ratchet that may only shrink cannot be cleared by hand-editing a count downward, and no row
+  here was raised.
+- **`rate-limits/fork/usage-provider-presence.ts` (1) is a charge that moved, not one that appeared.**
+  The repair commit's seam split (`d49cd164299`) extracted `resolveUsageProviderPresence` out of
+  `service/rate-limit-service.ts` verbatim — same `hasZcodePlanApiKey` call, same disabled-set gating — and
+  that file's own allowance went 1 → 0 in the same move, which `--prune` has just taken to 0. The charge
+  predates the sync: `hasZcodePlanApiKey` reaches `existsSync` in `src/main/home-directory-migration.ts`, and
+  the overlay already carries the store at 12 for it. `--prune` carries a row across a git rename but not
+  across a split into a new file, so the row is re-homed by hand, net zero against the file it left.
+- **`rate-limits/service/service-provider-cycles.ts` (2) is a row the merge deleted under code the fork
+  still has.** Upstream's pre-sync baseline carried `3 src/main/rate-limits/service/service-provider-cycles.ts`
+  and this file counted 3 at `acc45632bef`, so the file was grandfathered then. Upstream lazified its grok
+  imports in this sync (`(await import('../providers/grok/grok-auth')).readGrokAuthSession()` in
+  `service-full-cycle-preparation.ts:109`, and the same shape in `service-full-cycle-fetchers.ts:212`), and
+  its version of this file now loads `grok-auth` / `grok-fetcher` through a dynamic import, which leaves the
+  static import graph the ratchet walks — hence no row upstream. The merge kept the fork's older static
+  imports, so the two references are visible again at 2, below the 3 grandfathered before the sync.
+- **Why the row and not upstream's lazy import, and what that costs.** Adopting upstream's six lines is a
+  source fix this task could not verify: it edits the static import graph that three ratchets walk, and both
+  siblings (`check:main-blocking-api-ratchet`, `check:main-sync-fs-ratchet`) were outside the step this
+  change was scoped to, so a stale row dropped out of the graph would surface as a new red at the next full
+  gate with nothing measuring it. The row is the honest alternative only because the file's count went
+  **down** (3 → 2): nothing is grandfathered that was not grandfathered at `acc45632bef`. **Adopting the lazy
+  import in `service-provider-cycles.ts` is owed follow-up**, and it is what deletes this row.
+- **The verdict, so a reader can re-derive it.** After the two rows the merged allowance is **6276**, exactly
+  the tree's count — 0 grown, 0 shrunk — and the step reports
+  `main-blocking-helper ratchet OK — 6276 grandfathered blocking helper reference(s)`.
+
+Anchors: `config/main-blocking-helper-baseline.fork.txt` (the five pruned rows and the two re-homed ones),
+`src/main/rate-limits/fork/usage-provider-presence.ts`, `src/main/rate-limits/service/service-provider-cycles.ts`,
+and upstream's untouched `config/main-blocking-helper-baseline.txt`.
+
+### `local(lint)`: the 2026-12-01 sync's changed-code gate — three upstream casts and the star toast's amber, recorded not fixed
+
+`check:code-quality:changed` at `2095ea8d192` reports 26 unique failure lines across six files, and none
+of them is code this sync wrote. The step diffs `origin/HEAD`, which on a sync branch is
+`acc45632bef`, the pre-sync tip, so the merge's 1535 upstream commits _are_ the changed set and every
+line upstream wrote in them reads as an added line. The six files split two ways.
+
+- **Closed in the tree — the fork's own link rule firing on upstream's new link buttons.**
+  `config/ast-grep/rules/link-affordance-declares-url.yml` (#266) reds on three GitHub affordances
+  upstream added: `pull-request-page/actions/status-strip.tsx` (`Open on GitHub`),
+  `pull-request-page/page/header.tsx` (`Review`) and `task-page/RepositoryScope.tsx`
+  (open-in-GitHub). None declared its address, so the app's link menu — in-app, system browser, copy —
+  would not have appeared on them. Each now carries `data-link-url` beside its `onClick`, the shape
+  #266 established and the 2026-11-08 sync applied to upstream's `PluginAuthor` link. The rule is the
+  fork's and the feature is the fork's, so this is a repair rather than a baseline.
+- **Recorded in `local/lint-known-red.json` — five entries, 23 lines, every one upstream's own code.**
+  - `right-sidebar/checks-panel/comments/comments-list.tsx:207` —
+    `setDisplayMode(value as PRCommentsListDisplayMode)`. The file is byte-identical to `upstream/main`;
+    the cast arrived with upstream's `2536c1d569f` (#38101) module reorganisation, where its own gate
+    read the line as moved code. This fork's base predates that move and no changed base path carries
+    the assertion text, so the existing-assertion matcher has nothing to pair it with.
+  - `ipc/settings/settings-update-side-effects.ts:120,130` — `(before as Record<string, unknown>)[key]`
+    and `key as SettingsChangedKey`. Upstream created the file in `ec25d2e38ff` (#51047); the fork's
+    entire delta in it is the `worktreeLayoutMode` hunk at :101-107, so the overlay line is what pulls
+    the file into the changed set while the casts are upstream's lines, untouched. That is the shape
+    `check-changed-code-quality.mjs` exempts for `tui-agent-config.ts` through its own
+    `SUPPRESSED_CHANGED_LINES_DIAGNOSTICS` map; the map belongs to the step, so the assertion is here.
+  - `star-nag/StarNagToast.tsx` — 21 lines: the toast's amber warning palette and the classNames on its
+    two Buttons. The file is byte-identical to `upstream/main` and was created by `11a601b14c0`
+    (#50945) splitting the toast out of `StarNagToastHost.tsx`, and every one of those classes is
+    verbatim pre-sync code: the two className strings sit at `StarNagToastHost.tsx:94,95` and
+    `StarNagCard.tsx:74` at `acc45632bef`, the inner circle at `StarNagToastHost.tsx:105`. Nothing is
+    new debt — `StarNagCard.tsx:74` still carries the same classes in the merged tree and the scan says
+    nothing about it, which is the ~4.7k-finding renderer design debt this scan exists to gate only on
+    added lines.
+    - What upstream's own gate saw and this one cannot: #50945 changed `StarNagToastHost.tsx` too, so
+      the host's base content was in its base-block set and the moved-code matcher paired the lines.
+      This merge kept the fork's `StarNagToastHost.tsx` byte-identical to `acc45632bef`, so the host is
+      not a changed path, its base blocks are absent, and the same lines read as new.
+    - Why not fix it instead: the nearest-token suggestions (`git-graph-lane`, `search-match`,
+      `annotation-highlight`) carry other roles, not a warning colour, so adopting one would restyle
+      upstream's toast; a variant or size change means editing a byte-identical upstream file that the
+      next sync has to re-resolve. The real fix is upstream adding a warning token.
+
+All five go stale on the first run after this sync lands on `main` — the diff base stops spanning
+upstream and the step empties — and are pruned with `node local/gate-lint.mjs --prune`.
+
+**Owed, and outside this step.** The merge kept the fork's inline `StarNagToast` in
+`StarNagToastHost.tsx` (unchanged from `acc45632bef`) _and_ took upstream's new
+`star-nag/StarNagToast.tsx`, which nothing imports: the host still defines and renders its own copy,
+while upstream's host loads the file through `createSharedChunkLoad`, the point of #50945. The fork's
+reason to keep the host is the repository URL — `ORCA_REPOSITORY_URL` from
+`src/shared/orca-repository.ts` against upstream's hardcoded `https://github.com/stablyai/orca` — and
+upstream's split now takes that as an `openRepoUrl` prop, so re-taking it is a one-line fork delta in
+the host. Until then the new file is dead code and the lazy-load saves nothing. It is left alone here
+because it moves renderer code and the typecheck that would prove it is outside this step.
+
+Anchors: `local/lint-known-red.json` (the five entries and their note),
+`config/ast-grep/rules/link-affordance-declares-url.yml`, and the three link files named above.
+
+### `local(lint)`: the 2026-12-01 sync's fork-comment re-measurement — 19 of 24 new lines are upstream's own text
+
+`check-upstream-file-comments` at `2095ea8d192` reds on ten files and on a total that shrank, and the
+sync wrote almost none of it: the step diffs the **current** upstream merge base, so moving that base
+from `27a700f` to `81b3c26f073` (1535 commits) re-measures every file upstream rewrote. Measured before
+any fix: 4842 counted lines against a frozen 4855, six files above their recorded maximum.
+
+- **The sync's own eight lines were fixed, not waived.** Seven now carry `fork-comment-ok` with the
+  reason inline, because each names a fork branch the code cannot show: the `.orca-np` arm beside
+  upstream's `$env:USERPROFILE` arm (`managed-hook-command-ownership.ts`), `notifyRemoved: true`
+  against the guard's own result (`remove-registered-local-worktree.ts`), a stale token that is not a
+  lapsed login (`claude-active-usage-fetch.ts`), and the port-22 / blank-user widenings
+  (`ssh-target-duplicate.ts`). The eighth was deleted: `provider-account-services.ts`'s "every provider
+  switch below re-polls" restated the three lines under it, and the same file already carries why a
+  switch must take effect without waiting for the next poll window.
+- **The 24 lines over a per-file maximum, resolved one line at a time against three trees** (the old
+  base, the new base, the fork's pre-sync tip):
+  - upstream's own text, 19 — `worktree-prune-guard.ts` 7, `config/vitest.config.ts` 4,
+    `terminal-wait-blocked-checks.ts` 3, `AgentLaunchSettingsCatalog.tsx` 2,
+    `remove-registered-local-worktree.ts` 2, `updater-prerelease-feed.ts` 1. `worktree-prune-guard.ts`
+    is the clearest: upstream deleted `pruneGitWorktrees` and its comments when it split the module
+    into link readers, so the pre-sync body stays only because the fork's own
+    `orphaned-local-worktree-cleanup.ts` calls it, and its seven comment lines now read as additions.
+    `config/vitest.config.ts` is the same shape through the shared-worker block: upstream's four lines,
+    kept by the fork's copy of the file.
+  - fork comments that are not new prose, 5 — three in `remove-registered-local-worktree.ts` and two in
+    `config/vitest.config.ts`, one of them from this same sync's unit-config convergence. Both files
+    cross the 5-line threshold only because upstream's lines were counted beside them.
+  - unchanged: every fork comment line in the files the old baseline already listed sits at or below
+    its maximum (`provider-account-services.ts` 15/15, `claude-active-usage-fetch.ts` 15/15,
+    `ssh-target-duplicate.ts` 5/5), and `managed-hook-command-ownership.ts` falls to 3, under the
+    threshold.
+- **Why `--init --accept` and not a prune.** `--prune` cannot raise a per-file maximum, so the six
+  entries that moved up would have stayed red; the runbook's `--init --accept` re-freezes the set at
+  the new ruler and records the reason. The number it accepts, **4836**, is 19 _below_ the 4855 it
+  replaces — no growth was declared, only a re-measurement — and what fell with it is locked in
+  (`service-full-cycle-preparation.ts` 15 → 7 and five dropped rows). The baseline's single `accepted`
+  field now carries this reason instead of the bot GitHub identity lane, which is § `local(bots)`
+  below.
+
+Anchors: `local/upstream-file-comments-baseline.json`, the four marked files,
+`src/main/ipc/worktrees/removal/orphaned-local-worktree-cleanup.ts` (why `worktree-prune-guard.ts`
+cannot follow upstream's deletion), and `config/vitest.config.ts`.
+
 ### `local(lint)`: two `fork-comment-ok` markers, and why they are not comments to delete
 
 `src/main/runtime/agent-session/ownership/agent-session-process-identity-probe.ts` carries two of the

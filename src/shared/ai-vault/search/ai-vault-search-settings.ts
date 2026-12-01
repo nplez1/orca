@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 /**
  * Consent and retention for the agent-session transcript index.
@@ -31,10 +32,12 @@ export const DEFAULT_AI_VAULT_SEARCH_SETTINGS: AiVaultSearchSettings = {
 
 const HISTORY_DAYS_MAX = 3_650
 
-export const AiVaultSearchSettingsSchema: z.ZodType<AiVaultSearchSettings> = z.object({
-  contentEnabled: z.boolean(),
-  historyDays: z.number().int().positive().max(HISTORY_DAYS_MAX).nullable()
-})
+export const AiVaultSearchSettingsSchema: z.ZodType<AiVaultSearchSettings> = lazyZodSchema(() =>
+  z.object({
+    contentEnabled: z.boolean(),
+    historyDays: z.number().int().positive().max(HISTORY_DAYS_MAX).nullable()
+  })
+)
 
 export function normalizeAiVaultSearchHistoryDays(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {

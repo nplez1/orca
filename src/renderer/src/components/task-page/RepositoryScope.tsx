@@ -63,6 +63,7 @@ export function TaskPageRepositoryScope({ model }: Props): React.JSX.Element {
               type="button"
               variant="ghost"
               size="icon-toolbar"
+              data-link-url={selectedGitHubRepoExternalLink?.url}
               onClick={(event) => {
                 if (!selectedGitHubRepoExternalLink?.url) {
                   return

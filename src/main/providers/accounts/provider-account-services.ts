@@ -120,7 +120,6 @@ export function createProviderAccountServices(
     store.getSettings()
   )
   let meteredDisabled = meteredDisabledKey(store.getSettings().disabledUsageProviders)
-  // Why: every provider switch below re-polls, and a failed poll only logs which change it followed.
   const refreshUsageAfterChange = (failure: string): void => {
     void rateLimits.refresh().catch((error: unknown) => console.warn(failure, error))
   }

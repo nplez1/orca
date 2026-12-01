@@ -290,10 +290,10 @@ export function useMobileSourceControlNextStep({
                 'pullRequest.prActionsSection.adminBypassConfirmMessage',
                 'This pull request does not meet its branch protection rules. Merging will skip those rules using your admin privileges.'
               )
-            : presentPrMerge(pr, mergeIntent.method).confirmMessage,
+            : presentPrMerge(pr, mergeIntent.method, t).confirmMessage,
           confirmLabel: adminBypassRequired
             ? t('pullRequest.prActionsSection.adminBypassConfirmLabel', 'Merge anyway')
-            : presentPrMerge(pr, mergeIntent.method, t).confirmMessage,
+            : t('pullRequest.prActionsSection.mergeButton', 'Merge'),
           onConfirm: () => {
             setMergeIntent(null)
             // Both arguments, always: the head fence still applies to a merge that bypasses protection.

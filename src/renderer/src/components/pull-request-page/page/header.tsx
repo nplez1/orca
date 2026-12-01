@@ -121,6 +121,7 @@ export function PullRequestPageHeader({
                 type="button"
                 variant="outline"
                 size="toolbar"
+                data-link-url={reviewUrl}
                 onClick={(event) => openAppHttpLink(reviewUrl, { event, destination: 'system' })}
                 aria-label={reviewOnGitHubLabel}
               >

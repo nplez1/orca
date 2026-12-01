@@ -11,8 +11,9 @@ export type SshTargetIdentity = Pick<
   'configHost' | 'label' | 'host' | 'port' | 'username' | 'source'
 >
 
-/** True when an existing Orca host is the same endpoint as this candidate, on any port or user it
- *  cannot be told apart from. */
+/** fork-comment-ok: the port-22 and blank-user widenings are this fork's, and neither is inferable
+ *  from the signature. True when an existing Orca host is the same endpoint as this candidate, on any
+ *  port or user it cannot be told apart from. */
 export function isDuplicateSshTarget(
   existingTargets: readonly SshTargetIdentity[],
   candidate: Pick<SshTarget, 'configHost' | 'host' | 'port' | 'username'>

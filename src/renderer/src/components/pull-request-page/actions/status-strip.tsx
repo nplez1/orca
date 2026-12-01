@@ -144,6 +144,7 @@ export function PRStatusStrip({
           type="button"
           variant="outline"
           size="toolbar"
+          data-link-url={item.url}
           onClick={(event) => openAppHttpLink(item.url, { event })}
         >
           <ExternalLink className="size-3.5" />

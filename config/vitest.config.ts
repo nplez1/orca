@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { normalizePath, transformWithOxc, type Plugin } from 'vite'
-import { configDefaults, defaultExclude, defineConfig } from 'vitest/config'
+import { configDefaults, defaultExclude, defineConfig, type ViteUserConfig } from 'vitest/config'
 import {
   UNIT_INCLUDE,
   UNIT_EXCLUDE,
@@ -227,10 +227,28 @@ runtimeProject.test.exclude = [
 ]
 const projects = [...(process.versions.bun ? [bunProject] : []), nodeProject, ...sharedProjects]
 
-export default defineConfig({
+// Shared half of the unit config; the e2e/bench and performance configs build on it, so it stays exported.
+// Why annotated: the inferred type names Rolldown's private SourceMap binding, which a composite project cannot emit.
+export const vitestBaseConfig: ViteUserConfig = {
   ...transforms,
   test: {
     ...testOptions,
+    // A finished file's background log can lose the race with worker teardown; only that log line is lost.
+    onUnhandledError: (error) =>
+      !(error.name === 'EnvironmentTeardownError' && error.message.includes('"onUserConsoleLog"')),
+    // Each worker holds a large module graph; uncapped local runs exhausted laptop memory.
+    ...(process.platform === 'win32'
+      ? { maxWorkers: 4 }
+      : process.env.CI
+        ? {}
+        : { maxWorkers: Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2))) })
+  }
+}
+
+export default defineConfig({
+  ...vitestBaseConfig,
+  test: {
+    ...vitestBaseConfig.test,
     forceRerunTriggers: [
       ...configDefaults.forceRerunTriggers,
       '**/pnpm-lock.yaml',
@@ -245,15 +263,6 @@ export default defineConfig({
           reporters: ['default', resolve('config/scripts/ci/sharding/ci-unit-timing-reporter.mjs')]
         }
       : {}),
-    projects,
-    // A finished file's background log can lose the race with worker teardown; only that log line is lost.
-    onUnhandledError: (error) =>
-      !(error.name === 'EnvironmentTeardownError' && error.message.includes('"onUserConsoleLog"')),
-    // Each worker holds a large module graph; uncapped local runs exhausted laptop memory.
-    ...(process.platform === 'win32'
-      ? { maxWorkers: 4 }
-      : process.env.CI
-        ? {}
-        : { maxWorkers: Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2))) })
+    projects
   }
 })
