@@ -1797,6 +1797,11 @@
       "accountKey": "Account key",
       "storesKey": "Keep the key on this computer, sealed by its keyring. Otherwise it lasts this session.",
       "cannotStoreKey": "This computer has no keyring to seal a key with, so it is not written: the key lasts this session."
+    },
+    "settingsView": {
+      "githubIdentity": {
+        "appUnreadable": "The App (unreadable)"
+      }
     }
   },
   "fileExplorer": {
