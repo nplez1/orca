@@ -1,73 +1,53 @@
 import { describe, expect, it } from 'vitest'
-import {
-  botRepoFullNames,
-  forwardingRepoFullName,
-  type BotRepoSource
-} from './gh-forward-bot-repos'
-import type { GitRemoteIdentity } from '../../../shared/git/remotes/git-remote-identity'
-import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import type { Project } from '../../../shared/project/project-types'
+import type { Repo } from '../../../shared/repository/repo-types'
+import type { WorkspaceLineage } from '../../../shared/worktree/lineage-types'
+import { botRepoFullNames, type BotRepoSource } from './gh-forward-bot-repos'
 
-// Why this file: a fork's checkout records `canonicalKey` as *upstream*, so resolving a bot's repos from it
-// forwarded somebody else's repository — the switch read "live", the `agent:auto` rule matched nothing, and
-// the fork's own events were never streamed. The shape below is this machine's real Orca identity.
-const FORK_IDENTITY = {
-  canonicalKey: 'github.com/stablyai/orca',
-  remoteName: 'upstream',
-  remoteUrl: 'https://github.com/stablyai/orca.git',
-  remoteKeys: ['github.com/stablyai/orca', 'ssh.github.com/nplez1/orca']
+const BOT = 'bot-1'
+const HOME = 'a6d0655b-c3d4-4e98-a8ca-20c243711243'
+const REPO_ID = '3dc59eac-16c0-4abf-a5bd-a9150b7a8adf'
+
+/** The owner's own checkout, imported under the upstream project: the fork case in one record. */
+function source(overrides: { readonly worktreeUnderHome?: boolean } = {}): BotRepoSource {
+  const child = `worktree:${REPO_ID}::/Volumes/Storage/Code/orca/wh-e2e-test2`
+  const parent =
+    overrides.worktreeUnderHome === false ? `worktree:${REPO_ID}::/other` : `folder:${HOME}`
+  const lineage: Record<string, WorkspaceLineage> = {
+    [child]: { childWorkspaceKey: child, parentWorkspaceKey: parent } as unknown as WorkspaceLineage
+  }
+  return {
+    getBots: () => [{ id: BOT, folderWorkspaceId: HOME }],
+    getAllWorkspaceLineage: () => lineage,
+    getProjects: () => [
+      {
+        id: 'github:stablyai/orca',
+        sourceRepoIds: [REPO_ID],
+        gitRemoteIdentity: { canonicalKey: 'github.com/stablyai/orca' }
+      } as unknown as Project
+    ],
+    getRepos: () => [
+      {
+        id: REPO_ID,
+        // A fork: its own remote is the ssh one, and the upstream is not this computer's to hook.
+        upstream: { owner: 'stablyai', repo: 'orca' },
+        gitRemoteIdentity: {
+          canonicalKey: 'github.com/stablyai/orca',
+          remoteName: 'upstream',
+          remoteUrl: 'https://github.com/stablyai/orca.git',
+          remoteKeys: ['github.com/stablyai/orca', 'ssh.github.com/nplez1/orca']
+        }
+      } as unknown as Repo
+    ]
+  }
 }
 
-describe('the repo a bot forwards for', () => {
-  it('takes the fork’s own remote, not the upstream a fork records as canonical', () => {
-    expect(forwardingRepoFullName(FORK_IDENTITY)).toBe('nplez1/orca')
+describe("a bot's repos", () => {
+  it('is the fork the owner can hook, not the upstream the project is named after', () => {
+    expect(botRepoFullNames(source(), BOT)).toEqual(['nplez1/orca'])
   })
 
-  it('reads a plain github.com identity unchanged', () => {
-    expect(
-      forwardingRepoFullName({
-        canonicalKey: 'github.com/nplez1/homelab',
-        remoteName: 'origin',
-        remoteUrl: 'git@github.com:nplez1/homelab.git'
-      } satisfies GitRemoteIdentity)
-    ).toBe('nplez1/homelab')
-  })
-
-  it('resolves nothing for a remote that is not GitHub', () => {
-    expect(
-      forwardingRepoFullName({
-        canonicalKey: 'gitlab.com/acme/widgets',
-        remoteName: 'origin',
-        remoteUrl: 'https://gitlab.com/acme/widgets.git'
-      } satisfies GitRemoteIdentity)
-    ).toBeNull()
-    expect(forwardingRepoFullName(undefined)).toBeNull()
-  })
-})
-
-describe('botRepoFullNames', () => {
-  it('follows the worktrees under the bot’s home to the fork’s repo', () => {
-    const home = folderWorkspaceKey('folder-1')
-    const worktreeId = 'repo-1::/Volumes/Storage/Code/orca/issue-7'
-    // The fixture supplies only the getters `botRepoFullNames` reads; `BotRepoSource` names exactly those.
-    const lineage = {
-      [`worktree:${worktreeId}`]: {
-        childWorkspaceKey: `worktree:${worktreeId}` as const,
-        parentWorkspaceKey: home,
-        origin: 'orchestration' as const,
-        capture: { source: 'orchestration-context' as const, confidence: 'explicit' as const },
-        createdAt: 1_796_000_000_000
-      }
-    }
-    const partial = {
-      getBots: () => [{ id: 'bot-1', folderWorkspaceId: 'folder-1' }],
-      getAllWorkspaceLineage: () => lineage,
-      getProjects: () => [
-        { id: 'project-1', sourceRepoIds: ['repo-1'], gitRemoteIdentity: FORK_IDENTITY }
-      ],
-      getRepos: () => [{ id: 'repo-1', displayName: 'Orca', gitRemoteIdentity: FORK_IDENTITY }]
-    }
-    const source: BotRepoSource = partial
-
-    expect(botRepoFullNames(source, 'bot-1')).toEqual(['nplez1/orca'])
+  it('is empty for a bot with no worktree under its home', () => {
+    expect(botRepoFullNames(source({ worktreeUnderHome: false }), BOT)).toEqual([])
   })
 })
