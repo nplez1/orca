@@ -148,27 +148,37 @@ export function spawnGhWebhookForward(repo: string, url: string): GhForwarderChi
   const exits: ((detail: { code: number | null; stderr: string | null }) => void)[] = []
   const readies: (() => void)[] = []
   let ended = false
-  // A consumer that registers `onReady` after the line already arrived still hears it: stdout is read
-  // asynchronously, so the order is the extension's, not ours.
+  // A consumer that registers `onReady` after the line already arrived still hears it: the streams are
+  // read asynchronously, so the order is the extension's, not ours.
   let readySeen = false
+  /** The bytes readiness is judged on, from both streams; separate from the stderr tail kept for detail. */
+  let readyTail = ''
+  const noteForReadiness = (text: string): void => {
+    readyTail = `${readyTail}${text}`.slice(-STDERR_MAX)
+    // Read line by line: a line split across two reads still counts, and a line about a failed
+    // forward is not a readiness signal however it is worded.
+    if (readySeen || readies.length === 0) {
+      return
+    }
+    const streaming = readyTail
+      .split('\n')
+      .some((line) => READY_LINE.test(line) && !/error|fail/i.test(line))
+    if (streaming) {
+      readySeen = true
+      for (const ready of readies.splice(0)) {
+        ready()
+      }
+    }
+  }
   child.stderr?.on('data', (chunk: Buffer) => {
     const text = chunk.toString('utf8')
     // The tail, not the head: a long-lived child's last word is the one that explains the death.
     stderr = `${stderr}${text}`.slice(-STDERR_MAX)
-    // Read from what has arrived, line by line: a line split across two reads still counts, and a
-    // line about a failed forward is not a readiness signal however it is worded.
-    if (readies.length > 0) {
-      const streaming = stderr
-        .split('\n')
-        .some((line) => READY_LINE.test(line) && !/error|fail/i.test(line))
-      if (streaming) {
-        readySeen = true
-        for (const ready of readies.splice(0)) {
-          ready()
-        }
-      }
-    }
+    noteForReadiness(text)
   })
+  // stdout is read and dropped beyond the readiness line: the extension ships as a binary, so which
+  // stream carries that line is not knowable here, and a piped stream nobody drains blocks the child.
+  child.stdout?.on('data', (chunk: Buffer) => noteForReadiness(chunk.toString('utf8')))
   /** The last thing it said, kept so a consumer that registers after the death still hears it. */
   let finalDetail: { code: number | null; stderr: string | null } | null = null
   const settle = (code: number | null): void => {

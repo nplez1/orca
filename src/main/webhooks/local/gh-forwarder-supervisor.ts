@@ -68,8 +68,6 @@ type Entry = {
   hookId: number | null
   /** The leftover hook is being cleared, so the retry waits for it instead of racing it. */
   pendingClear: Promise<unknown> | null
-  /** Whether this hook id's one clear is used up; a failed delete or a fresh id starts it over. */
-  clearSpent: boolean
 }
 
 export type GhForwarderSupervisorDeps = {
@@ -160,8 +158,7 @@ export class GhForwarderSupervisor {
         cancelRestart: null,
         cancelReady: null,
         hookId: null,
-        pendingClear: null,
-        clearSpent: false
+        pendingClear: null
       }
       this.entries.set(key, entry)
       this.start(entry)
@@ -245,9 +242,9 @@ export class GhForwarderSupervisor {
     void (this.deps.readHookId ?? forwarderHookId)(entry.repo)
       .then((id) => {
         if (entry.child === child) {
+          // Holding an id is the whole permission: it is this host's own hook, and a stale one is
+          // exactly what the next duplicate means.
           entry.hookId = id
-          // A fresh id is this host's to remove, so the permission to clear starts over with it.
-          entry.clearSpent = id === null
         }
       })
       .catch(() => {})
@@ -262,10 +259,9 @@ export class GhForwarderSupervisor {
     entry.startedAt = null
     entry.readyAt = null
     if (stable) {
-      // The ladder starts over, and so does the permission to clear: a hook that is still this
-      // host's stays its id, because a long run can die leaving that same hook behind.
+      // The ladder starts over: a rare drop is not a broken route. The hook id stays, because a long
+      // run can die leaving that same hook behind.
       entry.restarts = 0
-      entry.clearSpent = false
     }
     // Still wanted: a forwarder that gave up for good is exactly what the switch promises not to do.
     if (this.entries.get(entry.repo.toLowerCase()) !== entry) {
@@ -280,10 +276,9 @@ export class GhForwarderSupervisor {
     // after its error, so the last line says nothing about the cause.
     if (DUPLICATE_HOOK.test(stderr ?? '')) {
       const mine = entry.hookId
-      if (mine !== null && !entry.clearSpent) {
+      if (mine !== null) {
         // This host's own leftover hook: the one case where the duplicate is ours to remove. The retry
         // waits for the delete rather than racing it.
-        entry.clearSpent = true
         entry.hookId = null
         entry.pendingClear = (this.deps.deleteHook ?? deleteGhWebhook)(entry.repo, mine)
           .catch(() => false)
@@ -292,7 +287,6 @@ export class GhForwarderSupervisor {
               // It did not go. The id stays this host's — dropping it made the next death blame
               // "another computer" while the leftover sat there — and the next death tries again.
               entry.hookId = mine
-              entry.clearSpent = false
             }
             return deleted
           })
