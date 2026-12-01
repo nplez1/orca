@@ -1,19 +1,10 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at its budget (260/300); the fork's +72-line delta rides inside it, and splitting costs a permanent sync hunk. */
+/* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's delta rides inside it, and splitting costs a permanent sync hunk. */
 import { net } from 'electron'
 import { RELEASES_REPO } from '../../updater-release-targets'
-import {
-  FETCH_TIMEOUT_MS,
-  getPlatformManifestStatus,
-  requestReleaseHead
-} from './updater-release-readiness'
+import { FETCH_TIMEOUT_MS, getPlatformManifestStatus } from './updater-release-readiness'
 import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
 import { isHeldForDaemonProtocol } from './updater-daemon-protocol-hold'
-import {
-  compareVersions,
-  isForkReleaseVersion,
-  isPrereleaseVersion,
-  isValidVersion
-} from './updater-fallback'
+import { compareVersions, isPrereleaseVersion, isValidVersion } from './updater-fallback'
 
 import {
   applyReleaseDelay,
@@ -158,40 +149,6 @@ async function fetchReleaseAtomTags(): Promise<ReleaseFeedTag[] | null> {
     }
 
     return tags
-  } catch {
-    return null
-  }
-}
-
-export async function fetchLatestStableReleaseTag(): Promise<string | null> {
-  try {
-    // Resolve only the release-page redirect; installer redirects continue on to signed storage URLs.
-    const latestUrl = `https://github.com/${RELEASES_REPO}/releases/latest`
-    const response = await requestReleaseHead(latestUrl)
-    if (!response?.redirectUrl || response.statusCode < 300 || response.statusCode >= 400) {
-      return null
-    }
-    const target = new URL(response.redirectUrl, latestUrl)
-    // Derived from the one declaration of the repo, so a retarget cannot leave this regex behind.
-    const tagPathPrefix = `/${RELEASES_REPO}/releases/tag/`
-    if (target.origin !== 'https://github.com' || !target.pathname.startsWith(tagPathPrefix)) {
-      return null
-    }
-    const tag = decodeURIComponent(target.pathname.slice(tagPathPrefix.length))
-    if (tag.includes('/')) {
-      return null
-    }
-    const version = normalizeTagToVersion(tag)
-    // Why the fork's own line is allowed here: every release this fork publishes carries the
-    // `-np.<n>` prerelease suffix, so rejecting prereleases rejected the only thing `releases/latest`
-    // can resolve to here — the fallback could never pin a feed.
-    if (
-      !isValidVersion(version) ||
-      (isPrereleaseVersion(version) && !isForkReleaseVersion(version))
-    ) {
-      return null
-    }
-    return (await getPlatformManifestStatus(tag)).readiness === 'ready' ? tag : null
   } catch {
     return null
   }

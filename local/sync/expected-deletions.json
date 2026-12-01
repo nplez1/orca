@@ -2753,6 +2753,13 @@
       "status": "expected-deletion",
       "supersededBy": "RepoHeaderAddToHostSubmenu in src/renderer/src/components/sidebar/worktree-list/rows/RepoHeaderProjectActionsMenuContent.tsx:64",
       "reason": "Relocated, not lost: upstream extracted the project-actions menu content into its own module this sync, and the fork's Add-to-host submenu moved with it under the same name (rendered at RepoHeaderProjectActionsMenuContent.tsx:173), so the multi-host add path the fork wired is intact."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "fetchLatestStableReleaseTag",
+      "status": "expected-deletion",
+      "supersededBy": "src/main/updater/releases/updater-latest-stable-release.ts — upstream #53115 moved the resolver there, daemon-protocol hold included, and that is the module updater-release-feed.ts already calls",
+      "reason": "Not a lost fork capability: upstream moved this resolver out of the prerelease feed in 81b3c26f073, and the merge left the fork's copy behind as a second reader whose only caller was its test. The fork's -np.<n> allowance now rides the surviving resolver in supersededBy, so deleting the copy changes nothing a user can see."
     }
   ]
 }

@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { buildPRCommentsResolutionPrompt } from '../source-control/review-comments/pr-comments-resolution-prompt'
 
 describe('buildPRCommentsResolutionPrompt thread ownership', () => {
-  it('names the reviewer or the user as the one who closes a thread', () => {
-    // Why: #166 — the prompt states who closes a thread, so an agent never assumes
-    // Orca resolved it on its behalf.
+  it('names Orca as the one that closes a thread, so the agent never assumes it did', () => {
+    // Why: #166's invariant — the prompt states who closes a thread — with the owner the launch
+    // actually has: acknowledgePRCommentsAfterAiLaunch resolves the snapshotted threads itself after
+    // the resolve-only rework (upstream #52625), so nothing else closes them once a fix is verified.
     const prompt = buildPRCommentsResolutionPrompt({
       reviewKind: 'PR',
       reviewNumber: 42,
@@ -14,7 +15,7 @@ describe('buildPRCommentsResolutionPrompt thread ownership', () => {
       groups: []
     })
 
-    expect(prompt).toContain('The reviewer or the user closes a thread once they verify the fix')
+    expect(prompt).toContain('Orca resolves the selected host threads itself')
     expect(prompt).toContain('Do not resolve or unresolve threads on the host')
   })
 })

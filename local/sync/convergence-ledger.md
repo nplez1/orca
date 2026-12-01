@@ -1168,21 +1168,57 @@ would have to come back for the defaults to mean anything, and that reverses the
 
 ---
 
-## Pending PR-comment acknowledgements: no snapshot thread resolver
+## Pending PR-comment acknowledgements: upstream's snapshotted thread resolver is live, #169's reply is not
 
-**Paths:** `src/renderer/src/components/right-sidebar/pr-comment-snapshotted-thread-resolver*`
+**Paths:** `src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comment-snapshotted-thread-resolver*`,
+`src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack*`
 
-**Resolution:** delete
+**Resolution:** take-theirs (upstream's file, at upstream's path)
 
-**Decision:** #169 made the pending ack reply-only and removed
-`PendingPRCommentAiAckGithubResolveTarget`, `PendingPRCommentAiAckGitlabTarget` and the
-`githubResolveTarget`/`gitlabTarget` fields this resolver works against. It cannot compile without
-resurrecting that model, and a dead file is not a reason to bring a removed capability back.
-`local/sync/mergeability-plan.md` § 5 carries the same decision, and
-`local/sync/expected-deletions.json` asserts it.
+**Decision:** the entry this replaces said `delete` for
+`src/renderer/src/components/right-sidebar/pr-comment-snapshotted-thread-resolver*`, on the ground
+that #169 had removed `PendingPRCommentAiAckGithubResolveTarget`, `PendingPRCommentAiAckGitlabTarget`
+and the `githubResolveTarget`/`gitlabTarget` fields it works against. Upstream's #52625
+(`90c75554199`, in the 2026-11-30 sync) brought all three back with a resolve-only ack, so the
+premise is gone: the resolver is upstream's again at
+`checks-panel/comments/pr-comment-snapshotted-thread-resolver.ts`, the target types are live at
+`comments/pr-comments-ai-launch-ack.ts:133`, `:142`, `:155` and `:156`, and the path is built at
+`review-actions/use-checks-panel-ai-acknowledgement.tsx:88` and resolves through `resolveThread` at
+`:110`. What stays deleted is the fork's #169 copy at the old path, which posted reply-only
+acknowledgements: #169 is **not** ported, the tree resolves the selected threads on launch and posts
+nothing, and re-porting it is a feature port onto upstream's rewritten hook rather than a file
+re-home. `LOCAL-PATCHES.md` § `local(sync)` — "Retired on this sync, with the capability rather than
+with a file" — records the same tree as resolve-only, and `local/sync/expected-deletions.json`
+asserts it per symbol.
 
-**Do not:** restore it to "keep the file present". Presence is only free when the file still compiles
-against the tree it sits in; this one does not.
+**Do not:** restore the fork's #169 variant, its reply path, or its reply-only spec wording — and do
+not re-decide the file itself as a fork deletion. It is upstream's file now, present and live;
+`local/sync/upstream-deleted-fork-tests-baseline.json` records the fork suites that went with #169.
+Whether to port the reply flow is still the owner's call, and the tree is resolve-only until it is
+taken.
+
+---
+
+## Native-chat paste TTL sweep: the fork's sweep runs outside upstream's `ipcMain`-only block
+
+**Paths:** `src/main/window/clipboard/clipboard-ipc-handlers.ts`,
+`src/main/native-chat/paste-files/native-chat-paste-files.ts`
+
+**Resolution:** manual — keep upstream's handler block as upstream wrote it, and re-apply
+`void sweepExpiredNativeChatPastes()` **below** that `if` block
+
+**Decision:** the fork added `sweepExpiredNativeChatPastes` (deletes only `orca-paste-<name>.png` past
+`NATIVE_CHAT_PASTE_TTL_MS`, never a link or a folder) and calls it once from
+`registerClipboardHandlers`. Upstream later gave that function an `ipc: IpcHandleRegistrar` parameter
+and moved its own cleanup calls inside `if (ipc === ipcMain)`. The 2026-11-30 merge left the sweep
+inside that guard and duplicated upstream's two cleanup calls; the only production caller is
+`lazy-clipboard-ipc-handlers.ts`, which passes the lazy group's registrar, so `ipc === ipcMain` is
+never true there and the sweep never ran — a cleanup that never runs is dead code, not a deferral.
+It now sits after the block, which is where both registrars reach it.
+
+**Do not:** move the call back under `if (ipc === ipcMain)`, gate it on the registrar, or duplicate
+`cleanupExpiredRemoteClipboardFiles`/`scheduleLegacyRemoteClipboardFileCleanup` to get it there — the
+lazy group schedules those two on its own timer.
 
 ---
 
@@ -2577,11 +2613,13 @@ upstream's shape predates it. The stamps are what `isFresh` reads.
 
 ### Comment acknowledgements keep the latest-consumer refresh ref
 
-**Paths:** `src/renderer/src/components/right-sidebar/checks-panel/use-checks-panel-ai-acknowledgement.tsx`
+**Paths:** `src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-ai-acknowledgement.tsx`
 
 **Decision.** `commentLaunchCallbacks` is created at queue time, so the post-launch refresh goes
 through a ref, not the captured `fetchComments`. The merge kept the fork's reply-only ack but dropped
-the ref indirection both parents had; it is restored.
+the ref indirection both parents had; it is restored. Upstream's resolve-only rework (#52625) then
+renamed the same indirection: it is `refreshCommentsAfterBulkResolve` in this file, so the hazard below
+is still guarded and the ack now resolves the selected threads instead of replying.
 
 **Why.** Without it a head-churn rerender binds the refresh to a stale `fetchComments` whose
 requestKey fails `isCurrentAsyncResult`, and the forced refresh plus `setCommentsLoading(false)` are
@@ -2591,10 +2629,14 @@ silently dropped.
 
 ### The update feed's identity rule covers URLs built in code, not just literals
 
-**Paths:** `src/main/updater-prerelease-feed.ts`
+**Paths:** `src/main/updater/releases/updater-latest-stable-release.ts`
 
 **Decision.** `fetchLatestStableReleaseTag` names `nplez1/orca` in the `releases/latest` URL **and** in
-the redirect-pathname regex. Upstream shipped both as `stablyai/orca`.
+the redirect-pathname regex. Upstream shipped both as `stablyai/orca`. The function itself moved here
+from `updater-prerelease-feed.ts` upstream (#53115), together with the daemon-protocol hold, so the
+fork's allowance for its own `-np.<n>` release line rides this module too — it is the reader
+`updater-release-feed.ts` calls, and a copy left in the old file would be the second resolver with no
+production caller.
 
 **Why.** With upstream's values the fork's own redirect never matches, the function returns `null`,
 and every background and menu check dies in preflight. The identity sweep cannot see this: it scans

@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's sweepExpiredNativeChatPastes wires into upstream's handler block. */
+/* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's sweepExpiredNativeChatPastes wires into upstream's registration. */
 import {
   clipboardFormatSnapshot,
   writeClipboardBuffer,
@@ -135,12 +135,13 @@ export function registerClipboardHandlers(
     ipcMain.removeHandler('clipboard:hasImage')
     ipcMain.removeHandler('clipboard:restoreNativeChatPastes')
 
-  void cleanupExpiredRemoteClipboardFiles()
-  scheduleLegacyRemoteClipboardFileCleanup()
-  void sweepExpiredNativeChatPastes()
     void cleanupExpiredRemoteClipboardFiles()
     scheduleLegacyRemoteClipboardFileCleanup()
   }
+
+  // Why outside that block: the lazy group's registrar is the only production caller, so a sweep gated
+  // on `ipc === ipcMain` never runs.
+  void sweepExpiredNativeChatPastes()
 
   ipc.handle('clipboard:readText', async (event, options?: ReadClipboardTextOptions) => {
     assertTrustedClipboardTextSender(event)

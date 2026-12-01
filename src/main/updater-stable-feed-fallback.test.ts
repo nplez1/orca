@@ -52,9 +52,9 @@ describe('latest stable release fallback', () => {
       Object.defineProperty(process, 'arch', { value: arch })
       serveLatestRelease()
       const { fetchLatestStableReleaseTag } =
-        await import('./updater/releases/updater-prerelease-feed')
+        await import('./updater/releases/updater-latest-stable-release')
 
-      await expect(fetchLatestStableReleaseTag()).resolves.toBe('v1.4.241')
+      await expect(fetchLatestStableReleaseTag('1.4.240')).resolves.toEqual({ tag: 'v1.4.241' })
       expect(netFetchMock).toHaveBeenCalledWith(
         latestUrl,
         expect.objectContaining({ method: 'HEAD', redirect: 'manual' })
@@ -77,9 +77,9 @@ describe('latest stable release fallback', () => {
   ])('rejects an invalid fallback redirect %s before probing assets', async (location) => {
     serveLatestRelease(location)
     const { fetchLatestStableReleaseTag } =
-      await import('./updater/releases/updater-prerelease-feed')
+      await import('./updater/releases/updater-latest-stable-release')
 
-    await expect(fetchLatestStableReleaseTag()).resolves.toBeNull()
+    await expect(fetchLatestStableReleaseTag('1.4.240')).resolves.toEqual({ tag: null })
     expect(netFetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -91,9 +91,11 @@ describe('latest stable release fallback', () => {
     Object.defineProperty(process, 'platform', { value: 'darwin' })
     serveLatestRelease('/nplez1/orca/releases/tag/v1.4.214-np.41')
     const { fetchLatestStableReleaseTag } =
-      await import('./updater/releases/updater-prerelease-feed')
+      await import('./updater/releases/updater-latest-stable-release')
 
-    await expect(fetchLatestStableReleaseTag()).resolves.toBe('v1.4.214-np.41')
+    await expect(fetchLatestStableReleaseTag('1.4.213')).resolves.toEqual({
+      tag: 'v1.4.214-np.41'
+    })
   })
 
   it.each(['manifest', 'installer'])('rejects a release with a missing %s', async (missing) => {
@@ -107,18 +109,18 @@ describe('latest stable release fallback', () => {
       return respond?.(url)
     })
     const { fetchLatestStableReleaseTag } =
-      await import('./updater/releases/updater-prerelease-feed')
+      await import('./updater/releases/updater-latest-stable-release')
 
-    await expect(fetchLatestStableReleaseTag()).resolves.toBeNull()
+    await expect(fetchLatestStableReleaseTag('1.4.240')).resolves.toEqual({ tag: null })
   })
 
   it('keeps a network failure retryable instead of returning a moving URL', async () => {
     netFetchMock.mockRejectedValueOnce(new Error('network unavailable'))
     const { fetchLatestStableReleaseTag } =
-      await import('./updater/releases/updater-prerelease-feed')
-    await expect(fetchLatestStableReleaseTag()).resolves.toBeNull()
+      await import('./updater/releases/updater-latest-stable-release')
+    await expect(fetchLatestStableReleaseTag('1.4.240')).resolves.toEqual({ tag: null })
 
     serveLatestRelease('https://github.com/nplez1/orca/releases/tag/v1.4.241')
-    await expect(fetchLatestStableReleaseTag()).resolves.toBe('v1.4.241')
+    await expect(fetchLatestStableReleaseTag('1.4.240')).resolves.toEqual({ tag: 'v1.4.241' })
   })
 })

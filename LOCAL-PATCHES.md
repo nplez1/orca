@@ -109,9 +109,9 @@ Anchors to re-point (`stablyai/orca` → `nplez1/orca`):
 - `src/main/updater/updater-setup.ts` — the `latest/download` fallback.
 - `src/shared/release-channel.ts` — `MAIN_RELEASE_REPO`.
 
-`src/main/updater/updater-release-feed.ts` is **not** on this list: it has no fork hunk. Its only
-`latest/download` mention is an upstream comment (line 119) explaining why the concrete tag is pinned,
-so a sync can take upstream's side there.
+`src/main/updater/releases/updater-release-feed.ts` is **not** on this list: it has no fork hunk. Its
+only `latest/download` mention is an upstream comment explaining why the concrete tag is pinned, so a
+sync can take upstream's side there.
 
 `HOURLY_/DAILY_/ADHOC_RELEASE_REPO` still _name_ upstream's channel repos, but nothing resolves
 through them any more: this fork publishes one stream, so every channel maps to `MAIN_RELEASE_REPO`
@@ -200,9 +200,14 @@ Anchors:
   `api.github.com/repos/nplez1/orca/releases?per_page=100` and keeps entries that are not drafts and
   carry at least one asset, which a bare mirrored tag never does. `fetchReleaseAtomTags` is the same
   atom reader as before, kept as the fallback: the REST call is unauthenticated and shares a 60/hour
-  per-IP quota, and a throttled client must still resolve updates. `fetchLatestStableReleaseTag`
-  accepts `-np.<n>` (via `isForkReleaseVersion`) alongside non-prerelease versions, because that is
-  the only thing `releases/latest` can resolve to here.
+  per-IP quota, and a throttled client must still resolve updates.
+- `src/main/updater/releases/updater-latest-stable-release.ts` — `fetchLatestStableReleaseTag` accepts
+  `-np.<n>` (via `isForkReleaseVersion`) alongside non-prerelease versions, because that is the only
+  thing `releases/latest` can resolve to here. The function used to live in `updater-prerelease-feed.ts`
+  as a fork copy; upstream moved it into this module in the 2026-11-30 sync (#53115) and added the
+  daemon-protocol hold, so the fork's allowance rides upstream's resolver instead of a second one — a
+  copy kept in the old place would have dropped the hold and left upstream's module with no production
+  caller. `updater-release-feed.ts` already imports this module, so the feed needed no fork hunk.
 - `probeCandidates` still widens to every newer candidate. It is no longer load-bearing against the
   atom noise — the release list has none — but it costs one round trip and stays true for the fallback
   feed, where the mirrored tags are.
@@ -3547,7 +3552,10 @@ Retired on this sync, with the capability rather than with a file:
   `local/sync/expected-deletions.json:2701-2727`. Re-applying it is a **feature port** onto upstream's
   rewritten hook, not a file re-home, and the decision is the owner's: `local/sync/mergeability-plan.md`
   § 5 carries it. Until that decision is taken, this file records the tree as it is — resolve-only —
-  rather than the shape #169 gave it.
+  rather than the shape #169 gave it. `local/sync/convergence-ledger.md`'s resolver entry used to say
+  `delete` plus a do-not-restore, on #169's premise that the resolve-target model was gone; that entry
+  now records upstream's file as live at its new path with this port as the open decision, so the two
+  records and the tree agree.
 
 The 22 dashboard/pop-out files are split by whether they can be inert, and the split is recorded in
 `local/sync/expected-deletions.json` rather than left implied. **The decision is the owner's and it is

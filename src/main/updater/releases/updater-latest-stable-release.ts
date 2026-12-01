@@ -1,6 +1,6 @@
 import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
 import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
-import { isPrereleaseVersion, isValidVersion } from './updater-fallback'
+import { isForkReleaseVersion, isPrereleaseVersion, isValidVersion } from './updater-fallback'
 import { getPlatformManifestStatus, requestReleaseHead } from './updater-release-readiness'
 import { isHeldForDaemonProtocol } from './updater-daemon-protocol-hold'
 
@@ -28,7 +28,13 @@ export async function fetchLatestStableReleaseTag(
     }
     const tag = decodeURIComponent(match[1])
     const version = normalizeTagToVersion(tag)
-    if (!isValidVersion(version) || isPrereleaseVersion(version)) {
+    // Why the fork's own line is allowed here: every release this fork publishes carries the
+    // `-np.<n>` prerelease suffix, so rejecting prereleases rejected the only thing `releases/latest`
+    // can resolve to here — the fallback could never pin a feed.
+    if (
+      !isValidVersion(version) ||
+      (isPrereleaseVersion(version) && !isForkReleaseVersion(version))
+    ) {
       return { tag: null }
     }
     const manifest = await getPlatformManifestStatus(tag)
