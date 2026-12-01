@@ -30,13 +30,16 @@ export function BotGithubIdentityGroup({
   // A host with no App has one answer, so the row would be a choice between the same thing twice — unless
   // a choice is already set or the App could not be read: then this is the only way back, and a launch
   // that fails names it.
-  if (login === null && bot.githubIdentity == null && app.view.status !== 'failed') {
+  const unreadable = ready?.connected === false && ready.unreadable !== undefined
+  if (login === null && bot.githubIdentity == null && app.view.status !== 'failed' && !unreadable) {
     return null
   }
   const chosen = bot.githubIdentity ?? DEFAULT
   const label = (choice: string): string =>
     choice === 'app'
-      ? t('bots.settingsView.githubIdentity.app', 'The App ({{login}})', { login })
+      ? login === null
+        ? t('bots.settingsView.githubIdentity.appUnreadable', 'The App (unreadable)')
+        : t('bots.settingsView.githubIdentity.app', 'The App ({{login}})', { login })
       : choice === 'owner'
         ? t('bots.settingsView.githubIdentity.owner', 'My own account')
         : t('bots.settingsView.githubIdentity.default', 'Default (the App)')

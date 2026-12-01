@@ -1,6 +1,4 @@
 // git acting as the bound GitHub App. The token is minted when git asks for one, not when the session
-// starts, because an installation token lives an hour and a worktree can outlive it. No token reaches
-// argv or the environment: git runs the credential helper, and the helper asks Orca for a fresh one.
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { quotePosixShellUnlessPlain } from '../../../shared/shell/launch/shell-argument-quoting'
@@ -114,22 +112,19 @@ export function appGitConfigFile(input: {
           '[user]',
           `\tname = ${singleLine(input.author.name)}`,
           `\temail = ${singleLine(input.author.email)}`,
-          // The owner's included config may sign by default; a bot's commit must not carry their key.
+          // fork-comment-ok: a bot's commit must not carry the owner's signing key.
           '[commit]',
           '\tgpgsign = false'
         ]
       : []),
-    // Scoped to this host: an unscoped reset would take the owner's helpers away from GitLab, GHE and
-    // every other host this session might push to.
+    // fork-comment-ok: scoped, or the reset takes the owner's helpers from every other host.
     `[credential "https://${GITHUB_APP_HOST}"]`,
     '\thelper =',
     `\thelper = ${configFileQuoted(appGitCredentialHelper(input.asAnyRepo ? null : input.repoFolder, env))}`,
     `\tuseHttpPath = ${APP_CREDENTIAL_USE_HTTP_PATH[1]}`,
     `[url "https://${GITHUB_APP_HOST}/"]`,
     ...APP_SSH_REMOTE_PREFIXES.map((prefix) => `\tinsteadOf = ${prefix}`),
-    // A push rewrite of the owner's own (pushInsteadOf, or a Host alias) outranks insteadOf and would send
-    // the push over their SSH key, so the same prefixes are claimed for pushes here — later in the file, and
-    // the later definition wins.
+    // fork-comment-ok: a push rewrite of the owner's alone would send the push over their ssh key.
     ...APP_SSH_REMOTE_PREFIXES.map((prefix) => `\tpushInsteadOf = ${prefix}`),
     ''
   ].join('\n')

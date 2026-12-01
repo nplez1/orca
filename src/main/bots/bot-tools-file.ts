@@ -364,10 +364,7 @@ export async function botLaunchExtras(
   }
 }
 
-/**
- * The git half of a bot's identity, in one place so both launch paths answer the same: the App means a
- * session-wide config (the choice is the bot's, not a project's), and the owner means no config at all.
- */
+/** fork-comment-ok: the git half of a bot's identity, shared by both launch paths so they cannot disagree. */
 async function botGitIdentityEnv(
   botId: string,
   launchDirectory: string,

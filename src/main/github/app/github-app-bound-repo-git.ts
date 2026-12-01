@@ -129,17 +129,15 @@ export async function appBoundBotGitEnv(input: {
   return {
     GIT_CONFIG_GLOBAL: path,
     [APP_BOUND_GIT_ENV_MARKER]: '1',
-    // Nothing may stop to ask: a prompt in an unattended session is a hang, and `quit=1` from the helper
-    // only stops git asking *that* helper.
+    // fork-comment-ok: no prompt and no ssh — an owner's longer pushInsteadOf prefix beats any claim we make.
     GIT_TERMINAL_PROMPT: '0',
+    GIT_SSH_COMMAND:
+      'sh -c \'echo "this bot acts as its GitHub App, which cannot use ssh: point the remote at https://github.com" >&2; exit 128\'',
     ...authorEnv(input.author)
   }
 }
 
-/**
- * Who a commit is authored as, in the environment rather than the config: a checkout's own `.git/config`
- * sets a user and outranks any config file this host writes, while these outrank it.
- */
+/** fork-comment-ok: authorship in the environment, because a checkout's own `.git/config` outranks our file. */
 function authorEnv(author: { name: string; email: string } | undefined): Record<string, string> {
   if (!author) {
     return {}

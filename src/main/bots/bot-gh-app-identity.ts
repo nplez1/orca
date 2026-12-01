@@ -16,11 +16,7 @@ import { getMainHttpClient } from '../network/http-client'
 
 export const BOT_GH_APP_TOKEN_ENV = 'GH_TOKEN'
 
-/**
- * What a bot's `gh` and its git act as. The bot's own choice wins; absent, an App connected on this host is
- * the default and the owner is the fallback, so a bot on an App host writes as `<slug>[bot]` unless told
- * otherwise and a bot on a plain host is unchanged.
- */
+/** fork-comment-ok: the resolution rule the whole feature rests on — the bot's choice, then the host's App. */
 export async function resolveBotGithubIdentity(bot: {
   githubIdentity?: BotGithubIdentity | null
 }): Promise<BotGithubIdentity> {
@@ -103,10 +99,7 @@ export async function botGithubAppLaunch(
 /** A bot user's id is in its noreply address; read once per slug, and only for a commit author. */
 const botUserIds = new Map<string, number | null>()
 
-/**
- * The address GitHub links to a bot account: `<id>+<slug>[bot]@users.noreply.github.com`. The id needs one
- * lookup; without it the address is still the bot's login form, so a failed lookup never fabricates a person.
- */
+/** fork-comment-ok: the noreply form GitHub links, falling back to the login so a failed lookup lies to no one. */
 async function botNoreplyEmail(slug: string, token: string): Promise<string> {
   const login = githubAppBotLogin(slug)
   const known = botUserIds.get(slug)

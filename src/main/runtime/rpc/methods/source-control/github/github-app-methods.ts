@@ -68,8 +68,6 @@ export const GITHUB_APP_METHODS = [
     handler: async () => answered(() => disconnectGithubApp({ fetch: getMainHttpClient().fetch }))
   }),
   // git's credential helper: workspace. With a project it mints only for that project's repos; with asApp
-  // it mints for any repository the installation covers — a bot's own identity. The installation, not the
-  // caller, is the authority either way.
   defineMethod({
     name: 'github.app.gitCredential',
     permission: 'workspace',

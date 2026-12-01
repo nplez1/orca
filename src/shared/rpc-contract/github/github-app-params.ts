@@ -23,19 +23,24 @@ export type GithubAppConnectParams = z.infer<typeof GithubAppConnect>
  * `github.app.gitCredential`: git's credential helper asks, so a push mints the token at push time. `path`
  * is the repository git is asking about, which the runtime checks against the project's own remotes.
  */
-export const GithubAppGitCredential = RepoSelector.extend({
-  path: requiredString(
-    'git’s credential request names no repository, so Orca cannot tell which one it is for'
-  ),
-  /** A bot acting as this host's App for any repository the installation covers, rather than a project's
-   *  own binding. The installation is still the authority: a repository outside it is refused. */
-  asApp: z.boolean().optional(),
-  /** The project is not needed when the caller is acting as the App. */
-  repo: z.string().min(1).optional()
-}).refine((value) => (value.asApp === true ? value.repo === undefined : value.repo !== undefined), {
-  message:
-    'Name the project (repo), or set asApp for this host’s App across every repository it covers — not both.'
-})
+export const GithubAppGitCredential = lazyZodSchema(() =>
+  RepoSelector.extend({
+    path: requiredString(
+      'git’s credential request names no repository, so Orca cannot tell which one it is for'
+    ),
+    /** A bot acting as this host's App for any repository the installation covers, rather than a project's
+     *  own binding. The installation is still the authority: a repository outside it is refused. */
+    asApp: z.boolean().optional(),
+    /** The project is not needed when the caller is acting as the App. */
+    repo: z.string().min(1).optional()
+  }).refine(
+    (value) => (value.asApp === true ? value.repo === undefined : value.repo !== undefined),
+    {
+      message:
+        'Name the project (repo), or set asApp for this host’s App across every repository it covers — not both.'
+    }
+  )
+)
 
 export type GithubAppGitCredentialParams = z.infer<typeof GithubAppGitCredential>
 

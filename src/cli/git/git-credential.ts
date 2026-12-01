@@ -72,6 +72,7 @@ export async function answerGitCredentialRequest(input: GitCredentialAnswer): Pr
   const { username, password } = answer
   if (!password) {
     // An empty password makes git report the push as unauthenticated instead of retrying as the user.
+    input.write('quit=true\n')
     throw new RuntimeClientError(
       'internal',
       'Orca answered git with no App token, so this push cannot act as the GitHub App.'
