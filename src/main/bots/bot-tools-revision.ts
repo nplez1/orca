@@ -1,6 +1,4 @@
 // Which version of a bot's tools a chat launched with, so a chat whose tools changed starts again at
-// its next turn. A revision is an opaque digest; the epoch counts this host's own tool writes and
-// finished sign-ins per bot folder (a login outside this Orca shows only through the file).
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { botGithubAppIdentityOutdated } from './bot-gh-app-identity'
@@ -31,6 +29,8 @@ export type BotLaunchedAppIdentity = {
   epoch: number
   installationId: number | null
   expiresAtMs: number | null
+  /** Which identity that launch resolved to; absent on launches recorded before the setting existed. */
+  identity?: 'app' | 'owner'
 }
 
 /** What a launch read, from one snapshot, for the chat's later comparisons. */

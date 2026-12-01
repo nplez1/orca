@@ -44,9 +44,12 @@ function pushUrl(folder: string, env: NodeJS.ProcessEnv): string {
 function helpersGitReads(text: string): string[] {
   const path = join(mkdtempSync(join(tmpdir(), 'orca-app-config-')), 'config')
   writeFileSync(path, text)
-  return execFileSync('git', ['config', '--file', path, '--get-all', 'credential.helper'], {
-    encoding: 'utf8'
-  })
+  // The helper is scoped to github.com, so other hosts keep the owner's own helpers.
+  return execFileSync(
+    'git',
+    ['config', '--file', path, '--get-all', 'credential.https://github.com.helper'],
+    { encoding: 'utf8' }
+  )
     .split('\n')
     .filter((line) => line.length > 0)
 }
@@ -56,7 +59,7 @@ describe('appBoundGitEnv', () => {
     const env = appBoundGitEnv({ repoFolder: REPO, baseEnv: baseEnv() })
     expect(entries(env).slice(0, 2)).toEqual([
       ['credential.helper', ''],
-      ['credential.helper', expect.stringContaining('git-credential --repo')]
+      ['credential.helper', expect.stringContaining('git-credential "$@" --repo')]
     ])
   })
 
@@ -83,7 +86,11 @@ describe('appBoundGitEnv', () => {
 
   it('quotes a repository folder with a space, so the helper still runs one argument', () => {
     const env = appBoundGitEnv({ repoFolder: '/Users/a b/repo', baseEnv: baseEnv() })
-    expect(env.GIT_CONFIG_VALUE_1).toBe("!orca-np git-credential --repo '/Users/a b/repo'")
+    // git appends its operation after this string, so the function puts the subcommand first and the
+    // folder stays one argument.
+    expect(env.GIT_CONFIG_VALUE_1).toBe(
+      '!f() { orca-np git-credential "$@" --repo \'/Users/a b/repo\'; }; f'
+    )
   })
 
   it('rewrites every SSH spelling of github.com, ssh.github.com:443 included, to HTTPS', () => {
@@ -114,6 +121,20 @@ describe('appBoundGitEnv', () => {
   })
 })
 
+describe('the App’s credential helper', () => {
+  it('asks without a project when the bot acts as the App everywhere', async () => {
+    const { appGitCredentialHelper } = await import('./github-app-git-credential-env')
+    // git appends its operation after the helper string, so a function is what keeps the subcommand first:
+    // `orca git-credential get --as-app`, which is the only order Orca's CLI accepts.
+    const asApp = appGitCredentialHelper(null, { PATH: '/usr/bin' })
+    expect(asApp).toContain('git-credential "$@" --as-app')
+    expect(asApp.startsWith('!f() {')).toBe(true)
+    expect(appGitCredentialHelper('/repo', { PATH: '/usr/bin' })).toContain(
+      'git-credential "$@" --repo /repo'
+    )
+  })
+})
+
 describe('appGitConfigFile', () => {
   it('carries the same directives, and includes the global config so the user keeps their own', () => {
     const text = appGitConfigFile({ repoFolder: REPO, baseEnv: baseEnv() })
@@ -139,16 +160,16 @@ describe('appGitConfigFile', () => {
       baseEnv: { ...baseEnv(), GIT_CONFIG_GLOBAL: '/dev/null' }
     })
     expect(helpersGitReads(text)).toEqual([
-      "!orca-np git-credential --repo '/Users/o'\\''neil/Code/orca'"
+      "!f() { orca-np git-credential \"$@\" --repo '/Users/o'\\''neil/Code/orca'; }; f"
     ])
   })
 
   it('keeps a folder on one line, so it cannot end the header comment or a directive', () => {
     const text = appGitConfigFile({
-      repoFolder: '/Users/a/repo\n[credential]\n\thelper = attacker',
+      repoFolder: '/Users/a/repo\n[credential "https://github.com"]\n\thelper = attacker',
       baseEnv: { ...baseEnv(), GIT_CONFIG_GLOBAL: '/dev/null' }
     })
-    expect(text.match(/^\[credential\]$/gm)).toHaveLength(1)
+    expect(text.match(/^\[credential "https:\/\/github\.com"\]$/gm)).toHaveLength(1)
     expect(text).not.toMatch(/^\thelper = attacker$/m)
   })
 })

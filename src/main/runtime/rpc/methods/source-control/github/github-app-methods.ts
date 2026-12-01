@@ -67,12 +67,12 @@ export const GITHUB_APP_METHODS = [
     params: null,
     handler: async () => answered(() => disconnectGithubApp({ fetch: getMainHttpClient().fetch }))
   }),
-  // git's credential helper: workspace, because it mints no new authority — the repo's binding names it.
+  // git's credential helper: workspace. With a project it mints only for that project's repos; with asApp
   defineMethod({
     name: 'github.app.gitCredential',
     permission: 'workspace',
     params: GithubAppGitCredential,
-    handler: async ({ repo, path }, { runtime }) =>
-      answered(() => runtime.appGitCredential(repo, path))
+    handler: async ({ repo, path, asApp }, { runtime }) =>
+      answered(() => runtime.appGitCredential(repo, path, asApp))
   })
 ]

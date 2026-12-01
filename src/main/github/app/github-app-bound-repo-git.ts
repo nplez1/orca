@@ -1,6 +1,6 @@
 // A repository bound to the App gets its bound identity in git too: Orca's own pushes and a bot's terminal
 // both reach GitHub as `slug[bot]`. A repository bound to a user keeps the ambient git login untouched.
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { delimiter, dirname, join } from 'node:path'
 import {
@@ -12,7 +12,11 @@ import { botsRootFolder } from '../../bots/bot-home'
 import { hasAppEnvironment, getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { resolvePathEnvKey } from '../../pty/environment/windows-path-segment-merge'
 import { readGithubAppCredentials } from './github-app-credentials'
-import { appBoundGitEnv, appGitConfigFile } from './github-app-git-credential-env'
+import {
+  APP_BOUND_GIT_ENV_MARKER,
+  appBoundGitEnv,
+  appGitConfigFile
+} from './github-app-git-credential-env'
 
 type AppBoundRepo = {
   path: string
@@ -90,55 +94,71 @@ function withOrcaCliOnPath(): NodeJS.ProcessEnv {
  * `GIT_CONFIG_GLOBAL`, not `GIT_CONFIG_KEY_n`: agent CLIs scrub key/token names from the environment they
  * hand their commands, which would leave git a count with no keys and fail every command (#26594).
  *
- * Written even when no App is currently connected, so the push itself reports the stale binding rather
- * than the bot failing to start.
+ * One shape for every bot: the identity is the bot's, not a project's, so the config answers for whatever
+ * repository git is in. A bound project still uses its own file for Orca's own pushes.
  */
-export async function appBoundRepoGitLaunchEnv(input: {
-  repo: AppBoundRepo
+export async function appBoundBotGitEnv(input: {
   botId: string
+  /** What the config's own comment names, so a stray file says whose it is. */
+  label: string
+  /** Refused rather than degraded: `gh` acting as the App while git uses a distro's login is the split
+   *  this setting exists to remove. */
+  wslDistro?: string | null
+  author?: { name: string; email: string }
   baseEnv?: NodeJS.ProcessEnv
 }): Promise<Record<string, string>> {
-  const binding = input.repo.ghAccount
-  if (!binding || !isAppGhAccountBinding(binding)) {
-    return {}
+  if (input.wslDistro) {
+    throw new Error(
+      `This bot acts as the GitHub App, and its git runs inside the WSL distro ${input.wslDistro}, where Orca’s credential helper cannot run, so its push would use that distro’s own GitHub login. Move the project off WSL, or set this bot to use your own GitHub account.`
+    )
   }
-  // A bot's own `gh` works over WSL; only its git cannot run the helper, so the push is refused, not the launch.
-  if (input.repo.wslDistro) {
-    return {}
+  if (!(await readGithubAppCredentials())) {
+    throw new Error(
+      'This bot is set to act as the GitHub App, and no App is connected on this computer, so git cannot act as it. Connect the App in Settings › Bots, or set this bot to use your own GitHub account.'
+    )
   }
-  const path = join(
-    botsRootFolder(),
-    '.git-config',
-    input.botId,
-    `${repoFolderKey(input.repo.path)}.gitconfig`
-  )
+  const path = join(botsRootFolder(), '.git-config', input.botId, 'session.gitconfig')
   const text = appGitConfigFile({
-    repoFolder: input.repo.path,
+    repoFolder: input.label,
+    asAnyRepo: true,
+    ...(input.author ? { author: input.author } : {}),
     ...(input.baseEnv ? { baseEnv: input.baseEnv } : {})
   })
-  const existing = await readFile(path, 'utf8').catch(() => null)
-  if (existing !== text) {
-    await mkdir(dirname(path), { recursive: true })
-    // A session may already be running this file: write beside it and rename, never half a config.
-    const staged = `${path}.${randomUUID()}.tmp`
-    await writeFile(staged, text, { mode: 0o600 })
-    await rename(staged, path)
+  await writeConfigIfChanged(path, text)
+  // The marker is what makes Orca's own push check the URL it would use.
+  return {
+    GIT_CONFIG_GLOBAL: path,
+    [APP_BOUND_GIT_ENV_MARKER]: '1',
+    // fork-comment-ok: no prompt and no ssh — an owner's longer pushInsteadOf prefix beats any claim we make.
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_SSH_COMMAND:
+      'sh -c \'echo "this bot acts as its GitHub App, which cannot use ssh: point the remote at https://github.com" >&2; exit 128\'',
+    ...authorEnv(input.author)
   }
-  return { GIT_CONFIG_GLOBAL: path }
 }
 
-/**
- * A stable filename per repository, so a relaunch rewrites one file instead of filling a directory.
- *
- * Why a hash of the whole path and not a tail: the readable part is the last sixty characters, so two
- * checkouts whose paths differ only earlier (`.../ws1/src/app` and `.../ws2/src/app`) produced one
- * file between them — the second silently rewrote the first's identity for a session already running.
- */
-function repoFolderKey(repoFolder: string): string {
-  const readable = repoFolder
-    .replace(/[^a-zA-Z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(-40)
-  const digest = createHash('sha256').update(repoFolder).digest('hex').slice(0, 16)
-  return `${readable || 'repo'}-${digest}`
+/** fork-comment-ok: authorship in the environment, because a checkout's own `.git/config` outranks our file. */
+function authorEnv(author: { name: string; email: string } | undefined): Record<string, string> {
+  if (!author) {
+    return {}
+  }
+  return {
+    GIT_AUTHOR_NAME: author.name,
+    GIT_AUTHOR_EMAIL: author.email,
+    GIT_COMMITTER_NAME: author.name,
+    GIT_COMMITTER_EMAIL: author.email
+  }
+}
+
+/** One file per session or repository: written only when it changed, and never half-written. */
+async function writeConfigIfChanged(path: string, text: string): Promise<void> {
+  const existing = await readFile(path, 'utf8').catch(() => null)
+  if (existing === text) {
+    return
+  }
+  await mkdir(dirname(path), { recursive: true })
+  // A session may already be running this file: write beside it and rename, never half a config.
+  const staged = `${path}.${randomUUID()}.tmp`
+  await writeFile(staged, text, { mode: 0o600 })
+  await rename(staged, path)
 }

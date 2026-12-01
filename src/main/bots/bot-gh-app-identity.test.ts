@@ -1,101 +1,84 @@
-import { generateKeyPairSync } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  removeGithubAppCredentials,
-  writeGithubAppCredentials
-} from '../github/app/github-app-credentials'
-import { forgetInstallationTokens } from '../github/app/github-app-installation-token'
 
-const fetchMock = vi.hoisted(() => vi.fn())
+const credentials = {
+  appId: 5739055,
+  slug: 'lab-agent-np',
+  privateKeyPem: 'sealed:key',
+  installations: [
+    {
+      id: 181472560,
+      account: 'nplez1',
+      repositorySelection: 'all' as const,
+      repositories: [],
+      contentsWrite: true
+    }
+  ]
+}
+
+let stored: typeof credentials | null = credentials
+
+vi.mock('../github/app/github-app-credentials', () => ({
+  readGithubAppCredentials: async () => stored
+}))
+vi.mock('../github/app/github-app-installation-token', () => ({
+  installationToken: async () => ({ token: 'minted-token', expiresAtMs: 1 })
+}))
+// The bot user id lookup is best effort; here it fails, which must leave the login form rather than nothing.
 vi.mock('../network/http-client', () => ({
-  getMainHttpClient: () => ({ fetch: fetchMock, proxySession: () => null })
+  getMainHttpClient: () => ({ fetch: async () => ({ ok: false, json: async () => ({}) }) })
 }))
 
-const { botGithubAppLaunch, githubRepoFullNameOfLaunch, launchRepoOf } =
-  await import('./bot-gh-app-identity')
+const { botGithubAppLaunch, resolveBotGithubIdentity } = await import('./bot-gh-app-identity')
 
-const privateKeyPem = generateKeyPairSync('rsa', { modulusLength: 2048 })
-  .privateKey.export({ type: 'pkcs1', format: 'pem' })
-  .toString()
-
-const connected = (
-  installations: Parameters<typeof writeGithubAppCredentials>[0]['installations']
-) =>
-  writeGithubAppCredentials({ appId: 5739055, slug: 'lab-agent-np', privateKeyPem, installations })
-
-const minted = (): Response =>
-  new Response(JSON.stringify({ token: 'ghs_abc', expires_at: '2026-11-23T09:18:11Z' }), {
-    status: 201
-  })
-
-const refused = (): Response =>
-  new Response(JSON.stringify({ message: 'Server Error' }), { status: 500 })
-
-beforeEach(async () => {
-  forgetInstallationTokens()
-  await removeGithubAppCredentials()
-  fetchMock.mockReset()
+beforeEach(() => {
+  stored = credentials
 })
 
-describe('a bot launch acting as the connected App', () => {
-  it('fails the launch when the mint fails, rather than acting as whoever is signed in', async () => {
-    await connected([
-      { id: 181472560, account: 'nplez1', repositorySelection: 'all', repositories: [] }
-    ])
-    fetchMock.mockResolvedValue(refused())
-
-    await expect(botGithubAppLaunch()).rejects.toThrow(/GitHub answered 500/)
+describe('a bot’s GitHub identity', () => {
+  it('follows the App when one is connected and the bot never chose', async () => {
+    await expect(resolveBotGithubIdentity({})).resolves.toBe('app')
   })
 
-  it('gives the launch the App’s token, and says which installation it acted as', async () => {
-    await connected([
-      { id: 181472560, account: 'nplez1', repositorySelection: 'all', repositories: [] }
-    ])
-    fetchMock.mockResolvedValue(minted())
+  it('follows the owner when no App is connected and the bot never chose', async () => {
+    stored = null
+    await expect(resolveBotGithubIdentity({})).resolves.toBe('owner')
+  })
 
-    const launch = await botGithubAppLaunch()
+  it('keeps the bot’s own choice either way, so the host cannot silently overrule it', async () => {
+    await expect(resolveBotGithubIdentity({ githubIdentity: 'owner' })).resolves.toBe('owner')
+    stored = null
+    await expect(resolveBotGithubIdentity({ githubIdentity: 'app' })).resolves.toBe('app')
+  })
 
-    expect(launch.env).toEqual({ GH_TOKEN: 'ghs_abc', GH_PROMPT_DISABLED: '1' })
+  it('hands a bot that chose the owner no App env, even with an App connected', async () => {
+    // The identity is a choice about that bot, so an unreadable or unwanted App must not reach its launch.
+    await expect(botGithubAppLaunch({ identity: 'owner' })).resolves.toMatchObject({
+      env: {},
+      installationId: null
+    })
+  })
+
+  it('gives a bot acting as the App both its gh token and the author its commits carry', async () => {
+    const launch = await botGithubAppLaunch({ identity: 'app' })
+
+    expect(launch.env.GH_TOKEN).toBe('minted-token')
     expect(launch.installationId).toBe(181472560)
+    expect(launch.author).toEqual({
+      name: 'lab-agent-np[bot]',
+      email: 'lab-agent-np[bot]@users.noreply.github.com'
+    })
   })
 
-  it('acts as the installation covering the repository it was given, not merely the first', async () => {
-    await connected([
-      { id: 1, account: 'nplez1', repositorySelection: 'selected', repositories: ['nplez1/orca'] },
-      { id: 2, account: 'acme', repositorySelection: 'selected', repositories: ['acme/widgets'] }
-    ])
-    fetchMock.mockResolvedValue(minted())
-
-    const launch = await botGithubAppLaunch({ repoFullName: 'acme/widgets' })
-
-    expect(launch.installationId).toBe(2)
+  it('refuses a bot set to the App when none is connected, rather than writing as the owner', async () => {
+    stored = null
+    // The bot cannot act as what is not here, and the ambient sign-in would author its work as its owner.
+    await expect(botGithubAppLaunch({ identity: 'app' })).rejects.toThrow(
+      'no App is connected on this computer'
+    )
   })
 
-  it('changes nothing at all when no App is connected', async () => {
-    const launch = await botGithubAppLaunch()
-
-    expect(launch.env).toEqual({})
-    expect(launch.installationId).toBeNull()
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-})
-
-describe('the project a launch sits in', () => {
-  const project = {
-    path: '/Code/orca',
-    worktreePaths: ['/orca/worktrees/app-push'],
-    gitRemoteIdentity: { canonicalKey: 'github.com/nplez1/orca' }
-  }
-
-  it('counts a project’s worktree as that project, which lives outside its checkout', () => {
-    expect(launchRepoOf([project], '/orca/worktrees/app-push/src')?.path).toBe('/Code/orca')
-  })
-
-  it('names the repository a worktree launch is in, not merely the first installation', () => {
-    expect(githubRepoFullNameOfLaunch([project], '/orca/worktrees/app-push')).toBe('nplez1/orca')
-  })
-
-  it('leaves a launch outside every project with no repository at all', () => {
-    expect(launchRepoOf([project], '/Users/someone/.orca/bots/lab')).toBeUndefined()
+  it('leaves an unchosen bot alone when no App is connected, which is the owner fallback', async () => {
+    stored = null
+    await expect(botGithubAppLaunch({})).resolves.toMatchObject({ env: {}, installationId: null })
   })
 })

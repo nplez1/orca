@@ -1,6 +1,4 @@
 // git acting as the bound GitHub App. The token is minted when git asks for one, not when the session
-// starts, because an installation token lives an hour and a worktree can outlive it. No token reaches
-// argv or the environment: git runs the credential helper, and the helper asks Orca for a fresh one.
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { quotePosixShellUnlessPlain } from '../../../shared/shell/launch/shell-argument-quoting'
@@ -18,10 +16,19 @@ function orcaCommand(env: NodeJS.ProcessEnv): string {
 
 /** `!orca git-credential --repo <folder>`: git's shell form, so the helper gets `get`/`store`/`erase`. */
 export function appGitCredentialHelper(
-  repoFolder: string,
+  repoFolder: string | null,
   env: NodeJS.ProcessEnv = process.env
 ): string {
-  return `!${quotePosixShellUnlessPlain(orcaCommand(env))} git-credential --repo ${quotePosixShellUnlessPlain(singleLine(repoFolder))}`
+  const cli = quotePosixShellUnlessPlain(orcaCommand(env))
+  // No folder means "act as this host's App wherever git is": the installation decides which repositories
+  // answer, which is what a bot working across repos needs.
+  const flags =
+    repoFolder === null
+      ? '--as-app'
+      : `--repo ${quotePosixShellUnlessPlain(singleLine(repoFolder))}`
+  // git appends its operation *after* this string, so a function is what puts the subcommand first:
+  // `orca git-credential get --as-app`, never `orca git-credential --as-app get`.
+  return `!f() { ${cli} git-credential "$@" ${flags}; }; f`
 }
 
 /**
@@ -87,6 +94,10 @@ export function appBoundGitEnv(input: {
 export function appGitConfigFile(input: {
   repoFolder: string
   baseEnv?: NodeJS.ProcessEnv
+  /** Who a commit is authored as. Absent keeps the owner's own identity, as before. */
+  author?: { name: string; email: string }
+  /** Act as the host's App for any repository the installation covers, not just this project. */
+  asAnyRepo?: boolean
 }): string {
   const env = input.baseEnv ?? process.env
   const globalConfigs = gitGlobalConfigCandidates(env)
@@ -96,13 +107,25 @@ export function appGitConfigFile(input: {
     ...(globalConfigs.length > 0
       ? ['[include]', ...globalConfigs.map((p) => `\tpath = ${configFileQuoted(p)}`)]
       : []),
-    '[credential]',
-    '\thelper =',
-    `\thelper = ${configFileQuoted(appGitCredentialHelper(input.repoFolder, env))}`,
+    ...(input.author
+      ? [
+          '[user]',
+          `\tname = ${singleLine(input.author.name)}`,
+          `\temail = ${singleLine(input.author.email)}`,
+          // fork-comment-ok: a bot's commit must not carry the owner's signing key.
+          '[commit]',
+          '\tgpgsign = false'
+        ]
+      : []),
+    // fork-comment-ok: scoped, or the reset takes the owner's helpers from every other host.
     `[credential "https://${GITHUB_APP_HOST}"]`,
+    '\thelper =',
+    `\thelper = ${configFileQuoted(appGitCredentialHelper(input.asAnyRepo ? null : input.repoFolder, env))}`,
     `\tuseHttpPath = ${APP_CREDENTIAL_USE_HTTP_PATH[1]}`,
     `[url "https://${GITHUB_APP_HOST}/"]`,
     ...APP_SSH_REMOTE_PREFIXES.map((prefix) => `\tinsteadOf = ${prefix}`),
+    // fork-comment-ok: a push rewrite of the owner's alone would send the push over their ssh key.
+    ...APP_SSH_REMOTE_PREFIXES.map((prefix) => `\tpushInsteadOf = ${prefix}`),
     ''
   ].join('\n')
 }

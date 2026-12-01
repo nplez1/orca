@@ -18,12 +18,14 @@ import { botGhShimEnv } from './fork-gh-shim'
 import { botToolRelay, type BotToolRelay } from './tool-relay/bot-tool-relay'
 import {
   botGithubAppLaunch,
+  resolveBotGithubIdentity,
   githubRepoFullNameOfLaunch,
   launchRepoOf,
   type LaunchedAppIdentity,
   type LaunchRepo
 } from './bot-gh-app-identity'
-import { appBoundRepoGitLaunchEnv } from '../github/app/github-app-bound-repo-git'
+import { appBoundBotGitEnv } from '../github/app/github-app-bound-repo-git'
+import type { BotGithubIdentity } from '../../shared/bots/bot-record-schemas'
 import { appIdentityEpoch } from '../github/app/github-app-identity-epoch'
 import { botToolsPath } from './bot-tools-path'
 import { botToolEntryExtras, type BotToolEntry } from './bot-tool-entry-extras'
@@ -331,7 +333,7 @@ export async function readBotLaunchServers(
 /** The fork's launch additions beyond upstream's own tools: the gh shim on PATH (the own-PR guard reads
  *  the marker it writes), the GitHub App's credentials, and an app-bound project's git environment. */
 export async function botLaunchExtras(
-  bot: Pick<Bot, 'id' | 'name'>,
+  bot: Pick<Bot, 'id' | 'name' | 'githubIdentity'>,
   agent: string,
   launchDirectory: string,
   repos: readonly LaunchRepo[] = []
@@ -342,18 +344,19 @@ export async function botLaunchExtras(
 }> {
   const commandsOnly = agent === 'codex'
   const shimEnv = await botGhShimEnv({ id: bot.id, ...(bot.name ? { name: bot.name } : {}) })
+  const identity = await resolveBotGithubIdentity(bot)
   const app = await botGithubAppLaunch({
-    repoFullName: githubRepoFullNameOfLaunch(repos, launchDirectory)
+    repoFullName: githubRepoFullNameOfLaunch(repos, launchDirectory),
+    identity
   })
   const launchRepo = launchRepoOf(repos, launchDirectory)
-  const gitEnv = launchRepo
-    ? await appBoundRepoGitLaunchEnv({ repo: launchRepo, botId: bot.id })
-    : {}
+  const gitEnv = await botGitIdentityEnv(bot.id, launchDirectory, launchRepo, identity, app.author)
   return {
     appIdentity: {
       epoch: app.epoch,
       installationId: app.installationId,
-      expiresAtMs: app.expiresAtMs
+      expiresAtMs: app.expiresAtMs,
+      identity
     },
     // Why the shim is env for every agent: the CLI itself runs `gh`, and a Codex snapshot carries it.
     extraEnv: { ...shimEnv, ...(commandsOnly ? {} : app.env), ...gitEnv },
@@ -361,9 +364,28 @@ export async function botLaunchExtras(
   }
 }
 
+/** fork-comment-ok: the git half of a bot's identity, shared by both launch paths so they cannot disagree. */
+async function botGitIdentityEnv(
+  botId: string,
+  launchDirectory: string,
+  launchRepo: LaunchRepo | undefined,
+  identity: BotGithubIdentity,
+  author: { name: string; email: string } | undefined
+): Promise<Record<string, string>> {
+  if (identity !== 'app') {
+    return {}
+  }
+  return await appBoundBotGitEnv({
+    botId,
+    label: launchDirectory,
+    ...(launchRepo?.wslDistro ? { wslDistro: launchRepo.wslDistro } : {}),
+    ...(author ? { author } : {})
+  })
+}
+
 /** Any agent's session in a bot's home folder gets that bot's own tools and token; any other session none.
  *  `launched` comes from the same read as the tools, so a write during launch can't look applied. */ export async function botSessionToolServers(
-  bots: readonly Pick<Bot, 'id' | 'name' | 'folderWorkspaceId'>[],
+  bots: readonly Pick<Bot, 'id' | 'name' | 'folderWorkspaceId' | 'githubIdentity'>[],
   record: { provider: string; location: { workspaceId: string } },
   launchDirectory: string,
   relay: Pick<BotToolRelay, 'grant'> = botToolRelay,
@@ -379,12 +401,12 @@ export async function botLaunchExtras(
   const epoch = botToolsEpoch(launchDirectory)
   const snapshot = await readBotToolsSnapshot(launchDirectory)
   const launchRepo = launchRepoOf(repos, launchDirectory)
+  const identity = await resolveBotGithubIdentity(bot)
   const app = await botGithubAppLaunch({
-    repoFullName: githubRepoFullNameOfLaunch(repos, launchDirectory)
+    repoFullName: githubRepoFullNameOfLaunch(repos, launchDirectory),
+    identity
   })
-  const gitEnv = launchRepo
-    ? await appBoundRepoGitLaunchEnv({ repo: launchRepo, botId: bot.id })
-    : {}
+  const gitEnv = await botGitIdentityEnv(bot.id, launchDirectory, launchRepo, identity, app.author)
   return {
     tools: (
       await BotLaunchTools.for(
@@ -402,7 +424,8 @@ export async function botLaunchExtras(
       appIdentity: {
         epoch: app.epoch,
         installationId: app.installationId,
-        expiresAtMs: app.expiresAtMs
+        expiresAtMs: app.expiresAtMs,
+        identity
       }
     }
   }
