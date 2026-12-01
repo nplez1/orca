@@ -154,27 +154,6 @@
       "class": "foreign: a merge diff reports upstream's own cast as an added line",
       "owner": "local(lint)",
       "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync's changed-code gate. Upstream created this file in ec25d2e38ff (#51047); the fork's entire delta in it is the `worktreeLayoutMode` hunk at :101-107 (`git diff upstream/main HEAD` prints that hunk and nothing else), and neither flagged line (:120 `(before as Record<string, unknown>)[key]`, :130 `key as SettingsChangedKey`) is in it. The fork's overlay line is what puts the file in the changed set, so this is the shape the gate's own SUPPRESSED_CHANGED_LINES_DIAGNOSTICS exempts for `tui-agent-config.ts`; it is recorded here instead because that map belongs to the step."
-    },
-    {
-      "step": "check:code-quality:changed",
-      "match": "^src/renderer/src/components/star-nag/StarNagToast\\.tsx: \"[^\"]+\" uses the raw Tailwind palette\\.",
-      "class": "foreign: upstream's own design debt, moved into a new path by the merge",
-      "owner": "local(lint)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync's changed-code gate. Every flagged line is verbatim pre-sync code: the two class strings sit at StarNagToastHost.tsx:94,95 and StarNagCard.tsx:74 at acc45632bef, the inner circle at StarNagToastHost.tsx:105. The file is byte-identical to upstream/main and was created by 11a601b14c0 (#50945) splitting the toast out of StarNagToastHost.tsx; upstream's gate read the same lines as moved code because that PR also changed the host, whose base carried them, while this merge kept the fork's StarNagToastHost.tsx byte-identical to base, so the host is not in the changed set and the matcher has no base block to pair with. The same classes still sit un-flagged in StarNagCard.tsx, unchanged: that is the ~4.7k-finding renderer design debt the scan gates only on added lines."
-    },
-    {
-      "step": "check:code-quality:changed",
-      "match": "^src/renderer/src/components/star-nag/StarNagToast\\.tsx: \"[^\"]+\" is not allowed on <Button>: <Button> owns its color\\.",
-      "class": "foreign: upstream's own design debt, moved into a new path by the merge",
-      "owner": "local(lint)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync's changed-code gate. Same file and provenance as the raw-palette entry above: those className strings are byte-identical to acc45632bef's StarNagToastHost.tsx:94,95 and to the merged tree's own StarNagCard.tsx:74, so no Button styling is new. Moving them onto a Button variant would redesign upstream's warning toast rather than repair a defect: the tokens are that toast's amber warning palette, and the schema's nearest suggestions (git-graph-lane, search-match, annotation-highlight) carry other roles."
-    },
-    {
-      "step": "check:code-quality:changed",
-      "match": "^src/renderer/src/components/star-nag/StarNagToast\\.tsx: \"gap-1\\.5\" is not allowed on <Button>: <Button> owns its spacing\\.",
-      "class": "foreign: upstream's own design debt, moved into a new path by the merge",
-      "owner": "local(lint)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync's changed-code gate. The className is byte-identical to acc45632bef's StarNagToastHost.tsx:94,95: `gap-1.5` on the toast's buttons predates the split, so it is upstream's spacing choice, not one this sync introduced."
     }
   ]
 }

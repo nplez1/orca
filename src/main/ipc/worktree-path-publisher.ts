@@ -1,5 +1,6 @@
-import { symlink, mkdir, cp } from 'node:fs/promises'
+import { symlink, mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { copyPath } from '../../shared/copy-path'
 import {
   ApfsCloneUnavailableError,
   canCloneWithApfs,
@@ -66,7 +67,7 @@ async function symlinkWorktreePath(
 export async function copyWorktreePath(source: string, target: string): Promise<void> {
   await mkdir(dirname(target), { recursive: true })
   // Why: a staging-path collision must fail rather than merge into existing data.
-  await cp(source, target, { recursive: true, force: false, errorOnExist: true })
+  await copyPath(source, target, { recursive: true, force: false, errorOnExist: true })
 }
 
 export class WorktreeCopyBudgetFallbackError extends Error {

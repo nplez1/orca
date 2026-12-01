@@ -1,5 +1,6 @@
 import { performance } from 'node:perf_hooks'
 import { ipcMain } from 'electron'
+import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { buildExcludePathPrefixes } from '../../../shared/quick-open/quick-open-filter'
 import {
   WORKSPACE_PATH_SEARCH_TRANSPORT_BYTE_CEILINGS,
@@ -35,11 +36,12 @@ import type {
 export function registerFilesystemPathSearchHandler(
   context: FilesystemHandlerContext,
   pathIndexService: WorkspacePathIndexService,
-  indexRequestFences: FilesystemIndexRequestFences
+  indexRequestFences: FilesystemIndexRequestFences,
+  ipc: IpcHandleRegistrar = ipcMain
 ): void {
   const { store, listFilesCancellations } = context
   const sequenceByConsumer = new Map<string, number>()
-  ipcMain.handle(
+  ipc.handle(
     'fs:searchFilePaths',
     async (
       event,

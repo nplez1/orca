@@ -137,7 +137,7 @@ function simulateRestart(cacheFile: string): void {
 }
 
 function databaseRows(cacheFile: string): { path: string; seen_at: number }[] {
-  const db = new SyncDatabase(join(dirname(cacheFile), 'session-parse-cache.sqlite'))
+  const db = new SyncDatabase(sessionParseCacheDatabasePath(dirname(cacheFile)))
   try {
     return db
       .prepare('SELECT path, seen_at FROM rows ORDER BY path')
@@ -149,7 +149,7 @@ function databaseRows(cacheFile: string): { path: string; seen_at: number }[] {
 }
 
 function setSeenAt(cacheFile: string, path: string, seenAt: number): void {
-  const db = new SyncDatabase(join(dirname(cacheFile), 'session-parse-cache.sqlite'))
+  const db = new SyncDatabase(sessionParseCacheDatabasePath(dirname(cacheFile)))
   db.prepare('UPDATE rows SET seen_at = ? WHERE path = ?').run(seenAt, path)
   db.close()
 }
@@ -177,7 +177,7 @@ describe('session parse cache persistence', () => {
     resetSessionParseCachePersistenceForTests()
     resetSessionParseCacheForTests()
 
-    const database = new SessionParseCacheDatabase(join(root, 'session-parse-cache.sqlite'))
+    const database = new SessionParseCacheDatabase(sessionParseCacheDatabasePath(root))
     try {
       const stored = database.readScopeCwds(paths).found
       expect(stored.size).toBe(paths.length)
@@ -389,7 +389,7 @@ describe('session parse cache persistence', () => {
     await flushSessionParseCachePersist()
     expect(databaseRows(cacheFile)).toHaveLength(1)
 
-    const db = new SyncDatabase(join(root, 'session-parse-cache.sqlite'))
+    const db = new SyncDatabase(sessionParseCacheDatabasePath(root))
     db.prepare("UPDATE meta SET value = ? WHERE key = 'parser_version'").run(
       String(SESSION_PARSE_PARSER_VERSION - 1)
     )
@@ -411,7 +411,7 @@ describe('session parse cache persistence', () => {
     expect((await parse(transcript)).fullParses).toBe(1)
     await flushSessionParseCachePersist()
 
-    const databasePath = join(root, 'session-parse-cache.sqlite')
+    const databasePath = sessionParseCacheDatabasePath(root)
     const newerStamp = String(SESSION_PARSE_PARSER_VERSION + 1)
     const db = new SyncDatabase(databasePath)
     db.prepare("UPDATE meta SET value = ? WHERE key = 'parser_version'").run(newerStamp)
@@ -438,7 +438,8 @@ describe('session parse cache persistence', () => {
   it('rebuilds a corrupt database instead of failing the scan', async () => {
     const root = await makeTempDir()
     const cacheFile = join(root, 'session-parse-cache.json')
-    await writeFile(join(root, 'session-parse-cache.sqlite'), 'not a database at all'.repeat(512))
+    // Why: each schema version keeps its own file, so the corrupt one must be the version this build opens.
+    await writeFile(sessionParseCacheDatabasePath(root), 'not a database at all'.repeat(512))
     vi.spyOn(console, 'debug').mockImplementation(() => {})
     initSessionParseCachePersistence({ filePath: cacheFile, appVersion: APP_VERSION })
     const transcript = await writeTranscript(root)

@@ -35,7 +35,15 @@ const FILESYSTEM_WRITE_CHANNELS = [
   'fs:resolveDroppedPathsForAgent',
   'fs:uploadPathsToAgentSessionAttachments'
 ] as const
-const FILESYSTEM_SEARCH_CHANNELS = ['fs:listFiles', 'fs:cancelListFiles'] as const
+const FILESYSTEM_SEARCH_CHANNELS = [
+  'fs:listFiles',
+  'fs:cancelListFiles',
+  'fs:searchFilePaths',
+  'fs:acquireQuickOpenPathInventoryLease',
+  'fs:releaseQuickOpenPathInventoryLease',
+  'fs:exportWorkspacePathSearchInstrumentation',
+  'fs:getWorkspacePathSearchDiagnosticsSummary'
+] as const
 const FILESYSTEM_CONTENT_SEARCH_CHANNELS = ['fs:search', 'fs:cancelSearch'] as const
 const FILESYSTEM_GIT_STATUS_CHANNELS = [
   'git:status',

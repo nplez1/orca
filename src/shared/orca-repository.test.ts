@@ -35,7 +35,7 @@ describe('ORCA repository identity', () => {
 const PROJECT_LINK_SURFACES = [
   '../main/github/client/fetch/orca-star.ts',
   '../renderer/src/components/GitHubStarButton.tsx',
-  '../renderer/src/components/sidebar/chrome/help-menu-controller.tsx',
+  '../renderer/src/components/sidebar/chrome/HelpMenuItems.tsx',
   '../renderer/src/components/star-nag/StarNagCard.tsx',
   '../renderer/src/components/github-project/view/ProjectViewStates.tsx',
   '../renderer/src/components/settings/general/GeneralSupportSection.tsx',

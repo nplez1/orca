@@ -3,6 +3,7 @@ import { act, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import { createGlobalSettingsFixture } from '../../../../../shared/settings/global-settings-test-fixture'
+import type * as PRFilterDropdownsModule from '@/components/github/PRFilterDropdowns'
 import {
   Q1,
   Q2,
@@ -12,7 +13,10 @@ import {
   installSourceDisplayTestLifecycle
 } from '../use-task-page-source-display.test-fixture'
 
-vi.mock('@/components/github/PRFilterDropdowns', () => ({ default: () => null }))
+vi.mock('@/components/github/PRFilterDropdowns', async (importOriginal) => ({
+  ...(await importOriginal<typeof PRFilterDropdownsModule>()),
+  default: () => null
+}))
 
 installSourceDisplayTestLifecycle()
 

@@ -114,7 +114,7 @@ export function dedupeWorktreesByPath<T extends { path: string }>(
 }
 
 function looksLikeWindowsPath(pathValue: string): boolean {
-  return /^[A-Za-z]:[\\/]/.test(pathValue) || pathValue.startsWith('\\\\')
+  return isWindowsAbsolutePathLike(pathValue)
 }
 
 // One leading slash only: `//server/share` and WSL UNC aliases are Windows roots, not POSIX paths.

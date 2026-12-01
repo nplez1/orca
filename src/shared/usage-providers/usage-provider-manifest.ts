@@ -226,7 +226,8 @@ export const USAGE_PROVIDER_MANIFEST = {
   },
   grok: {
     owner: 'upstream',
-    stateKey: 'grok',    configuredFlags: ['grokAuthConfigured'],
+    stateKey: 'grok',
+    configuredFlags: ['grokAuthConfigured'],
     pendingReadout: [],
     credentials: [
       {

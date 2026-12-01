@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream 81b3c26f073 ships 299 lines here; the fork's one slot row takes it to 301, and splitting upstream's materializer is conflict adjacency for two lines. */
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { chmod, copyFile, mkdir, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
@@ -184,19 +185,22 @@ function artifactSources(
     target,
     targetManifest.packagedRipgrep
   )
+  const shared = manifest.packagedCommonPaths
   const targetFiles = new Set(orcadTemplateTargetFilenames(target, extraCommonFiles))
-  const required = orcadArtifactFilenames(target, extraCommonFiles).map((filename) => ({
-    filename,
-    path: join(
-      filename === packagedRipgrep
+  const required = orcadArtifactFilenames(target, extraCommonFiles).map((filename) => {
+    const rel = shared && Object.hasOwn(shared, filename) ? shared[filename] : undefined
+    const root =
+      rel || filename === packagedRipgrep
         ? dirname(templateDir)
         : targetFiles.has(filename)
           ? targetDir
-          : templateDir,
-      ...filename.split('/')
-    ),
-    executable: isOrcadExecutableArtifact(filename)
-  }))
+          : templateDir
+    return {
+      filename,
+      path: join(root, ...(rel ?? filename).split('/')),
+      executable: isOrcadExecutableArtifact(filename)
+    }
+  })
   if (!targetManifest.browserName) {
     return required
   }

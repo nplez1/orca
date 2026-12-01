@@ -93,6 +93,9 @@ function primaryCheckoutOnMain(): Worktree {
 vi.mock('@/hooks/useComposerState', () => ({
   useComposerState: () => ({
     cardProps: {
+      name: '',
+      note: '',
+      smartNameSelection: null,
       projectOptions: [],
       selectedRepoIsGit: true,
       detectedAgentIds: new Set(['claude']),

@@ -10,9 +10,13 @@ import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits
 
 export abstract class RateLimitServiceInactiveAccounts extends RateLimitServicePolling {
   async fetchInactiveClaudeAccountsOnOpen(): Promise<void> {
-    // Why both gates: a switched-off Claude is never queried, not even for its inactive accounts,
-    // and the OAuth usage switch upstream added is a second, independent reason to skip.
-    if (this.isUsageProviderDisabled('claude') || !this.isClaudeOAuthUsageEnabled()) {
+    // Why every gate: a switched-off Claude is never queried, not even for its inactive accounts,
+    // and the usage policy and OAuth switch upstream added are independent reasons.
+    if (
+      this.isUsageProviderDisabled('claude') ||
+      !this.isProviderUsageEnabled('claude') ||
+      !this.isClaudeOAuthUsageEnabled()
+    ) {
       return
     }
     if (Date.now() - this.lastInactiveClaudeFetchAt < INACTIVE_FETCH_DEBOUNCE_MS) {
@@ -99,8 +103,8 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
   }
 
   async fetchInactiveCodexAccountsOnOpen(): Promise<void> {
-    // Why: a switched-off Codex is never queried, not even for its inactive accounts.
-    if (this.isUsageProviderDisabled('codex')) {
+    // Why both: a switched-off Codex, or one upstream's usage policy disables, is never queried.
+    if (this.isUsageProviderDisabled('codex') || !this.isProviderUsageEnabled('codex')) {
       return
     }
     if (Date.now() - this.lastInactiveCodexFetchAt < INACTIVE_FETCH_DEBOUNCE_MS) {

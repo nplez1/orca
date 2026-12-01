@@ -9,7 +9,9 @@ const scanAiVaultSessions = vi.hoisted(() => vi.fn())
 const listSessions = vi.hoisted(() => vi.fn())
 
 vi.mock('./session-scanner', () => ({ scanAiVaultSessions }))
-vi.mock('./parse-cache/session-scanner-parse-cache.ts', () => ({ invalidateSessionParseCacheEntry: vi.fn() }))
+vi.mock('./parse-cache/session-scanner-parse-cache.ts', () => ({
+  invalidateSessionParseCacheEntry: vi.fn()
+}))
 vi.mock('./parse-cache/session-parse-cache-persistence.ts', () => ({
   flushSessionParseCachePersist: vi.fn(async () => undefined),
   initSessionParseCachePersistence: vi.fn()
@@ -73,10 +75,26 @@ function scanResponse(
   return message?.type === 'result' ? message : undefined
 }
 
+/** The scan's sessions arrive in pages ahead of its result, so reassemble them as the parent does. */
+function scanPages(id: number): unknown[] {
+  return sent
+    .filter(
+      (message): message is Extract<AiVaultServiceChildMessage, { type: 'sessions' }> =>
+        message.type === 'sessions' && message.id === id
+    )
+    .flatMap((message) => message.sessions)
+}
+
 /** The `scan` value of a settled scan request, or null when it did not answer as one. */
 function scanValue(id: number): { result: unknown; durationMs: number; work: unknown } | null {
   const message = scanResponse(id)
-  return message?.operation === 'scan' ? message.value : null
+  if (message?.operation !== 'scan') {
+    return null
+  }
+  return {
+    ...message.value,
+    result: { ...message.value.result, sessions: scanPages(id) }
+  }
 }
 
 beforeEach(async () => {
@@ -91,8 +109,10 @@ beforeEach(async () => {
   const disconnectListeners = new Set(process.listeners('disconnect'))
   Object.defineProperty(process, 'send', {
     configurable: true,
-    value: (message: AiVaultServiceChildMessage) => {
+    value: (message: AiVaultServiceChildMessage, answered?: (error: Error | null) => void) => {
       sent.push(message)
+      // The child drains the channel between pages, so its send callback must settle.
+      answered?.(null)
       return true
     }
   })

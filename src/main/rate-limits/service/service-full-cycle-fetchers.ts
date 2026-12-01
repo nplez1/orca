@@ -235,6 +235,9 @@ export function startFullCycleProviderFetches(
                   authPreparation: args.claudeAuthPreparation,
                   allowPtyFallback: args.allowClaudePtyFallback,
                   allowUsagePanelSupplement: args.allowClaudeUsagePanelSupplement,
+                  usageEndpointRetryAtMs: args.force
+                    ? null
+                    : (previousState.claude?.usageMetadata?.retryAtMs ?? null),
                   networkProxySettings: args.networkProxySettings,
                   signal: args.claudeFetchSignal
                 })

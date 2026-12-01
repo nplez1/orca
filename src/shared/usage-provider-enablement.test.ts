@@ -55,19 +55,31 @@ describe('isUsageProviderDisabled', () => {
   })
 })
 
-describe('account-only providers in the same persisted set', () => {
-  it('round-trips their ids in canonical order after the metered ones', () => {
+describe('account rows in the same persisted set', () => {
+  it('round-trips their ids in canonical order, metered first', () => {
+    // Why antigravity sorts among the metered ids: upstream restored its usage read off by
+    // default behind a risk disclaimer (0ec69247c2e, #53523), so it is metered again and keeps
+    // its row here only for the accounts section that owns the opt-in.
     expect(normalizeDisabledUsageProviders(['antigravity', 'claude', 'devin', 'opencode'])).toEqual(
-      ['claude', 'opencode', 'devin', 'antigravity']
+      ['claude', 'antigravity', 'opencode', 'devin']
     )
     expect(withUsageProviderDisabled(['claude'], 'devin', true)).toEqual(['claude', 'devin'])
     expect(isUsageProviderDisabled(['devin'], 'devin')).toBe(true)
   })
 
-  it('keeps them out of the metered id space the rate-limit service polls', () => {
+  it('persists each id once, so a provider with a row and a meter is not stored twice', () => {
+    expect(new Set(DISABLEABLE_PROVIDER_IDS).size).toBe(DISABLEABLE_PROVIDER_IDS.length)
+    for (const providerId of ACCOUNT_PROVIDER_IDS) {
+      expect(DISABLEABLE_PROVIDER_IDS).toContain(providerId)
+    }
+    expect(isDisableableUsageProviderId('antigravity')).toBe(true)
+    expect(normalizeDisabledUsageProviders(['antigravity'])).toEqual(['antigravity'])
+  })
+
+  it('keeps the unmetered account-only ids out of the metered id space', () => {
     // Why: they are not metered, so they must not widen USAGE_PROVIDER_IDS and its
     // parity guards — only the persisted set they share with the switch.
-    for (const providerId of ACCOUNT_PROVIDER_IDS) {
+    for (const providerId of ['opencode', 'devin'] as const) {
       expect(USAGE_PROVIDER_IDS).not.toContain(providerId)
       expect(isDisableableUsageProviderId(providerId)).toBe(false)
       expect(isDisableableProviderId(providerId)).toBe(true)

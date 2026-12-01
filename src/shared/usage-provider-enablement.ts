@@ -27,26 +27,37 @@ export const USAGE_PROVIDER_IDS = [
   'cursor',
   'zcode',
   'muse',
-  // Upstream still publishes an empty Antigravity list so older clients' menus load; the fork's own
-  // usage fetcher stays retired (convergence-ledger 2026-11-27), so this reads nothing.
+  // Metered again off by default: upstream restored the Antigravity usage read behind its opt-in
+  // risk disclaimer (0ec69247c2e, #53523), and its switch is the one on the accounts section.
   'antigravity'
 ] as const
 
 export type DisableableUsageProviderId = (typeof USAGE_PROVIDER_IDS)[number]
 
 /**
- * Providers with a section in AI Provider Accounts but no usage meter: their
- * section manages accounts on the host rather than reporting a quota. They take
- * the same off switch, so a provider id can be switched off without being metered.
+ * Providers whose only row in AI Provider Accounts is their accounts section: the
+ * section manages accounts on the host rather than reporting a quota. They take the
+ * same off switch, so a provider id can be switched off without a usage row of its
+ * own — `antigravity` appears here and in `USAGE_PROVIDER_IDS`, metered by upstream.
  */
 export const ACCOUNT_PROVIDER_IDS = ['opencode', 'devin', 'antigravity'] as const
 
 export type AccountProviderId = (typeof ACCOUNT_PROVIDER_IDS)[number]
 
-/** Every provider id the persisted disabled set can hold. */
-export const DISABLEABLE_PROVIDER_IDS = [...USAGE_PROVIDER_IDS, ...ACCOUNT_PROVIDER_IDS] as const
+export type DisableableProviderId = DisableableUsageProviderId | AccountProviderId
 
-export type DisableableProviderId = (typeof DISABLEABLE_PROVIDER_IDS)[number]
+const METERED_PROVIDER_ID_SET: ReadonlySet<string> = new Set(USAGE_PROVIDER_IDS)
+
+/**
+ * Every provider id the persisted disabled set can hold, once each.
+ *
+ * Why deduplicated rather than concatenated: a provider can own both a usage meter and an
+ * accounts row, and a repeated id would persist twice and break the canonical order.
+ */
+export const DISABLEABLE_PROVIDER_IDS: readonly DisableableProviderId[] = [
+  ...USAGE_PROVIDER_IDS,
+  ...ACCOUNT_PROVIDER_IDS.filter((providerId) => !METERED_PROVIDER_ID_SET.has(providerId))
+]
 
 // Why: a metered provider missing from this list would ship with a status-bar meter and
 // no way to switch it off — the shape of the bug this set exists to prevent.

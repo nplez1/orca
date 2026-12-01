@@ -44,6 +44,14 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     // Capture identities before awaits so a switch cannot reattribute the old credentials.
     const claudeTarget = this.claudeFetchTarget
     const claudeGeneration = this.claudeFetchGeneration
+    // Why before the awaits: the fork's open Retry-After belongs to the credential this cycle started
+    // with, so a key saved mid-cycle must not re-open that wait and re-hit the endpoint (#348).
+    const forkPreviousState = {
+      deepseek: this.state.deepseek,
+      fireworks: this.state.fireworks,
+      deepinfra: this.state.deepinfra,
+      copilot: this.state.copilot
+    }
     // Why in one await with the Claude read: the fork resolvers read credential files, and a
     // separate round trip for them would add a microtask before this cycle's generation stamps.
     const [claudeAuthPreparation, [deepSeek, fireworks, deepInfra, copilot]] = await Promise.all([
@@ -141,12 +149,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       disabled,
       signal,
       force,
-      previous: {
-        deepseek: previousState.deepseek,
-        fireworks: previousState.fireworks,
-        deepinfra: previousState.deepinfra,
-        copilot: previousState.copilot
-      },
+      previous: forkPreviousState,
       isRetryAfterActive: (limits) => this.isRetryAfterActive(limits),
       configs: { deepSeek, fireworks, deepInfra, copilot },
       syncGenerations: (fingerprints) => ({

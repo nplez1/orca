@@ -12,6 +12,11 @@ import {
 } from './repo-header-project-actions'
 
 const addToHost = vi.hoisted(() => ({ addToHost: vi.fn(), getAddToHostOptions: vi.fn() }))
+// Why: the menu's content is lazy and mounts only once the dropdown reports open, so the mock keeps
+// the callback the way Radix does and the test opens it explicitly.
+const dropdown = vi.hoisted(() => ({
+  onOpenChange: undefined as ((open: boolean) => void) | undefined
+}))
 
 vi.mock('../../use-project-add-to-host', () => ({ useProjectAddToHost: () => addToHost }))
 
@@ -33,7 +38,16 @@ vi.mock('@/components/ui/tooltip', () => ({
 
 // Why: the real primitives portal their content, so every menu case renders inline here.
 vi.mock('@/components/ui/dropdown-menu', () => ({
-  DropdownMenu: ({ children }: { children: ReactNode }) => <>{children}</>,
+  DropdownMenu: ({
+    children,
+    onOpenChange
+  }: {
+    children?: ReactNode
+    onOpenChange?: (open: boolean) => void
+  }) => {
+    dropdown.onOpenChange = onOpenChange
+    return <>{children}</>
+  },
   DropdownMenuTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
   DropdownMenuContent: ({ children }: { children?: ReactNode }) => (
     <div data-menu-content>{children}</div>
@@ -95,7 +109,7 @@ function makeActions(): RepoHeaderProjectActions {
 // Why: the moved-project undo item needs the app's confirm, and no case here confirms anything.
 const declineConfirm = async (): Promise<boolean> => false
 
-function renderMenu(hostOptions: readonly SetupHostOption[]): void {
+async function renderMenu(hostOptions: readonly SetupHostOption[]): Promise<void> {
   addToHost.getAddToHostOptions.mockReturnValue(hostOptions)
   act(() => {
     root.render(
@@ -108,6 +122,14 @@ function renderMenu(hostOptions: readonly SetupHostOption[]): void {
         />
       </ConfirmationDialogContext.Provider>
     )
+  })
+  // Why: upstream renders the content lazily and only after the menu opens.
+  await act(async () => {
+    dropdown.onOpenChange?.(true)
+  })
+  // Why: the lazy chunk settles on its own turn, so wait for it rather than assuming a flush.
+  await vi.waitFor(() => {
+    expect(container.querySelector('[data-menu-item]')).not.toBeNull()
   })
 }
 
@@ -134,8 +156,8 @@ afterEach(() => {
 })
 
 describe('project menu Add to…', () => {
-  it('offers every host the project can still be added to', () => {
-    renderMenu([
+  it('offers every host the project can still be added to', async () => {
+    await renderMenu([
       {
         id: 'ssh:build-box',
         label: 'Build Box',
@@ -165,8 +187,8 @@ describe('project menu Add to…', () => {
     expect(addToHost.addToHost).toHaveBeenCalledWith(repo, 'ssh:build-box')
   })
 
-  it('shows no Add to… item when no host lacks a setup', () => {
-    renderMenu([])
+  it('shows no Add to… item when no host lacks a setup', async () => {
+    await renderMenu([])
 
     expect(container.textContent).not.toContain('Add to…')
     // The other project actions are untouched by an empty host list.
@@ -174,8 +196,8 @@ describe('project menu Add to…', () => {
     expect(container.textContent).toContain('Remove Project')
   })
 
-  it('renders an unavailable host disabled with its reason and never selects it', () => {
-    renderMenu([
+  it('renders an unavailable host disabled with its reason and never selects it', async () => {
+    await renderMenu([
       {
         id: 'runtime:stale',
         label: 'Old Box',

@@ -215,6 +215,21 @@ export function NewWorkspaceComposerProjectSection({
                 onValueChange={onProjectChange}
                 onValueSelected={focusNameInput}
                 onAddProject={comboboxAddProjectMenu ? undefined : onAddProject}
+                onManageProjects={() => {
+                  const selectedOption = projectOptions.find(
+                    (option) =>
+                      option.id ===
+                      getSelectedNewWorkspaceProjectOptionId(
+                        projectOptions,
+                        selectedProjectId,
+                        selectedProjectHostSetupId,
+                        selectedRepoExecutionHostId
+                      )
+                  )
+                  onManageProjects(
+                    selectedOption?.kind === 'project' ? (selectedOption.repo?.id ?? null) : null
+                  )
+                }}
                 addProjectMenu={comboboxAddProjectMenu}
                 placeholder={
                   projectPlaceholder ??
@@ -225,41 +240,6 @@ export function NewWorkspaceComposerProjectSection({
                 describedBy={projectDescriptionId}
               />
             )}
-            <ProjectCombobox
-              options={projectOptions}
-              value={getSelectedNewWorkspaceProjectOptionId(
-                projectOptions,
-                selectedProjectId,
-                selectedProjectHostSetupId,
-                selectedRepoExecutionHostId
-              )}
-              onValueChange={onProjectChange}
-              onValueSelected={focusNameInput}
-              onAddProject={comboboxAddProjectMenu ? undefined : onAddProject}
-              onManageProjects={() => {
-                const selectedOption = projectOptions.find(
-                  (option) =>
-                    option.id ===
-                    getSelectedNewWorkspaceProjectOptionId(
-                      projectOptions,
-                      selectedProjectId,
-                      selectedProjectHostSetupId,
-                      selectedRepoExecutionHostId
-                    )
-                )
-                onManageProjects(
-                  selectedOption?.kind === 'project' ? (selectedOption.repo?.id ?? null) : null
-                )
-              }}
-              addProjectMenu={comboboxAddProjectMenu}
-              placeholder={
-                projectPlaceholder ??
-                t('auto.components.NewWorkspaceComposerCard.dccd26d4e4', 'Choose project')
-              }
-              triggerClassName="h-9 w-full border-input text-sm focus:border-ring focus:ring-[3px] focus:ring-ring/50"
-              invalid={Boolean(projectError)}
-              describedBy={projectDescriptionId}
-            />
             {projectError ? (
               <p id={projectDescriptionId} className="text-[11px] text-destructive">
                 {projectError}

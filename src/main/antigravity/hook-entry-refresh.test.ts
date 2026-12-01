@@ -25,9 +25,11 @@ vi.mock('../agent-hooks/installation/configuration/hooks-json-write', async (ori
 })
 
 import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
+import { HOME_DIRECTORY_NAME } from '../../shared/app-directory-names'
 import { AntigravityHookService } from './hook-service'
 
 const configPath = (): string => join(home.dir, '.gemini', 'config', 'hooks.json')
+const hooksDir = (): string => join(home.dir, HOME_DIRECTORY_NAME, 'agent-hooks')
 const oldCommand = '/old/.orca/agent-hooks/antigravity-hook.sh'
 
 function seed(raw: string): void {
@@ -39,7 +41,7 @@ function seedWindowsLaunchers(): void {
   if (process.platform !== 'win32') {
     return
   }
-  const dir = join(home.dir, '.orca', 'agent-hooks')
+  const dir = hooksDir()
   mkdirSync(dir, { recursive: true })
   for (const name of [
     'antigravity-hook.cmd',
@@ -67,9 +69,7 @@ describe('Antigravity startup hook refresh', () => {
   it('refreshes an existing script without writing config that has no Orca commands', async () => {
     seed('{ "orca-status": { "Stop": [{"command":"echo user"}] }, "other": 1 }\n')
     const scriptPath = join(
-      home.dir,
-      '.orca',
-      'agent-hooks',
+      hooksDir(),
       process.platform === 'win32' ? 'antigravity-hook.cmd' : 'antigravity-hook.sh'
     )
     mkdirSync(dirname(scriptPath), { recursive: true })
@@ -158,9 +158,7 @@ describe('Antigravity startup hook refresh', () => {
         seedWindowsLaunchers()
         rmSync(
           join(
-            home.dir,
-            '.orca',
-            'agent-hooks',
+            hooksDir(),
             missing === 'core' ? 'antigravity-hook.cmd' : 'antigravity-pre-tool-use.cmd'
           )
         )

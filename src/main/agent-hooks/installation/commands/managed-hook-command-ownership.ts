@@ -38,7 +38,7 @@ const HOME_DIRECTORY_PATTERN = `(?:${[HOME_DIRECTORY_NAME, LEGACY_HOME_DIRECTORY
   .map(escapeRegExp)
   .join('|')})`
 const POWERSHELL_RUNTIME_HOME_BRANCH = new RegExp(
-  String.raw`^\$homePath\s*=\s*\$env:HOME\s+-replace\s+'\^\/\(\[A-Za-z\]\)\/',\s*'\$1:\/';\s*\$scriptPath\s*=\s*Join-Path\s+\$homePath\s+'${HOME_DIRECTORY_PATTERN}\\agent-hooks\\([^'\\]+)';\s*if\s*\(\s*Test-Path\s+-LiteralPath\s+\$scriptPath\s+-PathType\s+Leaf\s*\)\s*\{\s*&\s*\$scriptPath;\s*exit\s+\$LASTEXITCODE\s*\}(.*)$`,
+  String.raw`^(?:\$homePath\s*=\s*\$env:HOME\s+-replace\s+'\^\/\(\[A-Za-z\]\)\/',\s*'\$1:\/';\s*\$scriptPath\s*=\s*Join-Path\s+\$homePath|\$scriptPath\s*=\s*Join-Path\s+\$env:USERPROFILE)\s+'${HOME_DIRECTORY_PATTERN}\\agent-hooks\\([^'\\]+)';\s*if\s*\(\s*Test-Path\s+-LiteralPath\s+\$scriptPath\s+-PathType\s+Leaf\s*\)\s*\{\s*&\s*\$scriptPath;\s*exit\s+\$LASTEXITCODE\s*\}(.*)$`,
   'i'
 )
 const POWERSHELL_HOME_BRANCH =

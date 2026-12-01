@@ -11,6 +11,7 @@ import type * as NodeOs from 'node:os'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HOME_DIRECTORY_NAME } from '../../shared/app-directory-names'
 import { buildWindowsHookPowerShellCommand } from '../agent-hooks/installation/commands/windows-hook-command'
 import { wrapWindowsPowerShellEncodedCommand } from '../agent-hooks/installation/commands/windows-powershell-hook-launcher'
 import { readHooksJson } from '../agent-hooks/installation/configuration/hooks-json-read'
@@ -95,10 +96,10 @@ describe('CursorHookService Windows upgrade, refresh, and cleanup', () => {
 
   it('migrates legacy PowerShell hooks on refresh, preserves user hooks, and cleans up on remove', async () => {
     const configPath = join(homeDir, '.cursor', 'hooks.json')
-    const corePath = join(homeDir, '.orca', 'agent-hooks', 'cursor-hook.cmd')
+    const corePath = join(homeDir, HOME_DIRECTORY_NAME, 'agent-hooks', 'cursor-hook.cmd')
     const wrapperPath = join(
       homeDir,
-      '.orca',
+      HOME_DIRECTORY_NAME,
       'agent-hooks',
       CURSOR_WINDOWS_PROMPT_WRAPPER_FILE_NAME
     )
@@ -183,8 +184,12 @@ describe('CursorHookService Windows upgrade, refresh, and cleanup', () => {
 
     expect(readHooksJson(configPath)?.hooks).toEqual({})
     expect(
-      existsSync(join(homeDir, '.orca', 'agent-hooks', CURSOR_WINDOWS_PROMPT_WRAPPER_FILE_NAME))
+      existsSync(
+        join(homeDir, HOME_DIRECTORY_NAME, 'agent-hooks', CURSOR_WINDOWS_PROMPT_WRAPPER_FILE_NAME)
+      )
     ).toBe(false)
-    expect(existsSync(join(homeDir, '.orca', 'agent-hooks', 'cursor-hook.cmd'))).toBe(false)
+    expect(existsSync(join(homeDir, HOME_DIRECTORY_NAME, 'agent-hooks', 'cursor-hook.cmd'))).toBe(
+      false
+    )
   })
 })

@@ -108,6 +108,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     return Object.entries(byProvider)
       .filter(([provider]) => provider !== 'muse' || museEnabled)
       .filter(([provider]) => !disabled.has(provider))
+      .filter(([provider]) => this.isProviderActiveForPolling(provider as ActiveRateLimitProvider))
       .filter(([provider]) => provider !== 'claude' || this.isClaudeOAuthUsageEnabled())
       .filter(([provider]) => provider !== 'antigravity' || this.isAntigravityUsageEnabled())
       .map(([provider, limits]) => ({

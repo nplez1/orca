@@ -7,7 +7,6 @@ import {
   splitFileNameFilterTokens
 } from '../../../../shared/file-listing/file-name-filter-tokens'
 import type { FilesystemHandlerContext } from '../filesystem-handler-context'
-import { registerFilesystemContentSearchHandler } from './filesystem-content-search-handler'
 import { registerFilesystemPathSearchHandler } from '../filesystem-path-search-handler'
 import { createFilesystemIndexRequestFences } from '../filesystem-index-request-fences'
 import { registerWorkspacePathIndexIpc } from '../workspace-path-index-ipc'
@@ -19,9 +18,8 @@ export function registerFilesystemSearchHandlers(
   context: FilesystemHandlerContext,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  const pathIndexService = registerWorkspacePathIndexIpc(context)
+  const pathIndexService = registerWorkspacePathIndexIpc(context, ipc)
   const indexRequestFences = createFilesystemIndexRequestFences()
-  registerFilesystemContentSearchHandler(context)
   const { store } = context
   const { listFilesCancellations } = context
   ipc.handle(
@@ -97,5 +95,5 @@ export function registerFilesystemSearchHandlers(
     }
   })
 
-  registerFilesystemPathSearchHandler(context, pathIndexService, indexRequestFences)
+  registerFilesystemPathSearchHandler(context, pathIndexService, indexRequestFences, ipc)
 }

@@ -291,14 +291,19 @@ describe('RateLimitService Fireworks usage', () => {
       .mockImplementationOnce(() => secondFireworks.promise)
 
     const firstRefresh = service.refresh()
-    await flushMicrotasks(12)
+    // Why wait on the call: a cycle resolves its credentials and lazily loads the fetcher before
+    // it stamps the generation, so a fixed tick count can invalidate before any request is in
+    // flight, leaving nothing for the invalidation to invalidate.
+    await vi.waitFor(() => expect(fetchFireworksRateLimits).toHaveBeenCalledTimes(1))
 
     service.invalidateFireworksCredentialState()
     const queuedRefresh = service.refresh()
     await flushMicrotasks(12)
 
     firstFireworks.resolve(creditsWithAmount('42'))
-    await flushMicrotasks(12)
+    // The queued refresh's own request only starts once the stale cycle has settled, so waiting
+    // for it proves the stale result was applied or dropped rather than merely still pending.
+    await vi.waitFor(() => expect(fetchFireworksRateLimits).toHaveBeenCalledTimes(2))
 
     const staleState = await service.getState()
     expect(staleState.fireworks?.status).toBe('fetching')

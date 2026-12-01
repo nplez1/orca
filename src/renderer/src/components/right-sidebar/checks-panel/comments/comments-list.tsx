@@ -21,6 +21,7 @@ import {
 } from '@/lib/source-control/review/comments/pr-comment-audience-labels'
 import { useTranslate } from '@/i18n/use-translate'
 import { ResolvedCommentGroupsSection } from './comment-group'
+import { ReviewVerdictsBlock } from '../review-verdicts'
 import { CommentsAudienceLoading, CommentsListLoading } from './comments-list-loading'
 import {
   getPRCommentsListDisplayModeLabel,
@@ -39,7 +40,6 @@ export function PRCommentsList(
 ): React.JSX.Element {
   const t = useTranslate()
   const {
-    comments,
     commentsError,
     commentsLoading,
     loadingSkeleton,
@@ -56,10 +56,18 @@ export function PRCommentsList(
     onEditComment,
     onDeleteComment,
     onSetReaction,
+    reviewVerdictsEnabled,
     onOpenLocation
   } = props
   const {
     presentation,
+    listRef,
+    listComments,
+    verdicts,
+    revealComment,
+    highlightedCommentId,
+    resolvedSectionOpen,
+    setResolvedSectionOpen,
     commentFilter,
     setCommentFilter,
     displayMode,
@@ -84,9 +92,14 @@ export function PRCommentsList(
     now
   } = useCommentsListState(props)
   const showLoading = loadingSkeleton && !isAddingComment
-  const emptyReadError = comments.length === 0 ? commentsError : null
+  const emptyReadError = listComments.length === 0 ? commentsError : null
   return (
-    <div className="border-t border-border">
+    <div className="border-t border-border" ref={listRef}>
+      {/* Why: the section's own summary, above its header — "who decided what" belongs with the
+          conversation, and the checks stay the first thing after the PR header. */}
+      {reviewVerdictsEnabled ? (
+        <ReviewVerdictsBlock verdicts={verdicts} onJumpToComment={revealComment} />
+      ) : null}
       <div
         className={cn(
           presentation.sectionHeader,
@@ -99,8 +112,8 @@ export function PRCommentsList(
           <span className={presentation.sectionHeaderLabel}>
             {t('auto.components.right.sidebar.checks.panel.content.94557d68e2', 'Comments')}
           </span>
-          {comments.length > 0 && (
-            <span className={presentation.sectionCount}>{comments.length}</span>
+          {listComments.length > 0 && (
+            <span className={presentation.sectionCount}>{listComments.length}</span>
           )}
           {canShowResolveWithAI && isSelectingForAI ? (
             <SendNotesSlot>
@@ -182,7 +195,7 @@ export function PRCommentsList(
                 )}
               </>
             )}
-            {comments.length > 0 && (
+            {listComments.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -223,7 +236,7 @@ export function PRCommentsList(
                     variant="ghost"
                     size="icon-xs"
                     aria-label={
-                      comments.length === 0
+                      listComments.length === 0
                         ? t(
                             'auto.components.right.sidebar.checks.panel.content.7440d09d2c',
                             'Start conversation'
@@ -244,7 +257,7 @@ export function PRCommentsList(
                 <TooltipContent side="top" sideOffset={4}>
                   {commentsDisabled && commentsDisabledReason
                     ? commentsDisabledReason
-                    : comments.length === 0
+                    : listComments.length === 0
                       ? t(
                           'auto.components.right.sidebar.checks.panel.content.7440d09d2c',
                           'Start conversation'
@@ -258,7 +271,7 @@ export function PRCommentsList(
             )}
           </div>
         </div>
-        {comments.length > 0 && (
+        {listComments.length > 0 && (
           <div className={presentation.audienceTabs}>
             {getPrCommentAudienceFilters().map((filter) => {
               const isActive = commentFilter === filter.value
@@ -281,7 +294,7 @@ export function PRCommentsList(
           </div>
         )}
         {showLoading && <CommentsAudienceLoading presentation={presentation} />}
-        {comments.length >= 100 && (
+        {listComments.length >= 100 && (
           <div className="mt-1.5 text-[10px] text-muted-foreground">
             {t(
               'auto.components.right.sidebar.checks.panel.content.751f7c6e5c',
@@ -296,11 +309,11 @@ export function PRCommentsList(
           {emptyReadError}
         </div>
       )}
-      {comments.length === 0 && isAddingComment && onAddComment ? (
+      {listComments.length === 0 && isAddingComment && onAddComment ? (
         renderAddCommentComposer(true)
       ) : showLoading ? (
         <CommentsListLoading presentation={presentation} />
-      ) : comments.length === 0 ? (
+      ) : listComments.length === 0 ? (
         !emptyReadError &&
         commentsRead &&
         !onAddComment && (
@@ -341,6 +354,9 @@ export function PRCommentsList(
                 replyDisabled={commentsDisabled}
                 replyDisabledReason={commentsDisabledReason}
                 presentation={presentation}
+                highlightedCommentId={highlightedCommentId}
+                open={resolvedSectionOpen}
+                onOpenChange={setResolvedSectionOpen}
                 onResolve={onResolve}
                 onStartReply={setReplyingCommentId}
                 onCancelReply={(commentId) =>
@@ -356,7 +372,10 @@ export function PRCommentsList(
           )}
         </div>
       )}
-      {onAddComment && comments.length > 0 && isAddingComment && renderAddCommentComposer(false)}
+      {onAddComment &&
+        listComments.length > 0 &&
+        isAddingComment &&
+        renderAddCommentComposer(false)}
     </div>
   )
 }

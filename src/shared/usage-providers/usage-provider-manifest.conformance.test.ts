@@ -37,6 +37,15 @@ const NON_PROVIDER_STATUS_BAR_ITEMS = new Set<string>([
   'git-blame'
 ])
 
+/**
+ * Providers the status bar can meter that no profile gets by default: it shows one only
+ * once the user asks for it.
+ *
+ * Why antigravity: upstream restored its usage read off by default behind a risk
+ * disclaimer (0ec69247c2e, #53523), so the item is on the wire without being a default.
+ */
+const OPT_IN_STATUS_BAR_ITEMS = ['antigravity'] as const
+
 // Why: `DEFAULT_STATUS_BAR_ITEMS` is typed `StatusBarItem[]`, so the only way a zod
 // member the TypeScript union lacks can surface is by assigning the zod tuple here.
 const ALL_STATUS_BAR_ITEMS: readonly StatusBarItemUnion[] = StatusBarItem.options
@@ -77,7 +86,9 @@ describe('USAGE_PROVIDER_MANIFEST', () => {
     const statusBarProviders = DEFAULT_STATUS_BAR_ITEMS.filter(
       (item) => !NON_PROVIDER_STATUS_BAR_ITEMS.has(item)
     )
-    expect(sorted(USAGE_PROVIDER_MANIFEST_IDS)).toEqual(sorted(statusBarProviders))
+    expect(sorted(USAGE_PROVIDER_MANIFEST_IDS)).toEqual(
+      sorted([...statusBarProviders, ...OPT_IN_STATUS_BAR_ITEMS])
+    )
   })
 
   it('classifies exactly the provider members of the wire StatusBarItem enum', () => {
@@ -86,7 +97,11 @@ describe('USAGE_PROVIDER_MANIFEST', () => {
     expect(sorted(ALL_STATUS_BAR_ITEMS)).toEqual(
       sorted([...USAGE_PROVIDER_MANIFEST_IDS, ...NON_PROVIDER_STATUS_BAR_ITEMS])
     )
-    expect(sorted(StatusBarItem.options)).toEqual(sorted(DEFAULT_STATUS_BAR_ITEMS))
+    // Why the opt-in items here: they are enum members no default profile lists, so the two
+    // sets only agree once each one is named rather than inferred from the other.
+    expect(sorted(StatusBarItem.options)).toEqual(
+      sorted([...DEFAULT_STATUS_BAR_ITEMS, ...OPT_IN_STATUS_BAR_ITEMS])
+    )
   })
 
   it('classifies exactly the snapshot slots of the empty rate-limit state', () => {
@@ -142,7 +157,9 @@ describe('usageProviderPendingReadout', () => {
     }
   })
 
-  it('gates no provider read behind an enable switch, now that Antigravity usage is retired', () => {
+  it('gates no provider read behind a manifest enable switch', () => {
+    // Why still empty: Antigravity's read is gated by upstream's own opt-in fetch policy, not by a
+    // `pendingNeedsSetup` mark, so no slot reads as "not asked".
     const gated = USAGE_PROVIDER_MANIFEST_IDS.filter((providerId) =>
       usageProviderPendingNeedsSetup(providerId)
     )

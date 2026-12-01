@@ -27,6 +27,10 @@ import { WslMovedWorkspaceUseHereMenuItem } from '@/components/wsl-move/WslMoved
 import { WslMoveFolderWorkspaceMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
 import { WorktreeContextMenuDeleteItems } from './WorktreeContextMenuDeleteItems'
 import {
+  shouldShowWorktreeContextMenuDeleteShortcut,
+  useWorktreeContextMenuDeleteShortcut
+} from './use-worktree-context-menu-delete-shortcut'
+import {
   WorktreeCopySubMenu,
   WorktreeLineageSubMenu,
   WorktreeProjectGroupSubMenu
@@ -45,8 +49,10 @@ import { WorktreeHandToBotMenuItem } from '@/components/bots/hand-to-bot/Worktre
 
 export default function WorktreeContextMenuView({ model }: { model: WorktreeContextMenuModel }) {
   const {
+    batchDeleteWorktrees,
     children,
     contentClassName,
+    contextDeletePending,
     contextMenuOpenedAtRef,
     contextWorkspaceStatus,
     deletingContext,
@@ -57,6 +63,7 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
     handleAssignWorkspaceStatus,
     handleCloseAutoFocus,
     handleCloseTerminals,
+    handleDelete,
     handleRemoveParentLink,
     handleSleepSubtree,
     handleSleepSubtreeWithVm,
@@ -86,6 +93,20 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
   const t = useTranslate()
   const portalScope = useId()
   const [openedFromAgentRow, setOpenedFromAgentRow] = useState(false)
+  // Why here rather than in WorktreeContextMenuPopup: this view is the menu this fork renders, so
+  // the shortcut has to be bound by the component that holds `menuOpen`.
+  useWorktreeContextMenuDeleteShortcut({
+    enabled:
+      menuOpen &&
+      !openedFromAgentRow &&
+      !contextDeletePending &&
+      shouldShowWorktreeContextMenuDeleteShortcut({
+        isMultiContext,
+        worktree,
+        batchDeleteCount: batchDeleteWorktrees.length
+      }),
+    onDelete: handleDelete
+  })
   const sleepItems = (
     <WorkspaceSleepMenuItems
       isMultiContext={isMultiContext}

@@ -231,7 +231,7 @@ export async function resolvePRForBranchOutcome(input: {
   ) {
     usedExactNumberLookup = true
     const fallbackLookup = await lookupPRByNumber({
-      candidates,
+      candidates: mergedPushFallbackRepo ? [mergedPushFallbackRepo] : candidates,
       number: fallbackPRNumber,
       ghOptions,
       executionScope,

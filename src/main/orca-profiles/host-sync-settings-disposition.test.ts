@@ -44,7 +44,9 @@ describe('global settings host-sync disposition census', () => {
       'dismissedSkillFreshnessNudges',
       'agentsSidebarIntroShown',
       // Added by upstream in the 2026-11-01 sync: a remembered-choice map, not a one-shot marker.
-      'agentLaunchChoices'
+      'agentLaunchChoices',
+      // Added by upstream in this sync (#53580): the bots card is dismissed the same way.
+      'botsOnboardingCardHidden'
     ])
   })
 

@@ -37,6 +37,7 @@ import { getExplicitTarget } from './automation-target-flags'
 import {
   getBaseBranchFlag,
   getEnabledFlag,
+  getOptionalPromptFlag,
   getOptionalProviderFlag,
   getProviderFlag,
   getReuseSessionFlag,
@@ -141,7 +142,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     const action = getScriptActionFlag(flags)
     const create = {
       name: getRequiredStringFlag(flags, 'name'),
-      prompt: getOptionalStringFlag(flags, 'prompt') ?? '',
+      prompt: getOptionalPromptFlag(flags) ?? '',
       precheck: getPrecheckFlag(flags),
       ...(action ? { action } : {}),
       agentId: action ? null : getProviderFlag(flags),
@@ -197,8 +198,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     const precheckFlags = readPrecheckFlags(flags)
     const updates = {
       name: getOptionalStringFlag(flags, 'name'),
-      prompt: getOptionalStringFlag(flags, 'prompt'),
-      precheck: getPrecheckFlag(flags),
+      prompt: getOptionalPromptFlag(flags),
       ...(action !== undefined ? { action } : {}),
       agentId: action ? null : getOptionalProviderFlag(flags),
       extraAgentArgs: getExtraAgentArgsFlag(flags),

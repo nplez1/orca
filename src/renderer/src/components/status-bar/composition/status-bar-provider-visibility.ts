@@ -166,15 +166,20 @@ export function isUsageEmptyState(
   // Why: a disabled provider's null snapshot is not "pending" — it will never
   // settle, so it must not hold the setup CTA back forever.
   const pendingForBar = (providerId: ProviderRateLimits['provider']): boolean => {
-    const stateKey = USAGE_PROVIDER_MANIFEST[providerId].stateKey
+    const entry = USAGE_PROVIDER_MANIFEST[providerId]
+    // Why: an entry with no credential path has no read to wait for — its empty slot means "never
+    // asked", not "asked, no answer yet". Upstream's Antigravity rule, opt-in since 0ec69247c2e.
+    if (entry.credentials.length === 0) {
+      return false
+    }
     return (
-      providers[stateKey] !== undefined &&
+      providers[entry.stateKey] !== undefined &&
       !isUsageProviderDisabledForBar(providerId, settings) &&
       !(
         usageProviderPendingNeedsSetup(providerId) &&
         !hasUsageProviderSettingsForProvider(providerId, settings)
       ) &&
-      isProviderSnapshotPending(providers[stateKey])
+      isProviderSnapshotPending(providers[entry.stateKey])
     )
   }
   if (USAGE_PROVIDER_MANIFEST_IDS.some((providerId) => pendingForBar(providerId))) {

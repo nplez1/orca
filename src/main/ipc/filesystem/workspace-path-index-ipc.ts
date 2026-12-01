@@ -1,4 +1,5 @@
 import { app, ipcMain } from 'electron'
+import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type {
   WorkspacePathSearchCorrelationId,
   WorkspacePathSearchInstrumentationEvent
@@ -17,7 +18,10 @@ import type { WorkspacePathSearchOwnerIdentity } from '../../../shared/workspace
 import type { FilesystemHandlerContext } from './filesystem-handler-context'
 
 /** Registers shared path-index leases and development-only diagnostics. */
-export function registerWorkspacePathIndexIpc(context: FilesystemHandlerContext) {
+export function registerWorkspacePathIndexIpc(
+  context: FilesystemHandlerContext,
+  ipc: IpcHandleRegistrar = ipcMain
+) {
   const { store } = context
   const eventsByCorrelationId = new Map<string, WorkspacePathSearchInstrumentationEvent[]>()
   const recordEvent = (event: WorkspacePathSearchInstrumentationEvent): void => {
@@ -63,7 +67,7 @@ export function registerWorkspacePathIndexIpc(context: FilesystemHandlerContext)
     }
   }
 
-  ipcMain.handle(
+  ipc.handle(
     'fs:acquireQuickOpenPathInventoryLease',
     async (
       event,
@@ -102,22 +106,19 @@ export function registerWorkspacePathIndexIpc(context: FilesystemHandlerContext)
     }
   )
 
-  ipcMain.handle(
-    'fs:releaseQuickOpenPathInventoryLease',
-    (event, args: { leaseId: string }): void => {
-      const senderLeases = leasesBySender.get(event.sender.id)
-      if (!senderLeases?.has(args.leaseId)) {
-        return
-      }
-      senderLeases.delete(args.leaseId)
-      service.releaseLease(args.leaseId)
-      if (senderLeases.size === 0) {
-        leasesBySender.delete(event.sender.id)
-      }
+  ipc.handle('fs:releaseQuickOpenPathInventoryLease', (event, args: { leaseId: string }): void => {
+    const senderLeases = leasesBySender.get(event.sender.id)
+    if (!senderLeases?.has(args.leaseId)) {
+      return
     }
-  )
+    senderLeases.delete(args.leaseId)
+    service.releaseLease(args.leaseId)
+    if (senderLeases.size === 0) {
+      leasesBySender.delete(event.sender.id)
+    }
+  })
 
-  ipcMain.handle('fs:exportWorkspacePathSearchInstrumentation', () => {
+  ipc.handle('fs:exportWorkspacePathSearchInstrumentation', () => {
     requireDevelopmentDiagnostics()
     const records = [...eventsByCorrelationId].map(([correlationId, events]) => ({
       correlationId,
@@ -126,7 +127,7 @@ export function registerWorkspacePathIndexIpc(context: FilesystemHandlerContext)
     }))
     return [...exportQuickOpenPathSearchInstrumentation(), ...records]
   })
-  ipcMain.handle('fs:getWorkspacePathSearchDiagnosticsSummary', () => {
+  ipc.handle('fs:getWorkspacePathSearchDiagnosticsSummary', () => {
     requireDevelopmentDiagnostics()
     const events = [
       ...[...eventsByCorrelationId.values()].flat(),

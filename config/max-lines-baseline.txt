@@ -45,6 +45,7 @@ inline src/main/ipc/pty/spawn/spawn-options-assembly.ts
 inline src/main/ipc/repos/repo-clone-lifecycle.ts
 inline src/main/ipc/shell/shell.ts
 inline src/main/ipc/worktrees/worktree-remote.ts
+inline src/main/orcad/artifact-slots/orcad-artifact-materializer.ts
 inline src/main/persistence/tracking-repos/repo-update-operations.ts
 inline src/main/pi/managed-extensions/agent-status/agent-status-extension-test-harness.ts
 inline src/main/pi/rpc/launch/rpc-launch-resolution.ts

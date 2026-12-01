@@ -14,9 +14,11 @@ vi.mock('../agent-hooks/installation/scripts/windows-native-hook-publish', () =>
 }))
 
 import { AntigravityHookService } from './hook-service'
+import { HOME_DIRECTORY_NAME } from '../../shared/app-directory-names'
 
 const originalPlatform = process.platform
-const scriptPath = (): string => join(home.dir, '.orca', 'agent-hooks', 'antigravity-hook.cmd')
+const hooksDir = (): string => join(home.dir, HOME_DIRECTORY_NAME, 'agent-hooks')
+const scriptPath = (): string => join(hooksDir(), 'antigravity-hook.cmd')
 
 beforeEach(() => {
   home.dir = mkdtempSync(join(tmpdir(), 'antigravity-runtime-path-'))
@@ -41,7 +43,7 @@ describe('AntigravityHookService Windows runtime path', () => {
   })
 
   it('writes the resolved runtime path into an installed managed script', async () => {
-    mkdirSync(join(home.dir, '.orca', 'agent-hooks'), { recursive: true })
+    mkdirSync(hooksDir(), { recursive: true })
     writeFileSync(scriptPath(), '@echo off\r\n')
     const service = new AntigravityHookService()
     service.setWindowsRuntimePathProvider(async () => 'C:\\relocated\\Orca.exe')
