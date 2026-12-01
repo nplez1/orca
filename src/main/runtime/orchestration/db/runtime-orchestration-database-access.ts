@@ -38,6 +38,9 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
 
   // Defer until userData is final; tests can inject an in-memory DB.
   getOrchestrationDb(): OrchestrationDb {
+    if (this.orchestrationDbClosedForQuit) {
+      throw new Error('The orchestration database is closed for quit.')
+    }
     // Why the refusal is remembered: this is called from background reconcilers as well as handlers, and
     // reopening a data directory this build refuses would retry pragmas and DDL on every one of them.
     if (this._orchestrationDbRefusal) {

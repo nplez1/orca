@@ -104,6 +104,7 @@ inline src/renderer/src/components/sidebar/workspace-card/review/WorktreeReferen
 inline src/renderer/src/components/sidebar/workspace-card/surface/WorktreeCardStatusSlot.tsx
 inline src/renderer/src/components/sidebar/worktree-list/viewport/VirtualizedWorktreeViewport.tsx
 inline src/renderer/src/components/status-bar/composition/use-status-bar-controller.ts
+inline src/renderer/src/components/status-bar/usage/StatusBarProviderSegment.tsx
 inline src/renderer/src/components/status-bar/usage/UsageRosterPanel.tsx
 inline src/renderer/src/components/status-bar/usage/provider-usage-panel.tsx
 inline src/renderer/src/components/tab-bar/create-menu/use-tab-bar-create-menu-controller.ts

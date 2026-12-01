@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream 81b3c26f073 ships 392 lines; the fork's credit and owner-not-set-up rows (the review's S-AM-2 fix) take it to 406 — splitting upstream's segment builder is conflict adjacency for twelve lines. */
 import { useAppStore } from '@/store/index'
 import { resolveStatusBarUsageTemplate } from '../../../../../shared/status-bar/status-bar-usage-format'
 import { buildUsageFormatValues, renderUsageFormatTemplate } from './usage-format-template'
@@ -5,6 +6,7 @@ import { AlertTriangle } from 'lucide-react'
 import React from 'react'
 import { useSectionOnScreen } from '../../right-sidebar/source-control/panel/section-viewport-presence'
 import type {
+  OwnerNotSetUpPlaceholder,
   ProviderRateLimits,
   RateLimitWindow
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -24,7 +26,9 @@ import type { ProviderCredits } from '../../../../../shared/provider-credits'
 import { hasUsageData } from '../composition/status-bar-provider-visibility'
 import { FORK_USAGE_PROVIDERS, isForkUsageProvider } from '../fork-usage-providers'
 import { UsageErrorAlert, getUsageChipDescription } from './UsageErrorAlert'
+import { getOwnerNotSetUpLabel } from '../../../../../shared/agent-usage/status-copy/owner-not-set-up-copy'
 import {
+  getProviderUsageErrorMessage,
   getProviderUsageStatusLabel,
   isUsageStatusNotice,
   isUsageWaitingForCli
@@ -124,6 +128,16 @@ export function ProviderLetterBadge({ p }: { p: ProviderRateLimits }): React.JSX
       {getProviderLetter(p.provider)}
     </span>
   )
+}
+
+// Why the whole phrase: a host-name-only split would clip the sentence around it in other locales.
+function OwnerNotSetUpLabel({
+  placeholder
+}: {
+  placeholder: OwnerNotSetUpPlaceholder
+}): React.JSX.Element {
+  const t = useTranslate()
+  return <span className="text-[11px] font-medium">{getOwnerNotSetUpLabel(placeholder, t)}</span>
 }
 
 /**
@@ -329,6 +343,19 @@ export function ProviderSegment({
   if (description) {
     // Why "--", not the alert: not set up, unavailable and similar states are not failures to fix.
     if (isUsageStatusNotice(p)) {
+      // Why the owner's own label: a remote that cannot vouch for usage is named, so the chip says
+      // which host has no reading instead of reading as a silent bug.
+      if (p.usageMetadata?.ownerNotSetUp) {
+        return (
+          <span
+            className="inline-flex items-center gap-1 text-muted-foreground"
+            title={measuring ? undefined : getProviderUsageErrorMessage(p, t)}
+          >
+            <ProviderIcon provider={provider} size={12} />
+            {compact ? '--' : <OwnerNotSetUpLabel placeholder={p.usageMetadata.ownerNotSetUp} />}
+          </span>
+        )
+      }
       return (
         <span className="inline-flex items-center gap-1 text-muted-foreground">
           <ProviderIcon provider={provider} size={12} />

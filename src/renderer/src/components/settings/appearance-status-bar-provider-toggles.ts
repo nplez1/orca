@@ -5,6 +5,7 @@ import { getGrokStatusBarToggleSearchEntry } from './appearance/appearance-statu
 import { getCursorStatusBarToggleSearchEntry } from './appearance/appearance-status-bar-cursor-toggle-search'
 import { getZcodeStatusBarToggleSearchEntry } from './appearance/appearance-status-bar-zcode-toggle-search'
 import { getMiniMaxStatusBarToggleSearchEntry } from './appearance/appearance-status-bar-minimax-toggle-search'
+import { getAntigravityStatusBarToggleSearchEntry } from './appearance/appearance-status-bar-antigravity-toggle-search'
 
 export type StatusBarToggleSearchEntry = {
   id: StatusBarItem
@@ -140,6 +141,7 @@ export function getProviderUsageStatusBarToggleEntries(): StatusBarToggleSearchE
       )
     },
     getMiniMaxStatusBarToggleSearchEntry(),
+    getAntigravityStatusBarToggleSearchEntry(),
     {
       id: 'deepseek',
       title: translate('settings.appearance.search.deepseekTitle', 'DeepSeek Balance'),

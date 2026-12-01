@@ -8,6 +8,7 @@ import {
   type NamedQuitTeardown
 } from './quit-teardown-deadline'
 import { quitTeardownStartGate } from './quit-teardown-start-gate'
+import { closeUiHangLogSink } from '../../diagnostics/ui-hang-log-sink'
 import { setUnreadDockBadgeCount } from '../../dock/unread-badge'
 import { destroySystemTray } from '../../tray/system-tray'
 import { waitForMacMenuBarRetirement } from '../../tray/mac-menu-bar-tray'
@@ -45,6 +46,10 @@ function stopNativeObserversAndTray(updateQuitInProgress: boolean): void {
   state.unsubscribeWakeSignalClock = null
   state.stopDesktopPresenceReporter?.()
   state.stopDesktopPresenceReporter = null
+  state.uninstallMainThreadStallProbe?.()
+  state.uninstallMainThreadStallProbe = null
+  state.uninstallUiHangLifecycleObserver?.()
+  state.uninstallUiHangLifecycleObserver = null
   // Keep log-stream diagnostics alive through renderer quit vetoes.
   stopTccPromptNotice()
   if (updateQuitInProgress) {
@@ -199,6 +204,7 @@ function installWillQuitHandler(): void {
             ])
             await shutdownTelemetry()
             await shutdownObservability()
+            closeUiHangLogSink()
           }
         })
         // Last: nothing reads the orchestration database again. Returns free pages (about 0.1 s), and on a

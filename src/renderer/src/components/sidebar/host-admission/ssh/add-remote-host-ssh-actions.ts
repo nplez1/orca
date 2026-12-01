@@ -19,7 +19,11 @@ import {
   type SshTargetCreateInput
 } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
 
-import { findDuplicateSshTargetAlias, type SshTargetIdentity } from './ssh-target-duplicate'
+import {
+  findDuplicateSshTargetAlias,
+  isDuplicateSshTarget,
+  type SshTargetIdentity
+} from './ssh-target-duplicate'
 
 type SshApi = {
   listTargets: () => Promise<SshTarget[]>
@@ -112,6 +116,16 @@ export async function saveNewSshHostFromForm<T extends SshTargetIdentity>({
               'auto.components.sidebar.AddRemoteHostDialog.sshAlreadyExists',
               'That SSH host is already in Orca.'
             )
+      )
+      return 'validation-failed'
+    }
+    // Why both: the alias rule owns names; the endpoint rule catches one machine saved twice.
+    if (isDuplicateSshTarget(existingTargets, target)) {
+      toast.error(
+        translate(
+          'auto.components.sidebar.AddRemoteHostDialog.sshAlreadyExists',
+          'That SSH host is already in Orca.'
+        )
       )
       return 'validation-failed'
     }

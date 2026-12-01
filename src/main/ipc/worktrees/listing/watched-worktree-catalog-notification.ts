@@ -51,7 +51,6 @@ export function notifyWatchedWorktreeCatalogChanged(
 /** Listed heads moved without structure: stale owners must rescan, but the local renderer patches its rows. */
 export function notifyWatchedWorktreeHeadsMoved(repoId: string): void {
   runWorktreeChangeInvalidators(repoId)
-  notifyWorktreeCatalogChangedForPairedClients(repoId)
   notifyRemoteClientsOfWatchedCatalogChange(repoId)
 }
 

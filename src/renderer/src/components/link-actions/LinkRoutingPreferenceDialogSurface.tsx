@@ -43,7 +43,11 @@ export function LinkRoutingPreferenceDialogSurface({
   }
 
   return (
-    <Dialog open={activeRequest !== null} onOpenChange={(open) => !open && settle(false)}>
+    <Dialog
+      open={activeRequest !== null}
+      // Why: dismissing keeps the current default — closing must not pick a destination nobody chose.
+      onOpenChange={(open) => !open && settle(openLinksInAppDefault)}
+    >
       <DialogContent size="confirm" overlayClassName="!z-[140]" className="!z-[150]">
         <DialogHeader>
           <DialogTitle>

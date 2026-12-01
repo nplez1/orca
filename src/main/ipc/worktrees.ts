@@ -62,6 +62,7 @@ const WORKTREE_METADATA_CHANNELS = [
 ] as const
 
 const WORKTREE_HANDLER_CHANNELS = [
+  'worktrees:listCached',
   'worktrees:listRetiredNames',
   'worktrees:listDetected',
   ...WORKTREE_HOST_CATALOG_CHANNELS,

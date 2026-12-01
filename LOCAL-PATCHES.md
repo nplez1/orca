@@ -3478,8 +3478,9 @@ optional artifact a fresh dispatch has none of. That run also paid the sweep's b
 
 The fork deleted 39 files upstream still owns and still edits, so every one was a modify/delete conflict
 on the next sync **and** a place where upstream's later fixes were silently dropped instead of
-surfacing. Of the 17 outside the dashboard/pop-out subsystem, **13 are restored**; the four that stay
-deleted are recorded below with their reason rather than left implied.
+surfacing. Of the 17 outside the dashboard/pop-out subsystem, **14 are restored**; the three that stay
+deleted are the trust helper's file and test plus the fork's own resolver test, recorded below with
+their reason rather than left implied.
 
 Restored, present, and dead — nothing in the fork imports any of these:
 
@@ -3489,6 +3490,17 @@ Restored, present, and dead — nothing in the fork imports any of these:
 - `quick-open-capped-local-listing.ts` — `nextCappedLocalListing` has had no caller since `b3a4f9ddac` (#34).
 - three `docs/assets` images — upstream's README references them at lines 7 and 267; this fork's does not.
 
+Two of upstream's own suites went the same way, dropped by a conflict resolution rather than by a
+fork decision, and are restored with the files above: `session-parse-cache-persistence.test.ts` lost
+"keeps its rows while builds on other schema versions share the folder, and prunes all but one of
+theirs not in use" and "refreshes Droid model and token counts on sidecar-only settings updates without
+reparsing", and `terminal-side-effect-facts-handler.test.ts` lost the five `batched side-effect title
+replay equivalence` cases and their fixtures, leaving the fork's 164-line file. Both were present on
+the `81b3c26f073` side of `git show --remerge-diff cf94b76d45ce -- <path>` and absent from both the
+fork's tip (`acc45632bef`) and the resolution, so neither is a fork deletion to record — they are
+upstream's cases, so they were put back verbatim (with the fork's own suites kept alongside, 18 and 11
+cases green per file).
+
 Still deleted, deliberately:
 
 - `native/computer-use-macos/.../TrustedOrcaApplication.swift` (+ its test), which
@@ -3497,11 +3509,28 @@ Still deleted, deliberately:
   `OrcaBundleIdentity.swift` (fork-created), so restoring it verbatim would make the helper trust
   _upstream's_ app — a real defect, and exactly what
   `config/scripts/computer-use-bundle-identity.test.mjs:39-43` exists to catch.
-- `right-sidebar/pr-comment-snapshotted-thread-resolver.ts` (+ test). #169 made the pending ack
-  reply-only and removed `PendingPRCommentAiAckGithubResolveTarget`, `PendingPRCommentAiAckGitlabTarget`
-  and the `githubResolveTarget`/`gitlabTarget` fields this resolver works against; it cannot compile
-  without resurrecting that model, and a dead file is not a reason to bring a removed capability back.
-  `local/sync/mergeability-plan.md` § 5 already carries this as a product decision.
+- the fork's own `right-sidebar/pr-comment-snapshotted-thread-resolver.test.ts` (#169's test for a
+  module upstream never tested). Its subject is restored, but as upstream's file, and the case it
+  makes is the reply-only ack retired below.
+
+Retired on this sync, with the capability rather than with a file:
+
+- **#169's reply-only pending ack is not re-applied.** Upstream's #52625 (`90c75554199`) reworked the
+  same path to resolve-only, so the pending ack resolves the selected threads on launch and posts no
+  reply: `right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts:133`, `:142`, `:155` and
+  `:156` carry `PendingPRCommentAiAckGithubResolveTarget`, `PendingPRCommentAiAckGitlabTarget` and the
+  `githubResolveTarget`/`gitlabTarget` payload fields
+  again, and upstream's `comments/pr-comment-snapshotted-thread-resolver.ts` is restored and **live**
+  — built at `review-actions/use-checks-panel-ai-acknowledgement.tsx:88` and resolving through
+  `resolveThread` at `:110`. The fork's #169 modules and its four suites
+  (`pr-comments-resolution-prompt.test.ts`, `right-sidebar/pr-comment-snapshotted-thread-resolver.test.ts`,
+  `right-sidebar/pr-comments-ai-launch-ack.test.ts`,
+  `checks-panel/use-checks-panel-ai-acknowledgement.test.tsx`) are gone with them; the loss is recorded
+  in `local/sync/upstream-deleted-fork-tests-baseline.json` and
+  `local/sync/expected-deletions.json:2701-2727`. Re-applying it is a **feature port** onto upstream's
+  rewritten hook, not a file re-home, and the decision is the owner's: `local/sync/mergeability-plan.md`
+  § 5 carries it. Until that decision is taken, this file records the tree as it is — resolve-only —
+  rather than the shape #169 gave it.
 
 The 22 dashboard/pop-out files are split by whether they can be inert, and the split is recorded in
 `local/sync/expected-deletions.json` rather than left implied. **The decision is the owner's and it is
