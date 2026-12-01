@@ -661,7 +661,7 @@
       "class": "foreign: upstream's own focus-timing test under full-suite load, macOS-bound",
       "owner": "upstream",
       "flaky": true,
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync's release gates. The file is untouched by this sync's review repairs (empty `git diff c0b1c904407..HEAD -- src/renderer/src/components/native-chat/`) and passes 35/35 in isolation on this Mac; it fails only inside the full run, where the StrictMode replay's focus assertion lands before jsdom settles under parallel load. The `match` pins the assertion so a different failure under the same title is still a new red."
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12-01 sync's one machine-bound red. The file is untouched by this sync's review repairs (empty `git diff c0b1c904407..HEAD -- src/renderer/src/components/native-chat/`) and passes 35/35 in isolation on this Mac; it fails only inside the full run, where the StrictMode replay's focus assertion lands before jsdom settles under parallel load. The `match` pins the assertion so a different failure under the same title is still a new red."
     }
   ],
   "prunedSince": [
