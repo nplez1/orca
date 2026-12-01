@@ -2,8 +2,8 @@
   "note": "Fork comments in upstream-owned files (LOCAL-PATCHES.md). Frozen per-file maxima at or above 5 lines plus the frozen total; both may only shrink. Regenerate with `node local/check-upstream-file-comments.mjs --init`.",
   "base": "81b3c26f07318b4c6350c6b7e5c55bc64da1f50b",
   "perFileThreshold": 5,
-  "accepted": "the delta round's renderer repairs: each restored row carries the one-line why a reader needs to tell the fork's credit and owner-not-set-up branches from upstream's",
-  "total": 4867,
+  "accepted": "the delta-2 ssh fix's two-line why: the endpoint rule and the alias rule must agree on what counts as the same machine",
+  "total": 4869,
   "files": {
     ".github/workflows/e2e.yml": 11,
     ".github/workflows/pr.yml": 7,
@@ -205,6 +205,7 @@
     "src/renderer/src/components/settings/search/settings-search.ts": 13,
     "src/renderer/src/components/settings/ssh/targets/SshTargetList.tsx": 13,
     "src/renderer/src/components/settings/virtual-machines/runtimes/EphemeralVmRuntimeRow.tsx": 14,
+    "src/renderer/src/components/sidebar/host-admission/ssh/add-remote-host-ssh-actions.ts": 5,
     "src/renderer/src/components/sidebar/host-admission/ssh/ssh-target-duplicate.ts": 5,
     "src/renderer/src/components/sidebar/project-admission/create/clone-defaults.ts": 6,
     "src/renderer/src/components/sidebar/project-admission/create/create-project-defaults.ts": 7,
