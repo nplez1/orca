@@ -1813,6 +1813,17 @@ Anchors: `config/max-lines-baseline.txt` (header + the `ai-vault-session-refresh
 `src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-session-refresh.ts` (the
 suppression and its reason), `src/renderer/src/lib/guarded-side-read.ts` (the fork-owned split).
 
+### `local(unit-known-red)`: the 2026-12-01 sync's one machine-bound red
+
+`src/renderer/src/components/native-chat/tools/tasks/NativeChatStructuredSessionStatus.stop-check.test.tsx`
+
+> "keeps Retry-to-failure focus stable across React.StrictMode replay, and Dismiss still clears it" fails
+> `toHaveFocus` inside the full unit run on this Mac and passes 35/35 in isolation. The file is untouched by
+> this sync's review repairs (empty `git diff c0b1c904407..HEAD -- src/renderer/src/components/native-chat/`),
+> so it is the environment, not the merge: under parallel load the StrictMode replay's focus assertion lands
+> before jsdom settles. Recorded `flaky: true` with the assertion pinned in the `match`, so a different failure
+> under that title is still a new red, and the gate reports it stale the first time it passes again.
+
 ### `local(lint)`: the lint verdict is a file too
 
 Reds on the base branch have had to be hand-verified as pre-existing in an unrelated PR (#160, then
