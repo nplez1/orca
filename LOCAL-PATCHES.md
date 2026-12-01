@@ -1818,6 +1818,19 @@ Anchors: `config/max-lines-baseline.txt` (header + the `ai-vault-session-refresh
 `src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-session-refresh.ts` (the
 suppression and its reason), `src/renderer/src/lib/guarded-side-read.ts` (the fork-owned split).
 
+### `local(sync)`: two open decisions, recorded rather than silently carried
+
+The 2026-12-01 sync's review left two items that are decisions, not defects, and they are recorded here so the
+next sync reads a verdict instead of a comment:
+
+- **One alias, one host.** `add-remote-host-ssh-actions.ts` refuses a manual add that reuses a host name even
+  on another port, because the form has no alias field and `configHost` defaults to `host`; a second port needs
+  its own config alias. That is deliberate, and the code comment says so.
+- **#169's reply-only ack stays retired.** Upstream #52625 (`90c75554199`) reworked the same path to
+  resolve-only and this build follows it; the fork does not re-port the reply flow. What remains open is only
+  whether the owner wants that reply back — until then the tree, the ledger and this file agree, and the
+  prompt says who resolves a thread for the reviews that are not desktop GitHub or GitLab.
+
 ### `local(unit-known-red)`: the 2026-12-01 sync's one machine-bound red
 
 `src/renderer/src/components/native-chat/tools/tasks/NativeChatStructuredSessionStatus.stop-check.test.tsx`
