@@ -35,9 +35,9 @@ export const REQUIRED = [
   // leg is path-gated, and `main` is this fork's own line since the 2026-11-09 rename — so that leg now
   // re-tests the release line where it used to re-test the upstream mirror.
   '.github/workflows/mobile.yml',
-  // Why: the headless/remote server path is first-class too. Its `fast_runners` input defaults to true
-  // for dispatch and call, so a manual dispatch lands on `blacksmith-*` labels this fork lacks; PR and
-  // schedule events pass no input and stay on hosted runners.
+  // Why: the headless/remote server path is first-class too. Upstream deleted `fast_runners` in the
+  // 2026-12-01 sync and now picks runners from `needs.changes.outputs.runners`, so no dispatch here lands
+  // on a `blacksmith-*` label this fork lacks — which is also why ACCEPTED_RUNNER_LABELS is empty.
   '.github/workflows/node-server-tests.yml',
   // Retired 2026-11-24 with `macos-updater-tests.yml` itself: upstream deleted the workflow in
   // #46786 along with the updater suites it ran, so there is no file left to enable and nothing is
