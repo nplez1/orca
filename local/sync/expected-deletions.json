@@ -2620,6 +2620,139 @@
       "status": "expected-deletion",
       "supersededBy": "resolveSelectedThreadsAfterLaunch in the same hook, upstream #52625 (90c75554199)",
       "reason": "Same accepted loss as the reply-only ack it drove: #169's post-launch step posted fixing replies and never touched review state; upstream's replacement resolves the snapshotted threads through buildSnapshottedThreadResolver, which this sync's merge brought back with the file. Its own hook suite came back with it, which is why the fork's six cases are recorded in local/sync/upstream-deleted-fork-tests-baseline.json rather than re-homed."
+    },
+    {
+      "path": "local/actions-enablement-contract.mjs",
+      "symbol": "EXPECTED_TRIGGERS..github/workflows/zcode-account-contract.yml",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
+      "reason": "The 2026-11-30 sync removed this entry deliberately: upstream #52472 ('retire 12 temporary/dead workflows') deleted .github/workflows/zcode-account-contract.yml in this range, and the fork follows upstream's workflow tree rather than owning it. EXPECTED_TRIGGERS pins an enabled lane's triggers, so a file that no longer exists has nothing to pin — the entry would make every run report a stale row."
+    },
+    {
+      "path": "local/actions-enablement-contract.mjs",
+      "symbol": "EXPECTED_TRIGGERS..github/workflows/unit-module-cache-benchmark.yml",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
+      "reason": "Removed in the 2026-11-30 sync for the same reason as zcode-account-contract.yml: upstream #52472 deleted .github/workflows/unit-module-cache-benchmark.yml in this range, and the file is absent at HEAD and at upstream 81b3c26."
+    },
+    {
+      "path": "local/actions-enablement-contract.mjs",
+      "symbol": "EXPECTED_TRIGGERS..github/workflows/windows-native-preparation-benchmark.yml",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
+      "reason": "Removed in the 2026-11-30 sync for the same reason as zcode-account-contract.yml: upstream #52472 deleted .github/workflows/windows-native-preparation-benchmark.yml in this range, and the file is absent at HEAD and at upstream 81b3c26."
+    },
+    {
+      "path": "local/actions-enablement-contract.mjs",
+      "symbol": "EXPECTED_TRIGGERS..github/workflows/layout-owner-e2e.yml",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
+      "reason": "Removed in the 2026-11-30 sync for the same reason as zcode-account-contract.yml: upstream #52472 deleted .github/workflows/layout-owner-e2e.yml in this range, and the file is absent at HEAD and at upstream 81b3c26."
+    },
+    {
+      "path": "src/main/orca-profiles/host-sync-settings-disposition.ts",
+      "symbol": "GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION.antigravityManagedAgyEnabled",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired the managed-agy switch itself (07ffb1b9f38, #51467)",
+      "reason": "Not a lost replication rule: this sync took upstream #51467 ('stop installing agy; point users to Google's installer'), which deleted Orca's own agy copy (src/main/antigravity/agy-managed-runtime.ts), dropped `managedCopyAllowed` from the ACP launch contract and removed `antigravityManagedAgyEnabled` from GlobalSettings. The key is now a tombstone in src/main/persistence/applying-settings/terminal-settings-migrations.ts:135 ('Orca no longer keeps its own agy, so its kill switch has nothing to turn off'), stripped from every settings write by stripRetiredGlobalSettings — so a replicated payload carrying it is dropped before any disposition is consulted, and the `satisfies Record<keyof GlobalSettings, …>` table cannot list a field the type no longer declares. Restoring the entry would mean restoring the retired kill switch, not the replication contract."
+    },
+    {
+      "path": "src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts",
+      "symbol": "usageFailureResult.failureKind",
+      "status": "expected-deletion",
+      "supersededBy": "the same field on the readings usageErrorResult(error, credentials, metadata) builds in the same file",
+      "reason": "Same relocation as usageFailureResult itself: upstream extracted the failure handling into usageErrorResult, and both its branches still stamp failureKind onto the reading (claude-active-usage-fetch.ts:288-320), as do signInRequiredResult and refreshFailureResult. The field a reader keys the status-bar copy off is unchanged; only the function that writes it was replaced."
+    },
+    {
+      "path": "src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts",
+      "symbol": "usageFailureResult.attemptedSources",
+      "status": "expected-deletion",
+      "supersededBy": "the same field on the readings usageErrorResult(error, credentials, metadata) builds in the same file",
+      "reason": "Same relocation as usageFailureResult.failureKind: every reading usageErrorResult, signInRequiredResult and refreshFailureResult build still carries attemptedSources: ['oauth'], so the field and its meaning survive with the function that replaced the fork's."
+    },
+    {
+      "path": "src/main/rate-limits/service/rate-limit-service.ts",
+      "symbol": "RateLimitService.setDeepSeekConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServiceFetchTargets.setDeepSeekConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:216",
+      "reason": "Relocated, not dropped: upstream split RateLimitService into a mixin chain (… → RateLimitServiceTargetUsageRead → RateLimitServiceAccountRefresh → … → RateLimitServiceFetchTargets), and the fork's four provider config resolvers moved into the fetch-targets layer with the field they assign (deepSeekConfigResolver, still declared in service-state.ts:192). RateLimitService inherits them unchanged, so the four providers are still configurable."
+    },
+    {
+      "path": "src/main/rate-limits/service/rate-limit-service.ts",
+      "symbol": "RateLimitService.setFireworksConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServiceFetchTargets.setFireworksConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:222",
+      "reason": "Relocated with its siblings into the fetch-targets layer of upstream's mixin chain; same signature, same fireworksConfigResolver field (service-state.ts:195), inherited by RateLimitService."
+    },
+    {
+      "path": "src/main/rate-limits/service/rate-limit-service.ts",
+      "symbol": "RateLimitService.setDeepInfraConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServiceFetchTargets.setDeepInfraConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:228",
+      "reason": "Relocated with its siblings into the fetch-targets layer of upstream's mixin chain; same signature, same deepInfraConfigResolver field (service-state.ts:198), inherited by RateLimitService."
+    },
+    {
+      "path": "src/main/rate-limits/service/rate-limit-service.ts",
+      "symbol": "RateLimitService.setCopilotConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServiceFetchTargets.setCopilotConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:234",
+      "reason": "Relocated with its siblings into the fetch-targets layer of upstream's mixin chain; same signature, same copilotConfigResolver field (service-state.ts:201), inherited by RateLimitService."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PendingPRCommentAiAckGithubTarget.ownerHostId",
+      "status": "expected-deletion",
+      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.ownerHostId in the same file, upstream #52625 (90c75554199)",
+      "reason": "Upstream's resolve-only rework collapsed the fork's reply-target type into PendingPRCommentAiAckGithubResolveTarget, which carries this same host pin (pr-comments-ai-launch-ack.ts:135) and is what the snapshotted-thread resolver reads through pr-comment-snapshotted-thread-resolver.ts. The fork's separate name was only its own spelling of the reply path upstream deleted."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PendingPRCommentAiAckGithubTarget.repoPath",
+      "status": "expected-deletion",
+      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.repoPath in the same file, upstream #52625 (90c75554199)",
+      "reason": "Same collapse as ownerHostId: the field survives unchanged on PendingPRCommentAiAckGithubResolveTarget (pr-comments-ai-launch-ack.ts:136), which the resolve-only flow snapshots at queue time."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PendingPRCommentAiAckGithubTarget.repoId",
+      "status": "expected-deletion",
+      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.repoId in the same file, upstream #52625 (90c75554199)",
+      "reason": "Same collapse as ownerHostId: the field survives unchanged on PendingPRCommentAiAckGithubResolveTarget (pr-comments-ai-launch-ack.ts:137), which the resolve-only flow snapshots at queue time."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PendingPRCommentAiAckGithubTarget.prNumber",
+      "status": "expected-deletion",
+      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.prNumber in the same file, upstream #52625 (90c75554199)",
+      "reason": "Same collapse as ownerHostId: the field survives unchanged on PendingPRCommentAiAckGithubResolveTarget (pr-comments-ai-launch-ack.ts:138), which the resolve-only flow snapshots at queue time. prRepo, the fifth member, stayed on the same type as an optional field so degraded PR cache entries can still resolve threads."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/controls/sidebar-filter-actions.ts",
+      "symbol": "selectSidebarFilterState.hiddenWorkspaceStatusIds",
+      "status": "expected-deletion",
+      "supersededBy": "selectSidebarFilterState still returns the field (sidebar-filter-actions.ts:77) inside upstream #51535's memoised selector; the badge that consumes it was re-homed to use-workspace-options-filter-badge.ts:13,28 by the sync repair (d49cd164299)",
+      "reason": "Moved, not lost: upstream #51535 (c4de0d4ce31) memoized selectSidebarFilterState and split the hooks that read it, so the fork's workspace-status badge wiring now lives in the new use-workspace-options-filter-badge.ts (a file that exists only at HEAD, added by this sync's repair). The hidden-status filter is still readable and still consulted before a workspace status row is drawn."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/rows/LineageGuides.fixture.tsx",
+      "symbol": "ctx.branchGroupSelection",
+      "status": "expected-deletion",
+      "supersededBy": "rowContext in src/renderer/src/components/sidebar/worktree-list/rows/lineage-guides-fixture-preview.tsx:32",
+      "reason": "Upstream split the lineage-guides fixture into a preview module that owns the row context, and the field moved with it: lineage-guides-fixture-preview.tsx:32 supplies branchGroupSelection: {} exactly as the old fixture did, and the real context has declared it since (virtual-row-context.ts:55, fed by VirtualizedWorktreeViewport.tsx:130). The fixture still needs nothing from it because no fixture row is a branch-group row."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/rows/LineageGuides.fixture.tsx",
+      "symbol": "ctx.onSelectBranchGroupHost",
+      "status": "expected-deletion",
+      "supersededBy": "rowContext in src/renderer/src/components/sidebar/worktree-list/rows/lineage-guides-fixture-preview.tsx:33",
+      "reason": "Moved with the row context into the preview module: lineage-guides-fixture-preview.tsx:33 supplies the same noop handler, whose real contract is virtual-row-context.ts:56 (called from item-row.tsx:168). No fixture row can select a branch-group host, so the handler stays a stub."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/rows/repo-header-project-actions.tsx",
+      "symbol": "RepoHeaderAddToHostSubmenu",
+      "status": "expected-deletion",
+      "supersededBy": "RepoHeaderAddToHostSubmenu in src/renderer/src/components/sidebar/worktree-list/rows/RepoHeaderProjectActionsMenuContent.tsx:64",
+      "reason": "Relocated, not lost: upstream extracted the project-actions menu content into its own module this sync, and the fork's Add-to-host submenu moved with it under the same name (rendered at RepoHeaderProjectActionsMenuContent.tsx:173), so the multi-host add path the fork wired is intact."
     }
   ]
 }
