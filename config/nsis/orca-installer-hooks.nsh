@@ -200,6 +200,10 @@
       ${endIf}
       RMDir /r "$LOCALAPPDATA\Orca\daemon-host"
       RMDir /r "$LOCALAPPDATA\Orca\daemon-host-profiles"
+      ; This build's own root, under the same no-other-install guard as upstream's: neither build's
+      ; data directory is removed while another Orca install for this user may still own it.
+      RMDir /r "$LOCALAPPDATA\orca-np\daemon-host"
+      RMDir /r "$LOCALAPPDATA\orca-np\daemon-host-profiles"
       ${if} $installMode == "all"
         SetShellVarContext all
       ${endIf}
@@ -207,10 +211,6 @@
     Pop $2
     Pop $1
     Pop $0
-    ; Give the OS a moment to release the image lock before removing the tree.
-    Sleep 500
-    RMDir /r "$LOCALAPPDATA\orca-np\daemon-host"
-    RMDir /r "$LOCALAPPDATA\orca-np\daemon-host-profiles"
   ${endIf}
   ; customInstall rewrites associations on every update, so remove them during uninstallOldVersion too.
   DeleteRegKey SHELL_CONTEXT "Software\Classes\${MARKDOWN_PROGID}"

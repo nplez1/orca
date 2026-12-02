@@ -81,7 +81,14 @@ export function installOrcaRuntimeOwnedControllers(
         // Why every host after the local-only hub: this store mints folder ids, so none is shared.
         runtime.dropAgentStatusForRemovedWorktreeFn?.(worktreeId, ALL_EXECUTION_HOSTS_SCOPE)
       })
-    }
+    },
+    // Why the dynamic import: a group's home folder is refused a direct delete, and the bot-group
+    // modules load after this construction step.
+    isBotGroupHome: async (folderWorkspaceId) =>
+      (await import('../../bots/bot-group-runtime')).isBotGroupHomeFolderWorkspace(
+        runtime,
+        folderWorkspaceId
+      )
   })
 
   const repositoryCatalogDeps = {

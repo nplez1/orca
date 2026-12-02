@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { JiraIssue, JiraProjectStatusOrder } from '../../../../../../shared/jira/jira-types'
@@ -127,25 +126,23 @@ export function TaskPageJiraIssueList({
               })
             }}
           >
-            <CollapsibleTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-9 w-full justify-start rounded-none bg-muted/35 px-3 text-left font-normal transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                {open ? (
-                  <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
-                ) : (
-                  <ChevronRight className="size-3 shrink-0 text-muted-foreground" />
-                )}
-                <span className="min-w-0 truncate text-[13px] font-medium text-foreground">
-                  {section.label}
+            <div className="bg-muted/35">
+              <CollapsibleTrigger type="button" variant="full-bleed-row" className="h-9">
+                <span className="flex w-full min-w-0 items-center gap-2 rail-page-row-gutter">
+                  {open ? (
+                    <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight className="size-3 shrink-0 text-muted-foreground" />
+                  )}
+                  <span className="min-w-0 truncate text-[13px] font-medium text-foreground">
+                    {section.label}
+                  </span>
+                  <span className="shrink-0 text-2xs font-normal text-muted-foreground">
+                    {section.issues.length}
+                  </span>
                 </span>
-                <span className="shrink-0 text-2xs text-muted-foreground">
-                  {section.issues.length}
-                </span>
-              </Button>
-            </CollapsibleTrigger>
+              </CollapsibleTrigger>
+            </div>
             <CollapsibleContent className="divide-y divide-border/50 border-t border-border/50">
               {section.issues.map((issue) => (
                 <JiraIssueRow

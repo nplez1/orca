@@ -31,6 +31,11 @@ export type ManagedCommandMatcherOptions = {
 /** `execForm` matches an exec-form native exe entry's argv, which must not be re-split. */
 export type ManagedCommandPredicate = ((command: string | undefined) => boolean) & {
   readonly execForm?: (nativeExecutableArgs: readonly string[]) => boolean
+  /**
+   * The legacy-home exclusion `matches` applies, for the argv branches whose paths are separate tokens
+   * that `matches` never sees as one command.
+   */
+  readonly avoidsOfficialHome?: (commandText: string) => boolean
 }
 
 // Match only commands whose ownership by Orca is established, so user-maintained or composite
@@ -49,24 +54,26 @@ export function createManagedCommandMatcher(
   ])
   const agentName = getWindowsNativeHookAgent(scriptFileName)
   const explicitLegacySweep = options.sweepLegacyHomeDirectory
+  // Why the split: a resolved path under this user's own `~/.orca` may be an official install's,
+  // while a remote host's or a frozen `${HOME}` template's `.orca` path may be this build's — the two
+  // cannot be told apart from the command alone, so the remote forms are swept and the local one is not.
+  // Read per call, not at construction: installing or removing the official app changes the answer.
+  const avoidsOfficialHome = (command: string): boolean =>
+    (explicitLegacySweep ?? !hasOfficialOrcaProfile()) ||
+    !namesLocalHomeDirectory(command, LEGACY_HOME_DIRECTORY_NAME) ||
+    namesLocalHomeDirectory(command, HOME_DIRECTORY_NAME)
   // hooks.json is user-editable, so a command may not be a string.
   const matches = (command: unknown): boolean =>
     typeof command === 'string' &&
     command.trim().length > 0 &&
     isOwnedManagedHookCommand(command, scriptNames, agentName) &&
-    // Why the split: a resolved path under this user's own `~/.orca` may be an official install's,
-    // while a remote host's or a frozen `${HOME}` template's `.orca` path may be this build's — the two
-    // cannot be told apart from the command alone, so the remote forms are swept and the local one is not.
-    // Read per call, not at construction: installing or removing the official app changes the answer.
-    ((explicitLegacySweep ?? !hasOfficialOrcaProfile()) ||
-      !namesLocalHomeDirectory(command, LEGACY_HOME_DIRECTORY_NAME) ||
-      namesLocalHomeDirectory(command, HOME_DIRECTORY_NAME))
+    avoidsOfficialHome(command)
   // Kept off the call signature so point-free `.filter(matcher)` never passes an index as argv.
   const execForm = ([agent, scriptPath, ...extra]: readonly string[]): boolean =>
     agent === agentName &&
     extra.length === 0 &&
     (scriptPath === undefined || isManagedScriptPathValue(scriptPath, scriptNames))
-  return Object.assign(matches, { execForm })
+  return Object.assign(matches, { execForm, avoidsOfficialHome })
 }
 
 /**
@@ -82,6 +89,18 @@ function namesLocalHomeDirectory(command: string, directoryName: string): boolea
   }
   const prefix = `${join(home, directoryName).replaceAll('\\', '/')}/`.toLowerCase()
   return command.replaceAll('\\', '/').toLowerCase().includes(prefix)
+}
+
+/**
+ * The legacy-home exclusion for an entry whose exe and script are separate argv tokens, so `matches`
+ * never judges them as one command. A predicate built without the exclusion keeps its old answer.
+ */
+function argvAvoidsOfficialHome(
+  matches: ManagedCommandPredicate,
+  command: string,
+  args: readonly string[]
+): boolean {
+  return matches.avoidsOfficialHome?.(`${command} ${args.join(' ')}`) ?? true
 }
 
 export function removeManagedCommands(
@@ -146,7 +165,8 @@ function hookHasManagedCommand(hook: HookCommandConfig, matches: ManagedCommandP
   if (guard) {
     return (
       NATIVE_EXE_SUFFIX.test(guard.exePath.replaceAll('\\', '/')) &&
-      matches.execForm?.([guard.agent]) === true
+      matches.execForm?.([guard.agent]) === true &&
+      argvAvoidsOfficialHome(matches, hook.command, args)
     )
   }
   const normalizedCommand = hook.command.trim().replaceAll('\\', '/')
@@ -166,7 +186,7 @@ function hookHasManagedCommand(hook: HookCommandConfig, matches: ManagedCommandP
   const isNativeExecutable = NATIVE_EXE_SUFFIX.test(normalizedCommand)
   if (isNativeExecutable && matches.execForm) {
     // A spaced exe or script path cannot survive joining and re-splitting.
-    return matches.execForm(args)
+    return matches.execForm(args) && argvAvoidsOfficialHome(matches, hook.command, args)
   }
   if (isNativeExecutable || POWERSHELL_EXECUTABLE.test(normalizedCommand)) {
     // Joining is only faithful when each configured argument is a single token.

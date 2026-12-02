@@ -2,6 +2,7 @@ import React from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { APP_DISPLAY_NAME } from '../../../../../../shared/app-display-name'
 import type {
   AppMemory,
   UsageValues
@@ -170,9 +171,7 @@ export function AppSection({
             </button>
           }
         >
-          <span className="min-w-0 flex-1 truncate font-medium">
-            {t('auto.components.status.bar.ResourceUsageStatusSegment.288a4dd177', 'Orca')}
-          </span>
+          <span className="min-w-0 flex-1 truncate font-medium">{APP_DISPLAY_NAME}</span>
         </ResourceRowLead>
         <MetricPair cpu={app.cpu} memory={app.memory} />
       </div>

@@ -1,3 +1,4 @@
+import { RailPageScroll } from '@/components/rail-page/RailPage'
 import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
 import { LoaderCircle } from 'lucide-react'
 import { JiraIcon } from '@/components/icons/JiraIcon'
@@ -143,12 +144,12 @@ export function TaskPageJiraContent({
     ) : (
       <div
         style={jiraListGridStyle(jiraColumns)}
-        className="@container flex min-h-0 max-h-full flex-col overflow-hidden rounded-md rounded-t-none border border-t-0 border-border/50 bg-background shadow-sm"
+        className="@container flex min-h-0 max-h-full flex-col overflow-hidden bg-background"
       >
         {boardMode.configuredBoard && boardMode.runtimeBoardUnavailable ? (
           <TaskPageJiraBoardUnavailableNotice onRetry={boardMode.retryBoard} />
         ) : null}
-        <div className="flex min-h-10 flex-none flex-wrap items-center justify-between gap-3 border-b border-border/50 bg-muted/35 px-3 py-1">
+        <div className="flex min-h-10 flex-none flex-wrap items-center justify-between gap-3 border-b border-border/50 bg-muted/35 px-(--rail-page-gutter) py-1">
           <div className="min-w-0 text-2xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
             {t('auto.components.TaskPage.63b2abd3aa', 'Jira issues')}
           </div>
@@ -185,19 +186,14 @@ export function TaskPageJiraContent({
         </div>
 
         {boardMode.configuredBoard && !boardMode.runtimeBoardUnavailable ? (
-          <div className="flex justify-end border-b border-border/50 px-3 py-1.5">
+          <div className="flex justify-end border-b border-border/50 px-(--rail-page-gutter) py-1.5">
             <Button type="button" variant="ghost" size="xs" onClick={boardMode.showBoard}>
               {t('auto.components.TaskPage.jiraReturnToBoard', 'Return to board')}
             </Button>
           </div>
         ) : null}
 
-        <div
-          className="min-h-0 flex-1 overflow-auto scrollbar-sleek"
-          style={{
-            scrollbarGutter: 'stable'
-          }}
-        >
+        <RailPageScroll className="min-h-0 flex-1 overflow-auto scrollbar-sleek">
           {jiraViewMode === 'list' ? (
             <TaskPageJiraSortControls
               columns={jiraColumns}
@@ -228,7 +224,7 @@ export function TaskPageJiraContent({
               {Array.from({
                 length: 6
               }).map((_, i) => (
-                <div key={i} className="px-3 py-3">
+                <div key={i} className="px-(--rail-page-gutter) py-3">
                   <div className="h-4 w-4/5 animate-pulse rounded bg-muted/70" />
                   <div className="mt-2 h-3 w-3/5 animate-pulse rounded bg-muted/60" />
                 </div>
@@ -308,7 +304,7 @@ export function TaskPageJiraContent({
               onLoadMore={() => void loadMoreJiraListPage()}
             />
           )}
-        </div>
+        </RailPageScroll>
         <JiraIssueWorkspace
           issue={selectedJiraIssue}
           onClose={closeTaskDetailPage}
