@@ -99,8 +99,6 @@ export async function saveNewSshHostFromForm<T extends SshTargetIdentity>({
     const existingTargets = await ssh.listTargets()
     // Why: a hidden host still owns its alias — the duplicate check must see it, and say
     // so, or hiding a host reads as "not in Orca" while a second copy is refused.
-    // A manual add defaults configHost to host, so the alias rule would refuse one machine saved on two
-    // ports before the endpoint rule could allow it. Names are only contested by a *different* endpoint.
     // One alias, one host — deliberately, and the endpoint rule below is the second question rather
     // than a replacement for this one: a same-host add on another port needs its own config alias.
     const duplicate = findDuplicateSshTargetAlias({
