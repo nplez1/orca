@@ -1193,9 +1193,10 @@ asserts it per symbol.
 
 **Do not:** restore the fork's #169 variant, its reply path, or its reply-only spec wording — and do
 not re-decide the file itself as a fork deletion. It is upstream's file now, present and live;
-`local/sync/upstream-deleted-fork-tests-baseline.json` records the fork suites that went with #169.
-Whether to port the reply flow is still the owner's call, and the tree is resolve-only until it is
-taken.
+`local/sync/upstream-deleted-fork-tests-baseline.json` records the fork suite that went with #169.
+The reply flow is **retired, not pending**: this build follows upstream #52625 (`90c75554199`) to
+resolve-only, and re-porting the reply would be a feature port onto upstream's rewritten hook with its
+own review — not something a sync owes. `LOCAL-PATCHES.md` § `local(sync)` records the same verdict.
 
 ---
 
