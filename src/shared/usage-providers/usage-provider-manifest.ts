@@ -215,12 +215,12 @@ export const USAGE_PROVIDER_MANIFEST = {
       }
     ]
   },
-  // The fork retired its Antigravity usage fetcher (convergence-ledger 2026-11-27); upstream still
-  // publishes an empty list so older clients' menus load, so the slot stays classified and reads nothing.
+  // Opt-in behind explicit consent, the status-bar toggle and a detected `agy`: the main process does
+  // read Antigravity usage once all three hold, so the flag is what keeps the bar's row configured.
   antigravity: {
     owner: 'upstream',
     stateKey: 'antigravity',
-    configuredFlags: [],
+    configuredFlags: ['antigravityUsageConfigured'],
     pendingReadout: [],
     credentials: []
   },

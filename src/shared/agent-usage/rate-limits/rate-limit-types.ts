@@ -217,6 +217,8 @@ export type RateLimitState = {
   deepinfra: ProviderRateLimits | null
   copilot: ProviderRateLimits | null
   muse: ProviderRateLimits | null
+  /** Opt-in Antigravity usage enabled, with the status-bar toggle on and `agy` detected locally. */
+  antigravityUsageConfigured?: boolean
   /** Cookie is stored outside GlobalSettings; this durable flag keeps MiniMax visible across reloads/snapshot refreshes. */
   minimaxCookieConfigured: boolean
   /** Expose API-key presence only; main retains the secret. Combined with cookie presence, keeps MiniMax visible across reloads. */
