@@ -279,9 +279,9 @@ export function useChecksPanelAiQueue(model: ChecksPanelAiQueueInput) {
         reviewUrl: activeReview.url,
         groups: selectedGroups,
         worktreePath: activeWorktreePath,
-        // Only the hosts this launch can actually resolve on: Bitbucket, Azure DevOps and Gitea have no
-        // resolve target here, so the agent is told it owns the thread.
-        resolvesThreadsOnLaunch: githubResolveTarget !== null || gitlabTarget !== null
+        // Only the hosts this launch can actually resolve on: Bitbucket, Azure DevOps and Gitea carry no
+        // resolve target at all (undefined, not null), so the agent is told it owns the thread.
+        resolvesThreadsOnLaunch: Boolean(githubResolveTarget) || Boolean(gitlabTarget)
       }),
       launchSource: 'task_page',
       commentResolution
