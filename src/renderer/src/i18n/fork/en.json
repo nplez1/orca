@@ -1578,7 +1578,11 @@
         "copilotToggleDescription": "Show GitHub Copilot AI credit usage in the status bar.",
         "deepseekToggleDescription": "Show DeepSeek account balance in the status bar.",
         "fireworksToggleDescription": "Show Fireworks.ai rated spend in the status bar.",
-        "deepinfraToggleDescription": "Show DeepInfra credit balance in the status bar."
+        "deepinfraToggleDescription": "Show DeepInfra credit balance in the status bar.",
+        "deepseekLabel": "DeepSeek Balance",
+        "fireworksLabel": "Fireworks.ai Spend",
+        "deepinfraLabel": "DeepInfra Balance",
+        "copilotLabel": "GitHub Copilot Usage"
       }
     },
     "sessionSummaryAi": {
