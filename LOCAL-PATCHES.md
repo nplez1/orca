@@ -3563,10 +3563,10 @@ Retired on this sync, with the capability rather than with a file:
   `right-sidebar/pr-comments-ai-launch-ack.test.ts`,
   `checks-panel/use-checks-panel-ai-acknowledgement.test.tsx`) are gone with them; the loss is recorded
   in `local/sync/upstream-deleted-fork-tests-baseline.json` and
-  `local/sync/expected-deletions.json:2701-2727`. Re-applying it is a **feature port** onto upstream's
-  rewritten hook, not a file re-home, and the decision is the owner's: `local/sync/mergeability-plan.md`
-  § 5 carries it. Until that decision is taken, this file records the tree as it is — resolve-only —
-  rather than the shape #169 gave it. `local/sync/convergence-ledger.md`'s resolver entry used to say
+  `local/sync/expected-deletions.json:2701-2727`. Re-applying it would be a **feature port** onto
+  upstream's rewritten hook, not a file re-home, and it is **not taken**: this build follows upstream
+  #52625 to resolve-only (decided with this sync — a port is a feature request with its own review, not
+  something a sync owes). `local/sync/convergence-ledger.md`'s resolver entry used to say
   `delete` plus a do-not-restore, on #169's premise that the resolve-target model was gone; that entry
   now records upstream's file as live at its new path with this port as the open decision, so the two
   records and the tree agree.
