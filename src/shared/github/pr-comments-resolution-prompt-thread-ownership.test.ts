@@ -19,4 +19,20 @@ describe('buildPRCommentsResolutionPrompt thread ownership', () => {
     expect(prompt).toContain('Orca resolves the selected host threads itself')
     expect(prompt).toContain('Do not resolve or unresolve threads on the host')
   })
+
+  it('tells the agent to resolve them itself when this launch does not', () => {
+    // Why: the prompt is shared by launches that resolve (desktop GitHub, GitLab) and ones that do not
+    // (mobile), and a promise the launch cannot keep leaves the thread open for good.
+    const prompt = buildPRCommentsResolutionPrompt({
+      reviewKind: 'PR',
+      reviewNumber: 42,
+      reviewTitle: 'Fix parser',
+      reviewUrl: 'https://github.com/acme/widgets/pull/42',
+      groups: [],
+      resolvesThreadsOnLaunch: false
+    })
+
+    expect(prompt).not.toContain('Orca resolves the selected host threads itself')
+    expect(prompt).toContain('Resolve the selected host threads yourself')
+  })
 })
