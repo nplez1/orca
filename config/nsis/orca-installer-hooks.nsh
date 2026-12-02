@@ -200,8 +200,9 @@
       ${endIf}
       RMDir /r "$LOCALAPPDATA\Orca\daemon-host"
       RMDir /r "$LOCALAPPDATA\Orca\daemon-host-profiles"
-      ; This build's own root, under the same no-other-install guard as upstream's: neither build's
-      ; data directory is removed while another Orca install for this user may still own it.
+      ; This build's own root, under the same guard as upstream's pair above. The guard covers the
+      ; twin of THIS build only, so official Orca's tree is removed here whenever an Orca NP
+      ; uninstall sees no other Orca NP registration.
       RMDir /r "$LOCALAPPDATA\orca-np\daemon-host"
       RMDir /r "$LOCALAPPDATA\orca-np\daemon-host-profiles"
       ${if} $installMode == "all"

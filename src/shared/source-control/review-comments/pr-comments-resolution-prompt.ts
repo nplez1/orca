@@ -72,8 +72,7 @@ export function buildPRCommentsResolutionPrompt({
   reviewTitle,
   reviewUrl,
   groups,
-  worktreePath,
-  resolvesThreadsOnLaunch = true
+  worktreePath
 }: {
   reviewKind: PRCommentsResolutionReviewKind
   reviewNumber: number
@@ -81,8 +80,6 @@ export function buildPRCommentsResolutionPrompt({
   reviewUrl: string
   groups: PRCommentGroup[]
   worktreePath?: string | null
-  /** Whether this launch's own code resolves the selected host threads. Desktop GitHub and GitLab do. */
-  resolvesThreadsOnLaunch?: boolean
 }): string {
   const selectedGroups = groups.map(serializeGroup)
   const hostResolvableThreadCount = selectedGroups.filter(
@@ -120,9 +117,7 @@ export function buildPRCommentsResolutionPrompt({
     '- For outdated comments, inspect the current file and nearby code before editing. Apply the reviewer intent only if it still matches the current code.',
     '- Keep changes minimal and coherent. If multiple selected comments conflict or require a larger design decision, stop and report the tradeoff instead of guessing.',
     '- Preserve unrelated staged and unstaged work. Do not run destructive cleanup commands such as git reset --hard, git checkout ., git restore ., or git stash.',
-    resolvesThreadsOnLaunch
-      ? '- Orca resolves the selected host threads itself once this launch delivers the feedback. Do not resolve or unresolve threads on the host, reply on the host, edit host comments, or use provider APIs/CLIs just to change review state.'
-      : '- Resolve the selected host threads yourself where the provider allows it: this launch does not resolve them for you, so the provider API or CLI is how you close them. Do not reply on the host, edit host comments, or change any other review state.',
+    '- Do not resolve or unresolve threads on the host, reply on the host, edit host comments, or use provider APIs/CLIs just to change review state. The reviewer or the user closes a thread once they verify the fix; Orca may post a single acknowledgement reply itself where the host supports one.',
     '- Do not push, create commits, or rewrite history.',
     '- Run git diff --check before finishing. Run the most focused relevant tests, typecheck, or lint command you can reasonably identify; if validation is impractical, explain why.',
     '',
