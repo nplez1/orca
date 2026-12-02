@@ -3,7 +3,7 @@
   "base": "81b3c26f07318b4c6350c6b7e5c55bc64da1f50b",
   "perFileThreshold": 5,
   "accepted": "the R1 fixes' comments: the NSIS guard placement, the injected bot-group dependency and the predicate's published guard each need their why beside the code",
-  "total": 4879,
+  "total": 4878,
   "files": {
     ".github/workflows/e2e.yml": 11,
     ".github/workflows/pr.yml": 7,
