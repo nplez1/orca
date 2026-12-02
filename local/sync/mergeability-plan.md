@@ -590,7 +590,8 @@ no conflict and must be hand-ported" trap (`:646`).
 - `pr-comment-snapshotted-thread-resolver` (#169) and the paste-TTL sweep are product decisions.
   **Recorded 2026-12-01:** the resolver is upstream's live file at `checks-panel/comments/` after
   #52625's resolve-only rework, so its ledger entry records that rather than a deletion and only
-  #169's reply half is still the owner's decision; the sweep has its own entry (the fork's call sits
+  #169's reply half is **retired, not pending**: this build follows upstream #52625 to resolve-only;
+  the sweep has its own entry (the fork's call sits
   outside upstream's `ipcMain`-only block). Considering both upstream (P2.3) is unchanged.
 
 ### 5.8 Identity

@@ -3566,7 +3566,8 @@ Retired on this sync, with the capability rather than with a file:
   `local/sync/expected-deletions.json:2701-2727`. Re-applying it would be a **feature port** onto
   upstream's rewritten hook, not a file re-home, and it is **not taken**: this build follows upstream
   #52625 to resolve-only (decided with this sync — a port is a feature request with its own review, not
-  something a sync owes). `local/sync/convergence-ledger.md`'s resolver entry used to say
+  something a sync owes). `local/sync/mergeability-plan.md` and `local/sync/convergence-ledger.md` record
+  the same verdict. `local/sync/convergence-ledger.md`'s resolver entry used to say
   `delete` plus a do-not-restore, on #169's premise that the resolve-target model was gone; that entry
   now records upstream's file as live at its new path with this port as the open decision, so the two
   records and the tree agree.
