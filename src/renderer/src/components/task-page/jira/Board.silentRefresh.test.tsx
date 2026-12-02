@@ -240,7 +240,9 @@ describe('TaskPageJiraBoard silent reloads', () => {
     await waitFor(() => expect(refetch.sprintCalls()).toBe(2), { timeout: 5_000 })
     expect(screen.getByText('ABC-1').closest('section')?.textContent).toContain('Doing')
     expect(screen.getByText('ABC-6')).toBeTruthy()
-    expect(screen.queryByText('Loading…')).toBeNull()
+    // Why wait: the reload's call is issued before React flushes the render that clears the loader,
+    // and a slower runner loses that race — the assertion is that it clears, not that it never showed.
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
 
     await act(async () => {
       refetch.resolve(boardPage([issue('ABC-1', '3'), secondSprintIssue, issue('ABC-3', '3')]))
@@ -268,7 +270,9 @@ describe('TaskPageJiraBoard silent reloads', () => {
     })
 
     expect(await screen.findByText('ABC-1')).toBeTruthy()
-    expect(screen.queryByText('Loading…')).toBeNull()
+    // Why wait: the reload's call is issued before React flushes the render that clears the loader,
+    // and a slower runner loses that race — the assertion is that it clears, not that it never showed.
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
   })
 
   it('keeps a sprint whose issues a filter hides on screen while it reloads', async () => {
@@ -284,7 +288,9 @@ describe('TaskPageJiraBoard silent reloads', () => {
     })
 
     await waitFor(() => expect(refetch.sprintCalls()).toBe(2), { timeout: 5_000 })
-    expect(screen.queryByText('Loading…')).toBeNull()
+    // Why wait: the reload's call is issued before React flushes the render that clears the loader,
+    // and a slower runner loses that race — the assertion is that it clears, not that it never showed.
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
     expect(screen.getByText('Doing')).toBeTruthy()
     expect(screen.getByText(filteredEmpty)).toBeTruthy()
 
@@ -306,7 +312,9 @@ describe('TaskPageJiraBoard silent reloads', () => {
     })
 
     await waitFor(() => expect(refetch.sprintCalls()).toBe(2), { timeout: 5_000 })
-    expect(screen.queryByText('Loading…')).toBeNull()
+    // Why wait: the reload's call is issued before React flushes the render that clears the loader,
+    // and a slower runner loses that race — the assertion is that it clears, not that it never showed.
+    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
     expect(screen.getByText(emptySprint)).toBeTruthy()
 
     await act(async () => {
