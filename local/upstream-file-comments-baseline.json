@@ -2,7 +2,7 @@
   "note": "Fork comments in upstream-owned files (LOCAL-PATCHES.md). Frozen per-file maxima at or above 5 lines plus the frozen total; both may only shrink. Regenerate with `node local/check-upstream-file-comments.mjs --init`.",
   "base": "81b3c26f07318b4c6350c6b7e5c55bc64da1f50b",
   "perFileThreshold": 5,
-  "accepted": "the R1 fixes' comments: the NSIS guard placement, the injected bot-group dependency and the predicate's published guard each need their why beside the code",
+  "accepted": "rate-limit-types.ts: Antigravity's configured flag is the durable signal the usage manifest classifies, so the field carries its why like the MiniMax flags beside it",
   "total": 4878,
   "files": {
     ".github/workflows/e2e.yml": 11,
@@ -283,7 +283,7 @@
     "src/shared/agent-hook-listener/providers/pi-family/pi-family-events.ts": 10,
     "src/shared/agent-status/contracts/agent-status-subagent-snapshot.ts": 8,
     "src/shared/agent-status/presentation/dashboard-snapshot.ts": 6,
-    "src/shared/agent-usage/rate-limits/rate-limit-types.ts": 18,
+    "src/shared/agent-usage/rate-limits/rate-limit-types.ts": 19,
     "src/shared/ai-vault/contracts/ai-vault-types.ts": 27,
     "src/shared/ai-vault/scanning/ai-vault-scan-progress.ts": 6,
     "src/shared/ai-vault/scanning/ai-vault-session-depth.ts": 11,
