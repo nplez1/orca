@@ -124,7 +124,9 @@ export function PrCommentsScreen({ tab, onBack, bottomInset = 0, onOpenFile }: S
                 reviewNumber: data.pr.number,
                 reviewTitle: data.pr.title,
                 reviewUrl: data.pr.url,
-                groups: [group]
+                groups: [group],
+                // Mobile resolves no host threads: the agent is the only thing that can, so say so.
+                resolvesThreadsOnLaunch: false
               })
             )
         }
