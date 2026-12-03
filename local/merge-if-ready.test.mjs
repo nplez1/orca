@@ -14,7 +14,6 @@ import test from 'node:test'
 import {
   SHADOW_LIMIT,
   effectiveShadow,
-  mergeArgv,
   parseArgs,
   readPolicy,
   recordShadowDecision,
@@ -53,25 +52,9 @@ test('an unreadable policy falls back to shadow, because the bad failure is merg
   })
 })
 
-// Why the argv and not just the flag: this call shipped as a literal `--merge`, and main's ruleset permits
-// squash alone, so every precondition passed and the merge was refused by the base branch policy.
-test("the merge argv names a method main's ruleset permits, and keeps the head pin", () => {
-  const argv = mergeArgv({ pr: 42, repo: 'nplez1/orca', head: 'abc123' })
-  assert.deepEqual(argv, [
-    'pr',
-    'merge',
-    '42',
-    '--repo',
-    'nplez1/orca',
-    '--squash',
-    '--match-head-commit',
-    'abc123'
-  ])
-  // Why both: `--merge` is what the base branch policy refuses, and the head pin is what keeps the merged
-  // revision the gated one — losing either is silent until a merge fails or lands the wrong tree.
-  assert.equal(argv.includes('--merge'), false, 'a merge commit is not a permitted method here')
-  assert.deepEqual(argv.slice(-2), ['--match-head-commit', 'abc123'])
-})
+// Why the argv and not just the flag: the merge call shipped as a literal `--merge`, and main's ruleset
+// permits squash alone, so every precondition passed and the merge was refused by the base branch policy.
+// Both argv vectors and the approval-before-merge order are pinned in `local/merge-landing.test.mjs`.
 
 test('--enforce does not skip shadow, and --no-shadow does', () => {
   const commonDir = mkdtempSync(join(tmpdir(), 'merge-if-ready-'))

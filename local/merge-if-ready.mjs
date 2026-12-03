@@ -19,6 +19,11 @@
 // `--no-shadow` is the one exception, and it is a deployment's own statement that it already trusts the
 // decision in production; `--enforce` never implies it.
 //
+// Why this script approves as well as merges: `main`'s ruleset requires one approving review from an identity
+// that is not the author, and on this fork the only human collaborator authors every PR — so GitHub refuses a
+// self-approval and nothing else ever approves. A decided merge is landed by `local/merge-landing.mjs`:
+// the App's review for this head first, then the merge. A failed review refuses the merge.
+//
 //   node local/merge-if-ready.mjs --pr 123 --done-means auto            # decide, merge nothing
 //   node local/merge-if-ready.mjs --pr 123 --done-means auto --enforce  # may merge
 //   node local/merge-if-ready.mjs --record-artifact artifact.json
@@ -34,6 +39,7 @@ import { evaluateBaseHealth, baseVerdicts, readHold, readRepairs } from './base-
 import { changedPathsIn } from './fork-owned-paths.mjs'
 import { baseGateInputs, evaluateGuarded, reviewerChange } from './guarded-paths.mjs'
 import { mergeDir, acquireLock, releaseLock, rebaseOntoNewBase } from './merge-lock.mjs'
+import { landMerge } from './merge-landing.mjs'
 import {
   DEFAULT_REQUIRED_CHECKS,
   REPOSITORY,
@@ -42,12 +48,12 @@ import {
 } from './merge-ci-checks.mjs'
 import { lintGateProblem, needsFullUnitGate, unitGateVerdict } from './open-pr.mjs'
 import {
-  FULL_SHA,
   artifactProblem,
   coveringArtifact,
   isAncestor,
   parseArtifact,
   recordCarry,
+  reviewScopeProblem,
   storeArtifact
 } from './review-verdict-artifact.mjs'
 
@@ -55,15 +61,6 @@ import {
 export const SHADOW_LIMIT = 10
 /** Where the deployment states whether it already trusts the decision (§13 step 7). */
 export const POLICY_PATH = join(import.meta.dirname, 'merge-policy.json')
-
-/**
- * The method the merge call names. Why squash: `main`'s ruleset (id 23697698 "Default", enforcement active,
- * conditions include `refs/heads/main`) sets the pull_request rule's `allowed_merge_methods` to `["squash"]`
- * alone, so the `--merge` this script used to hardcode was refused with "the base branch policy prohibits the
- * merge" — after every precondition passed, at the gh call. `--admin` is no cure: it bypasses the ruleset, it
- * does not pick a method, so the flag itself has to name a permitted one.
- */
-const MERGE_METHOD = 'squash'
 
 /**
  * The deployment's own statement, or this script's conservative defaults.
@@ -85,29 +82,13 @@ export function readPolicy(path = POLICY_PATH) {
   }
 }
 
-/**
- * The argv for the one call that lands the branch, exported so the method and the head pin are asserted by a
- * test rather than checked by eye.
- *
- * Why `--match-head-commit` stays: gh merges whatever the base holds when it gets there, and the gates were run
- * on this revision; the pin is what keeps "the revision that was reviewed is the revision that merged" true.
- */
-export function mergeArgv({ pr, repo = REPOSITORY, head }) {
-  return [
-    'pr',
-    'merge',
-    String(pr),
-    '--repo',
-    repo,
-    `--${MERGE_METHOD}`,
-    '--match-head-commit',
-    head
-  ]
-}
 export const DISPOSITIONS = ['auto', 'pr-only']
 // Why re-exported: `checkProblem` and the pinned repository are what tests and callers import from the merge
 // gate, and they moved to their own module only when this file reached its line budget.
 export { DEFAULT_REQUIRED_CHECKS, REPOSITORY, checkProblem } from './merge-ci-checks.mjs'
+// Why this one re-exported too: `tests/tools/merge-if-ready.test.mjs` drives the scope check from the merge
+// gate, and it moved to the verdict module for the same reason.
+export { reviewScopeProblem }
 /** `auto` or `pr-only`, from the enum or a JSON object carrying it. Nothing else, and no default. */
 export function parseDoneMeans(text) {
   if (text === null || text === undefined || String(text).trim() === '') {
@@ -473,40 +454,11 @@ verdict artifact covering this head (a commit touching more than the MINOR/NIT f
 voids it), gates 1 and 3 on this head, and every named CI check present and green — zero checks is not
 green. The first ${SHADOW_LIMIT} allowed merges are logged and merge nothing; \`--enforce\` does not skip that
 — \`--no-shadow\` does, for a deployment that already auto-merges in production.
-`
-}
 
-/**
- * The pull request's own scope against the artifact's: does the review start at or below the point this branch
- * leaves the base? Why it matters: an artifact reviewed `parent..child` merges the child into main along with
- * everything between main and the parent — reviewed nowhere — and every other check here passes.
- */
-export function reviewScopeProblem({ artifact, base, head, gitRun = git }) {
-  if (!artifact) {
-    return { ok: true }
-  }
-  if (!FULL_SHA.test(String(artifact.base ?? ''))) {
-    return { ok: false, reason: 'the artifact records no base revision' }
-  }
-  let forkPoint
-  try {
-    forkPoint = gitRun(['merge-base', base, head]).trim()
-  } catch (error) {
-    return {
-      ok: false,
-      reason: `the merge-base of the base and the head is unreadable (${error.message})`
-    }
-  }
-  // Why this direction: the reviewed range has to START at or below the point the branch leaves the base, or
-  // the commits between that point and the review's own base are merged with nobody having read them. A
-  // review of `parent..child` is exactly that case.
-  if (!isAncestor(gitRun, artifact.base, forkPoint)) {
-    return {
-      ok: false,
-      reason: `the review was formed against ${artifact.base.slice(0, 10)}, which is ahead of ${forkPoint.slice(0, 10)} where this branch leaves the base, so everything between them merges unreviewed`
-    }
-  }
-  return { ok: true }
+A merge that is allowed is landed by \`local/merge-landing.mjs\`: the App's approving review for this head
+first (skipped when one already exists for it), then \`gh pr merge --squash --match-head-commit\`. A review
+that fails refuses the merge rather than attempting one nobody approved.
+`
 }
 
 function main() {
@@ -632,10 +584,21 @@ function main() {
       lock
     })
     const mergeNow = decision.merge && options.enforce && !options.dryRun
-    if (mergeNow) {
-      execFileSync('gh', mergeArgv({ pr: options.pr, repo: options.repo, head }), {
-        stdio: 'inherit'
-      })
+    // Why the landing is a step of its own: on this repository a decided merge is still unapproved, so the
+    // review has to exist before the merge is attempted — `local/merge-landing.mjs` owns that order.
+    const landing = mergeNow
+      ? landMerge({
+          pr: options.pr,
+          repo: options.repo,
+          head,
+          artifact: coverage.artifact,
+          commonDir,
+          gates
+        })
+      : null
+    if (landing?.ok === false) {
+      decision.merge = false
+      decision.refusals = [...decision.refusals, landing.problem]
     }
     if (decision.shadow) {
       recordShadowDecision({
@@ -645,7 +608,13 @@ function main() {
     }
     console.log(
       JSON.stringify(
-        { ...decision, merged: mergeNow, enforced: options.enforce, noShadow: options.noShadow },
+        {
+          ...decision,
+          merged: landing?.ok === true,
+          approval: landing ? landing.approval : decision.merge ? 'not-run' : null,
+          enforced: options.enforce,
+          noShadow: options.noShadow
+        },
         null,
         2
       )

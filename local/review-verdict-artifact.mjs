@@ -439,6 +439,39 @@ export function coveringArtifact({ commonDir, head, gitRun = git, artifacts = nu
   }
 }
 
+/**
+ * The pull request's own scope against the artifact's: does the review start at or below the point this branch
+ * leaves the base? Why it matters: an artifact reviewed `parent..child` merges the child into main along with
+ * everything between main and the parent — reviewed nowhere — and every other check still passes.
+ */
+export function reviewScopeProblem({ artifact, base, head, gitRun = git }) {
+  if (!artifact) {
+    return { ok: true }
+  }
+  if (!FULL_SHA.test(String(artifact.base ?? ''))) {
+    return { ok: false, reason: 'the artifact records no base revision' }
+  }
+  let forkPoint
+  try {
+    forkPoint = gitRun(['merge-base', base, head]).trim()
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `the merge-base of the base and the head is unreadable (${error.message})`
+    }
+  }
+  // Why this direction: the reviewed range has to START at or below the point the branch leaves the base, or
+  // the commits between that point and the review's own base are merged with nobody having read them. A
+  // review of `parent..child` is exactly that case.
+  if (!isAncestor(gitRun, artifact.base, forkPoint)) {
+    return {
+      ok: false,
+      reason: `the review was formed against ${artifact.base.slice(0, 10)}, which is ahead of ${forkPoint.slice(0, 10)} where this branch leaves the base, so everything between them merges unreviewed`
+    }
+  }
+  return { ok: true }
+}
+
 /** Why an ancestor check: `git log from..to` is empty when `to` is BEHIND `from`, and an empty delta reads as
  *  "nothing changed", which would cover a stacked branch's head by its child's artifact. */
 export function isAncestor(gitRun, ancestor, descendant) {

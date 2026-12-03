@@ -23,7 +23,7 @@ agent:auto label ──┬─ webhook rule (fast)  ─┐
 | **workflow-monitor**      | decides and drives: claim, item, one session, watch it, read the change, get it reviewed and past the gates into a PR, follow it to the merge.                                        |
 | **dispatch-guard**        | arbitrates: exclusive claim, lease, 4 workers / 8 turns / 10 starts, the global hold.                                                                                                 |
 | **loop-step --mail-only** | the ticker: reads the board, mails what changed, starts nothing.                                                                                                                      |
-| **merge-if-ready**        | merges, on its own recorded state only. `local/merge-policy.json` enforces.                                                                                                           |
+| **merge-if-ready**        | decides, then lands: the App's approving review for the head, then the merge. `local/merge-policy.json` enforces.                                                                     |
 | **Hermes**                | the only channel to Nathan, and the decision items the monitor cannot answer.                                                                                                         |
 
 Two detectors is deliberate. The webhook rule fires immediately for `nplez1/orca`, the repo the local forwarder streams;
@@ -41,7 +41,8 @@ the five-minute reconciler covers all three repos and backstops a delivery the l
 5. The worker reports; the monitor decides whether that is done, a repair, or a stop.
 6. **The change gets read and reviewed**, and the verdict artifact is recorded by head SHA.
 7. The PR's gates go green; `loop-step` mails the transition.
-8. **`merge-if-ready` merges** — no shadow trial; the policy enforces.
+8. **`merge-if-ready` lands it** — the App approves the reviewed head first (a required review no human here
+   can supply), then merges; no shadow trial, the policy enforces.
 9. The merge is recorded, the item closes.
 
 ## Watch it

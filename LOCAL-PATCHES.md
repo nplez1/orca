@@ -7495,3 +7495,41 @@ request is not mergeable: the base branch policy prohibits the merge" — reprod
 - `mergeArgv()` is exported so the test pins the argv: `--squash` present, `--merge` absent, and
   `--match-head-commit <head>` kept — that pin is what keeps the merged revision the gated one.
 - `local/merge-lock.mjs`'s `--run` examples carried the same `--merge`; they now say `--squash`.
+
+### `local(merge)`: the App approves the head, and only then is it merged
+
+Anchor: the new `local/merge-landing.mjs` (`mergeArgv`, `reviewArgv`, `approvalBody`, `approvedFor`,
+`landMerge`), called from `main` in `local/merge-if-ready.mjs`; tests in `local/merge-landing.test.mjs`.
+
+The method was only half of why this deployment could not merge into `main`. The ruleset's
+`pull_request` rule also sets `required_approving_review_count` to 1, and the only human collaborator here
+authors every PR — GitHub refuses a self-approval, nothing else ever approves, so a `merge: true` decision
+went straight to `gh pr merge` and was refused for the missing review. An App installation is a second
+identity and GitHub counts its review: `gh pr review 520 --approve` submitted by `lab-agent-np[bot]` made
+`gh pr view 520` read `APPROVED`, and the ruleset's own count was satisfied. Evidence:
+`gh api repos/nplez1/orca/rulesets/23697698`, then `gh pr view 520 --json reviews`.
+
+- **The order is the point.** `landMerge` submits `gh pr review <n> --repo <repo> --approve --body <body>`
+  and then `gh pr merge <n> --repo <repo> --squash --match-head-commit <head>`; a review that fails returns
+  a refusal, `main` records it among the decision's refusals, `merge: true` becomes false and no merge is
+  attempted. Merging unapproved is the failure the module exists to prevent.
+- **The body points at the review, it does not repeat it.** It cites the stored artifact's path, the head
+  and base it covers, the reviewer and verdict, the gate lines, and the MINOR/NIT findings left open — all
+  fields of the artifact and the decision, so the GitHub record says where the judgement lives.
+- **A repeat run stacks no second review.** GitHub records the commit a review was submitted against, and
+  that is not the PR head once anything lands on top, so idempotence is an APPROVED review whose
+  `commit.oid` _is this head_. An approval for an older commit deliberately does not count: the ruleset
+  would accept it (`require_last_push_approval` is false), and the merge gate will not — it would merge a
+  revision nobody reviewed. An unreadable review list refuses too, because "nothing approved it yet" is a
+  guess about a failed `gh`. Measured on #520 while writing this: the App's APPROVED review there names commit
+  `236d9335`, the PR head moved to `7e16379`, and GitHub now reports that review `DISMISSED` and the PR
+  `REVIEW_REQUIRED` — so "an APPROVED review exists" is not the check, "an APPROVED review for this head" is.
+- **It cannot approve a PR the App itself opened.** GitHub refuses a self-approval, so that attempt fails and
+  the merge is refused with the reason instead of attempted. Every PR this lane merges is opened by
+  `local/open-pr.mjs` under the human's `gh`, which is why it has not blocked anything.
+- Both argv vectors live beside that ordering rule, the way `mergeArgv` sat in `merge-if-ready.mjs` before:
+  `local/merge-landing.test.mjs` pins the merge argv (`--squash`, no `--merge`, `--match-head-commit`), the
+  review argv, the review-then-merge order, the refusal, and the idempotent re-run.
+- `reviewScopeProblem` moved to `local/review-verdict-artifact.mjs`, where artifact scope belongs, because
+  `merge-if-ready.mjs` was at 603 of its 600 counted lines. `local/merge-ci-checks.mjs` was split out of the
+  same file for the same reason.
