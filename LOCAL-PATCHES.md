@@ -7450,8 +7450,9 @@ without repeating two flags and without one of them being forgotten. Commands th
 
 ### `local(bots)`: a bot forwards the fork's repo, not the upstream a fork records as canonical
 
-Anchor: `forwardingRepoFullName` in `src/main/webhooks/local/gh-forward-bot-repos.ts`, used by
-`botRepoFullNames`; test `src/main/webhooks/local/gh-forward-bot-repos.test.ts`.
+Anchor: `forwardableName` and `upstreamNameOf` in
+`src/main/webhooks/local/gh-forward-bot-repos.ts`, used by `botRepoFullNames`; test
+`src/main/webhooks/local/gh-forward-bot-repos.test.ts`.
 
 The one-click GitHub route subscribes a bot to "the repos it works in", resolved from each repo's
 `gitRemoteIdentity.canonicalKey`. On a fork that key names **upstream**: this machine's Orca checkout

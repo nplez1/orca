@@ -2,10 +2,7 @@
 // home, each resolved through the project that owns it to the GitHub `owner/name` Orca already knows.
 import { worktreesUnderHomes } from '../../bots/bot-handed-workspaces'
 import { normalizeGitHubRemoteHost } from '../../../shared/git/remotes/git-remote-host-alias'
-import {
-  gitRemoteIdentityKeys,
-  type GitRemoteIdentity
-} from '../../../shared/git/remotes/git-remote-identity'
+import { gitRemoteIdentityKeys } from '../../../shared/git/remotes/git-remote-identity'
 import type { Bot } from '../../../shared/bot-types'
 import { githubRepoFullNameFromRemoteKey } from '../../../shared/github/app/github-app-identity'
 import type { Project } from '../../../shared/project/project-types'
@@ -16,6 +13,9 @@ import {
   folderWorkspaceKey,
   type WorkspaceKey
 } from '../../../shared/workspace/identity/workspace-scope'
+
+/** One record's remotes, whether the record is a repo or the project that owns it. */
+type RemoteIdentity = RepoRemoteSource['gitRemoteIdentity']
 
 /** `owner/name` from one remote key, folding the SSH-over-443 alias a fork's own remote uses. */
 function nameOfRemoteKey(key: string): string | null {
@@ -32,12 +32,7 @@ function nameOfRemoteKey(key: string): string | null {
  * The repo this computer may actually hook: a fork's own remote, never its upstream, because the
  * upstream is someone else's repository and `gh webhook forward` has no rights there.
  */
-function forwardableName(repo: RepoRemoteSource | undefined): string | null {
-  if (!repo) {
-    return null
-  }
-  const identity = repo.gitRemoteIdentity
-  const upstream = upstreamNameOf(repo)
+function forwardableName(identity: RemoteIdentity, upstream: string | null): string | null {
   const names = [
     ...new Set(
       gitRemoteIdentityKeys(identity).flatMap((key) => {
@@ -48,8 +43,8 @@ function forwardableName(repo: RepoRemoteSource | undefined): string | null {
   ]
   const canonical = identity ? nameOfRemoteKey(identity.canonicalKey) : null
   const pool = names.filter((name) => name.toLowerCase() !== upstream)
-  // `repo.upstream` is absent for a fork whose fork probe did not resolve, and the record still says
-  // its canonical key is the upstream: drop that one too, but only while another key remains.
+  // `upstream` is absent for a fork whose fork probe did not resolve, and the record still says its
+  // canonical key is the upstream: drop that one too, but only while another key remains.
   const prefer =
     identity?.remoteName === 'upstream' ? pool.filter((name) => name !== canonical) : pool
   return prefer[0] ?? pool[0] ?? null
@@ -78,30 +73,6 @@ export type BotRepoSource = {
 }
 
 /**
- * The `owner/name` a fork-shaped remote list should forward to, which is the fork's own.
- *
- * Why this is not `canonicalKey`: a fork's checkout keeps its own repository on `origin` and its parent on
- * `upstream`, and the recorded `canonicalKey` names `upstream` — nobody's issues are filed there and no
- * `agent:auto` rule matches it. `remoteKeys` carries both, so `origin`'s own key wins when it is present.
- *
- * Why the host is rewritten: a fork's `origin` is usually cloned over SSH, which GitHub spells
- * `ssh.github.com`, and the shared parser only accepts `github.com`.
- */
-export function forwardingRepoFullName(
-  identity: GitRemoteIdentity | null | undefined
-): string | null {
-  const keys = identity?.remoteKeys ?? []
-  const own = keys.find((key) => /^ssh\.github\.com\//i.test(String(key)))
-  const picked = own ?? identity?.canonicalKey
-  if (!picked) {
-    return null
-  }
-  return githubRepoFullNameFromRemoteKey(
-    String(picked).replace(/^ssh\.github\.com\//i, 'github.com/')
-  )
-}
-
-/**
  * The GitHub repos a bot works in, `owner/name`, deduplicated: its home's worktrees only, since a bot's
  * home is a folder rather than a checkout. Empty for a bot that has not worked anywhere yet — which is
  * the honest answer, and the switch says so instead of forwarding no repo.
@@ -123,14 +94,13 @@ export function botRepoFullNames(source: BotRepoSource, botId: string): string[]
     const repoId = getRepoIdFromWorktreeId(worktreeId)
     const project = projects.find((entry) => entry.sourceRepoIds.includes(repoId))
     const repo = repos.find((entry) => entry.id === repoId)
-    const projectName = githubRepoFullNameFromRemoteKey(project?.gitRemoteIdentity?.canonicalKey)
-    // The project's key is copied from a repo's identity when the project is created, so it can be the
-    // upstream too: a fallback naming the fork's parent would forward someone else's repository.
+    const upstream = upstreamNameOf(repo)
+    // The repo's own remotes decide first. The project's are the fallback, walked over its whole key list
+    // like the repo's: its key is copied from a repo's identity at creation, so it carries the same fork
+    // and upstream pair, and reading only its canonical key would forward the upstream again.
     const fullName =
-      forwardableName(repo) ??
-      (projectName !== null && projectName.toLowerCase() !== upstreamNameOf(repo)
-        ? projectName
-        : null)
+      forwardableName(repo?.gitRemoteIdentity, upstream) ??
+      forwardableName(project?.gitRemoteIdentity, upstream)
     if (fullName) {
       names.add(fullName)
     }
