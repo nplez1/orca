@@ -1,89 +1,72 @@
-# The bot lane: an issue tagged `agent:bot`, from the label to `main`
+# `agent:auto`, from the label to `main`
 
-The first end-to-end run of the bot team. It exists because the software is all built — the one-click GitHub
-route, the dispatch guard, the loop ticker, the merge gate — and none of it has yet carried **one issue** from a
-label to a merged PR with nobody steering. `agent:auto` cannot be that test: it belongs to `driver.py` until
-§13 step 6's second phase, and two dispatchers on one lane is the failure this design exists to prevent.
+One label, one dispatcher, and a script on each side of the bot.
 
-So the bot lane has its own label. Same machinery, no collision.
+```
+agent:auto label ──┬─ webhook rule (fast)  ─┐
+                   └─ driver.py (5m backstop) ┴─→ mail ──→ workflow-monitor
+                                                                 │  claim (dispatch-guard)
+                                                                 │  item + activity
+                                                                 │  dispatch (worker-start --item)
+                                                                 │  watch · decide · re-dispatch · stop
+                                                                 │  code read · reviewed · gates · PR
+                                                                 └─→ merge-if-ready ──→ merge
+                                          problems from every script ──→ mail ──→ monitor
+                                          anything it cannot decide ──→ Hermes ──→ Nathan
+```
 
-|                 |                                                                             |
-| --------------- | --------------------------------------------------------------------------- |
-| Label           | `agent:bot`                                                                 |
-| Who picks it up | `workflow-monitor` — the only dispatcher                                    |
-| Who merges      | `merge-if-ready`, enforcing (`local/merge-policy.json`)                     |
-| What proves it  | an item whose Activity shows label → claim → dispatch → PR → review → merge |
+## The division, in one line each
+
+| Who                       | Does                                                                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **driver.py**             | detects: discovery, labeler provenance, priority order, the body snapshot. Mails the monitor once per phase and acts on nothing else here.     |
+| **workflow-monitor**      | decides and drives: claim, item, one session, watch it, read the change, get it reviewed and past the gates into a PR, follow it to the merge. |
+| **dispatch-guard**        | arbitrates: exclusive claim, lease, 4 workers / 8 turns / 10 starts, the global hold.                                                          |
+| **loop-step --mail-only** | the ticker: reads the board, mails what changed, starts nothing.                                                                               |
+| **merge-if-ready**        | merges, on its own recorded state only. `local/merge-policy.json` enforces.                                                                    |
+| **Hermes**                | the only channel to Nathan, and the decision items the monitor cannot answer.                                                                  |
+
+Two detectors is deliberate. The webhook rule fires immediately; the five-minute reconciler is the backstop for a
+delivery the local route lost. Neither dispatches — `dispatch-guard`'s claim is what makes that safe.
 
 ## The run
 
-1. **Tag an issue** `agent:bot` on `nplez1/orca`. Write what done means in the body: the test is the _path_, not
-   the change, so keep it small — a typo, a log line, one comment.
-2. The webhook fires (`issues` / `labeled`), the rule wakes `workflow-monitor` in its chat with the issue number.
-3. **The monitor claims it.** `node local/dispatch-guard.mjs claim` — the claim is exclusive, leased, and capped
-   (4 concurrent, 8 turns per item, 10 starts a day). A refusal exits 3 and nothing is dispatched; that is the
-   healthy answer, not an error.
-4. **The monitor writes the item** — `doneMeans: auto`, linked to the issue — then dispatches a worker with the
-   spec the claim rendered and links the dispatch id back onto the item.
-5. **The worker implements**, opens a PR, and the review round runs (Opus, per `local/pr-body-claims.mjs`).
-6. **The ticker mails the transition.** `loop-step` finds the PR, mails the monitor, which records it on the item.
-7. **The merge**: `merge-if-ready` — enforcing, no shadow trial. It merges only on its own recorded state: no
-   global hold, `auto` disposition, clean base, a review artifact covering this head, gates 1 and 3, every
-   required check green.
-8. **The merger is recorded** and the item closes.
+1. **Tag the issue** `agent:auto`. Keep it small: this run tests the path, not the change.
+2. The webhook fires, and `driver.py` sees it within five minutes — whichever is first mails the monitor.
+3. **The monitor claims it.** `dispatch-guard claim` — exit 3 is the healthy refusal.
+4. **The monitor writes the item** (`doneMeans: auto`, linked to the issue), dispatches one worker, links
+   `dispatch:<ctx_id>`, ends its turn.
+5. The worker reports; the monitor decides whether that is done, a repair, or a stop.
+6. **The change gets read and reviewed**, and the verdict artifact is recorded by head SHA.
+7. The PR's gates go green; `loop-step` mails the transition.
+8. **`merge-if-ready` merges** — no shadow trial; the policy enforces.
+9. The merge is recorded, the item closes.
 
-## What the monitor does, in its own turn
+## Watch it
 
-Run from `/Volumes/Storage/Code/orca/main` (the `loop ticker` automation already runs there):
+| Step      | Command                                                                               | Healthy                                         |
+| --------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| detection | `orca-np webhooks list --bot workflow-monitor` · `orca-np webhooks calls --hook <id>` | a call, `completed`                             |
+| claim     | `node local/dispatch-guard.mjs status --json`                                         | `workers: 1/4`, one leased claim                |
+| item      | `orca-np bot item list --bot workflow-monitor`                                        | item `in-progress`, linked to the issue         |
+| session   | the item's Activity                                                                   | `dispatch:<ctx_id>`                             |
+| PR        | `gh pr list --repo nplez1/orca --search "<n>"`                                        | one PR, reviewed, artifact recorded             |
+| merge     | `node local/merge-if-ready.mjs --pr <pr> --done-means auto --dry-run`                 | _would merge_, every precondition named         |
+| landed    | `git log origin/main` · the item                                                      | the commit, the merge recorded, the item `done` |
 
-```bash
-# 1. the body, snapshotted before anything else reads it
-gh issue view <n> --repo nplez1/orca --json body -q .body > /tmp/issue-<n>.md
-gh issue view <n> --repo nplez1/orca --json title -q .title
+## Stop it
 
-# 2. the claim: caps, provenance, the lease, and the rendered spec
-node local/dispatch-guard.mjs claim --issue <n> --label agent:bot \
-  --title "<title>" --body-file /tmp/issue-<n>.md --json
-#    exit 3 = nothing to do (claimed already, or a cap) — say so in one line and stop
-#    exit 0 = claimed; the JSON carries claimId, leaseMinutes and the spec
+- **One issue**: `agent:hold`. `driver.py`, `dispatch-guard` and `merge-if-ready` all refuse it.
+- **Everything**: `node local/dispatch-guard.mjs hold --reason "<why>" --by Hermes`. One flag, read by the scripts —
+  a botless script cannot be stopped by pausing a bot.
+- **The merge only**: `local/merge-policy.json` back to `{"enforce": false, "shadow": true}`, or `--shadow` /
+  `--no-enforce` on one decision.
+- **One detector**: `orca-np automations disable f762ae71-74ff-4e63-9dfb-6a9ad8cff18f` (the webhook rule) or leave
+  the reconciler to it. Never both off.
 
-# 3. the item, before the dispatch: the record exists first
-orca bot item add --title "<title>" --done-means auto --link "issue:<n>" --json
+## Not covered by this run
 
-# 4. the dispatch, from the bot's own chat so --item binds
-orca orchestration worker-start --worktree new-child --agent pi \
-  --name item-<n>-implement --spec-file <the claim's spec> --item <item> --json
-
-# 5. the linkage the loop cannot make
-orca bot item link <item> dispatch:<ctx_id>
-```
-
-Then end the turn. The worker's completion and every later transition arrive as mail.
-
-## What to watch, in order
-
-| Step         | Where                                                                               | Healthy                                         |
-| ------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------- |
-| label → wake | `orca webhooks list --bot workflow-monitor`, then `orca webhooks calls --hook <id>` | a new call, `completed`                         |
-| claim        | `node local/dispatch-guard.mjs status --json`                                       | `workers: 1/4`, one claim with a lease          |
-| item         | `orca bot item list --bot workflow-monitor`                                         | the item, `in-progress`, linked to the issue    |
-| dispatch     | `orca orchestration workers` (or the item's Activity)                               | one worker, `dispatch:<ctx_id>` on the item     |
-| PR           | `gh pr list --repo nplez1/orca --search "<n>"`                                      | one PR, reviewed                                |
-| merge        | `node local/merge-if-ready.mjs --pr <pr> --done-means auto --dry-run`               | _would merge_, with every precondition named    |
-| landed       | `git log origin/main`, the item's Activity                                          | the commit, the merge recorded, the item `done` |
-
-## Stopping it
-
-- **One issue**: add `agent:hold`. The driver and `dispatch-guard` both refuse it, and `merge-if-ready` refuses a
-  held issue.
-- **Everything**: `node local/dispatch-guard.mjs hold --reason "<why>" --by Hermes`. One flag, read by
-  `dispatch-guard`, `loop-step` and `merge-if-ready` — a botless script cannot be stopped by pausing a bot, so the
-  brake is data.
-- **The merge only**: `local/merge-policy.json` back to `{"enforce": false, "shadow": true}`, or one decision with
-  `--shadow` / `--no-enforce`.
-
-## What this run does not cover
-
-- `driver.py` still owns `agent:auto` — that lane is unchanged by this test.
-- The `waiting --note` wake, a cross-bot item (`--for bot:`), and a workflow dispatch on an arbitrary PR ref
-  remain unproven (§14).
-- `gh-precheck` is still a name, not a script — the poll sweep leans on the ticker until it exists.
+- `homelab` and `pi-config` keep the old arrangement: `driver.py` still drives them end to end.
+- `waiting --note` wake, a cross-bot item (`--for bot:`), and a workflow dispatch on an arbitrary PR ref are unproven
+  (§14).
+- `gh-precheck` is still a name, not a script; the ticker is what carries the loop until it exists.

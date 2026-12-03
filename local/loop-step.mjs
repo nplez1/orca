@@ -86,6 +86,7 @@ export function usage() {
   --bot <name>    the board to read (default ${DEFAULTS.bot}: the only dispatcher, §2)
   --item <n>      one item instead of the whole board
   --act           dispatch, mail and log; without it nothing leaves this process
+  --mail-only     mail and log, start no worker: the bot that owns the lane decides and dispatches
   --json          print the decisions as one JSON array
   --run-gates     run local/gate-unit.mjs and local/gate-lint.mjs (queued) instead of naming them
   --record-verdict <file> --head <sha> --item <n>
@@ -103,6 +104,8 @@ export function parseArgs(argv) {
     bot: DEFAULTS.bot,
     item: null,
     act: false,
+    //: Mail the transition but start nothing: the bot that owns the lane decides and dispatches.
+    mailOnly: false,
     json: false,
     runGates: false,
     orca: DEFAULTS.orca,
@@ -133,6 +136,11 @@ export function parseArgs(argv) {
       options.item = Number(value())
     } else if (arg === '--act') {
       options.act = true
+    } else if (arg === '--mail-only') {
+      // Implies --act: the mail is the whole point, and a flag that mailed nothing would look
+      // identical to a healthy silent tick.
+      options.act = true
+      options.mailOnly = true
     } else if (arg === '--json') {
       options.json = true
     } else if (arg === '--run-gates') {
@@ -431,8 +439,24 @@ async function perform({ item, state, decision, mail, head, owner, options, inte
     await runWithInput(sent.argv, sent.body)
     progress({ mailed: true })
   }
-  if (DISPATCHABLE.has(decision.act)) {
+  if (DISPATCHABLE.has(decision.act) && !options.mailOnly) {
     await dispatch({ item, state, decision, head, owner, options, intent, progress })
+  } else if (DISPATCHABLE.has(decision.act)) {
+    // Why the line and not the dispatch: the ticker's job here is to tell the bot what the table says, and
+    // the bot's is to decide. Running the same script with --act is the whole decision, so the mail names it
+    // rather than leaving the bot to reconstruct a command and a spec it never saw.
+    const act = statusMail({
+      to: owner,
+      item: item.number,
+      subject: `#${item.number} ${decision.act}: start it when you agree`,
+      body: withRecord(
+        `§4 says ${decision.row}: this tick mailed you instead of starting a worker, because the lane is the bot's to drive.`,
+        [`${options.orca} loop-step --act --item ${String(item.number)}`]
+      ),
+      orca: options.orca
+    })
+    await runWithInput(act.argv, act.body)
+    progress({ mailed: true })
   }
   if (decision.act === 'open-pr') {
     await openPullRequest({ item, options })
