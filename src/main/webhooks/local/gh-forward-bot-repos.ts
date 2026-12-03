@@ -13,12 +13,21 @@ import {
   type WorkspaceKey
 } from '../../../shared/workspace/identity/workspace-scope'
 
-/** What resolving a bot's repos reads, so the caller passes only the store getters it has. */
+/** The one field of a project this resolution reads: which repos it owns, and their remotes. */
+export type ProjectRepoSource = Pick<Project, 'sourceRepoIds' | 'gitRemoteIdentity'>
+
+/** The one field of a repo this resolution reads: its remotes. */
+export type RepoRemoteSource = Pick<Repo, 'id' | 'gitRemoteIdentity'>
+
+/**
+ * What resolving a bot's repos reads, so the caller passes only the store getters it has — and a test can
+ * build a fixture without inventing a whole Project.
+ */
 export type BotRepoSource = {
   getBots: () => readonly Pick<Bot, 'id' | 'folderWorkspaceId'>[]
   getAllWorkspaceLineage: () => Readonly<Record<WorkspaceKey, WorkspaceLineage>>
-  getProjects: () => readonly Project[]
-  getRepos: () => readonly Repo[]
+  getProjects: () => readonly ProjectRepoSource[]
+  getRepos: () => readonly RepoRemoteSource[]
 }
 
 /**

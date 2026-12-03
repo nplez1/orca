@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { botRepoFullNames, forwardingRepoFullName } from './gh-forward-bot-repos'
+import {
+  botRepoFullNames,
+  forwardingRepoFullName,
+  type BotRepoSource
+} from './gh-forward-bot-repos'
 import type { GitRemoteIdentity } from '../../../shared/git/remotes/git-remote-identity'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 
@@ -24,13 +28,17 @@ describe('the repo a bot forwards for', () => {
         canonicalKey: 'github.com/nplez1/homelab',
         remoteName: 'origin',
         remoteUrl: 'git@github.com:nplez1/homelab.git'
-      } as GitRemoteIdentity)
+      } satisfies GitRemoteIdentity)
     ).toBe('nplez1/homelab')
   })
 
   it('resolves nothing for a remote that is not GitHub', () => {
     expect(
-      forwardingRepoFullName({ canonicalKey: 'gitlab.com/acme/widgets' } as GitRemoteIdentity)
+      forwardingRepoFullName({
+        canonicalKey: 'gitlab.com/acme/widgets',
+        remoteName: 'origin',
+        remoteUrl: 'https://gitlab.com/acme/widgets.git'
+      } satisfies GitRemoteIdentity)
     ).toBeNull()
     expect(forwardingRepoFullName(undefined)).toBeNull()
   })
@@ -40,24 +48,25 @@ describe('botRepoFullNames', () => {
   it('follows the worktrees under the bot’s home to the fork’s repo', () => {
     const home = folderWorkspaceKey('folder-1')
     const worktreeId = 'repo-1::/Volumes/Storage/Code/orca/issue-7'
-    const source = {
+    // The fixture supplies only the getters `botRepoFullNames` reads; `BotRepoSource` names exactly those.
+    const lineage = {
+      [`worktree:${worktreeId}`]: {
+        childWorkspaceKey: `worktree:${worktreeId}` as const,
+        parentWorkspaceKey: home,
+        origin: 'orchestration' as const,
+        capture: { source: 'orchestration-context' as const, confidence: 'explicit' as const },
+        createdAt: 1_796_000_000_000
+      }
+    }
+    const partial = {
       getBots: () => [{ id: 'bot-1', folderWorkspaceId: 'folder-1' }],
-      getAllWorkspaceLineage: () => ({
-        [`worktree:${worktreeId}`]: {
-          childWorkspaceKey: `worktree:${worktreeId}`,
-          parentWorkspaceKey: home,
-          origin: 'orchestration'
-        }
-      }),
+      getAllWorkspaceLineage: () => lineage,
       getProjects: () => [
-        {
-          id: 'project-1',
-          sourceRepoIds: ['repo-1'],
-          gitRemoteIdentity: FORK_IDENTITY
-        }
+        { id: 'project-1', sourceRepoIds: ['repo-1'], gitRemoteIdentity: FORK_IDENTITY }
       ],
       getRepos: () => [{ id: 'repo-1', displayName: 'Orca', gitRemoteIdentity: FORK_IDENTITY }]
-    } as unknown as Parameters<typeof botRepoFullNames>[0]
+    }
+    const source: BotRepoSource = partial
 
     expect(botRepoFullNames(source, 'bot-1')).toEqual(['nplez1/orca'])
   })

@@ -7470,3 +7470,6 @@ Two things were wrong, and both are fixed here:
 
 The shape above is this machine's real identity, which is what the test pins; before it there was no test
 of `botRepoFullNames` at all, which is why the mis-resolution survived the feature's own review.
+
+`BotRepoSource` now names the two fields it reads (`ProjectRepoSource`, `RepoRemoteSource`) rather than the
+whole `Project`/`Repo`, so a fixture is a fixture and not a cast.
