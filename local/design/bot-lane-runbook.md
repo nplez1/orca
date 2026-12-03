@@ -17,14 +17,14 @@ agent:auto label ──┬─ webhook rule (fast)  ─┐
 
 ## The division, in one line each
 
-| Who                       | Does                                                                                                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **driver.py**             | detects for every repo it reconciles (orca, homelab, pi-config): discovery, labeler provenance, priority order, the body snapshot. Mails the monitor once per phase; acts on nothing. |
-| **workflow-monitor**      | decides and drives: claim, item, one session, watch it, read the change, get it reviewed and past the gates into a PR, follow it to the merge.                                        |
-| **dispatch-guard**        | arbitrates: exclusive claim, lease, 4 workers / 8 turns / 10 starts, the global hold.                                                                                                 |
-| **loop-step --mail-only** | the ticker: reads the board, mails what changed, starts nothing.                                                                                                                      |
-| **merge-if-ready**        | decides, then lands: the App's approving review for the head, then the merge. `local/merge-policy.json` enforces.                                                                     |
-| **Hermes**                | the only channel to Nathan, and the decision items the monitor cannot answer.                                                                                                         |
+| Who                       | Does                                                                                                                                                                                                |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **driver.py**             | detects for every repo it reconciles (orca, homelab, pi-config): discovery, labeler provenance, priority order, the body snapshot. Mails the monitor once per phase; acts on nothing.               |
+| **workflow-monitor**      | decides and drives: claim, item, one session, watch it, read the change, get it reviewed and past the gates into a PR, follow it to the merge.                                                      |
+| **dispatch-guard**        | arbitrates: exclusive claim, lease, 4 workers / 8 turns / 10 starts, the global hold.                                                                                                               |
+| **loop-step --mail-only** | the ticker: reads the board, mails what changed, starts nothing.                                                                                                                                    |
+| **merge-if-ready**        | decides, then lands: the App's approving review for the head, then the merge. `local/merge-policy.json` enforces. Run `--enforce` with the App's `GH_TOKEN` — a human's `gh` can only self-approve. |
+| **Hermes**                | the only channel to Nathan, and the decision items the monitor cannot answer.                                                                                                                       |
 
 Two detectors is deliberate. The webhook rule fires immediately for `nplez1/orca`, the repo the local forwarder streams;
 the five-minute reconciler covers all three repos and backstops a delivery the local route lost. Neither dispatches —

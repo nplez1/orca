@@ -17,10 +17,13 @@ import {
   gatesFor,
   parseDoneMeans,
   recordShadowDecision,
-  reviewScopeProblem,
   shadowState
 } from '../../local/merge-if-ready.mjs'
-import { coveringArtifact, storeArtifact } from '../../local/review-verdict-artifact.mjs'
+import {
+  coveringArtifact,
+  reviewScopeProblem,
+  storeArtifact
+} from '../../local/review-verdict-artifact.mjs'
 import { tempGitRepo } from '../../local/sync/lib/temp-git-repo.mjs'
 
 const repos = []

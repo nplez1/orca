@@ -28,7 +28,9 @@
 //   node local/merge-if-ready.mjs --pr 123 --done-means auto --enforce  # may merge
 //   node local/merge-if-ready.mjs --record-artifact artifact.json
 //
-// Exit: 0 merged or allowed to merge (shadow included), 1 refused, 2 for a usage or environment problem.
+// Exit: 0 merged or allowed to merge (shadow included), 1 refused or an outcome nobody could name (the record's
+// `mergeOutcome` says which — `refused` and `unknown` are different things to an operator), 2 for a usage or
+// environment problem.
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -86,9 +88,6 @@ export const DISPOSITIONS = ['auto', 'pr-only']
 // Why re-exported: `checkProblem` and the pinned repository are what tests and callers import from the merge
 // gate, and they moved to their own module only when this file reached its line budget.
 export { DEFAULT_REQUIRED_CHECKS, REPOSITORY, checkProblem } from './merge-ci-checks.mjs'
-// Why this one re-exported too: `tests/tools/merge-if-ready.test.mjs` drives the scope check from the merge
-// gate, and it moved to the verdict module for the same reason.
-export { reviewScopeProblem }
 /** `auto` or `pr-only`, from the enum or a JSON object carrying it. Nothing else, and no default. */
 export function parseDoneMeans(text) {
   if (text === null || text === undefined || String(text).trim() === '') {
@@ -456,9 +455,31 @@ green. The first ${SHADOW_LIMIT} allowed merges are logged and merge nothing; \`
 — \`--no-shadow\` does, for a deployment that already auto-merges in production.
 
 A merge that is allowed is landed by \`local/merge-landing.mjs\`: the App's approving review for this head
-first (skipped when one already exists for it), then \`gh pr merge --squash --match-head-commit\`. A review
-that fails refuses the merge rather than attempting one nobody approved.
+first (skipped when one already exists for it), then \`gh api -X PUT repos/<repo>/pulls/<n>/merge\` with
+\`merge_method=squash\` and \`sha=<head>\`. Why the API and not \`gh pr merge\`: the CLI reads a \`BLOCKED\`
+\`mergeStateStatus\` and refuses without sending anything, so GitHub never evaluates the App's bypass; the
+\`sha\` field is the \`--match-head-commit\` guarantee. A review that fails refuses the merge rather than
+attempting one nobody approved — and since the only identity here that can approve is the App, \`--enforce\`
+runs with the App installation's \`GH_TOKEN\` (the bot's own \`gh\`); a human's \`gh\` can only self-approve,
+which GitHub refuses.
 `
+}
+
+/**
+ * The record `main` prints: the decision plus what the landing step did with it. Exported because THIS is the
+ * boundary a consumer reads, not the landing's return value — and `merged` is tri-state here. A consumer that
+ * tests `if (!merged)` turns "nobody knows whether it merged" back into "it did not", one level out.
+ */
+export function decisionRecord({ decision, landing, options = {} }) {
+  return {
+    ...decision,
+    merged: landing ? landing.merged : false,
+    mergeSha: landing?.sha ?? null,
+    mergeOutcome: landing ? landing.outcome : decision.merge ? 'not-run' : null,
+    approval: landing ? landing.approval : decision.merge ? 'not-run' : null,
+    enforced: options.enforce === true,
+    noShadow: options.noShadow === true
+  }
 }
 
 function main() {
@@ -593,11 +614,15 @@ function main() {
           head,
           artifact: coverage.artifact,
           commonDir,
-          gates
+          gates,
+          required,
+          coverage
         })
       : null
     if (landing?.ok === false) {
       decision.merge = false
+      // Why the unknown lands among the refusals: it is a reason THIS run did not merge, which is what the
+      // list is — `mergeOutcome` beside it is what says nothing may have happened either.
       decision.refusals = [...decision.refusals, landing.problem]
     }
     if (decision.shadow) {
@@ -606,19 +631,7 @@ function main() {
         entry: { pr: decision.pr, head, refusals: decision.refusals, passes: decision.passes }
       })
     }
-    console.log(
-      JSON.stringify(
-        {
-          ...decision,
-          merged: landing?.ok === true,
-          approval: landing ? landing.approval : decision.merge ? 'not-run' : null,
-          enforced: options.enforce,
-          noShadow: options.noShadow
-        },
-        null,
-        2
-      )
-    )
+    console.log(JSON.stringify(decisionRecord({ decision, landing, options }), null, 2))
     // Why `exitCode`: see the rebase branch above — a `process.exit` here leaks the lock.
     process.exitCode = decision.merge || decision.shadow ? 0 : 1
   } finally {
