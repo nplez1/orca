@@ -63,15 +63,16 @@ function fakeGh({ reviews = [], onMerge = MERGED, mergeError = null } = {}) {
 }
 
 /**
- * The shape `execFileSync` throws for a non-2xx `gh api`: the command on the message's first line, `gh`'s own
- * line on stderr, and the JSON error body on stdout. Node's message is never where the reason is.
+ * The shape `execFileSync` throws for a non-2xx `gh api`: the command on the message's first line, `gh`'s
+error line with its HTTP status on stderr, and the body on stdout (JSON, or whatever came back). Node's
+ * message is never where the reason is, and the status is only on stderr.
  */
-function ghHttpError({ status, body, stderr }) {
+function ghHttpError({ status, body, stderr, raw = undefined }) {
   return Object.assign(
     new Error(`Command failed: gh api -X PUT repos/x/y/pulls/${PR}/merge\n${stderr}`),
     {
-      stdout: body === undefined ? '' : JSON.stringify(body),
-      stderr: `gh: HTTP ${status}\n${stderr}`
+      stdout: raw !== undefined ? raw : body === undefined ? '' : JSON.stringify(body),
+      stderr: `gh: ${stderr} (HTTP ${status})`
     }
   )
 }
@@ -127,12 +128,12 @@ test('only a sha is a merge: a zero-exit answer without one is unknown, not a re
   }
 })
 
-test('a parsed error body is a refusal carrying GitHub’s message', () => {
+test('a parsed error body on a 4xx is a refusal carrying GitHub’s message', () => {
   const { run } = fakeGh({
     mergeError: ghHttpError({
       status: 405,
       body: { message: 'Pull Request is not mergeable' },
-      stderr: 'gh: HTTP 405'
+      stderr: 'Pull Request is not mergeable'
     })
   })
   const landed = landMerge({
@@ -198,6 +199,51 @@ test('a failure with neither body nor stderr is unknown too', () => {
   assert.match(landed.problem, /no error body and no stderr/)
 })
 
+// Why: a 5xx is GitHub failing while it handled the merge, so it may have landed behind that error — the same
+// danger as a transport failure, and the same answer. Only a 4xx is GitHub saying it will not.
+test('a 5xx with a JSON body is unknown, and still says what GitHub said', () => {
+  const { run } = fakeGh({
+    mergeError: ghHttpError({
+      status: 500,
+      body: { message: 'Server Error' },
+      stderr: 'Server Error'
+    })
+  })
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run
+  })
+  assert.equal(landed.outcome, 'unknown')
+  assert.equal(landed.merged, null)
+  assert.match(landed.problem, /the outcome is unknown/)
+  assert.match(landed.problem, /Server Error/)
+  assert.equal(/was refused/.test(landed.problem), false)
+})
+
+test('a 502 with an HTML body is unknown, not a refusal', () => {
+  const { run } = fakeGh({
+    mergeError: ghHttpError({
+      status: 502,
+      raw: '<html><body>Bad Gateway</body></html>',
+      stderr: 'Bad Gateway'
+    })
+  })
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run
+  })
+  assert.equal(landed.outcome, 'unknown')
+  assert.match(landed.problem, /Bad Gateway/)
+})
+
 test("a 422's reason carries its object and string details", () => {
   const { run } = fakeGh({
     mergeError: ghHttpError({
@@ -206,7 +252,7 @@ test("a 422's reason carries its object and string details", () => {
         message: 'Validation Failed',
         errors: [{ message: 'No commits between base and head' }, 'Head branch was modified']
       },
-      stderr: 'gh: HTTP 422'
+      stderr: 'Validation Failed'
     })
   })
   const landed = landMerge({

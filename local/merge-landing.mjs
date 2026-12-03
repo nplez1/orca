@@ -176,46 +176,44 @@ function trouble(error) {
 }
 
 /**
- * Why a refusal needs a parsed body: `refused` says "nothing merged", and that is only knowable from an HTTP
- * answer. GitHub's refusals are non-2xx, so `gh api` exits non-zero and prints the error body to stdout —
- * that parse IS the evidence. A transport failure prints no body, and a request that timed out or was reset
- * may have merged, so everything without a body is an unknown outcome, never a refusal.
+ * Why a refusal needs a parsed body AND a 4xx: `refused` says "nothing merged", and only a client error is
+ * GitHub saying it will not. A 5xx means GitHub failed *while* handling the merge, so it may have landed — the
+ * same danger as a transport failure, in a different disguise. `gh api` prints the status in its stderr line
+ * (`gh: Server Error (HTTP 500)`) and the body on stdout; without a body the status is all there is, and
+ * without a 4xx status nothing proves a refusal.
  *
  * Why the first stderr line: `gh` writes the error first and a trailing hint last (`check your internet
  * connection or githubstatus.com`), and quoting the hint is what makes a DNS failure read like a refusal.
  */
 function mergeFailure(error) {
-  const firstLine = String(error?.stderr ?? '')
+  const stderr = String(error?.stderr ?? '')
+  const firstLine = stderr
     .split('\n')
     .map((line) => line.trim())
     .find(Boolean)
+  const status = Number(/\bHTTP (\d{3})\b/.exec(stderr)?.[1] ?? 0)
   let body
   try {
     body = JSON.parse(String(error?.stdout ?? ''))
   } catch {
     body = null
   }
-  if (body === null) {
-    return {
-      outcome: 'unknown',
-      reason:
-        firstLine ??
-        `no error body and no stderr, so whether it reached GitHub is unknown (${trouble(error)})`
-    }
-  }
   // Why the string branch: a 422's `errors[]` carries either objects with a `message` or plain strings, and
   // dropping the strings loses exactly the detail that explains the refusal.
   const details = (Array.isArray(body?.errors) ? body.errors : [])
     .map((entry) => (typeof entry === 'string' ? entry : entry?.message))
     .filter(Boolean)
-  const message = [typeof body === 'string' ? body : body?.message, ...details]
+  const said = [typeof body === 'string' ? body : body?.message, ...details]
     .filter((part) => typeof part === 'string' && part !== '')
     .join(': ')
-  return {
-    outcome: 'refused',
-    reason:
-      message !== '' ? message : (firstLine ?? 'GitHub answered with an error body but no message')
-  }
+  const reason =
+    said !== ''
+      ? said
+      : (firstLine ??
+        `no error body and no stderr, so whether it reached GitHub is unknown (${trouble(error)})`)
+  return body !== null && status >= 400 && status < 500
+    ? { outcome: 'refused', reason }
+    : { outcome: 'unknown', reason }
 }
 
 function ghText(args) {

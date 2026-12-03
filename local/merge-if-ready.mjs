@@ -28,7 +28,9 @@
 //   node local/merge-if-ready.mjs --pr 123 --done-means auto --enforce  # may merge
 //   node local/merge-if-ready.mjs --record-artifact artifact.json
 //
-// Exit: 0 merged or allowed to merge (shadow included), 1 refused, 2 for a usage or environment problem.
+// Exit: 0 merged or allowed to merge (shadow included), 1 refused or an outcome nobody could name (the record's
+// `mergeOutcome` says which — `refused` and `unknown` are different things to an operator), 2 for a usage or
+// environment problem.
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -463,6 +465,23 @@ which GitHub refuses.
 `
 }
 
+/**
+ * The record `main` prints: the decision plus what the landing step did with it. Exported because THIS is the
+ * boundary a consumer reads, not the landing's return value — and `merged` is tri-state here. A consumer that
+ * tests `if (!merged)` turns "nobody knows whether it merged" back into "it did not", one level out.
+ */
+export function decisionRecord({ decision, landing, options = {} }) {
+  return {
+    ...decision,
+    merged: landing ? landing.merged : false,
+    mergeSha: landing?.sha ?? null,
+    mergeOutcome: landing ? landing.outcome : decision.merge ? 'not-run' : null,
+    approval: landing ? landing.approval : decision.merge ? 'not-run' : null,
+    enforced: options.enforce === true,
+    noShadow: options.noShadow === true
+  }
+}
+
 function main() {
   let options
   const policy = readPolicy()
@@ -602,6 +621,8 @@ function main() {
       : null
     if (landing?.ok === false) {
       decision.merge = false
+      // Why the unknown lands among the refusals: it is a reason THIS run did not merge, which is what the
+      // list is — `mergeOutcome` beside it is what says nothing may have happened either.
       decision.refusals = [...decision.refusals, landing.problem]
     }
     if (decision.shadow) {
@@ -610,23 +631,7 @@ function main() {
         entry: { pr: decision.pr, head, refusals: decision.refusals, passes: decision.passes }
       })
     }
-    console.log(
-      JSON.stringify(
-        {
-          ...decision,
-          // Why three states: `merged: null` is an outcome nobody can name yet — a request that may have
-          // landed — and printing `false` for it reads to an operator as "nothing happened".
-          merged: landing ? landing.merged : false,
-          mergeSha: landing?.sha ?? null,
-          mergeOutcome: landing ? landing.outcome : decision.merge ? 'not-run' : null,
-          approval: landing ? landing.approval : decision.merge ? 'not-run' : null,
-          enforced: options.enforce,
-          noShadow: options.noShadow
-        },
-        null,
-        2
-      )
-    )
+    console.log(JSON.stringify(decisionRecord({ decision, landing, options }), null, 2))
     // Why `exitCode`: see the rebase branch above — a `process.exit` here leaks the lock.
     process.exitCode = decision.merge || decision.shadow ? 0 : 1
   } finally {
