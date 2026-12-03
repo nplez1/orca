@@ -18,7 +18,7 @@
 // what is measured here.
 //
 //   node local/merge-lock.mjs --status
-//   node local/merge-lock.mjs --run -- gh pr merge 42 --merge --match-head-commit <sha>
+//   node local/merge-lock.mjs --run -- gh pr merge 42 --squash --match-head-commit <sha>
 //   node local/merge-lock.mjs --rebase --previous-base origin/main --base origin/main
 //
 // Exit: 0 for a decision, 1 when the lock is held or the verdict was voided, 2 for a usage problem.
@@ -374,7 +374,7 @@ function main() {
   if (own.includes('--run')) {
     if (wrapped.length === 0) {
       console.error(
-        'merge-lock: --run needs the command after a `--`, as in: --run -- gh pr merge 42 --merge'
+        'merge-lock: --run needs the command after a `--`, as in: --run -- gh pr merge 42 --squash'
       )
       process.exit(2)
     }
