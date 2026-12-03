@@ -3,6 +3,7 @@
 import { worktreesUnderHomes } from '../../bots/bot-handed-workspaces'
 import type { Bot } from '../../../shared/bot-types'
 import { githubRepoFullNameFromRemoteKey } from '../../../shared/github/app/github-app-identity'
+import type { GitRemoteIdentity } from '../../../shared/git/remotes/git-remote-identity'
 import type { Project } from '../../../shared/project/project-types'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
@@ -25,6 +26,30 @@ export type BotRepoSource = {
  * home is a folder rather than a checkout. Empty for a bot that has not worked anywhere yet — which is
  * the honest answer, and the switch says so instead of forwarding no repo.
  */
+/**
+ * The `owner/name` a fork-shaped remote list should forward to, which is the fork's own.
+ *
+ * Why this is not `canonicalKey`: a fork's checkout keeps its own repository on `origin` and its parent on
+ * `upstream`, and the recorded `canonicalKey` names `upstream` — nobody's issues are filed there and no
+ * `agent:auto` rule matches it. `remoteKeys` carries both, so `origin`'s own key wins when it is present.
+ *
+ * Why the host is rewritten: a fork's `origin` is usually cloned over SSH, which GitHub spells
+ * `ssh.github.com`, and the shared parser only accepts `github.com`.
+ */
+export function forwardingRepoFullName(
+  identity: GitRemoteIdentity | null | undefined
+): string | null {
+  const keys = identity?.remoteKeys ?? []
+  const own = keys.find((key) => /^ssh\.github\.com\//i.test(String(key)))
+  const picked = own ?? identity?.canonicalKey
+  if (!picked) {
+    return null
+  }
+  return githubRepoFullNameFromRemoteKey(
+    String(picked).replace(/^ssh\.github\.com\//i, 'github.com/')
+  )
+}
+
 export function botRepoFullNames(source: BotRepoSource, botId: string): string[] {
   const bot = source.getBots().find((entry) => entry.id === botId)
   if (!bot) {
@@ -43,8 +68,8 @@ export function botRepoFullNames(source: BotRepoSource, botId: string): string[]
     const project = projects.find((entry) => entry.sourceRepoIds.includes(repoId))
     const repo = repos.find((entry) => entry.id === repoId)
     const fullName =
-      githubRepoFullNameFromRemoteKey(project?.gitRemoteIdentity?.canonicalKey) ??
-      githubRepoFullNameFromRemoteKey(repo?.gitRemoteIdentity?.canonicalKey)
+      forwardingRepoFullName(project?.gitRemoteIdentity) ??
+      forwardingRepoFullName(repo?.gitRemoteIdentity)
     if (fullName) {
       names.add(fullName)
     }

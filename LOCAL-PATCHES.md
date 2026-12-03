@@ -7447,3 +7447,26 @@ without repeating two flags and without one of them being forgotten. Commands th
   invariant is unchanged and still tested.
 - `main` prints the policy's own `why` on stderr when it is enforcing, so a log line says which state the
   deployment is in rather than leaving it to be inferred from behaviour.
+
+### `local(bots)`: a bot forwards the fork's repo, not the upstream a fork records as canonical
+
+Anchor: `forwardingRepoFullName` in `src/main/webhooks/local/gh-forward-bot-repos.ts`, used by
+`botRepoFullNames`; test `src/main/webhooks/local/gh-forward-bot-repos.test.ts`.
+
+The one-click GitHub route subscribes a bot to "the repos it works in", resolved from each repo's
+`gitRemoteIdentity.canonicalKey`. On a fork that key names **upstream**: this machine's Orca checkout
+records `github.com/stablyai/orca`, with `remoteName: upstream`, and the fork's own remote only in
+`remoteKeys` (`ssh.github.com/nplez1/orca`). So the switch subscribed to `stablyai/orca` — a repository
+whose events nobody here can act on — while every rule in the design matches
+`body.repository.full_name = nplez1/orca`. The row read `live`, the rule matched nothing, and the fork's
+own events were not streamed at all.
+
+Two things were wrong, and both are fixed here:
+
+- the canonical key was taken when `remoteKeys` carries the fork's own, so `origin`'s key now wins when
+  it is present;
+- `githubRepoFullNameFromRemoteKey` accepts only `github.com`, while a fork's `origin` is usually cloned
+  over SSH, which GitHub spells `ssh.github.com` — the host is rewritten before parsing.
+
+The shape above is this machine's real identity, which is what the test pins; before it there was no test
+of `botRepoFullNames` at all, which is why the mis-resolution survived the feature's own review.
