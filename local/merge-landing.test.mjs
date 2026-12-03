@@ -176,6 +176,27 @@ test('a repeat run finds its own approval for this head and only merges', () => 
   assert.deepEqual(calls[0].slice(0, 3), ['pr', 'merge', '520'])
 })
 
+test('a merge that fails after the review landed is a refusal, not a throw', () => {
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gh: () => JSON.stringify({ reviews: [] }),
+    exec: (argv) => {
+      if (argv[1] === 'merge') {
+        throw new Error('GraphQL: Pull request is not mergeable')
+      }
+    }
+  })
+  // Why: the review has already landed, so the record has to say so and the decision record has to print —
+  // a throw here would skip both, and the next tick would have to rediscover the approval.
+  assert.equal(landed.ok, false)
+  assert.equal(landed.approval, 'submitted')
+  assert.match(landed.problem, /the approval stands/)
+  assert.match(landed.problem, /not mergeable/)
+})
+
 test('an unreadable review list refuses, because "nothing approved it" would be a guess', () => {
   const landed = landMerge({
     pr: PR,
