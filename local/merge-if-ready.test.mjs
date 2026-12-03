@@ -2,6 +2,9 @@
 // decision (a typo would leave shadow on and merge nothing), `--enforce` must not imply it, and the counter it
 // overrides must stay readable rather than being reported as empty.
 //
+// The merge argv is tested for the same reason: it shipped as a literal `--merge`, and main's ruleset allows
+// squash only, so every precondition passed and the merge call was refused by the base branch policy.
+//
 //   node --test local/merge-if-ready.test.mjs
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
@@ -48,6 +51,10 @@ test('an unreadable policy falls back to shadow, because the bad failure is merg
     why: ''
   })
 })
+
+// Why the argv and not just the flag: the merge call shipped as a literal `--merge`, and main's ruleset
+// permits squash alone, so every precondition passed and the merge was refused by the base branch policy.
+// Both argv vectors and the approval-before-merge order are pinned in `local/merge-landing.test.mjs`.
 
 test('--enforce does not skip shadow, and --no-shadow does', () => {
   const commonDir = mkdtempSync(join(tmpdir(), 'merge-if-ready-'))
