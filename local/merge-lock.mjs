@@ -19,6 +19,8 @@
 //
 //   node local/merge-lock.mjs --status
 //   node local/merge-lock.mjs --run -- gh pr merge 42 --squash --match-head-commit <sha>
+// A hand-run merge is refused unapproved on `main`: `local/merge-if-ready.mjs` submits the App's approving
+// review for the head first, and this wrapper is for the command that follows it.
 //   node local/merge-lock.mjs --rebase --previous-base origin/main --base origin/main
 //
 // Exit: 0 for a decision, 1 when the lock is held or the verdict was voided, 2 for a usage problem.

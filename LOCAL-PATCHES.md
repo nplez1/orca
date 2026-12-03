@@ -7528,6 +7528,10 @@ identity and GitHub counts its review: `gh pr review 520 --approve` submitted by
 - **It cannot approve a PR the App itself opened.** GitHub refuses a self-approval, so that attempt fails and
   the merge is refused with the reason instead of attempted. Every PR this lane merges is opened by
   `local/open-pr.mjs` under the human's `gh`, which is why it has not blocked anything.
+- **`--enforce` has to run with the App's token.** `landMerge` uses whatever login `gh` has, and here the
+  human's login can only self-approve, which GitHub refuses. The bot's `gh` launches with the App
+  installation token (`botGithubAppLaunch()`), which is the identity this depends on; `usage()` and the
+  bot-lane runbook both say so, and a human's `--enforce` run fails loudly at the review rather than merging.
 - Both argv vectors live beside that ordering rule, the way `mergeArgv` sat in `merge-if-ready.mjs` before:
   `local/merge-landing.test.mjs` pins the merge argv (`--squash`, no `--merge`, `--match-head-commit`), the
   review argv, the review-then-merge order, the refusal, and the idempotent re-run.

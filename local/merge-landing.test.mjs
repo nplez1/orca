@@ -9,6 +9,7 @@ import { approvalBody, approvedFor, landMerge, mergeArgv, reviewArgv } from './m
 
 const PR = 520
 const HEAD = 'a'.repeat(40)
+const APP = 'lab-agent-np'
 const ARTIFACT = {
   version: 1,
   head: HEAD,
@@ -78,17 +79,36 @@ test('the review body cites the artifact, the head it covers, the gates and the 
   assert.match(body, /delta since the reviewed head/)
 })
 
-test('an approval counts only for the commit it was submitted against', () => {
+test('the body names the checks the decision used, and says how a carried verdict covered the head', () => {
+  const carried = approvalBody({
+    artifact: ARTIFACT,
+    artifactFile: '/common/orca-review-verdicts/aaaaaaaaaaaa.json',
+    head: 'c'.repeat(40),
+    required: ['fork-pr-gates: typecheck'],
+    coverage: { carried: true, seam: 'deadbeef' }
+  })
+  assert.match(carried, /every required CI check \(fork-pr-gates: typecheck\)/)
+  assert.equal(/changed lines/.test(carried), false, 'the default list is not what ran')
+  assert.match(carried, /carried across an unchanged rebase \(seam `deadbeef`\)/)
+})
+
+test('an approval counts only for the commit it was submitted against, and only from the App', () => {
   const older = {
     state: 'APPROVED',
     commit: { oid: 'd'.repeat(40) },
-    author: { login: 'lab-agent-np' }
+    author: { login: APP }
   }
-  const atHead = { state: 'APPROVED', commit: { oid: HEAD }, author: { login: 'lab-agent-np' } }
+  const atHead = { state: 'APPROVED', commit: { oid: HEAD }, author: { login: APP } }
   assert.equal(approvedFor({ reviews: [older], head: HEAD }), null)
   assert.equal(approvedFor({ reviews: [older, atHead], head: HEAD }), atHead)
   assert.equal(
     approvedFor({ reviews: [{ state: 'COMMENTED', commit: { oid: HEAD } }], head: HEAD }),
+    null
+  )
+  // Why the login: the fork is public, so an APPROVED review from an account without write access is one
+  // GitHub will not count — accepting it would skip the App's own review for good.
+  assert.equal(
+    approvedFor({ reviews: [{ ...atHead, author: { login: 'somebody' } }], head: HEAD }),
     null
   )
 })
@@ -110,6 +130,8 @@ test('a decided merge approves first, then merges, and submits no second review'
   assert.deepEqual(landed, { ok: true, approval: 'submitted' })
   assert.equal(calls.length, 2)
   assert.deepEqual(calls[0].slice(0, 3), ['pr', 'review', '520'], 'the review comes first')
+  assert.ok(calls[0].includes('--approve'), 'a comment is not an approval')
+  assert.match(calls[0].join(' '), /--body Approving on the stored verdict artifact/)
   assert.deepEqual(calls[1].slice(0, 3), ['pr', 'merge', '520'])
 })
 
@@ -149,7 +171,7 @@ test('a repeat run finds its own approval for this head and only merges', () => 
     gh,
     exec: (a) => calls.push(a)
   })
-  assert.deepEqual(merged, { ok: true, approval: 'existing', reviewer: 'lab-agent-np' })
+  assert.deepEqual(merged, { ok: true, approval: 'existing' })
   assert.equal(calls.length, 1, 'no second review is stacked')
   assert.deepEqual(calls[0].slice(0, 3), ['pr', 'merge', '520'])
 })

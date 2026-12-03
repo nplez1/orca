@@ -86,9 +86,6 @@ export const DISPOSITIONS = ['auto', 'pr-only']
 // Why re-exported: `checkProblem` and the pinned repository are what tests and callers import from the merge
 // gate, and they moved to their own module only when this file reached its line budget.
 export { DEFAULT_REQUIRED_CHECKS, REPOSITORY, checkProblem } from './merge-ci-checks.mjs'
-// Why this one re-exported too: `tests/tools/merge-if-ready.test.mjs` drives the scope check from the merge
-// gate, and it moved to the verdict module for the same reason.
-export { reviewScopeProblem }
 /** `auto` or `pr-only`, from the enum or a JSON object carrying it. Nothing else, and no default. */
 export function parseDoneMeans(text) {
   if (text === null || text === undefined || String(text).trim() === '') {
@@ -457,7 +454,9 @@ green. The first ${SHADOW_LIMIT} allowed merges are logged and merge nothing; \`
 
 A merge that is allowed is landed by \`local/merge-landing.mjs\`: the App's approving review for this head
 first (skipped when one already exists for it), then \`gh pr merge --squash --match-head-commit\`. A review
-that fails refuses the merge rather than attempting one nobody approved.
+that fails refuses the merge rather than attempting one nobody approved — and since the only identity here
+that can approve is the App, \`--enforce\` runs with the App installation's \`GH_TOKEN\` (the bot's own
+\`gh\`); a human's \`gh\` can only self-approve, which GitHub refuses.
 `
 }
 
@@ -593,7 +592,9 @@ function main() {
           head,
           artifact: coverage.artifact,
           commonDir,
-          gates
+          gates,
+          required,
+          coverage
         })
       : null
     if (landing?.ok === false) {
