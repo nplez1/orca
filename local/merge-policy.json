@@ -1,7 +1,6 @@
 {
   "enforce": true,
   "shadow": false,
-  "method": "squash",
   "since": "2026-12-02",
-  "why": "§13 step 7: enforce from the first merge. This deployment already merges unattended (the release delegate, fork-release), so ten logged merges that merge nothing would be a behaviour regression rather than a safety net. The brakes are §6/§7's refusal set, base-health's hold and a revert — not the shadow counter. `method` is the only one main's ruleset (23697698 \"Default\", active, refs/heads/main) permits: allowed_merge_methods is [\"squash\"], so `gh pr merge --merge` is refused by the base branch policy."
+  "why": "§13 step 7: enforce from the first merge. This deployment already merges unattended (the release delegate, fork-release), so ten logged merges that merge nothing would be a behaviour regression rather than a safety net. The brakes are §6/§7's refusal set, base-health's hold and a revert — not the shadow counter."
 }

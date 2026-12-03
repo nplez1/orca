@@ -7473,3 +7473,25 @@ of `botRepoFullNames` at all, which is why the mis-resolution survived the featu
 
 `BotRepoSource` now names the two fields it reads (`ProjectRepoSource`, `RepoRemoteSource`) rather than the
 whole `Project`/`Repo`, so a fixture is a fixture and not a cast.
+
+### `local(merge)`: the merge call names a method the ruleset permits
+
+Anchor: `MERGE_METHOD` and the exported `mergeArgv()` in `local/merge-if-ready.mjs`; the argv test in
+`local/merge-if-ready.test.mjs`.
+
+The script ran `gh pr merge … --merge`, and `main`'s branch ruleset (id 23697698 "Default", enforcement
+`active`, conditions `refs/heads/main`) sets its `pull_request` rule's `allowed_merge_methods` to
+`["squash"]` alone. So the one script this deployment names as the thing that merges could not merge into
+`main` at all: every precondition passed, the decision was `merge: true`, and `gh` failed with "the pull
+request is not mergeable: the base branch policy prohibits the merge" — reproduced while merging #520.
+#521 landed only because its base, `nplez1/app-identity-base`, carries no ruleset. Evidence:
+`gh api repos/nplez1/orca/rulesets/23697698`.
+
+- `--admin` is not the cure: it bypasses the ruleset, it does not tell GitHub which method to use, so the
+  flag itself has to name a permitted one.
+- The method is a constant, not a `merge-policy.json` key. The only value that works in this deployment is
+  `squash`, so a configurable key would buy nothing and would re-open this exact bug the first time
+  somebody wrote `"merge"`.
+- `mergeArgv()` is exported so the test pins the argv: `--squash` present, `--merge` absent, and
+  `--match-head-commit <head>` kept — that pin is what keeps the merged revision the gated one.
+- `local/merge-lock.mjs`'s `--run` examples carried the same `--merge`; they now say `--squash`.

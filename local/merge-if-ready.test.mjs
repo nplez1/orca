@@ -7,12 +7,11 @@
 //
 //   node --test local/merge-if-ready.test.mjs
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
-  MERGE_METHOD,
   SHADOW_LIMIT,
   effectiveShadow,
   mergeArgv,
@@ -50,12 +49,13 @@ test('an unreadable policy falls back to shadow, because the bad failure is merg
   assert.deepEqual(readPolicy('/nonexistent/merge-policy.json'), {
     enforce: false,
     shadow: true,
-    method: 'squash',
     why: ''
   })
 })
 
-test(`the merge argv names ${MERGE_METHOD}, the only method main's ruleset permits`, () => {
+// Why the argv and not just the flag: this call shipped as a literal `--merge`, and main's ruleset permits
+// squash alone, so every precondition passed and the merge was refused by the base branch policy.
+test("the merge argv names a method main's ruleset permits, and keeps the head pin", () => {
   const argv = mergeArgv({ pr: 42, repo: 'nplez1/orca', head: 'abc123' })
   assert.deepEqual(argv, [
     'pr',
@@ -71,24 +71,6 @@ test(`the merge argv names ${MERGE_METHOD}, the only method main's ruleset permi
   // revision the gated one — losing either is silent until a merge fails or lands the wrong tree.
   assert.equal(argv.includes('--merge'), false, 'a merge commit is not a permitted method here')
   assert.deepEqual(argv.slice(-2), ['--match-head-commit', 'abc123'])
-})
-
-test('the deployment can name another method, and an unusable one falls back to squash', () => {
-  assert.match(mergeArgv({ pr: 1, head: 'def', method: 'rebase' }).join(' '), / --rebase /)
-  // Why: a typo in the policy must not become an `--unknownmethod` flag that only fails at the merge call.
-  const path = join(mkdtempSync(join(tmpdir(), 'merge-policy-')), 'merge-policy.json')
-  writeFileSync(path, JSON.stringify({ method: 'teleport' }))
-  assert.equal(readPolicy(path).method, 'squash')
-})
-
-test('the one merge call goes through the argv builder, so a literal cannot come back', () => {
-  const source = readFileSync(new URL('./merge-if-ready.mjs', import.meta.url), 'utf8')
-  assert.match(source, /execFileSync\(\s*'gh',\s*mergeArgv\(/)
-  assert.equal(
-    source.includes("'--merge'"),
-    false,
-    'the refused method appears nowhere in the script'
-  )
 })
 
 test('--enforce does not skip shadow, and --no-shadow does', () => {

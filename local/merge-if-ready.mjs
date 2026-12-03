@@ -56,15 +56,14 @@ export const SHADOW_LIMIT = 10
 /** Where the deployment states whether it already trusts the decision (§13 step 7). */
 export const POLICY_PATH = join(import.meta.dirname, 'merge-policy.json')
 
-const MERGE_METHODS = ['squash', 'merge', 'rebase']
 /**
- * The method `gh pr merge` is given. Why squash: `main`'s ruleset (id 23697698 "Default", enforcement active,
+ * The method the merge call names. Why squash: `main`'s ruleset (id 23697698 "Default", enforcement active,
  * conditions include `refs/heads/main`) sets the pull_request rule's `allowed_merge_methods` to `["squash"]`
- * alone, so the `--merge` this script used to hardcode is refused with "the base branch policy prohibits the
- * merge" — after every precondition passed, at the gh call. `--admin` is no answer: it bypasses a ruleset, it
- * does not pick a method on the caller's behalf, so the flag itself has to name a permitted one.
+ * alone, so the `--merge` this script used to hardcode was refused with "the base branch policy prohibits the
+ * merge" — after every precondition passed, at the gh call. `--admin` is no cure: it bypasses the ruleset, it
+ * does not pick a method, so the flag itself has to name a permitted one.
  */
-export const MERGE_METHOD = 'squash'
+const MERGE_METHOD = 'squash'
 
 /**
  * The deployment's own statement, or this script's conservative defaults.
@@ -79,11 +78,10 @@ export function readPolicy(path = POLICY_PATH) {
     return {
       enforce: parsed?.enforce === true,
       shadow: parsed?.shadow !== false,
-      method: MERGE_METHODS.includes(parsed?.method) ? parsed.method : MERGE_METHOD,
       why: typeof parsed?.why === 'string' ? parsed.why : ''
     }
   } catch {
-    return { enforce: false, shadow: true, method: MERGE_METHOD, why: '' }
+    return { enforce: false, shadow: true, why: '' }
   }
 }
 
@@ -94,8 +92,17 @@ export function readPolicy(path = POLICY_PATH) {
  * Why `--match-head-commit` stays: gh merges whatever the base holds when it gets there, and the gates were run
  * on this revision; the pin is what keeps "the revision that was reviewed is the revision that merged" true.
  */
-export function mergeArgv({ pr, repo = REPOSITORY, head, method = MERGE_METHOD }) {
-  return ['pr', 'merge', String(pr), '--repo', repo, `--${method}`, '--match-head-commit', head]
+export function mergeArgv({ pr, repo = REPOSITORY, head }) {
+  return [
+    'pr',
+    'merge',
+    String(pr),
+    '--repo',
+    repo,
+    `--${MERGE_METHOD}`,
+    '--match-head-commit',
+    head
+  ]
 }
 export const DISPOSITIONS = ['auto', 'pr-only']
 // Why re-exported: `checkProblem` and the pinned repository are what tests and callers import from the merge
@@ -626,13 +633,9 @@ function main() {
     })
     const mergeNow = decision.merge && options.enforce && !options.dryRun
     if (mergeNow) {
-      execFileSync(
-        'gh',
-        mergeArgv({ pr: options.pr, repo: options.repo, head, method: policy.method }),
-        {
-          stdio: 'inherit'
-        }
-      )
+      execFileSync('gh', mergeArgv({ pr: options.pr, repo: options.repo, head }), {
+        stdio: 'inherit'
+      })
     }
     if (decision.shadow) {
       recordShadowDecision({
