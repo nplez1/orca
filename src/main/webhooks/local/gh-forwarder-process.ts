@@ -6,6 +6,7 @@ import {
   signalProcessTree
 } from '@orca/process-host/process-tree-termination'
 import { ghExecFileAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
+import { extractExecError } from '../../git/command-runner/process-capture/exec-error'
 import { GH_FORWARD_EVENTS } from './gh-forward-event-rules'
 
 /** Past this, a SIGTERM that did not take is followed by SIGKILL: `gh` may be wedged on a socket. */
@@ -51,14 +52,19 @@ function relayHookIdOf(row: unknown): number | null {
  */
 export async function forwarderHookId(repo: string): Promise<number | null> {
   try {
-    const { stdout } = await ghExecFileAsync(['api', `repos/${repo}/hooks`, '--paginate'], {
-      timeout: 20_000
-    })
-    const rows: unknown = JSON.parse(stdout)
-    const ids = (Array.isArray(rows) ? rows : []).flatMap((row) => {
-      const id = relayHookIdOf(row)
-      return id === null ? [] : [id]
-    })
+    // `--slurp`, because a paginated read past GitHub's page size is several arrays run together on
+    // stdout, which no JSON.parse takes: the catch below would then switch recovery off, silently.
+    const { stdout } = await ghExecFileAsync(
+      ['api', `repos/${repo}/hooks`, '--paginate', '--slurp'],
+      { timeout: 20_000 }
+    )
+    const pages: unknown = JSON.parse(stdout)
+    const ids = (Array.isArray(pages) ? pages : [])
+      .flatMap((page) => (Array.isArray(page) ? page : [page]))
+      .flatMap((row) => {
+        const id = relayHookIdOf(row)
+        return id === null ? [] : [id]
+      })
     return ids[0] ?? null
   } catch (error) {
     console.warn("[webhooks] could not read this repo's hooks", error)
@@ -75,9 +81,9 @@ export async function deleteGhWebhook(repo: string, hookId: number): Promise<boo
     return true
   } catch (error) {
     // Already gone counts as deleted: a retry would otherwise chase a hook that is not there, and the
-    // next duplicate would look like another computer's.
-    const said = error instanceof Error ? error.message : String(error)
-    if (/HTTP 404/.test(said)) {
+    // next duplicate would look like another computer's. gh's answer is on stderr; the message of an
+    // exec failure is the argv, which never carries the status.
+    if (/HTTP 404/.test(extractExecError(error).stderr)) {
       return true
     }
     console.warn("[webhooks] could not delete this host's leftover hook", error)
@@ -160,9 +166,12 @@ export function spawnGhWebhookForward(repo: string, url: string): GhForwarderChi
     if (readySeen || readies.length === 0) {
       return
     }
-    const streaming = readyTail
-      .split('\n')
-      .some((line) => READY_LINE.test(line) && !/error|fail/i.test(line))
+    const streaming = readyTail.split('\n').some((line) => {
+      // The veto is for the line's own words. Everything after " from " is the repo, then the URL, so a
+      // repo named owner/failover would otherwise silence readiness — and hook-id capture with it.
+      const [said = ''] = line.split(/\sfrom\s/i)
+      return READY_LINE.test(line) && !/error|fail/i.test(said)
+    })
     if (streaming) {
       readySeen = true
       for (const ready of readies.splice(0)) {

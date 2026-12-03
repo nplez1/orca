@@ -64,8 +64,6 @@ type Entry = {
   readyAt: number | null
   cancelRestart: (() => void) | null
   cancelReady: (() => void) | null
-  /** The hook id this host's own forwarder created; the only id it may ever delete. */
-  hookId: number | null
   /** The leftover hook is being cleared, so the retry waits for it instead of racing it. */
   pendingClear: Promise<unknown> | null
 }
@@ -103,6 +101,12 @@ function childDetail(code: number | null, stderr: string | null): string | null 
 export class GhForwarderSupervisor {
   /** Keyed folded: two bots naming `StablyAI/orca` and `stablyai/orca` share one transport. */
   private readonly entries = new Map<string, Entry>()
+  /**
+   * The hook id this host's own forwarder last created, per repo, outliving the entry: a switch-off
+   * kills the child and takes its entry with it, and the hook that kill leaves behind is still this
+   * host's to remove when the switch comes back on. Keyed folded, like `entries`.
+   */
+  private readonly ownHookIds = new Map<string, number>()
   private readonly now: () => number
   private readonly setTimer: (run: () => void, delayMs: number) => () => void
 
@@ -157,7 +161,6 @@ export class GhForwarderSupervisor {
         readyAt: null,
         cancelRestart: null,
         cancelReady: null,
-        hookId: null,
         pendingClear: null
       }
       this.entries.set(key, entry)
@@ -241,10 +244,10 @@ export class GhForwarderSupervisor {
   private captureHookId(entry: Entry, child: GhForwarderChild): void {
     void (this.deps.readHookId ?? forwarderHookId)(entry.repo)
       .then((id) => {
-        if (entry.child === child) {
-          // Holding an id is the whole permission: it is this host's own hook, and a stale one is
-          // exactly what the next duplicate means.
-          entry.hookId = id
+        // Held, never forgotten on a null read: ids are unique, so a held one can only ever remove
+        // this host's own hook, and a hook already gone answers 404 — which counts as deleted.
+        if (entry.child === child && id !== null) {
+          this.ownHookIds.set(entry.repo.toLowerCase(), id)
         }
       })
       .catch(() => {})
@@ -275,22 +278,22 @@ export class GhForwarderSupervisor {
     // Matched against the whole stderr, not the one-line detail: the extension prints cobra's usage
     // after its error, so the last line says nothing about the cause.
     if (DUPLICATE_HOOK.test(stderr ?? '')) {
-      const mine = entry.hookId
+      const key = entry.repo.toLowerCase()
+      const mine = this.ownHookIds.get(key) ?? null
       if (mine !== null) {
         // This host's own leftover hook: the one case where the duplicate is ours to remove. The retry
         // waits for the delete rather than racing it.
-        entry.hookId = null
         entry.pendingClear = (this.deps.deleteHook ?? deleteGhWebhook)(entry.repo, mine)
           .catch(() => false)
           .then((deleted) => {
-            if (!deleted) {
-              // It did not go. The id stays this host's — dropping it made the next death blame
-              // "another computer" while the leftover sat there — and the next death tries again.
-              entry.hookId = mine
+            // Only a delete that went drops the id: one that failed leaves the leftover this host's,
+            // and the next death offers that same id again instead of blaming another computer.
+            if (deleted && this.ownHookIds.get(key) === mine) {
+              this.ownHookIds.delete(key)
             }
             return deleted
           })
-      } else if (mine === null) {
+      } else {
         // GitHub allows one forwarder per repository and this host holds no id of its own, so the hook is
         // either another computer's or a leftover from this one. Deleting it could break the first case,
         // so the row says what is known and the one check that settles which it is.
@@ -326,7 +329,7 @@ export class GhForwarderSupervisor {
     entry.child = null
     entry.startedAt = null
     entry.readyAt = null
-    entry.hookId = null
+    // The id is deliberately not dropped here: see `ownHookIds`.
     entry.pendingClear = null
     entry.status = 'stopped'
     entry.detail = null

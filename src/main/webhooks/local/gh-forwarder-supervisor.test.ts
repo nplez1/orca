@@ -324,6 +324,28 @@ describe('a gh webhook forwarder that dies', () => {
     ])
   })
 
+  it('clears the hook a switch-off left behind, because its id outlives the entry', async () => {
+    const test = harness(undefined, { hookIds: [41] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+
+    // Switched off: the child is killed, its entry goes, and the hook that kill left behind is still
+    // this host's. Switched back on in the same session, the respawn dies on that very hook.
+    test.supervisor.reconcile(new Map())
+    expect(test.children[0]!.killed).toBe(1)
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    expect(test.children).toHaveLength(2)
+    test.children[1]!.die(1, DUPLICATE)
+
+    // The fresh entry holds no id of its own, so the id has to have outlived it: the one id this host
+    // may delete, and the whole reason the owner is not asked to do it by hand.
+    expect(test.deleted).toEqual([{ repo: 'nplez1/orca', id: 41 }])
+    test.runLastTimer()
+    await settle()
+    expect(test.children).toHaveLength(3)
+  })
+
   it('treats a spawn that never happened as a death, not as a running forwarder', () => {
     const test = harness()
     test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))

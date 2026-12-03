@@ -116,6 +116,22 @@ describe("a bot's repos", () => {
     expect(botRepoFullNames(withRepo(bare), BOT)).toEqual(['stablyai/orca'])
   })
 
+  it('is empty when the fork probe resolved and the record is only the upstream', () => {
+    // The project's key is the upstream here, so the fallback would name the repository this computer
+    // has no rights to hook: the record says that repo is its upstream, and that is the end of it.
+    const upstreamOnly = asRepo({
+      id: REPO_ID,
+      upstream: { owner: 'stablyai', repo: 'orca' },
+      gitRemoteIdentity: {
+        canonicalKey: 'github.com/stablyai/orca',
+        remoteName: 'origin',
+        remoteUrl: 'https://github.com/stablyai/orca.git',
+        remoteKeys: ['github.com/stablyai/orca']
+      }
+    })
+    expect(botRepoFullNames(withRepo(upstreamOnly), BOT)).toEqual([])
+  })
+
   it('is empty when nothing carries a GitHub name', () => {
     const gitlab = asRepo({
       id: REPO_ID,
