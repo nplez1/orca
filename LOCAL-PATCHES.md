@@ -7536,11 +7536,10 @@ gh api -X PUT repos/nplez1/orca/pulls/520/merge -f merge_method=squash -f sha=96
   at by then; keeping it means the merged tree is the revision the gates and the review covered.
 - **No second path.** There is no "try the CLI, fall back to the API": one call runs in production, so the
   one that is exercised is the one that ships.
-
-- **The order is the point.** `landMerge` submits `gh pr review <n> --repo <repo> --approve --body <body>`
-  and then `gh pr merge <n> --repo <repo> --squash --match-head-commit <head>`; a review that fails returns
-  a refusal, `main` records it among the decision's refusals, `merge: true` becomes false and no merge is
-  attempted. Merging unapproved is the failure the module exists to prevent.
+- **A refusal carries GitHub's reason.** A 405/409/422 makes `gh api` exit non-zero, and the reason is in the
+  JSON error body on stdout (and one line on stderr) — not in Node's `Command failed: …` first line, which is
+  why the refusal reads the body first. A transport failure with no answer at all says the outcome is
+  unknown rather than calling it a refusal.
 - **The body points at the review, it does not repeat it.** It cites the stored artifact's path, the head
   and base it covers, the reviewer and verdict, the gate lines, and the MINOR/NIT findings left open — all
   fields of the artifact and the decision, so the GitHub record says where the judgement lives.

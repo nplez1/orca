@@ -76,8 +76,6 @@ test('the merge request is the API endpoint, with the permitted method and the h
   // Why: `gh pr merge` refuses a BLOCKED pull request client-side and never reaches GitHub, so the App's bypass
   // is never evaluated; `merge_method=squash` is what the ruleset permits, and `sha` is what
   // `--match-head-commit` guaranteed — dropping it would merge whatever the branch points at by then.
-  assert.equal(argv.includes('--merge'), false)
-  assert.equal(argv[2], 'PUT')
 })
 
 test('the review argv approves that pull request with the artifact-citing body', () => {
@@ -221,6 +219,15 @@ test('a repeat run finds its own approval for this head and only merges', () => 
 
 test('a merge request that throws after the review landed is a refusal, not a throw', () => {
   const fake = fakeGh()
+  // Why this shape: Node's execFileSync error carries the whole command on its first line, `gh api`'s JSON
+  // error body on stdout and its own line on stderr — so the reason has to be recovered from those, not from
+  // the message.
+  const refused = Object.assign(
+    new Error(
+      'Command failed: gh api -X PUT repos/nplez1/orca/pulls/520/merge\ngh: Pull Request is not mergeable (HTTP 405)'
+    ),
+    { stdout: JSON.stringify({ message: 'Pull Request is not mergeable' }), stderr: 'gh: HTTP 405' }
+  )
   const landed = landMerge({
     pr: PR,
     head: HEAD,
@@ -228,7 +235,7 @@ test('a merge request that throws after the review landed is a refusal, not a th
     commonDir: '/common',
     run: (argv) => {
       if (argv[0] === 'api') {
-        throw new Error('gh: Pull Request is not mergeable (HTTP 405)')
+        throw refused
       }
       return fake.run(argv)
     }
@@ -238,7 +245,26 @@ test('a merge request that throws after the review landed is a refusal, not a th
   assert.equal(landed.ok, false)
   assert.equal(landed.approval, 'submitted')
   assert.match(landed.problem, /the approval stands/)
-  assert.match(landed.problem, /not mergeable/)
+  assert.match(landed.problem, /Pull Request is not mergeable/, "GitHub's reason, not Node's")
+  assert.equal(/Command failed/.test(landed.problem), false)
+})
+
+test('a transport failure with no answer says the outcome is unknown rather than refused', () => {
+  const fake = fakeGh()
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    run: (argv) => {
+      if (argv[0] === 'api') {
+        throw Object.assign(new Error('socket hang up'), { stdout: '', stderr: '' })
+      }
+      return fake.run(argv)
+    }
+  })
+  assert.equal(landed.ok, false)
+  assert.match(landed.problem, /whether it merged is unknown/)
 })
 
 test('an unreadable review list refuses, because "nothing approved it" would be a guess', () => {

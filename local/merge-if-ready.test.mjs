@@ -54,7 +54,8 @@ test('an unreadable policy falls back to shadow, because the bad failure is merg
 
 // Why the argv and not just the flag: the merge call shipped as a literal `--merge`, and main's ruleset
 // permits squash alone, so every precondition passed and the merge was refused by the base branch policy.
-// Both argv vectors and the approval-before-merge order are pinned in `local/merge-landing.test.mjs`.
+// Both vectors — the approval and the merge request — and the order between them are pinned in
+// `local/merge-landing.test.mjs`.
 
 test('--enforce does not skip shadow, and --no-shadow does', () => {
   const commonDir = mkdtempSync(join(tmpdir(), 'merge-if-ready-'))

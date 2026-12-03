@@ -154,6 +154,29 @@ function trouble(error) {
   return String(error?.message ?? error).split('\n')[0]
 }
 
+/**
+ * GitHub's own reason from a failed request. Why not the exception message: Node's whole first line is
+ * `Command failed: gh api …` and the reason never appears there — `gh api` prints the JSON error body to
+ * stdout and its own line to stderr, so those are the two places to look.
+ */
+function apiRefusal(error) {
+  try {
+    const message = JSON.parse(String(error?.stdout ?? ''))?.message
+    if (typeof message === 'string' && message !== '') {
+      return message
+    }
+  } catch {
+    // Not a JSON body (an empty answer, a proxy page): fall through to stderr.
+  }
+  const stderr = String(error?.stderr ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .findLast(Boolean)
+  // Why this wording for a transport failure: no stdout and no stderr means no HTTP answer at all, so
+  // whether GitHub merged it is genuinely unknown and saying "refused" would be a guess.
+  return stderr ?? `no answer from GitHub, so whether it merged is unknown (${trouble(error)})`
+}
+
 function ghText(args) {
   return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
 }
@@ -192,7 +215,7 @@ export function landMerge({
       return {
         ok: false,
         approval,
-        problem: `refusing to merge: the approval stands but the merge request for ${short(head)} was refused (${trouble(error)})`
+        problem: `refusing to merge: the approval stands but the merge request for ${short(head)} was refused (${apiRefusal(error)})`
       }
     }
     return answer.merged
