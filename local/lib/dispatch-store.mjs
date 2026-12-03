@@ -1,7 +1,7 @@
 // The claim store: one claim per issue, the ledger the caps are counted from, and the finished marker that
 // keeps a completed issue out of the next poll. Split from the CLI (`dispatch-guard-cli.mjs`) so that the state
 // machine and the reporting can be read — and tested — separately.
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   appendLine,
@@ -36,16 +36,27 @@ export function guardDir(root) {
   return join(root, 'dispatch-guard')
 }
 
-export function claimPath(root, issue) {
-  return join(guardDir(root), 'claims', `${issue}.json`)
+/**
+ * The repo a claim belongs to, in a filename. Why: the guard arbitrates every `agent:auto` lane, and
+ * `#5` exists in each of them — one flat `5.json` would let homelab's fifth issue hold or finish orca's.
+ */
+export const DEFAULT_REPO = 'nplez1/orca'
+
+function repoDir(repo) {
+  const held = String(repo ?? '').trim() || DEFAULT_REPO
+  return held.toLowerCase().replaceAll(/[^a-z0-9.-]+/g, '-')
 }
 
-export function snapshotPath(root, issue) {
-  return join(guardDir(root), 'snapshots', `${issue}.json`)
+export function claimPath(root, issue, repo = DEFAULT_REPO) {
+  return join(guardDir(root), 'claims', repoDir(repo), `${issue}.json`)
 }
 
-export function completedPath(root, issue) {
-  return join(guardDir(root), 'completed', `${issue}.json`)
+export function snapshotPath(root, issue, repo = DEFAULT_REPO) {
+  return join(guardDir(root), 'snapshots', repoDir(repo), `${issue}.json`)
+}
+
+export function completedPath(root, issue, repo = DEFAULT_REPO) {
+  return join(guardDir(root), 'completed', repoDir(repo), `${issue}.json`)
 }
 
 export function ledgerPath(root) {
@@ -58,9 +69,36 @@ export function mutexPath(root) {
 
 /** Claims are leases, so a claim whose worker died stops counting against the concurrency cap. */
 export function liveClaimRecords(root, now) {
-  return listRecords(join(guardDir(root), 'claims'))
+  return listClaims(guardDir(root))
     .map((path) => readRecord(path))
     .filter((record) => record && leaseLiveAt(record, now))
+}
+
+/**
+ * Every claim file, across repos. Why a walk: a claim lives under its repo's own directory now, so a flat
+ * `readdir` would count zero and quietly disarm the concurrency cap.
+ */
+function listClaims(dir) {
+  const claims = join(dir, 'claims')
+  let names
+  try {
+    names = readdirSync(claims, { withFileTypes: true })
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return []
+    }
+    throw error
+  }
+  const paths = []
+  for (const entry of names) {
+    if (entry.isDirectory()) {
+      paths.push(...listRecords(join(claims, entry.name)))
+    } else if (entry.name.endsWith('.json')) {
+      // A claim written before the repo namespace existed still counts against the cap.
+      paths.push(join(claims, entry.name))
+    }
+  }
+  return paths
 }
 
 export function readLedger(root) {
@@ -89,8 +127,8 @@ export function readLedger(root) {
     .filter(Boolean)
 }
 
-export function readCompleted(root, issue) {
-  return readRecord(completedPath(root, issue))
+export function readCompleted(root, issue, repo = DEFAULT_REPO) {
+  return readRecord(completedPath(root, issue, repo))
 }
 
 /**
@@ -103,6 +141,7 @@ export function readCompleted(root, issue) {
  * an empty body as the spec.
  */
 function resolveSnapshot({
+  repo = DEFAULT_REPO,
   root,
   issue,
   body,
@@ -113,7 +152,7 @@ function resolveSnapshot({
   newEvent,
   now
 }) {
-  const path = snapshotPath(root, issue)
+  const path = snapshotPath(root, issue, repo)
   const stored = readRecord(path)
   const stamped = isPipelineStamped(body) || stored?.stamped === true
   if (body === null) {
@@ -186,6 +225,7 @@ function resolveSnapshot({
 
 export function claimIssue({
   root,
+  repo = DEFAULT_REPO,
   issue,
   labels = [],
   title = null,
@@ -201,6 +241,7 @@ export function claimIssue({
     // claim snapshots whatever the issue says by then — the exact edit the snapshot exists to stop.
     const claimedDisposition = dispositionFor(labels)
     const resolved = resolveSnapshot({
+      repo,
       root,
       issue,
       body,
@@ -223,11 +264,11 @@ export function claimIssue({
     // a hold or a cap refusing this tick must not swallow the event. An event carrying no agent label is not
     // a labelling, so it re-arms nothing.
     if (newEvent && claimedDisposition !== null) {
-      removeRecord(completedPath(root, issue))
+      removeRecord(completedPath(root, issue, repo))
     }
-    const completed = readRecord(completedPath(root, issue))
+    const completed = readRecord(completedPath(root, issue, repo))
     const hold = readHold(root)
-    const claim = readRecord(claimPath(root, issue))
+    const claim = readRecord(claimPath(root, issue, repo))
     const ledger = readLedger(root)
     const measured = {
       liveClaims: liveClaimRecords(root, now).length,
@@ -290,7 +331,7 @@ export function claimIssue({
     }
     // `takeLease` is the claim's own exclusion test, independent of the mutex: an existing expired claim is
     // stolen only if it is the claim this caller judged dead.
-    if (!takeLease(claimPath(root, issue), record, { now })) {
+    if (!takeLease(claimPath(root, issue, repo), record, { now })) {
       return { action: 'nothing', reason: 'already-claimed', disposition, measured, caps }
     }
     try {
@@ -303,10 +344,10 @@ export function claimIssue({
       })
     } catch (error) {
       // No phantom claim without a spent turn, and no spent turn without a claim.
-      releaseLease(claimPath(root, issue), claimId)
+      releaseLease(claimPath(root, issue, repo), claimId)
       throw error
     }
-    removeRecord(completedPath(root, issue))
+    removeRecord(completedPath(root, issue, repo))
     return {
       action: 'claimed',
       reason: 'claimed',
@@ -326,13 +367,14 @@ export function claimIssue({
  */
 export function renewClaim({
   root,
+  repo = DEFAULT_REPO,
   issue,
   claimId = '',
   leaseMinutes = null,
   now = Date.now()
 } = {}) {
   return withLock(mutexPath(root), () => {
-    const claim = readRecord(claimPath(root, issue))
+    const claim = readRecord(claimPath(root, issue, repo))
     if (!claim || !leaseLiveAt(claim, now)) {
       return { action: 'nothing', reason: 'no-live-claim' }
     }
@@ -347,7 +389,7 @@ export function renewClaim({
       leaseExpiresAt: leaseExpiresAt(now, minutes),
       leaseMinutes: minutes
     }
-    writeRecord(claimPath(root, issue), renewed)
+    writeRecord(claimPath(root, issue, repo), renewed)
     return { action: 'renewed', claim: renewed }
   })
 }
@@ -361,20 +403,21 @@ const TERMINAL_OUTCOMES = new Set(['done', 'abandoned'])
  */
 export function releaseClaim({
   root,
+  repo = DEFAULT_REPO,
   issue,
   claimId = '',
   outcome = 'done',
   now = Date.now()
 } = {}) {
   return withLock(mutexPath(root), () => {
-    const claim = readRecord(claimPath(root, issue))
+    const claim = readRecord(claimPath(root, issue, repo))
     if (!claim) {
       return { action: 'nothing', reason: 'no-claim' }
     }
     if (claimId && claim.claimId !== claimId) {
       return { action: 'nothing', reason: 'stale-release', claim }
     }
-    releaseLease(claimPath(root, issue), claim.claimId)
+    releaseLease(claimPath(root, issue, repo), claim.claimId)
     appendLine(ledgerPath(root), {
       issue,
       claimId: claim.claimId,
@@ -385,12 +428,12 @@ export function releaseClaim({
     })
     // A snapshot newer than this claim means a label event arrived while the turn ran. Marking the issue
     // finished would swallow it, because the event's own claim was refused `already-claimed`.
-    const snapshot = readRecord(snapshotPath(root, issue))
+    const snapshot = readRecord(snapshotPath(root, issue, repo))
     const superseded = snapshot
       ? Date.parse(snapshot.takenAt) > Date.parse(claim.snapshotTakenAt)
       : false
     if (TERMINAL_OUTCOMES.has(outcome) && !superseded) {
-      writeRecord(completedPath(root, issue), {
+      writeRecord(completedPath(root, issue, repo), {
         issue,
         claimId: claim.claimId,
         outcome,

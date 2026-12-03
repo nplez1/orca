@@ -17,17 +17,19 @@ agent:auto label ──┬─ webhook rule (fast)  ─┐
 
 ## The division, in one line each
 
-| Who                       | Does                                                                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **driver.py**             | detects: discovery, labeler provenance, priority order, the body snapshot. Mails the monitor once per phase and acts on nothing else here.     |
-| **workflow-monitor**      | decides and drives: claim, item, one session, watch it, read the change, get it reviewed and past the gates into a PR, follow it to the merge. |
-| **dispatch-guard**        | arbitrates: exclusive claim, lease, 4 workers / 8 turns / 10 starts, the global hold.                                                          |
-| **loop-step --mail-only** | the ticker: reads the board, mails what changed, starts nothing.                                                                               |
-| **merge-if-ready**        | merges, on its own recorded state only. `local/merge-policy.json` enforces.                                                                    |
-| **Hermes**                | the only channel to Nathan, and the decision items the monitor cannot answer.                                                                  |
+| Who                       | Does                                                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **driver.py**             | detects for every repo it reconciles (orca, homelab, pi-config): discovery, labeler provenance, priority order, the body snapshot. Mails the monitor once per phase; acts on nothing. |
+| **workflow-monitor**      | decides and drives: claim, item, one session, watch it, read the change, get it reviewed and past the gates into a PR, follow it to the merge.                                        |
+| **dispatch-guard**        | arbitrates: exclusive claim, lease, 4 workers / 8 turns / 10 starts, the global hold.                                                                                                 |
+| **loop-step --mail-only** | the ticker: reads the board, mails what changed, starts nothing.                                                                                                                      |
+| **merge-if-ready**        | merges, on its own recorded state only. `local/merge-policy.json` enforces.                                                                                                           |
+| **Hermes**                | the only channel to Nathan, and the decision items the monitor cannot answer.                                                                                                         |
 
-Two detectors is deliberate. The webhook rule fires immediately; the five-minute reconciler is the backstop for a
-delivery the local route lost. Neither dispatches — `dispatch-guard`'s claim is what makes that safe.
+Two detectors is deliberate. The webhook rule fires immediately for `nplez1/orca`, the repo the local forwarder streams;
+the five-minute reconciler covers all three repos and backstops a delivery the local route lost. Neither dispatches —
+`dispatch-guard`'s claim is what makes that safe, and it keys every claim by **repo and issue**, so `#5` in homelab and
+`#5` in orca are different claims.
 
 ## The run
 
@@ -66,7 +68,6 @@ delivery the local route lost. Neither dispatches — `dispatch-guard`'s claim i
 
 ## Not covered by this run
 
-- `homelab` and `pi-config` keep the old arrangement: `driver.py` still drives them end to end.
 - `waiting --note` wake, a cross-bot item (`--for bot:`), and a workflow dispatch on an arbitrary PR ref are unproven
   (§14).
 - `gh-precheck` is still a name, not a script; the ticker is what carries the loop until it exists.

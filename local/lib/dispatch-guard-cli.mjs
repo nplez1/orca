@@ -28,6 +28,7 @@ import {
 } from './dispatch-policy.mjs'
 import {
   claimIssue,
+  DEFAULT_REPO,
   guardDir,
   ledgerPath,
   liveClaimRecords,
@@ -43,6 +44,7 @@ function parse(argv) {
   const options = {
     verb: argv[0] ?? 'claim',
     issue: null,
+    repo: DEFAULT_REPO,
     labels: [],
     title: null,
     bodyFile: null,
@@ -66,6 +68,8 @@ function parse(argv) {
     const value = () => argv[(index += 1)]
     if (arg === '--issue') {
       options.issue = Number(value())
+    } else if (arg === '--repo') {
+      options.repo = value()
     } else if (arg === '--label') {
       options.labels.push(value())
     } else if (arg === '--title') {
@@ -158,7 +162,13 @@ function spawnWorker(options, root, result, templatePath) {
     // worker too late. The release is `hold`, not a terminal outcome — no worker ever ran, so the issue must
     // stay dispatchable once the brake comes off.
     if (readHold(root)) {
-      releaseClaim({ root, issue: options.issue, claimId: result.claim.claimId, outcome: 'hold' })
+      releaseClaim({
+        root,
+        repo: options.repo,
+        issue: options.issue,
+        claimId: result.claim.claimId,
+        outcome: 'hold'
+      })
       return { spawned: null, held: true, templatePath }
     }
     const command = fillSpawnCommand(options.spawnCmd, {
@@ -197,6 +207,7 @@ function runClaim(options) {
   const root = resolveStateRoot(options.root)
   const result = claimIssue({
     root,
+    repo: options.repo,
     issue: options.issue,
     labels: options.labels,
     title: options.title,
@@ -269,6 +280,7 @@ function runRenew(options) {
   const root = resolveStateRoot(options.root)
   const result = renewClaim({
     root,
+    repo: options.repo,
     issue: options.issue,
     claimId: options.claimId,
     leaseMinutes: options.leaseMinutes
@@ -282,6 +294,7 @@ function runRelease(options) {
   const root = resolveStateRoot(options.root)
   const result = releaseClaim({
     root,
+    repo: options.repo,
     issue: options.issue,
     claimId: options.claimId,
     outcome: options.outcome
