@@ -453,10 +453,13 @@ green. The first ${SHADOW_LIMIT} allowed merges are logged and merge nothing; \`
 — \`--no-shadow\` does, for a deployment that already auto-merges in production.
 
 A merge that is allowed is landed by \`local/merge-landing.mjs\`: the App's approving review for this head
-first (skipped when one already exists for it), then \`gh pr merge --squash --match-head-commit\`. A review
-that fails refuses the merge rather than attempting one nobody approved — and since the only identity here
-that can approve is the App, \`--enforce\` runs with the App installation's \`GH_TOKEN\` (the bot's own
-\`gh\`); a human's \`gh\` can only self-approve, which GitHub refuses.
+first (skipped when one already exists for it), then \`gh api -X PUT repos/<repo>/pulls/<n>/merge\` with
+\`merge_method=squash\` and \`sha=<head>\`. Why the API and not \`gh pr merge\`: the CLI reads a \`BLOCKED\`
+\`mergeStateStatus\` and refuses without sending anything, so GitHub never evaluates the App's bypass; the
+\`sha\` field is the \`--match-head-commit\` guarantee. A review that fails refuses the merge rather than
+attempting one nobody approved — and since the only identity here that can approve is the App, \`--enforce\`
+runs with the App installation's \`GH_TOKEN\` (the bot's own \`gh\`); a human's \`gh\` can only self-approve,
+which GitHub refuses.
 `
 }
 
@@ -612,6 +615,7 @@ function main() {
         {
           ...decision,
           merged: landing?.ok === true,
+          mergeSha: landing?.sha ?? null,
           approval: landing ? landing.approval : decision.merge ? 'not-run' : null,
           enforced: options.enforce,
           noShadow: options.noShadow

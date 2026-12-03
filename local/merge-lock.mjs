@@ -18,9 +18,11 @@
 // what is measured here.
 //
 //   node local/merge-lock.mjs --status
-//   node local/merge-lock.mjs --run -- gh pr merge 42 --squash --match-head-commit <sha>
-// A hand-run merge is refused unapproved on `main`: `local/merge-if-ready.mjs` submits the App's approving
-// review for the head first, and this wrapper is for the command that follows it.
+//   node local/merge-lock.mjs --run -- gh api -X PUT repos/nplez1/orca/pulls/42/merge -f merge_method=squash -f sha=<head>
+// A hand-run `gh pr merge` is refused unapproved on `main` — and a `BLOCKED` pull request is refused by the
+// CLI before it sends anything, so the App's bypass never gets evaluated. `local/merge-if-ready.mjs` submits
+// the App's approving review for the head and merges through that API request; this wrapper is for the
+// command that follows the decision.
 //   node local/merge-lock.mjs --rebase --previous-base origin/main --base origin/main
 //
 // Exit: 0 for a decision, 1 when the lock is held or the verdict was voided, 2 for a usage problem.
@@ -353,7 +355,7 @@ function commonDir() {
  */
 function main() {
   const argv = process.argv.slice(2)
-  // Why the split: `--run -- gh pr merge …` carries the wrapped command's own flags, so a `--status` or
+  // Why the split: `--run -- gh api …` carries the wrapped command's own flags, so a `--status` or
   // `--rebase` inside it must not be read as this script's verb.
   const separator = argv.indexOf('--')
   const own = separator === -1 ? argv : argv.slice(0, separator)
@@ -376,7 +378,7 @@ function main() {
   if (own.includes('--run')) {
     if (wrapped.length === 0) {
       console.error(
-        'merge-lock: --run needs the command after a `--`, as in: --run -- gh pr merge 42 --squash'
+        'merge-lock: --run needs the command after a `--`, as in: --run -- gh api -X PUT repos/<owner>/<repo>/pulls/42/merge -f merge_method=squash -f sha=<head>'
       )
       process.exit(2)
     }

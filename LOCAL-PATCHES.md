@@ -7477,8 +7477,8 @@ whole `Project`/`Repo`, so a fixture is a fixture and not a cast.
 
 ### `local(merge)`: the merge call names a method the ruleset permits
 
-Anchor: `MERGE_METHOD` and the exported `mergeArgv()` in `local/merge-if-ready.mjs`; the argv test in
-`local/merge-if-ready.test.mjs`.
+Anchor: `MERGE_METHOD` and the exported `mergeRequest()` in `local/merge-landing.mjs`; the request test in
+`local/merge-landing.test.mjs`.
 
 The script ran `gh pr merge … --merge`, and `main`'s branch ruleset (id 23697698 "Default", enforcement
 `active`, conditions `refs/heads/main`) sets its `pull_request` rule's `allowed_merge_methods` to
@@ -7493,22 +7493,49 @@ request is not mergeable: the base branch policy prohibits the merge" — reprod
 - The method is a constant, not a `merge-policy.json` key. The only value that works in this deployment is
   `squash`, so a configurable key would buy nothing and would re-open this exact bug the first time
   somebody wrote `"merge"`.
-- `mergeArgv()` is exported so the test pins the argv: `--squash` present, `--merge` absent, and
-  `--match-head-commit <head>` kept — that pin is what keeps the merged revision the gated one.
+- `mergeRequest()` is exported so the test pins the request: `merge_method=squash`, the head `sha` pin, and no
+  `--merge` anywhere — that pin is what keeps the merged revision the gated one. The call itself is the API
+  endpoint (see the next section) rather than `gh pr merge`; the method survived that change unchanged.
 - `local/merge-lock.mjs`'s `--run` examples carried the same `--merge`; they now say `--squash`.
 
 ### `local(merge)`: the App approves the head, and only then is it merged
 
-Anchor: the new `local/merge-landing.mjs` (`mergeArgv`, `reviewArgv`, `approvalBody`, `approvedFor`,
-`landMerge`), called from `main` in `local/merge-if-ready.mjs`; tests in `local/merge-landing.test.mjs`.
+Anchor: the new `local/merge-landing.mjs` (`mergeRequest`, `parseMergeResponse`, `reviewArgv`, `approvalBody`,
+`approvedFor`, `landMerge`), called from `main` in `local/merge-if-ready.mjs`; tests in
+`local/merge-landing.test.mjs`.
 
 The method was only half of why this deployment could not merge into `main`. The ruleset's
 `pull_request` rule also sets `required_approving_review_count` to 1, and the only human collaborator here
 authors every PR — GitHub refuses a self-approval, nothing else ever approves, so a `merge: true` decision
-went straight to `gh pr merge` and was refused for the missing review. An App installation is a second
+went straight to the merge and was refused for the missing review. An App installation is a second
 identity and GitHub counts its review: `gh pr review 520 --approve` submitted by `lab-agent-np[bot]` made
 `gh pr view 520` read `APPROVED`, and the ruleset's own count was satisfied. Evidence:
 `gh api repos/nplez1/orca/rulesets/23697698`, then `gh pr view 520 --json reviews`.
+
+**The merge went to the API, not the CLI, and that was the last wall.** With the approval in place,
+`gh pr merge` still refused on #520 — twice — with "not mergeable: the base branch policy prohibits the
+merge", and the cause is client-side: `gh` reads the pull request's `mergeStateStatus`, sees `BLOCKED`, and
+refuses **without sending anything**, so GitHub never evaluates the App's bypass actor. The same merge as a
+direct request landed:
+
+```
+gh api -X PUT repos/nplez1/orca/pulls/520/merge -f merge_method=squash -f sha=96da8ef4a762…
+-> {"sha":"cfa65f6c…","merged":true,"message":"Pull Request successfully merged"}
+```
+
+`gh pr view 520` then read `MERGED`, `mergedBy app/lab-agent-np`. `gh`'s own hint in the refusal is
+`--admin`, which is not the answer: the App is a bypass actor, not an administrator, and it lacks the rights
+`--admin` needs. So the one path is the API request, and the response is the result: `merged: true` with a
+`sha` is the merge, anything else is a refusal carrying the API's own message.
+
+- **The order is the point.** `landMerge` submits `gh pr review <n> --repo <repo> --approve --body <body>`
+  and then `gh api -X PUT repos/<repo>/pulls/<n>/merge -f merge_method=squash -f sha=<head>`; a review that
+  fails returns a refusal, `main` records it among the decision's refusals, `merge: true` becomes false and
+  no merge is attempted. Merging unapproved is the failure the module exists to prevent.
+- **The `sha` field is `--match-head-commit`.** Dropping it would let GitHub merge whatever the branch points
+  at by then; keeping it means the merged tree is the revision the gates and the review covered.
+- **No second path.** There is no "try the CLI, fall back to the API": one call runs in production, so the
+  one that is exercised is the one that ships.
 
 - **The order is the point.** `landMerge` submits `gh pr review <n> --repo <repo> --approve --body <body>`
   and then `gh pr merge <n> --repo <repo> --squash --match-head-commit <head>`; a review that fails returns
@@ -7532,9 +7559,9 @@ identity and GitHub counts its review: `gh pr review 520 --approve` submitted by
   human's login can only self-approve, which GitHub refuses. The bot's `gh` launches with the App
   installation token (`botGithubAppLaunch()`), which is the identity this depends on; `usage()` and the
   bot-lane runbook both say so, and a human's `--enforce` run fails loudly at the review rather than merging.
-- Both argv vectors live beside that ordering rule, the way `mergeArgv` sat in `merge-if-ready.mjs` before:
-  `local/merge-landing.test.mjs` pins the merge argv (`--squash`, no `--merge`, `--match-head-commit`), the
-  review argv, the review-then-merge order, the refusal, and the idempotent re-run.
+- Both vectors live beside that ordering rule: `local/merge-landing.test.mjs` pins the merge request
+  (`api -X PUT …/merge`, `merge_method=squash`, the `sha` pin, and no `--merge`), the review argv, the
+  review-then-merge order, a `merged: true` response, a refusal response, and the idempotent re-run.
 - `reviewScopeProblem` moved to `local/review-verdict-artifact.mjs`, where artifact scope belongs, because
   `merge-if-ready.mjs` was at 603 of its 600 counted lines. `local/merge-ci-checks.mjs` was split out of the
   same file for the same reason.

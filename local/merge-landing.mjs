@@ -24,25 +24,59 @@ import { DEFAULT_REQUIRED_CHECKS, REPOSITORY } from './merge-ci-checks.mjs'
 import { LOW_RISK, artifactPath } from './review-verdict-artifact.mjs'
 
 /**
- * The method the merge call names. Why squash: `main`'s ruleset sets the pull_request rule's
- * `allowed_merge_methods` to `["squash"]` alone, so the `--merge` this deployment's merge path used to
- * hardcode was refused with "the base branch policy prohibits the merge" — after every precondition passed.
- * `--admin` is no cure: it bypasses the ruleset, it does not pick a method, so the flag has to name one.
+ * The method the merge request names. Why squash: `main`'s ruleset sets the pull_request rule's
+ * `allowed_merge_methods` to `["squash"]` alone, and a merge commit was refused with "the base branch policy
+ * prohibits the merge" — after every precondition passed.
  */
 const MERGE_METHOD = 'squash'
 
-/** The call that lands the branch, and the head pin that keeps the merged revision the gated one. */
-export function mergeArgv({ pr, repo = REPOSITORY, head }) {
+/**
+ * The merge request: `gh api` against the merge endpoint, not `gh pr merge`.
+ *
+ * Why the API and not the CLI: `gh pr merge` reads the pull request's `mergeStateStatus`, sees `BLOCKED` while
+ * the required review is the very thing this module is supplying, and refuses **without sending anything** — so
+ * the server never gets the chance to apply the App's bypass. On #520 that refused twice with "not mergeable:
+ * the base branch policy prohibits the merge", and the identical request merged it, GitHub reporting
+ * `mergedBy: app/lab-agent-np`. gh's own hint there is `--admin`, which is not the answer: the App is a bypass
+ * actor, not an administrator, and it lacks the rights `--admin` needs.
+ *
+ * Why `sha`: it is the guarantee `--match-head-commit` gave — GitHub merges that revision or refuses, so the
+ * merged tree is the gated one.
+ */
+export function mergeRequest({ pr, repo = REPOSITORY, head }) {
   return [
-    'pr',
-    'merge',
-    String(pr),
-    '--repo',
-    repo,
-    `--${MERGE_METHOD}`,
-    '--match-head-commit',
-    head
+    'api',
+    '-X',
+    'PUT',
+    `repos/${repo}/pulls/${pr}/merge`,
+    '-f',
+    `merge_method=${MERGE_METHOD}`,
+    '-f',
+    `sha=${head}`
   ]
+}
+
+/**
+ * GitHub's answer to the merge request. `merged: true` with a `sha` is the merge; everything else is a refusal
+ * carrying the API's own message, including a body that is not JSON at all (a proxy page, an empty 204).
+ */
+export function parseMergeResponse(raw) {
+  let body
+  try {
+    body = JSON.parse(String(raw ?? ''))
+  } catch (error) {
+    return {
+      merged: false,
+      message: `the response was not JSON (${String(error?.message ?? error)})`
+    }
+  }
+  const sha = String(body?.sha ?? '')
+  return body?.merged === true && sha !== ''
+    ? { merged: true, sha }
+    : {
+        merged: false,
+        message: String(body?.message ?? 'the response did not report merged: true')
+      }
 }
 
 /** The App's approving review. Why `--approve` and not a comment: only a review counts toward the count. */
@@ -120,12 +154,8 @@ function trouble(error) {
   return String(error?.message ?? error).split('\n')[0]
 }
 
-function ghReviewer(args) {
+function ghText(args) {
   return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
-}
-
-function ghLive(args) {
-  return execFileSync('gh', args, { stdio: 'inherit' })
 }
 
 /**
@@ -150,25 +180,33 @@ export function landMerge({
   gates,
   required = DEFAULT_REQUIRED_CHECKS,
   coverage = {},
-  gh = ghReviewer,
-  exec = ghLive
+  run = ghText
 }) {
+  // Why the response and not the exit status: the merge endpoint answers `merged: true` with the resulting
+  // sha, and any other body is a refusal that names its own reason — which is the whole result of this step.
   const merge = (approval) => {
+    let answer
     try {
-      exec(mergeArgv({ pr, repo, head }))
-      return { ok: true, approval }
+      answer = parseMergeResponse(run(mergeRequest({ pr, repo, head })))
     } catch (error) {
       return {
         ok: false,
         approval,
-        problem: `refusing to merge: the approval stands but \`gh pr merge ${pr} --repo ${repo}\` failed on ${short(head)} (${trouble(error)})`
+        problem: `refusing to merge: the approval stands but the merge request for ${short(head)} was refused (${trouble(error)})`
       }
     }
+    return answer.merged
+      ? { ok: true, approval, sha: answer.sha }
+      : {
+          ok: false,
+          approval,
+          problem: `refusing to merge: the approval stands but ${short(head)} was not merged (${answer.message})`
+        }
   }
   let reviews
   try {
     reviews = JSON.parse(
-      gh(['pr', 'view', String(pr), '--repo', repo, '--json', 'reviews'])
+      run(['pr', 'view', String(pr), '--repo', repo, '--json', 'reviews'])
     )?.reviews
   } catch (error) {
     return {
@@ -190,7 +228,7 @@ export function landMerge({
     coverage
   })
   try {
-    exec(reviewArgv({ pr, repo, body }))
+    run(reviewArgv({ pr, repo, body }))
   } catch (error) {
     return {
       ok: false,
