@@ -614,8 +614,11 @@ function main() {
       JSON.stringify(
         {
           ...decision,
-          merged: landing?.ok === true,
+          // Why three states: `merged: null` is an outcome nobody can name yet — a request that may have
+          // landed — and printing `false` for it reads to an operator as "nothing happened".
+          merged: landing ? landing.merged : false,
           mergeSha: landing?.sha ?? null,
+          mergeOutcome: landing ? landing.outcome : decision.merge ? 'not-run' : null,
           approval: landing ? landing.approval : decision.merge ? 'not-run' : null,
           enforced: options.enforce,
           noShadow: options.noShadow

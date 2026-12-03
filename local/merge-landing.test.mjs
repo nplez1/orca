@@ -1,6 +1,7 @@
-// The landing sequence: approve this head, then merge it — the order, the two request vectors, and what a
-// failure does. Tested because the failures that matter here are silent: `merge: true` with no approval on a
-// repository where nothing but this script ever approves, and a merge request GitHub answers without merging.
+// The landing sequence: approve this head, then merge it — the order, the two requests, and what each kind of
+// failure means. Tested because the failures that matter here are silent or mis-reported: `merge: true` with no
+// approval on a repository where nothing but this script approves, and a merge that may have landed but is
+// reported as if nothing happened.
 //
 //   node --test local/merge-landing.test.mjs
 import assert from 'node:assert/strict'
@@ -11,7 +12,7 @@ import {
   landMerge,
   mergeRequest,
   parseMergeResponse,
-  reviewArgv
+  reviewRequest
 } from './merge-landing.mjs'
 
 const PR = 520
@@ -43,27 +44,42 @@ const MERGED = JSON.stringify({
 })
 
 /** A `gh` that answers each verb from a map, and records the calls in order. */
-function fakeGh({ reviews = [], onMerge = MERGED, onReview = '', failOn = null } = {}) {
+function fakeGh({ reviews = [], onMerge = MERGED, mergeError = null } = {}) {
   const calls = []
   const run = (argv) => {
     calls.push(argv)
-    if (argv[1] === failOn) {
-      throw new Error('gh: Pull Request is not mergeable (HTTP 405)')
-    }
-    if (argv[0] === 'api') {
+    if (argv[0] === 'api' && argv[2] === 'PUT') {
+      if (mergeError) {
+        throw mergeError
+      }
       return onMerge
     }
     if (argv[1] === 'view') {
       return JSON.stringify({ reviews })
     }
-    return onReview
+    return ''
   }
   return { calls, run }
 }
 
+/**
+ * The shape `execFileSync` throws for a non-2xx `gh api`: the command on the message's first line, `gh`'s own
+ * line on stderr, and the JSON error body on stdout. Node's message is never where the reason is.
+ */
+function ghHttpError({ status, body, stderr }) {
+  return Object.assign(
+    new Error(`Command failed: gh api -X PUT repos/x/y/pulls/${PR}/merge\n${stderr}`),
+    {
+      stdout: body === undefined ? '' : JSON.stringify(body),
+      stderr: `gh: HTTP ${status}\n${stderr}`
+    }
+  )
+}
+
+const OK_GATES = { unit: { ok: true, reason: 'gate 1 not required' }, lint: { ok: true } }
+
 test('the merge request is the API endpoint, with the permitted method and the head pin', () => {
-  const argv = mergeRequest({ pr: PR, repo: 'nplez1/orca', head: HEAD })
-  assert.deepEqual(argv, [
+  assert.deepEqual(mergeRequest({ pr: PR, repo: 'nplez1/orca', head: HEAD }), [
     'api',
     '-X',
     'PUT',
@@ -78,29 +94,232 @@ test('the merge request is the API endpoint, with the permitted method and the h
   // `--match-head-commit` guaranteed — dropping it would merge whatever the branch points at by then.
 })
 
-test('the review argv approves that pull request with the artifact-citing body', () => {
-  assert.deepEqual(reviewArgv({ pr: PR, repo: 'nplez1/orca', body: 'BODY' }), [
-    'pr',
-    'review',
-    '520',
-    '--repo',
-    'nplez1/orca',
-    '--approve',
-    '--body',
-    'BODY'
+test('the review request names the commit it approves, not whatever the head is by then', () => {
+  assert.deepEqual(reviewRequest({ pr: PR, repo: 'nplez1/orca', head: HEAD, body: 'BODY' }), [
+    'api',
+    '-X',
+    'POST',
+    'repos/nplez1/orca/pulls/520/reviews',
+    '-f',
+    `commit_id=${HEAD}`,
+    '-f',
+    'event=APPROVE',
+    '-f',
+    'body=BODY'
   ])
+  // Why `commit_id`: `gh pr review` approves the current head, so a push between the decision and the approval
+  // would be the revision approved — the sha pin would refuse the merge, but the record would be a lie.
 })
 
-test('the merge response decides the merge: a sha is one, a message is a refusal', () => {
-  assert.deepEqual(parseMergeResponse(MERGED), { merged: true, sha: MERGED_SHA })
-  assert.deepEqual(
-    parseMergeResponse(JSON.stringify({ merged: false, message: 'Pull Request is not mergeable' })),
-    { merged: false, message: 'Pull Request is not mergeable' }
+test('only a sha is a merge: a zero-exit answer without one is unknown, not a refusal', () => {
+  assert.deepEqual(parseMergeResponse(MERGED), { outcome: 'merged', merged: true, sha: MERGED_SHA })
+  // Why: a zero exit means `gh` reached GitHub and got a 2xx, so a body without `merged: true` is not.
+  // evidence of a refusal — and reporting one would tell an operator nothing happened when nobody knows.
+  for (const raw of [
+    JSON.stringify({ merged: false, message: 'Pull Request is not mergeable' }),
+    JSON.stringify({ merged: true }),
+    '<html>502</html>',
+    ''
+  ]) {
+    const answer = parseMergeResponse(raw)
+    assert.equal(answer.outcome, 'unknown', `${raw} is not a merge and not a refusal`)
+    assert.equal(answer.merged, null)
+  }
+})
+
+test('a parsed error body is a refusal carrying GitHub’s message', () => {
+  const { run } = fakeGh({
+    mergeError: ghHttpError({
+      status: 405,
+      body: { message: 'Pull Request is not mergeable' },
+      stderr: 'gh: HTTP 405'
+    })
+  })
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run
+  })
+  assert.equal(landed.outcome, 'refused')
+  assert.equal(landed.merged, false)
+  assert.match(landed.problem, /refused \(Pull Request is not mergeable\)/)
+  assert.equal(/Command failed/.test(landed.problem), false, "GitHub's reason, not Node's")
+})
+
+test('a transport failure with stderr and no body is unknown, and quotes the error not the hint', () => {
+  // The real shape of a DNS failure: no HTTP answer, `gh`'s error first and its hint last.
+  const { run } = fakeGh({
+    mergeError: Object.assign(new Error('Command failed: gh api -X PUT …'), {
+      stdout: '',
+      stderr:
+        'dial tcp: lookup api.github.com: no such host\ngh: check your internet connection or githubstatus.com\n'
+    })
+  })
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run
+  })
+  assert.equal(landed.outcome, 'unknown')
+  assert.equal(landed.merged, null)
+  assert.match(landed.problem, /the outcome is unknown/)
+  assert.match(landed.problem, /no such host/)
+  assert.equal(
+    /check your internet connection/.test(landed.problem),
+    false,
+    'the hint is not the error'
   )
-  // Why: `merged: true` without a sha is not a merge anyone can point at, and a body that is not JSON is
-  // what a proxy page or an empty answer looks like — neither may read as success.
-  assert.equal(parseMergeResponse(JSON.stringify({ merged: true })).merged, false)
-  assert.match(parseMergeResponse('<html>502</html>').message, /not JSON/)
+  assert.equal(
+    /was refused/.test(landed.problem),
+    false,
+    'a request that may have landed is not refused'
+  )
+})
+
+test('a failure with neither body nor stderr is unknown too', () => {
+  const { run } = fakeGh({
+    mergeError: Object.assign(new Error('spawn gh ENOENT'), { stdout: '', stderr: '' })
+  })
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run
+  })
+  assert.equal(landed.outcome, 'unknown')
+  assert.match(landed.problem, /no error body and no stderr/)
+})
+
+test("a 422's reason carries its object and string details", () => {
+  const { run } = fakeGh({
+    mergeError: ghHttpError({
+      status: 422,
+      body: {
+        message: 'Validation Failed',
+        errors: [{ message: 'No commits between base and head' }, 'Head branch was modified']
+      },
+      stderr: 'gh: HTTP 422'
+    })
+  })
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run
+  })
+  assert.equal(landed.outcome, 'refused')
+  assert.match(
+    landed.problem,
+    /Validation Failed: No commits between base and head: Head branch was modified/
+  )
+})
+
+test('a decided merge approves first, then merges, and submits no second review', () => {
+  const { calls, run } = fakeGh()
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run
+  })
+  assert.deepEqual(landed, {
+    ok: true,
+    outcome: 'merged',
+    merged: true,
+    approval: 'submitted',
+    sha: MERGED_SHA
+  })
+  assert.deepEqual(calls[0].slice(0, 2), ['pr', 'view'], 'the idempotence read comes first')
+  assert.deepEqual(calls[1].slice(0, 9), [
+    'api',
+    '-X',
+    'POST',
+    'repos/nplez1/orca/pulls/520/reviews',
+    '-f',
+    `commit_id=${HEAD}`,
+    '-f',
+    'event=APPROVE',
+    '-f'
+  ])
+  assert.match(calls[1].at(-1), /^body=Approving on the stored verdict artifact/)
+  assert.deepEqual(calls[2], mergeRequest({ pr: PR, repo: 'nplez1/orca', head: HEAD }))
+})
+
+test('a failed approval refuses the merge instead of merging unapproved', () => {
+  const { calls, run } = fakeGh()
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run: (argv) => {
+      if (argv[0] === 'api' && argv[2] === 'POST') {
+        throw ghHttpError({
+          status: 422,
+          body: { message: 'Validation Failed' },
+          stderr: 'gh: HTTP 422'
+        })
+      }
+      return run(argv)
+    }
+  })
+  assert.equal(landed.ok, false)
+  assert.equal(landed.outcome, 'unapproved')
+  assert.equal(landed.merged, false)
+  assert.match(landed.problem, /stands unapproved/)
+  assert.match(landed.problem, /Validation Failed/)
+  assert.deepEqual(
+    calls.filter((argv) => argv[0] === 'api' && argv[2] === 'PUT'),
+    [],
+    'the merge request is never sent'
+  )
+})
+
+test('a repeat run finds its own approval for this head and only merges', () => {
+  const { calls, run } = fakeGh({
+    reviews: [{ state: 'APPROVED', commit: { oid: HEAD }, author: { login: APP } }]
+  })
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run
+  })
+  assert.equal(landed.outcome, 'merged')
+  assert.equal(landed.approval, 'existing')
+  assert.equal(calls.length, 2, 'the read and the merge, and no second review')
+  assert.deepEqual(calls[1], mergeRequest({ pr: PR, repo: 'nplez1/orca', head: HEAD }))
+})
+
+test('an unreadable review list refuses, because "nothing approved it" would be a guess', () => {
+  const landed = landMerge({
+    pr: PR,
+    head: HEAD,
+    artifact: ARTIFACT,
+    commonDir: '/common',
+    gates: OK_GATES,
+    run: () => {
+      throw new Error('gh: not logged in')
+    }
+  })
+  assert.equal(landed.ok, false)
+  assert.equal(landed.outcome, 'unreadable')
+  assert.match(landed.problem, /not logged in/)
 })
 
 test('the review body cites the artifact, the head it covers, the gates and the open findings', () => {
@@ -137,11 +356,7 @@ test('the body names the checks the decision used, and says how a carried verdic
 })
 
 test('an approval counts only for the commit it was submitted against, and only from the App', () => {
-  const older = {
-    state: 'APPROVED',
-    commit: { oid: 'd'.repeat(40) },
-    author: { login: APP }
-  }
+  const older = { state: 'APPROVED', commit: { oid: 'd'.repeat(40) }, author: { login: APP } }
   const atHead = { state: 'APPROVED', commit: { oid: HEAD }, author: { login: APP } }
   assert.equal(approvedFor({ reviews: [older], head: HEAD }), null)
   assert.equal(approvedFor({ reviews: [older, atHead], head: HEAD }), atHead)
@@ -155,129 +370,4 @@ test('an approval counts only for the commit it was submitted against, and only 
     approvedFor({ reviews: [{ ...atHead, author: { login: 'somebody' } }], head: HEAD }),
     null
   )
-})
-
-test('a decided merge approves first, then merges, and submits no second review', () => {
-  const { calls, run } = fakeGh()
-  const landed = landMerge({
-    pr: PR,
-    repo: 'nplez1/orca',
-    head: HEAD,
-    artifact: ARTIFACT,
-    commonDir: '/common',
-    gates: { unit: { ok: true, reason: 'gate 1 not required' }, lint: { ok: true } },
-    run
-  })
-  assert.deepEqual(landed, { ok: true, approval: 'submitted', sha: MERGED_SHA })
-  assert.deepEqual(calls[0].slice(0, 2), ['pr', 'view'], 'the idempotence read comes first')
-  assert.deepEqual(calls[1].slice(0, 3), ['pr', 'review', '520'], 'then the review')
-  assert.ok(calls[1].includes('--approve'), 'a comment is not an approval')
-  assert.match(calls[1].join(' '), /--body Approving on the stored verdict artifact/)
-  assert.deepEqual(calls[2], mergeRequest({ pr: PR, repo: 'nplez1/orca', head: HEAD }))
-})
-
-test('a failed approval refuses the merge instead of merging unapproved', () => {
-  const { calls, run } = fakeGh({ failOn: 'review' })
-  const landed = landMerge({
-    pr: PR,
-    head: HEAD,
-    artifact: ARTIFACT,
-    commonDir: '/common',
-    run
-  })
-  assert.equal(landed.ok, false)
-  assert.equal(landed.approval, 'failed')
-  assert.match(landed.problem, /refusing to merge/)
-  assert.match(landed.problem, /not mergeable/)
-  assert.deepEqual(
-    calls.filter((argv) => argv[0] === 'api'),
-    [],
-    'the merge request is never sent'
-  )
-})
-
-test('an API answer that did not merge is a refusal, and says what GitHub said', () => {
-  const { run } = fakeGh({
-    onMerge: JSON.stringify({ merged: false, message: 'Pull Request is not mergeable' })
-  })
-  const landed = landMerge({ pr: PR, head: HEAD, artifact: ARTIFACT, commonDir: '/common', run })
-  assert.equal(landed.ok, false)
-  assert.equal(landed.approval, 'submitted', 'the approval stands')
-  assert.match(landed.problem, /Pull Request is not mergeable/)
-  assert.equal(landed.sha, undefined, 'nothing is reported as merged')
-})
-
-test('a repeat run finds its own approval for this head and only merges', () => {
-  const { calls, run } = fakeGh({
-    reviews: [{ state: 'APPROVED', commit: { oid: HEAD }, author: { login: APP } }]
-  })
-  const landed = landMerge({ pr: PR, head: HEAD, artifact: ARTIFACT, commonDir: '/common', run })
-  assert.deepEqual(landed, { ok: true, approval: 'existing', sha: MERGED_SHA })
-  assert.equal(calls.length, 2, 'the read and the merge, and no second review')
-  assert.deepEqual(calls[1], mergeRequest({ pr: PR, repo: 'nplez1/orca', head: HEAD }))
-})
-
-test('a merge request that throws after the review landed is a refusal, not a throw', () => {
-  const fake = fakeGh()
-  // Why this shape: Node's execFileSync error carries the whole command on its first line, `gh api`'s JSON
-  // error body on stdout and its own line on stderr — so the reason has to be recovered from those, not from
-  // the message.
-  const refused = Object.assign(
-    new Error(
-      'Command failed: gh api -X PUT repos/nplez1/orca/pulls/520/merge\ngh: Pull Request is not mergeable (HTTP 405)'
-    ),
-    { stdout: JSON.stringify({ message: 'Pull Request is not mergeable' }), stderr: 'gh: HTTP 405' }
-  )
-  const landed = landMerge({
-    pr: PR,
-    head: HEAD,
-    artifact: ARTIFACT,
-    commonDir: '/common',
-    run: (argv) => {
-      if (argv[0] === 'api') {
-        throw refused
-      }
-      return fake.run(argv)
-    }
-  })
-  // Why: the review has already landed, so the record has to say so and the decision record has to print —
-  // a throw here would skip both, and the next tick would have to rediscover the approval.
-  assert.equal(landed.ok, false)
-  assert.equal(landed.approval, 'submitted')
-  assert.match(landed.problem, /the approval stands/)
-  assert.match(landed.problem, /Pull Request is not mergeable/, "GitHub's reason, not Node's")
-  assert.equal(/Command failed/.test(landed.problem), false)
-})
-
-test('a transport failure with no answer says the outcome is unknown rather than refused', () => {
-  const fake = fakeGh()
-  const landed = landMerge({
-    pr: PR,
-    head: HEAD,
-    artifact: ARTIFACT,
-    commonDir: '/common',
-    run: (argv) => {
-      if (argv[0] === 'api') {
-        throw Object.assign(new Error('socket hang up'), { stdout: '', stderr: '' })
-      }
-      return fake.run(argv)
-    }
-  })
-  assert.equal(landed.ok, false)
-  assert.match(landed.problem, /the outcome is unknown/)
-  assert.equal(/was refused/.test(landed.problem), false, 'no answer is not a refusal')
-})
-
-test('an unreadable review list refuses, because "nothing approved it" would be a guess', () => {
-  const landed = landMerge({
-    pr: PR,
-    head: HEAD,
-    artifact: ARTIFACT,
-    commonDir: '/common',
-    run: () => {
-      throw new Error('gh: not logged in')
-    }
-  })
-  assert.equal(landed.ok, false)
-  assert.match(landed.problem, /not logged in/)
 })

@@ -7526,20 +7526,30 @@ gh api -X PUT repos/nplez1/orca/pulls/520/merge -f merge_method=squash -f sha=96
 `gh pr view 520` then read `MERGED`, `mergedBy app/lab-agent-np`. `gh`'s own hint in the refusal is
 `--admin`, which is not the answer: the App is a bypass actor, not an administrator, and it lacks the rights
 `--admin` needs. So the one path is the API request, and the response is the result: `merged: true` with a
-`sha` is the merge, anything else is a refusal carrying the API's own message.
+`sha` is the merge, and a zero-exit answer without one is a success without evidence — an unknown outcome,
+not a refusal.
 
-- **The order is the point.** `landMerge` submits `gh pr review <n> --repo <repo> --approve --body <body>`
-  and then `gh api -X PUT repos/<repo>/pulls/<n>/merge -f merge_method=squash -f sha=<head>`; a review that
-  fails returns a refusal, `main` records it among the decision's refusals, `merge: true` becomes false and
-  no merge is attempted. Merging unapproved is the failure the module exists to prevent.
+- **The order is the point.** `landMerge` submits
+  `gh api -X POST repos/<repo>/pulls/<n>/reviews -f commit_id=<head> -f event=APPROVE -f body=<body>` and then
+  `gh api -X PUT repos/<repo>/pulls/<n>/merge -f merge_method=squash -f sha=<head>`; a review that fails
+  returns a refusal, `main` records it among the decision's refusals, `merge: true` becomes false and no merge
+  is attempted. Merging unapproved is the failure the module exists to prevent.
+- **The review names its commit.** Why the API review and not `gh pr review`: that command approves whatever
+  GitHub says the head is when the call lands, so a push between the decision and the approval would be the
+  revision approved — the `sha` pin would then refuse the merge with a 409, but the GitHub record would name
+  a review of a commit nobody reviewed. `commit_id` is the revision the gate decided on.
 - **The `sha` field is `--match-head-commit`.** Dropping it would let GitHub merge whatever the branch points
   at by then; keeping it means the merged tree is the revision the gates and the review covered.
 - **No second path.** There is no "try the CLI, fall back to the API": one call runs in production, so the
   one that is exercised is the one that ships.
-- **A refusal carries GitHub's reason.** A 405/409/422 makes `gh api` exit non-zero, and the reason is in the
-  JSON error body on stdout (and one line on stderr) — not in Node's `Command failed: …` first line, which is
-  why the refusal reads the body first, appending a 422's `errors[]` details to its `message`. A transport
-  failure with no answer at all says the outcome is unknown rather than calling it a refusal.
+- **A refusal needs an HTTP answer.** `refused` says nothing merged, and that is only knowable from a parsed
+  JSON error body — GitHub's refusals are non-2xx, so `gh api` exits non-zero with the body on stdout (a 422's
+  `errors[]` carries objects or plain strings; both are kept) and the error's first line on stderr, which is
+  what the refusal quotes, not `gh`'s trailing "check your internet connection" hint. Everything without a
+  body — a timeout, a reset, a DNS failure — is an **unknown outcome**, because the request may have reached
+  GitHub and merged, and reporting it as a refusal is how an operator decides nothing happened when it did.
+  `merge-if-ready` prints that third state as `merged: null` with `mergeOutcome: "unknown"`, beside
+  `mergeSha: null`.
 - **The body points at the review, it does not repeat it.** It cites the stored artifact's path, the head
   and base it covers, the reviewer and verdict, the gate lines, and the MINOR/NIT findings left open — all
   fields of the artifact and the decision, so the GitHub record says where the judgement lives.
@@ -7558,9 +7568,11 @@ gh api -X PUT repos/nplez1/orca/pulls/520/merge -f merge_method=squash -f sha=96
   human's login can only self-approve, which GitHub refuses. The bot's `gh` launches with the App
   installation token (`botGithubAppLaunch()`), which is the identity this depends on; `usage()` and the
   bot-lane runbook both say so, and a human's `--enforce` run fails loudly at the review rather than merging.
-- Both vectors live beside that ordering rule: `local/merge-landing.test.mjs` pins the merge request
-  (`api -X PUT …/merge`, `merge_method=squash`, the `sha` pin, and no `--merge`), the review argv, the
-  review-then-merge order, a `merged: true` response, a refusal response, and the idempotent re-run.
+- Both requests live beside that ordering rule: `local/merge-landing.test.mjs` pins the merge request
+  (`api -X PUT …/merge`, `merge_method=squash`, the `sha` pin, and no `--merge`) and the review request
+  (`api -X POST …/reviews` with `commit_id`), the review-then-merge order, a `merged: true` response, a
+  zero-exit non-JSON response (unknown), a parsed error body (refused), a transport failure (unknown) and the
+  idempotent re-run.
 - `reviewScopeProblem` moved to `local/review-verdict-artifact.mjs`, where artifact scope belongs, because
   `merge-if-ready.mjs` was at 603 of its 600 counted lines. `local/merge-ci-checks.mjs` was split out of the
   same file for the same reason.

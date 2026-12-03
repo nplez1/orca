@@ -57,8 +57,9 @@ export function mergeRequest({ pr, repo = REPOSITORY, head }) {
 }
 
 /**
- * GitHub's answer to the merge request. `merged: true` with a `sha` is the merge; everything else is a refusal
- * carrying the API's own message, including a body that is not JSON at all (a proxy page, an empty 204).
+ * GitHub's answer to the merge request. `merged: true` with a `sha` is the merge. Anything else is NOT a
+ * refusal unless it is a parsed error body from a non-2xx answer — a zero-exit response that does not say
+ * `merged: true` is a success without evidence, which is an unknown outcome, not a failed merge.
  */
 export function parseMergeResponse(raw) {
   let body
@@ -66,22 +67,42 @@ export function parseMergeResponse(raw) {
     body = JSON.parse(String(raw ?? ''))
   } catch (error) {
     return {
-      merged: false,
+      outcome: 'unknown',
+      merged: null,
       message: `the response was not JSON (${String(error?.message ?? error)})`
     }
   }
   const sha = String(body?.sha ?? '')
   return body?.merged === true && sha !== ''
-    ? { merged: true, sha }
+    ? { outcome: 'merged', merged: true, sha }
     : {
-        merged: false,
-        message: String(body?.message ?? 'the response did not report merged: true')
+        outcome: 'unknown',
+        merged: null,
+        message: `the response did not report merged: true (${String(body?.message ?? 'no message')})`
       }
 }
 
-/** The App's approving review. Why `--approve` and not a comment: only a review counts toward the count. */
-export function reviewArgv({ pr, repo = REPOSITORY, body }) {
-  return ['pr', 'review', String(pr), '--repo', repo, '--approve', '--body', body]
+/**
+ * The App's approving review, pinned to the gated head.
+ *
+ * Why the API and not `gh pr review`: that command approves whatever GitHub says the pull request's head is
+ * when the call lands, so a commit pushed between the decision and the approval would be the one approved
+ * — the merge request's `sha` pin would then refuse it with a 409, but the GitHub record would name a review
+ * of a revision nobody reviewed. `commit_id` is the revision the gate decided on.
+ */
+export function reviewRequest({ pr, repo = REPOSITORY, head, body }) {
+  return [
+    'api',
+    '-X',
+    'POST',
+    `repos/${repo}/pulls/${pr}/reviews`,
+    '-f',
+    `commit_id=${head}`,
+    '-f',
+    'event=APPROVE',
+    '-f',
+    `body=${body}`
+  ]
 }
 
 const short = (sha) => String(sha ?? '').slice(0, 10)
@@ -155,35 +176,46 @@ function trouble(error) {
 }
 
 /**
- * GitHub's own reason from a failed request, and whether an answer came back at all. Why not the exception
- * message: Node's whole first line is `Command failed: gh api …` and the reason never appears there — `gh api`
- * prints the JSON error body to stdout (with `errors[]` carrying a 422's detail) and its own line to stderr,
- * so those are the places to look.
+ * Why a refusal needs a parsed body: `refused` says "nothing merged", and that is only knowable from an HTTP
+ * answer. GitHub's refusals are non-2xx, so `gh api` exits non-zero and prints the error body to stdout —
+ * that parse IS the evidence. A transport failure prints no body, and a request that timed out or was reset
+ * may have merged, so everything without a body is an unknown outcome, never a refusal.
+ *
+ * Why the first stderr line: `gh` writes the error first and a trailing hint last (`check your internet
+ * connection or githubstatus.com`), and quoting the hint is what makes a DNS failure read like a refusal.
  */
-function apiRefusal(error) {
-  try {
-    const body = JSON.parse(String(error?.stdout ?? ''))
-    const details = (Array.isArray(body?.errors) ? body.errors : [])
-      .map((entry) => entry?.message)
-      .filter(Boolean)
-    const message = [body?.message, ...details]
-      .filter((part) => typeof part === 'string' && part !== '')
-      .join(': ')
-    if (message !== '') {
-      return { reason: message, unknown: false }
-    }
-  } catch {
-    // Not a JSON body (an empty answer, a proxy page): fall through to stderr.
-  }
-  const stderr = String(error?.stderr ?? '')
+function mergeFailure(error) {
+  const firstLine = String(error?.stderr ?? '')
     .split('\n')
     .map((line) => line.trim())
-    .findLast(Boolean)
-  // Why the flag: no stdout and no stderr means no HTTP answer at all, and then whether GitHub merged it is
-  // genuinely unknown — which must not be reported as "refused".
-  return stderr
-    ? { reason: stderr, unknown: false }
-    : { reason: `no answer from GitHub (${trouble(error)})`, unknown: true }
+    .find(Boolean)
+  let body
+  try {
+    body = JSON.parse(String(error?.stdout ?? ''))
+  } catch {
+    body = null
+  }
+  if (body === null) {
+    return {
+      outcome: 'unknown',
+      reason:
+        firstLine ??
+        `no error body and no stderr, so whether it reached GitHub is unknown (${trouble(error)})`
+    }
+  }
+  // Why the string branch: a 422's `errors[]` carries either objects with a `message` or plain strings, and
+  // dropping the strings loses exactly the detail that explains the refusal.
+  const details = (Array.isArray(body?.errors) ? body.errors : [])
+    .map((entry) => (typeof entry === 'string' ? entry : entry?.message))
+    .filter(Boolean)
+  const message = [typeof body === 'string' ? body : body?.message, ...details]
+    .filter((part) => typeof part === 'string' && part !== '')
+    .join(': ')
+  return {
+    outcome: 'refused',
+    reason:
+      message !== '' ? message : (firstLine ?? 'GitHub answered with an error body but no message')
+  }
 }
 
 function ghText(args) {
@@ -215,27 +247,32 @@ export function landMerge({
   run = ghText
 }) {
   // Why the response and not the exit status: the merge endpoint answers `merged: true` with the resulting
-  // sha, and any other body is a refusal that names its own reason — which is the whole result of this step.
+  // sha, and a zero-exit answer without one is an outcome nobody can name — see `parseMergeResponse`.
   const merge = (approval) => {
     let answer
     try {
       answer = parseMergeResponse(run(mergeRequest({ pr, repo, head })))
     } catch (error) {
-      const refusal = apiRefusal(error)
+      const failure = mergeFailure(error)
       return {
         ok: false,
+        outcome: failure.outcome,
+        merged: failure.outcome === 'refused' ? false : null,
         approval,
-        problem: refusal.unknown
-          ? `the outcome is unknown: the merge request for ${short(head)} got ${refusal.reason}, so whether it merged cannot be told from here`
-          : `refusing to merge: the approval stands but the merge request for ${short(head)} was refused (${refusal.reason})`
+        problem:
+          failure.outcome === 'refused'
+            ? `refusing to merge: the approval stands but the merge request for ${short(head)} was refused (${failure.reason})`
+            : `the outcome is unknown: the merge request for ${short(head)} got ${failure.reason}, so whether it merged cannot be told from here`
       }
     }
-    return answer.merged
-      ? { ok: true, approval, sha: answer.sha }
+    return answer.outcome === 'merged'
+      ? { ok: true, outcome: 'merged', merged: true, approval, sha: answer.sha }
       : {
           ok: false,
+          outcome: 'unknown',
+          merged: null,
           approval,
-          problem: `refusing to merge: the approval stands but ${short(head)} was not merged (${answer.message})`
+          problem: `the outcome is unknown: \`gh api\` exited 0 for ${short(head)} without reporting a merge (${answer.message}), so whether it merged cannot be told from here`
         }
   }
   let reviews
@@ -246,6 +283,8 @@ export function landMerge({
   } catch (error) {
     return {
       ok: false,
+      outcome: 'unreadable',
+      merged: false,
       approval: 'unreadable',
       problem: `refusing to merge: the reviews on #${pr} could not be read, so whether this head is already approved is unknown (${trouble(error)})`
     }
@@ -263,12 +302,14 @@ export function landMerge({
     coverage
   })
   try {
-    run(reviewArgv({ pr, repo, body }))
+    run(reviewRequest({ pr, repo, head, body }))
   } catch (error) {
     return {
       ok: false,
+      outcome: 'unapproved',
+      merged: false,
       approval: 'failed',
-      problem: `refusing to merge: \`gh pr review ${pr} --repo ${repo} --approve\` failed, so ${short(head)} stands unapproved (${trouble(error)})`
+      problem: `refusing to merge: the App's approval of ${short(head)} failed, so the head stands unapproved (${mergeFailure(error).reason})`
     }
   }
   return merge('submitted')
