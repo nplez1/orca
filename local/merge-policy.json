@@ -1,0 +1,6 @@
+{
+  "enforce": true,
+  "shadow": false,
+  "since": "2026-12-02",
+  "why": "§13 step 7: enforce from the first merge. This deployment already merges unattended (the release delegate, fork-release), so ten logged merges that merge nothing would be a behaviour regression rather than a safety net. The brakes are §6/§7's refusal set, base-health's hold and a revert — not the shadow counter."
+}

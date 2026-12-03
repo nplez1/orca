@@ -12,6 +12,7 @@ import {
   SHADOW_LIMIT,
   effectiveShadow,
   parseArgs,
+  readPolicy,
   recordShadowDecision,
   shadowFor,
   shadowPath,
@@ -21,6 +22,31 @@ import {
 test('the flag is parsed, and absent means shadow mode still applies', () => {
   assert.equal(parseArgs(['--pr', '42']).noShadow, false)
   assert.equal(parseArgs(['--pr', '42', '--enforce', '--no-shadow']).noShadow, true)
+})
+
+test("the deployment's policy supplies both defaults, and the flags still override it", () => {
+  const enforcing = { enforce: true, shadow: false }
+  const trial = { enforce: false, shadow: true }
+  assert.deepEqual(
+    [parseArgs(['--pr', '42'], enforcing).enforce, parseArgs(['--pr', '42'], enforcing).noShadow],
+    [true, true]
+  )
+  // Why: the escape hatch has to reach the decision, or putting one PR back through the trial is impossible
+  // without editing the file the whole deployment reads.
+  assert.equal(parseArgs(['--pr', '42', '--shadow'], enforcing).noShadow, false)
+  assert.equal(parseArgs(['--pr', '42', '--no-enforce'], enforcing).enforce, false)
+  assert.deepEqual(
+    [parseArgs(['--pr', '42'], trial).enforce, parseArgs(['--pr', '42'], trial).noShadow],
+    [false, false]
+  )
+})
+
+test('an unreadable policy falls back to shadow, because the bad failure is merging unwatched', () => {
+  assert.deepEqual(readPolicy('/nonexistent/merge-policy.json'), {
+    enforce: false,
+    shadow: true,
+    why: ''
+  })
 })
 
 test('--enforce does not skip shadow, and --no-shadow does', () => {

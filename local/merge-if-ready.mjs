@@ -53,6 +53,28 @@ import {
 
 /** §10's default: the first ten merges are decisions that merge nothing. */
 export const SHADOW_LIMIT = 10
+/** Where the deployment states whether it already trusts the decision (§13 step 7). */
+export const POLICY_PATH = join(import.meta.dirname, 'merge-policy.json')
+
+/**
+ * The deployment's own statement, or this script's conservative defaults.
+ *
+ * Why a file and not a flag: the statement is a property of the deployment, not of the call, so every caller —
+ * a bot's turn, a hand-run command, the ticker — reads the same answer without repeating it. An unreadable or
+ * missing file falls back to shadow, because the failure that matters is merging with nobody watching.
+ */
+export function readPolicy(path = POLICY_PATH) {
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8'))
+    return {
+      enforce: parsed?.enforce === true,
+      shadow: parsed?.shadow !== false,
+      why: typeof parsed?.why === 'string' ? parsed.why : ''
+    }
+  } catch {
+    return { enforce: false, shadow: true, why: '' }
+  }
+}
 export const DISPOSITIONS = ['auto', 'pr-only']
 // Why re-exported: `checkProblem` and the pinned repository are what tests and callers import from the merge
 // gate, and they moved to their own module only when this file reached its line budget.
@@ -339,14 +361,14 @@ function show(revision, path) {
  * The reported checks, or why they could not be read. Why a problem and not an empty list: a `gh` that
  * failed and a head nobody reported on both look like "no checks", and only one of them is a fact about CI.
  */
-export function parseArgs(argv) {
+export function parseArgs(argv, policy = { enforce: false, shadow: true }) {
   const options = {
     base: 'origin/main',
     head: null,
     required: [],
     dryRun: false,
-    enforce: false,
-    noShadow: false,
+    enforce: policy.enforce === true,
+    noShadow: policy.shadow === false,
     repo: REPOSITORY,
     remote: 'origin',
     noFetch: false,
@@ -381,8 +403,13 @@ export function parseArgs(argv) {
       options.rebase = true
     } else if (flag === '--no-shadow') {
       options.noShadow = true
+    } else if (flag === '--shadow') {
+      // The escape hatch: put this one decision back through the trial without editing the deployment's file.
+      options.noShadow = false
     } else if (flag === '--enforce') {
       options.enforce = true
+    } else if (flag === '--no-enforce') {
+      options.enforce = false
     } else if (flag === '--help' || flag === '-h') {
       options.help = true
     } else {
@@ -405,8 +432,11 @@ export function usage() {
   --no-fetch              do not refresh the base from the remote before deciding
   --require <name>        a check that must be present and green (repeatable; default ${DEFAULT_REQUIRED_CHECKS.join(', ')})
   --checks-file <json>    read the checks from a file instead of \`gh pr checks\`
-  --enforce               allow the merge; without it this decides and merges nothing
-  --no-shadow             skip the shadow counter: with --enforce, merge on the first allowed decision
+  --enforce / --no-enforce
+                          allow or refuse the merge; without it this decides and merges nothing. The
+                          deployment's default comes from local/merge-policy.json
+  --no-shadow / --shadow  skip or reinstate the shadow counter: with --enforce, merge on the first allowed
+                          decision. Also defaulted by local/merge-policy.json
   --record-artifact <p>   parse the reviewer's artifact and store it by revision, then exit
 
 Merges only when every precondition is met: no global hold, an auto disposition, a clean base, a parsed
@@ -452,8 +482,9 @@ export function reviewScopeProblem({ artifact, base, head, gitRun = git }) {
 
 function main() {
   let options
+  const policy = readPolicy()
   try {
-    options = parseArgs(process.argv.slice(2))
+    options = parseArgs(process.argv.slice(2), policy)
   } catch (error) {
     console.error(`merge-if-ready: ${error.message}\n${usage()}`)
     process.exit(2)
@@ -461,6 +492,9 @@ function main() {
   if (options.help) {
     console.log(usage())
     return
+  }
+  if (policy.why && options.enforce && options.noShadow) {
+    console.error(`merge-if-ready: enforcing — ${policy.why}`)
   }
   const commonDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'])
   if (options.recordArtifact) {

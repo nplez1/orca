@@ -7421,3 +7421,29 @@ failure is silent: pause, mail held, resume, mail delivered, against a fake host
 bot id, so a resume aimed at another bot reds instead of passing. It also writes a resume for a bot that
 reads as running, which is the case the unconditional write exists for. A regression in the pair of
 writes leaves mail unread with nothing reporting it.
+
+### `local(bots)`: merge enforcement is the deployment's state, not the caller's flag
+
+Anchor: the new `local/merge-policy.json`, read by `readPolicy` in `local/merge-if-ready.mjs` and handed to
+`parseArgs` by `main`; the `--shadow` / `--no-enforce` escape hatches; tests in
+`local/merge-if-ready.test.mjs`.
+
+`local/merge-if-ready.mjs` shipped with `enforce: false` and a ten-merge shadow counter, which was right
+while nothing here merged unattended. §13 step 7 of `bot-system-spec.md` says enforce from the first
+merge, because this deployment already does: the release delegate and `fork-release` merge without a person
+watching, so a ten-merge trial that merges nothing would be a behaviour _regression_ rather than a safety
+net. The brakes it relies on are the §6/§7 refusal set, `base-health`'s hold and a revert — not the
+counter.
+
+Why a file rather than making `--enforce --no-shadow` the default in argv: the statement is a property of
+the deployment, so every caller — a bot's turn, a hand-run command, the ticker — reads the same answer
+without repeating two flags and without one of them being forgotten. Commands that already pass both flags
+(`workflow-monitor`'s soul does) keep working and are simply redundant.
+
+- An unreadable or missing file falls back to `enforce: false, shadow: true`. The bad failure here is
+  merging with nobody watching, so the fallback is the conservative one.
+- `--shadow` puts one decision back through the counter without editing the file every caller reads, and
+  `--no-enforce` refuses a merge for one call. `--enforce` still does not imply `--no-shadow`; that
+  invariant is unchanged and still tested.
+- `main` prints the policy's own `why` on stderr when it is enforcing, so a log line says which state the
+  deployment is in rather than leaving it to be inferred from behaviour.
