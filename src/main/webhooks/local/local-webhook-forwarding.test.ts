@@ -124,9 +124,24 @@ describe('a switch that cannot work', () => {
     await expect(signedOut.set(BOT_A, true)).rejects.toThrow('gh_signed_out')
     expect(store.subscriptions()).toEqual([])
 
-    // No repos at all: the switch says so instead of subscribing to nothing.
-    const noRepos = forwarding({ botRepos: () => [] })
-    await expect(noRepos.set(BOT_A, true)).rejects.toThrow('no_repos')
+    // No repos yet: the switch keeps the intent, and the bot's first repo fills it in later.
+    let worksIn: string[] = []
+    const noRepos = forwarding({ botRepos: () => worksIn })
+    const kept = await noRepos.set(BOT_A, true)
+    expect(kept.subscriptions).toEqual([{ botId: BOT_A, repos: [], source: 'workspaces' }])
+    expect(kept.repos).toEqual([])
+    // A caller that named no repo at all asked for forwarding with nothing behind it, and an
+    // explicit list is never re-read, so that one is refused instead of stored forever.
+    await expect(noRepos.set(BOT_A, true, [])).rejects.toThrow('no_repos')
+    worksIn = ['nplez1/orca']
+    await noRepos.refreshSubscriptions()
+    // And the forwarder for it starts on that same change, with no second toggle: the whole point of
+    // keeping the intent while the bot had nothing.
+    noRepos.reconcile()
+    expect(spawned.map((child) => child.repo)).toEqual(['nplez1/orca'])
+    expect((await noRepos.state()).subscriptions).toEqual([
+      { botId: BOT_A, repos: ['nplez1/orca'], source: 'workspaces' }
+    ])
   })
 
   it('refuses a repo list that is not owner/name, before it can fail the store schema', async () => {

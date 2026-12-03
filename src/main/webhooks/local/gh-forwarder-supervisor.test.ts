@@ -19,12 +19,44 @@ type FakeChild = GhForwarderChild & {
 }
 
 /** A harness: every child it hands out is controllable, and every timer waits for the test. */
-function harness(url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress00000000/token') {
+function harness(
+  url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress00000000/token',
+  options: {
+    readonly hookIds?: readonly (number | null)[]
+    readonly gatedDelete?: boolean
+    readonly gatedRead?: boolean
+    readonly deleteResults?: readonly boolean[]
+  } = {}
+) {
+  const hookIds = [...(options.hookIds ?? [])]
   let now = 1_000_000
   const children: FakeChild[] = []
   const timers: { delayMs: number; run: () => void; cancelled: boolean }[] = []
   let ingress = url
+  const deleted: { repo: string; id: number }[] = []
+  const deleteResults: boolean[] = [...(options.deleteResults ?? [])]
+  let releaseRead: (id: number | null) => void = () => {}
+  let readGate: Promise<number | null> | null = null
+  if (options.gatedRead) {
+    readGate = new Promise<number | null>((resolve) => {
+      releaseRead = resolve
+    })
+  }
+  let releaseDelete: () => void = () => {}
+  let deleteGate: Promise<void> | null = null
+  if (options.gatedDelete) {
+    deleteGate = new Promise<void>((resolve) => {
+      releaseDelete = resolve
+    })
+  }
   const supervisor = new GhForwarderSupervisor({
+    // The ids a forwarder reads back after it streams: the test says which, in order.
+    readHookId: async () => (readGate === null ? (hookIds.shift() ?? null) : await readGate),
+    deleteHook: async (repo, id) => {
+      deleted.push({ repo, id })
+      await deleteGate
+      return deleteResults.shift() ?? true
+    },
     spawn: (repo) => {
       const exits: ((detail: { code: number | null; stderr: string | null }) => void)[] = []
       const readies: (() => void)[] = []
@@ -74,6 +106,20 @@ function harness(url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress000
   return {
     supervisor,
     children,
+    deleted,
+    release: () => releaseDelete(),
+    releaseRead: (id: number | null) => releaseRead(id),
+    /** The grace timer, which marks a silent child up without any streaming line. */
+    runReadyTimer: () => {
+      const timer = timers.find(
+        (entry) => !entry.cancelled && entry.delayMs === GH_FORWARD_READY_MS
+      )
+      if (!timer) {
+        throw new Error('no readiness timer was scheduled')
+      }
+      timer.cancelled = true
+      timer.run()
+    },
     timers,
     /** Time passing for the supervisor's own clock, not for a timer. */
     advance: (ms: number) => {
@@ -96,6 +142,21 @@ function harness(url: string | null = 'http://127.0.0.1:43000/hook/wh_ingress000
     }
   }
 }
+
+/** A stderr as the extension really writes it: cobra's usage follows the error, last. */
+const DUPLICATE = [
+  'Error: error creating webhook: HTTP 422: Validation Failed (https://api.github.com/repos/o/r/hooks)',
+  'Hook already exists on this repository',
+  'Usage:',
+  '  forward --events=<types> [--url=<url>] [flags]',
+  '',
+  'Flags:',
+  '  -U, --url string           Address of the local server to receive events.',
+  ''
+].join('\n')
+
+/** One macrotask, so a resolved hook-id read or a settled pending clear has landed. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** A readiness timer is the one whose deadline is the child's, not the ladder's. */
 const isReady = (timer: { delayMs: number }): boolean => timer.delayMs === GH_FORWARD_READY_MS
@@ -131,6 +192,158 @@ describe('a gh webhook forwarder that dies', () => {
     test.advance(GH_FORWARD_STABLE_MS)
     test.children.at(-1)!.die(1)
     expect(test.runLastTimer()).toBe(GH_FORWARD_BACKOFF_MS[0])
+  })
+
+  it('deletes its own leftover hook, and the retry waits for the delete', async () => {
+    const test = harness(undefined, { hookIds: [41], gatedDelete: true })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    // The id is read once the child streams: only then did the extension create the hook.
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+
+    // Its own id, not a sweep of the repo: another computer's hook would be the same URL.
+    expect(test.deleted).toEqual([{ repo: 'nplez1/orca', id: 41 }])
+    // The row shows the reason, not the flag list cobra prints after it.
+    expect(test.supervisor.states()[0]?.detail).toMatch(/^Error: /)
+    test.runLastTimer()
+    await settle()
+    // The delete has not landed, so nothing has been spawned over it.
+    expect(test.children).toHaveLength(1)
+    test.release()
+    await settle()
+    expect(test.children).toHaveLength(2)
+  })
+
+  it('never deletes a hook it did not create: it names the other forwarder', async () => {
+    const test = harness(undefined, { hookIds: [null] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([])
+    // It cannot know whose hook it is, so it says both possibilities and how out, and keeps retrying.
+    expect(test.supervisor.states()[0]?.detail).toContain('already has a forwarder hook')
+    expect(test.supervisor.states()[0]?.detail).toContain('gh api -X DELETE')
+  })
+
+  it('keeps the id when the delete fails, and tries that same id again', async () => {
+    const test = harness(undefined, { hookIds: [41], deleteResults: [false, true] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+    test.runLastTimer()
+    await settle()
+    // Dropping the id on failure made the next death claim "another computer" while the hook sat there,
+    // so the same id is offered again instead.
+    test.children.at(-1)!.die(1, DUPLICATE)
+    expect(test.deleted).toEqual([
+      { repo: 'nplez1/orca', id: 41 },
+      { repo: 'nplez1/orca', id: 41 }
+    ])
+  })
+
+  it('clears the hook its last child left, even when the next dies before it streams', async () => {
+    const test = harness(undefined, { hookIds: [41] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    // The first child dies for its own reason after creating the hook; the restart never gets that far.
+    test.children[0]!.die(1, 'Error: connection reset\n')
+    test.runLastTimer()
+    await settle()
+    test.children.at(-1)!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([{ repo: 'nplez1/orca', id: 41 }])
+  })
+
+  it('does not take an id from the grace timer, which runs without any streaming line', async () => {
+    const test = harness(undefined, { hookIds: [41] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    // Nothing streamed: the timer marks it up, and the hook on the repo may be anyone's.
+    test.runReadyTimer()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([])
+    expect(test.supervisor.states()[0]?.detail).toContain('already has a forwarder hook')
+  })
+
+  it('drops an id that arrives after its child is gone', async () => {
+    const test = harness(undefined, { gatedRead: true })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    // The read is still in flight when the child dies; another computer could own the hook by now.
+    test.children[0]!.die(1, DUPLICATE)
+    test.releaseRead(41)
+    await settle()
+    test.runLastTimer()
+    await settle()
+    test.children.at(-1)!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([])
+  })
+
+  it('clears again when a new child made a new hook, without waiting to look stable', async () => {
+    const test = harness(undefined, { hookIds: [41, 42] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+    test.runLastTimer()
+    await settle()
+    // Under the stable window, so the ladder has not reset: the new id is what lets the clear run.
+    test.children.at(-1)!.ready()
+    await settle()
+    test.children.at(-1)!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([
+      { repo: 'nplez1/orca', id: 41 },
+      { repo: 'nplez1/orca', id: 42 }
+    ])
+  })
+
+  it('may delete again after a run that stayed up, so one failed delete is not permanent', async () => {
+    const test = harness(undefined, { hookIds: [41, 42] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+    test.children[0]!.die(1, DUPLICATE)
+    test.runLastTimer()
+    await settle()
+    test.children.at(-1)!.ready()
+    await settle()
+    test.advance(GH_FORWARD_STABLE_MS)
+    test.children.at(-1)!.die(1, DUPLICATE)
+
+    expect(test.deleted).toEqual([
+      { repo: 'nplez1/orca', id: 41 },
+      { repo: 'nplez1/orca', id: 42 }
+    ])
+  })
+
+  it('clears the hook a switch-off left behind, because its id outlives the entry', async () => {
+    const test = harness(undefined, { hookIds: [41] })
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    test.children[0]!.ready()
+    await settle()
+
+    // Switched off: the child is killed, its entry goes, and the hook that kill left behind is still
+    // this host's. Switched back on in the same session, the respawn dies on that very hook.
+    test.supervisor.reconcile(new Map())
+    expect(test.children[0]!.killed).toBe(1)
+    test.supervisor.reconcile(new Map([['nplez1/orca', 1]]))
+    expect(test.children).toHaveLength(2)
+    test.children[1]!.die(1, DUPLICATE)
+
+    // The fresh entry holds no id of its own, so the id has to have outlived it: the one id this host
+    // may delete, and the whole reason the owner is not asked to do it by hand.
+    expect(test.deleted).toEqual([{ repo: 'nplez1/orca', id: 41 }])
+    test.runLastTimer()
+    await settle()
+    expect(test.children).toHaveLength(3)
   })
 
   it('treats a spawn that never happened as a death, not as a running forwarder', () => {

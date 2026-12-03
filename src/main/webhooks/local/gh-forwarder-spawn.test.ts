@@ -85,6 +85,20 @@ posixOnly('the real forwarder, against a stub gh', () => {
     expect(await readiness(spawn())).toBe('ready')
   })
 
+  it('is ready when the line arrives on stdout instead, which the binary does not advertise', async () => {
+    // Nothing may assume which stream carries it: the extension ships as a binary, so the host reads
+    // both — and a piped stream nobody drains would block the child once its buffer filled.
+    stubGh('echo "Forwarding Webhook events from nplez1/orca to $5"\nsleep 30')
+    expect(await readiness(spawn())).toBe('ready')
+  })
+
+  it('is ready for a repo named like a failure, because the veto is for the line’s own words', async () => {
+    // Everything after " from " is the repo, then the URL: reading the veto across the whole line left
+    // every repo named owner/failover or owner/error-pages without readiness, and so without an id.
+    stubGh('echo "Forwarding Webhook events from nplez1/failover to $5"\nsleep 30')
+    expect(await readiness(spawn('nplez1/failover'))).toBe('ready')
+  })
+
   it('never becomes ready while it only reports failures, and settles with the reason', async () => {
     stubGh('echo "error: could not open a webhook" >&2\nexit 1')
     const child = spawn()

@@ -57,6 +57,7 @@ type HostService = {
     botId: string
     next: AutomationEventTrigger[]
   }) => Promise<{ on: AutomationEventTrigger[] }>
+  list: (botId: string) => Promise<{ hookId: string; servedHere?: true }[]>
 }
 let service: HostService | null
 let automations: ListedAutomation[]
@@ -129,6 +130,13 @@ describe('a host without Orca Cloud', () => {
     expect(settled.on[0]).toMatchObject({ source: 'webhook', rev: 1 })
     // The installation reads only these fields of an automation, so the store hands it this much.
     automations = [listed(settled.on)]
+
+    // With no cloud at all, the hook this host just made is the list. The signed-out *cloud* case — the
+    // one that used to throw `webhooks_unavailable` — is pinned in local-webhook-routes.test.ts, which
+    // can hand the route a 401; this fixture mocks the cloud away, so it cannot.
+    await expect(service!.list('wh-bot')).resolves.toMatchObject([
+      { hookId: expect.stringMatching(/^wh_/), servedHere: true }
+    ])
 
     const endpoint = readFileSync(join(userDataPath, 'local-webhooks', ENDPOINT), 'utf8')
     const port = /ORCA_LOCAL_WEBHOOK_PORT=(\d+)/.exec(endpoint)![1]

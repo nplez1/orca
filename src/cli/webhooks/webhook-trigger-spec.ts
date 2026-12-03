@@ -17,7 +17,7 @@ function whereOf(spec: string, raw: string): WebhookWhere {
   const op = WEBHOOK_WHERE_OPS.find((candidate) => candidate === rawOp)
   if (!op) {
     throw invalid(
-      `--on "${spec}": where= takes "<path> <op> <value>", with op one of ${WEBHOOK_WHERE_OPS.join(', ')}.`
+      `--on "${spec}": where= takes "<path> <op> <value>", with op one of ${WEBHOOK_WHERE_OPS.join(', ')}. Quote the whole clause: where="body.repository.full_name = owner/name".`
     )
   }
   if (op === 'exists' || op === '!exists') {
