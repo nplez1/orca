@@ -26,7 +26,7 @@ import {
 } from '../../local/lib/loop-records.mjs'
 import { parseIssueRef, parsePrRef } from '../../local/lib/gh-reads.mjs'
 import { VERDICT_FENCE } from '../../local/review-packets/verdict.mjs'
-import { stubTick, tickEnv } from './loop-step-tick-fixture.mjs'
+import { dispatchedItem, stubRepo, stubTick, tickEnv } from './loop-step-tick-fixture.mjs'
 import {
   dispatchArgv,
   linkLine,
@@ -45,6 +45,7 @@ import {
 } from '../../local/loop-step.mjs'
 
 const HEAD = 'c'.repeat(40)
+const TICK = new URL('../../local/loop-step.mjs', import.meta.url).pathname
 const NOW = Date.parse('2026-11-28T12:00:00Z')
 const MINUTE = 60_000
 const dirs = []
@@ -582,42 +583,21 @@ it('is runnable: the CLI answers --help without touching the board', () => {
 
 it('dispatches a stalled worker once, without --item, and mails the link it cannot make', () => {
   const dir = tempDir()
-  const head = gitHead()
+  const repo = stubRepo(dir)
+  const head = repo.head
   const loop = join(dir, 'loop')
-  // The item's own head, recorded by an earlier tick: never the checkout this process happens to be in.
+  // The head comes from the item's own log, which is what the tick reads: not one it resolves as its own.
   appendEvent(join(loop, 'events.jsonl'), {
     item: 12,
     head,
     row: 'in-progress-head-clean',
     act: 'review'
   })
-  const cli = stubTick(dir, {
-    botName: 'Hermes',
-    items: [
-      {
-        number: 12,
-        title: 'feat: a branch',
-        description: 'Why: because.',
-        status: 'in_progress',
-        doneMeans: 'auto',
-        version: 5,
-        lastActivityAt: Date.now(),
-        owner: { botId: 'b1', name: 'Hermes' },
-        links: [
-          {
-            kind: 'dispatch',
-            ref: 'dispatch:abc',
-            state: 'working',
-            startedAt: Date.now() - 30 * 60_000
-          }
-        ]
-      }
-    ]
-  })
+  const cli = stubTick(dir, { botName: 'Hermes', items: [dispatchedItem()] })
   execFileSync(
     process.execPath,
-    ['local/loop-step.mjs', '--orca', cli, '--act', '--loop-dir', loop, '--bot', 'Hermes'],
-    { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8', env: tickEnv(loop) }
+    [TICK, '--orca', cli, '--act', '--loop-dir', loop, '--bot', 'Hermes'],
+    { cwd: repo.dir, encoding: 'utf8', env: tickEnv(loop) }
   )
 
   // §4 asks for a confirmed stop before the one re-dispatch, so the stop comes first in the call order.

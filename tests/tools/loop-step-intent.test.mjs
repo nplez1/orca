@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { appendEvent, readEventLog, storeHeadReport } from '../../local/lib/loop-records.mjs'
-import { gitHead } from '../../local/loop-step.mjs'
 import { setHold } from '../../local/lib/bot-state.mjs'
-import { stubTick, tickEnv } from './loop-step-tick-fixture.mjs'
+import { stubRepo, stubTick, tickEnv } from './loop-step-tick-fixture.mjs'
 
 // The tick's own record of an act in flight (`<loop>/intent/<item>.json`): a tick that dies mid-act must be
 // resumed, never repeated — a second worker for one head is the defect this file exists to catch.
+const TICK = new URL('../../local/loop-step.mjs', import.meta.url).pathname
 const dirs = []
 
 afterEach(() => {
@@ -24,11 +24,11 @@ function tempDir() {
   return dir
 }
 
-function runTick(cli, loop) {
+function runTick(cli, loop, repo) {
   return execFileSync(
     process.execPath,
-    ['local/loop-step.mjs', '--orca', cli, '--act', '--loop-dir', loop, '--bot', 'Hermes'],
-    { cwd: new URL('../..', import.meta.url).pathname, encoding: 'utf8', env: tickEnv(loop) }
+    [TICK, '--orca', cli, '--act', '--loop-dir', loop, '--bot', 'Hermes'],
+    { cwd: repo, encoding: 'utf8', env: tickEnv(loop) }
   )
 }
 
@@ -61,7 +61,8 @@ function stalledBoard({ linkState = 'working' } = {}) {
 
 it('resumes the act a tick that died after worker-start left in flight, never a second worker', () => {
   const dir = tempDir()
-  const head = gitHead()
+  const repo = stubRepo(dir)
+  const head = repo.head
   const loop = join(dir, 'loop')
   appendEvent(join(loop, 'events.jsonl'), {
     item: 12,
@@ -84,7 +85,7 @@ it('resumes the act a tick that died after worker-start left in flight, never a 
       mailed: true
     })
   )
-  runTick(stubTick(dir, stalledBoard()), loop)
+  runTick(stubTick(dir, stalledBoard()), loop, repo.dir)
 
   const calls = readFileSync(join(dir, 'calls.log'), 'utf8')
   expect(calls).not.toContain('worker-start')
@@ -106,7 +107,8 @@ it('resumes the act a tick that died after worker-start left in flight, never a 
 
 it('replays no intent under the global hold, which says nothing transitions (§4)', () => {
   const dir = tempDir()
-  const head = gitHead()
+  const repo = stubRepo(dir)
+  const head = repo.head
   const loop = join(dir, 'loop')
   appendEvent(join(loop, 'events.jsonl'), {
     item: 12,
@@ -129,7 +131,7 @@ it('replays no intent under the global hold, which says nothing transitions (§4
     })
   )
   setHold(join(loop, 'bot-system'), { held: true, reason: 'release in flight', by: 'Hermes' })
-  runTick(stubTick(dir, stalledBoard()), loop)
+  runTick(stubTick(dir, stalledBoard()), loop, repo.dir)
 
   // The owed link mail is the one thing the replay sends, and the hold is what stops it being sent.
   expect(existsSync(join(dir, 'send.log'))).toBe(false)
@@ -140,7 +142,8 @@ it('replays no intent under the global hold, which says nothing transitions (§4
 
 it('resumes the owed link when the stop the same tick made already settled the old worker', () => {
   const dir = tempDir()
-  const head = gitHead()
+  const repo = stubRepo(dir)
+  const head = repo.head
   const loop = join(dir, 'loop')
   appendEvent(join(loop, 'events.jsonl'), {
     item: 12,
@@ -171,7 +174,7 @@ it('resumes the owed link when the stop the same tick made already settled the o
       mailed: true
     })
   )
-  runTick(stubTick(dir, stalledBoard({ linkState: 'stopped' })), loop)
+  runTick(stubTick(dir, stalledBoard({ linkState: 'stopped' })), loop, repo.dir)
 
   const calls = readFileSync(join(dir, 'calls.log'), 'utf8')
   expect(calls).not.toContain('worker-start')
@@ -186,8 +189,8 @@ it('resumes the owed link when the stop the same tick made already settled the o
 
 it('retries an act that failed before its worker start, and sends only what did not go', () => {
   const dir = tempDir()
-  // A head no gate cache knows: the row under test is the cheap-check one, not whatever this checkout holds.
-  const head = 'd'.repeat(40)
+  const repo = stubRepo(dir)
+  const head = repo.head
   const loop = join(dir, 'loop')
   const cli = stubTick(dir, {
     botName: 'Hermes',
@@ -208,7 +211,7 @@ it('retries an act that failed before its worker start, and sends only what did 
   storeHeadReport({ dir: loop, number: 12, head, cheapChecks: 'fail', failing: ['a.test.ts'] })
 
   writeFileSync(join(dir, 'fail-send'), 'the mail is refused')
-  runTick(cli, loop)
+  runTick(cli, loop, repo.dir)
   expect(readFileSync(join(dir, 'calls.log'), 'utf8')).not.toContain('worker-start')
   expect(readEventLog(join(loop, 'events.jsonl')).at(-1)).toMatchObject({
     row: 'in-progress-cheap-fail',
@@ -216,7 +219,7 @@ it('retries an act that failed before its worker start, and sends only what did 
   })
 
   rmSync(join(dir, 'fail-send'))
-  runTick(cli, loop)
+  runTick(cli, loop, repo.dir)
   const calls = readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n')
   expect(calls.filter((call) => call === 'worker-start')).toHaveLength(1)
   expect(readEventLog(join(loop, 'events.jsonl')).at(-1)).toMatchObject({
