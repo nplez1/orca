@@ -155,15 +155,22 @@ function trouble(error) {
 }
 
 /**
- * GitHub's own reason from a failed request. Why not the exception message: Node's whole first line is
- * `Command failed: gh api …` and the reason never appears there — `gh api` prints the JSON error body to
- * stdout and its own line to stderr, so those are the two places to look.
+ * GitHub's own reason from a failed request, and whether an answer came back at all. Why not the exception
+ * message: Node's whole first line is `Command failed: gh api …` and the reason never appears there — `gh api`
+ * prints the JSON error body to stdout (with `errors[]` carrying a 422's detail) and its own line to stderr,
+ * so those are the places to look.
  */
 function apiRefusal(error) {
   try {
-    const message = JSON.parse(String(error?.stdout ?? ''))?.message
-    if (typeof message === 'string' && message !== '') {
-      return message
+    const body = JSON.parse(String(error?.stdout ?? ''))
+    const details = (Array.isArray(body?.errors) ? body.errors : [])
+      .map((entry) => entry?.message)
+      .filter(Boolean)
+    const message = [body?.message, ...details]
+      .filter((part) => typeof part === 'string' && part !== '')
+      .join(': ')
+    if (message !== '') {
+      return { reason: message, unknown: false }
     }
   } catch {
     // Not a JSON body (an empty answer, a proxy page): fall through to stderr.
@@ -172,9 +179,11 @@ function apiRefusal(error) {
     .split('\n')
     .map((line) => line.trim())
     .findLast(Boolean)
-  // Why this wording for a transport failure: no stdout and no stderr means no HTTP answer at all, so
-  // whether GitHub merged it is genuinely unknown and saying "refused" would be a guess.
-  return stderr ?? `no answer from GitHub, so whether it merged is unknown (${trouble(error)})`
+  // Why the flag: no stdout and no stderr means no HTTP answer at all, and then whether GitHub merged it is
+  // genuinely unknown — which must not be reported as "refused".
+  return stderr
+    ? { reason: stderr, unknown: false }
+    : { reason: `no answer from GitHub (${trouble(error)})`, unknown: true }
 }
 
 function ghText(args) {
@@ -212,10 +221,13 @@ export function landMerge({
     try {
       answer = parseMergeResponse(run(mergeRequest({ pr, repo, head })))
     } catch (error) {
+      const refusal = apiRefusal(error)
       return {
         ok: false,
         approval,
-        problem: `refusing to merge: the approval stands but the merge request for ${short(head)} was refused (${apiRefusal(error)})`
+        problem: refusal.unknown
+          ? `the outcome is unknown: the merge request for ${short(head)} got ${refusal.reason}, so whether it merged cannot be told from here`
+          : `refusing to merge: the approval stands but the merge request for ${short(head)} was refused (${refusal.reason})`
       }
     }
     return answer.merged

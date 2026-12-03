@@ -264,7 +264,8 @@ test('a transport failure with no answer says the outcome is unknown rather than
     }
   })
   assert.equal(landed.ok, false)
-  assert.match(landed.problem, /whether it merged is unknown/)
+  assert.match(landed.problem, /the outcome is unknown/)
+  assert.equal(/was refused/.test(landed.problem), false, 'no answer is not a refusal')
 })
 
 test('an unreadable review list refuses, because "nothing approved it" would be a guess', () => {
