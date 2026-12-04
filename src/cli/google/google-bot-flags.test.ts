@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import {
+  BOT_TOOLS_TOKEN_ENV,
+  ORCA_AGENT_SESSION_ID_ENV
+} from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { GOOGLE_BOT_ACCOUNTS_RUNTIME_CAPABILITY } from '../../shared/google/google-connect-types'
 import type { HandlerContext } from '../dispatch/dispatch'
 import { GOOGLE_HANDLERS } from './google'
@@ -44,6 +48,16 @@ function run(
 }
 
 describe('orca google bot', () => {
+  // fork-comment-ok: the payload carries the injected caller; pin it rather than inherit it.
+  beforeEach(() => {
+    vi.stubEnv(BOT_TOOLS_TOKEN_ENV, undefined)
+    vi.stubEnv(ORCA_AGENT_SESSION_ID_ENV, undefined)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('sends --accounts as a list with Google on, and --on/--off without one', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     const accounts = run({ accounts: ' Me@Work.com,me@gmail.com,me@work.com ' })
@@ -90,6 +104,19 @@ describe('orca google bot', () => {
     const widened = run({ on: true, accounts: '' })
     await expect(widened.done).rejects.toThrow('not an empty one')
     expect(widened.call).not.toHaveBeenCalled()
+  })
+
+  it('sends the bot token and the chat it runs from when the session injected them', async () => {
+    vi.stubEnv(BOT_TOOLS_TOKEN_ENV, 'bot-token')
+    vi.stubEnv(ORCA_AGENT_SESSION_ID_ENV, 'session-1')
+    const caller = run({ off: true })
+    await caller.done
+    expect(caller.call).toHaveBeenLastCalledWith('google.bot.set', {
+      botToken: 'bot-token',
+      callerSessionId: 'session-1',
+      botId: 'scout',
+      on: false
+    })
   })
 
   it('names an agent with no chosen accounts plainly in orca google status', () => {

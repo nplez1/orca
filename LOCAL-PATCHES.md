@@ -2633,6 +2633,33 @@ So `ORCA_REMOTE_VIEWER_CLIPBOARD` joined that list and the entries were removed 
 allowlist growth, and the upstream test file is untouched. **A `match` can only pin what Vitest prints;
 when the signature is inside an abbreviated value, scrub the env instead.**
 
+**2026-12-04 — the caller identity was the same class, and this time the test was pinned too.** A gate
+run started from a bot session reported `UNEXPECTED: src/cli/google/google-bot-flags.test.ts › sends
+--accounts as a list …` with `+ botToken: <redacted>` and `+ callerSessionId: <that session's id>` in
+the diff. `caller()` in `src/cli/google/google.ts` merges `readInjectedBotToken()` and
+`readInjectedAgentSessionId()` into every `google.bot.set` payload
+(`src/shared/agent-session/lifecycle/launch/agent-session-caller-env.ts`), and the case asserts the
+exact argument object, so it asserted the operator's shell: 6/6 with both unset, 1/6 red with both
+set. A red verdict for a clean revision is a poison pill, not a test failure.
+
+**The fix went where the isolation already lives, not into the gate.** The suite already clears the
+launching terminal's identity for every test file — `vitest-caller-identity-env-setup.ts` deletes
+`ORCA_AGENT_SESSION_ID`, which is why a reproduction today leaks only the token and never the session
+id — so what was missing was a name, not a mechanism. `ORCA_BOT_TOOLS_TOKEN` joined that list there,
+with the rest of `CALLER_IDENTITY_ENV` (`ORCA_MCP_TOKEN`, `ORCA_TERMINAL_HANDLE`): a local run that
+inherits any of them is one CI cannot reproduce, because CI inherits none. **The wider
+`INHERITED_ORCA_IDENTITY_ENV_KEYS`** (`src/main/ipc/pty/host-env/inherited-orca-identity-env.ts`) is
+deliberately not mirrored: it adds pane, agent-team, hook-runtime and remote-routing stamps
+(`ORCA_PANE_KEY`, `ORCA_AGENT_HOOK_*`, `ORCA_ENVIRONMENT`, `ORCA_WORKSPACE_ROOT`), none of which reaches
+a handler's payload as a caller (`ORCA_AGENT_SESSION_TOOL_TOKEN` is traded for one at CLI entry, before
+any handler runs) and none of which a test reaches through a handler today; clearing them changes what
+every worker sees, for a class with no reproduced failure — its own change, not this bug fix. Scrubbing
+the caller names in `gate-unit.mjs` was rejected rather than skipped: `INHERITED_APP_ENV` there exists
+for upstream cases the fork cannot touch, and a second copy of this list would have hidden the gap in
+the file that owns it instead of closing it. The test still pins what it depends on (both variables
+stubbed absent) and a new case sets them and asserts they reach the payload, so the injection is
+covered rather than tolerated: 7/7 with both unset and with both set, where it was 6/6 and 1 red before.
+
 ### `local(test)`: gate 1 asks for the full suite only when the change is global
 
 The full unit suite moved off the PR boundary. Requiring it per branch is what produced 257 gate
