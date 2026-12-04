@@ -23,11 +23,12 @@
  *     patch the base already carries is an ordinary edit on top of the fork's hunks, printed under
  *     "already carried" and not a failure. Failing that class would make this red every day a fork PR
  *     is open, and a check that is always red is not run.
- *   - **Base is anything else** — an upstream-bound branch, or a fork branch off a non-default base.
- *     There is no merge-base test to make, because that base carries no local patch at all: the PR's
- *     diff would take the file upstream without the fork's change and the next sync would land the
- *     disagreement. **Any** overlap is therefore a finding, and every finding names the base that made
- *     it one, so the two rules are distinguishable without reading this file.
+ *   - **Base is anything else** — an upstream-bound branch, or a fork branch cut from another fork
+ *     branch. An upstream base carries no local patch at all, so the PR's diff would take the file
+ *     upstream without the fork's change and the next sync would land the disagreement; a stacked fork
+ *     base may carry some, but it is not the line this check measures, so the strict answer is the safe
+ *     one. **Any** overlap is therefore a finding, and every finding names the base that made it one,
+ *     so the two rules are distinguishable without reading this file.
  *   - **An unreadable base is cannot-tell** (exit 2). This is the case where guessing is worst: the base
  *     is the only thing that says which rule to apply.
  *
@@ -57,8 +58,9 @@
  * unknown merge base all exit 2 rather than report a clean intersection.
  *
  * Not covered, deliberately: a PR-side rename reports only its new path, so a patch-owned file moved to
- * a fresh name does not intersect; and the upstream search is scoped to this fork's head owner, so a
- * pull request opened upstream from an account this fork does not push with would not be seen.
+ * a fresh name does not intersect; and the upstream search narrows by author and head both, then keeps
+ * only the pull requests whose head repository is this fork, so one opened upstream from a branch pushed
+ * by an account this fork does not use would not be seen.
  *
  * Wiring it into the family later is one row in `local/ci-health-report.mjs`'s `CHECKS`, `{ name:
  * 'check-local-patch-overlap', script: 'local/check-local-patch-overlap.mjs' }`. It is not wired here
@@ -70,21 +72,28 @@ import { resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { FORK_LINE_REFS } from './fork-owned-paths.mjs'
+import {
+  REPO,
+  changedPaths,
+  ghRunner,
+  readOpenPulls,
+  readUpstreamPulls
+} from './local-patch-overlap-pulls.mjs'
+
+// The listings are this check's public surface as much as its own functions are, so they stay reachable
+// from `local/check-local-patch-overlap.mjs` even though they live in a sibling (see that file on why).
+export {
+  PULL_LIST_LIMIT,
+  REST_FILES_CAP,
+  SEARCH_PAGE_LIMIT,
+  changedPaths,
+  readOpenPulls,
+  readUpstreamPulls
+} from './local-patch-overlap-pulls.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
-const REPO = 'nplez1/orca'
-/** Where an upstream-bound pull request lives, which is where the rule says a patch could leak. */
-const UPSTREAM = 'stablyai/orca'
-/** This fork's GitHub owner: the head-owner the upstream search is scoped to. */
-const FORK_OWNER = 'nplez1'
 /** The subject prefix `LOCAL-PATCHES.md` § Rules mandates for a fork-only commit. */
 export const LOCAL_PATCH_PREFIX = 'local('
-/** Without an explicit limit `gh pr list` answers with 30, so the 31st open PR would be invisible. */
-export const PULL_LIST_LIMIT = 300
-/** GitHub's search API pages at 100, so a larger upstream result set cannot be read in one run. */
-export const SEARCH_PAGE_LIMIT = 100
-/** The pull-request files endpoint stops here, so a PR above it cannot have its list verified. */
-export const REST_FILES_CAP = 3000
 /** Records from `git log --format`; a patch subject cannot contain either byte. */
 const RECORD = '\x1e'
 const FIELD = '\x1f'
@@ -159,16 +168,6 @@ function gitRunner(root) {
     })
 }
 
-function ghRunner(root) {
-  return (args) =>
-    execFileSync('gh', args, {
-      cwd: root,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe']
-    })
-}
-
 function commitPresent(runGit, revision) {
   try {
     runGit(['cat-file', '-e', `${revision}^{commit}`])
@@ -178,7 +177,6 @@ function commitPresent(runGit, revision) {
   }
 }
 
-/** The first fork-line ref that resolves, so a stale `origin/main` cannot silently stand in for `main`. */
 export function forkLineRef(runGit) {
   // Why `symbolic-ref` first: the remote's own default branch, which is the resolved answer rather
   // than this file's guess at it.
@@ -309,171 +307,6 @@ export function readLocalPatches({ root = ROOT, line = null, runGit = gitRunner(
   return { ref, sha, patches }
 }
 
-/**
- * A pull request's changed paths. Tolerant of both shapes it arrives in — GitHub's `{ path }` entries
- * and the strings this module normalises them to — because a mismatch here intersects nothing, and an
- * empty intersection is this check's pass.
- */
-export function changedPaths(pull) {
-  return [
-    ...new Set(
-      (pull?.files ?? [])
-        .map((entry) => (typeof entry === 'string' ? entry : entry?.path))
-        .filter(Boolean)
-    )
-  ].sort()
-}
-
-function completeFiles({ number, repo, runGh, expected }) {
-  // Why the REST listing and not `gh pr diff`: GitHub refuses the diff media type above ~300 files, so
-  // a large PR would read as unverifiable for as long as it is open. This endpoint pages up to 3000.
-  const answered = runGh([
-    'api',
-    '--paginate',
-    `repos/${repo}/pulls/${number}/files?per_page=100`,
-    '--jq',
-    '.[].filename'
-  ])
-  const files = [
-    ...new Set(
-      answered
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-    )
-  ].sort()
-  if (files.length !== expected) {
-    throw new Error(
-      `PR #${number} reports ${expected} changed file(s) and GitHub listed ${files.length}, so its file list cannot be verified${expected > REST_FILES_CAP ? ` (the listing stops at ${REST_FILES_CAP})` : ''}`
-    )
-  }
-  return files
-}
-
-/**
- * One pull request as this check reads it, from whichever listing produced it.
- *
- * Every unreadable answer throws rather than being skipped: a PR that cannot be read is a PR whose
- * overlap is unknown, and dropping it would report the obstacle as a clean result. The base is the one
- * field that decides which rule applies, so a pull request without one is refused here rather than
- * classified by a guess.
- */
-function pullFrom({ pull, repo, runGh }) {
-  const number = Number(pull?.number)
-  if (!Number.isInteger(number) || number <= 0) {
-    throw new Error(`a listing answered a pull request with no number: ${JSON.stringify(pull)}`)
-  }
-  const baseRefName = String(pull.baseRefName ?? '').trim()
-  if (baseRefName === '') {
-    throw new Error(
-      `PR #${number} on ${repo} answered no base branch, so whether the fork line is its base cannot be answered`
-    )
-  }
-  const expected = Number(pull.changedFiles)
-  if (!Number.isInteger(expected) || expected < 0) {
-    throw new Error(
-      `the listing answered no changedFiles for PR #${number}, so its file list cannot be verified`
-    )
-  }
-  const listed = changedPaths(pull)
-  return {
-    number,
-    repo,
-    baseRefName,
-    headRefName: pull.headRefName ?? '',
-    headRefOid: pull.headRefOid ?? '',
-    files: listed.length === expected ? listed : completeFiles({ number, repo, runGh, expected })
-  }
-}
-
-/** The OPEN pull requests on this repository, each with its base and every file it changes. */
-export function readOpenPulls({ root = ROOT, repo = REPO, runGh = ghRunner(root) } = {}) {
-  const pulls = JSON.parse(
-    runGh([
-      'pr',
-      'list',
-      '--repo',
-      repo,
-      '--state',
-      'open',
-      '--limit',
-      String(PULL_LIST_LIMIT),
-      '--json',
-      'number,baseRefName,headRefName,headRefOid,changedFiles,files'
-    ])
-  )
-  if (!Array.isArray(pulls)) {
-    throw new Error('gh pr list did not answer with a list of pull requests')
-  }
-  // Why fail here rather than report: at the cap, the list itself may be missing open PRs, which is the
-  // same false pass as a truncated file field one level down.
-  if (pulls.length >= PULL_LIST_LIMIT) {
-    throw new Error(
-      `the open PR list hit its --limit ${PULL_LIST_LIMIT}, so older open PRs were not read`
-    )
-  }
-  return pulls.map((pull) => pullFrom({ pull, repo, runGh }))
-}
-
-/**
- * The OPEN pull requests on upstream whose head branch belongs to this fork — the leak path the rule
- * names.
- *
- * Why a search and not a listing: `stablyai/orca` has thousands of open pull requests (4516 on
- * 2026-12-04), so enumerating them to discard all but a handful would cost ~46 paginated calls every
- * run. `head:<owner>` is GitHub's own head-owner qualifier and answers this directly; the result is
- * then read per pull request, so its base and files are the same facts the fork listing gives. A result
- * larger than one search page is cannot-tell rather than a partial read — if that qualifier were ever
- * ignored, the guard turns a silent miss into a visible exit 2.
- */
-export function readUpstreamPulls({
-  root = ROOT,
-  upstream = UPSTREAM,
-  owner = FORK_OWNER,
-  runGh = ghRunner(root)
-} = {}) {
-  const answered = JSON.parse(
-    runGh([
-      'api',
-      `search/issues?q=repo:${upstream}+type:pr+state:open+head:${owner}&per_page=${SEARCH_PAGE_LIMIT}`
-    ])
-  )
-  const total = Number(answered?.total_count)
-  if (!Number.isInteger(total) || total < 0) {
-    throw new Error(`the upstream search answered no total_count, so its pull requests are unknown`)
-  }
-  if (total > SEARCH_PAGE_LIMIT) {
-    throw new Error(
-      `upstream answered ${total} open pull requests headed by ${owner}, more than the ${SEARCH_PAGE_LIMIT} one search page returns, so they were not all read`
-    )
-  }
-  const numbers = (answered.items ?? [])
-    .map((item) => Number(item?.number))
-    .filter((number) => Number.isInteger(number) && number > 0)
-  if (numbers.length !== total) {
-    throw new Error(
-      `the upstream search counted ${total} pull request(s) and listed ${numbers.length}, so the two disagree`
-    )
-  }
-  return numbers.map((number) =>
-    pullFrom({
-      pull: JSON.parse(
-        runGh([
-          'pr',
-          'view',
-          String(number),
-          '--repo',
-          upstream,
-          '--json',
-          'number,baseRefName,headRefName,headRefOid,changedFiles,files'
-        ])
-      ),
-      repo: upstream,
-      runGh
-    })
-  )
-}
-
 function isAncestor(runGit, sha, of) {
   try {
     runGit(['merge-base', '--is-ancestor', sha, of])
@@ -574,12 +407,17 @@ export function judgeOverlap({
       continue
     }
     const onForkLine = pull.repo === forkBase.repo && pull.baseRefName === forkBase.branch
+    const basis = onForkLine
+      ? 'fork-line'
+      : pull.repo === forkBase.repo
+        ? 'stacked-base'
+        : 'foreign-base'
     const entry = {
       number: pull.number,
       repo: pull.repo ?? forkBase.repo,
       headRefName: pull.headRefName ?? '',
       baseRefName: pull.baseRefName ?? '',
-      basis: onForkLine ? 'fork-line' : 'foreign-base'
+      basis: basis
     }
     if (!onForkLine) {
       // Why every overlapping file fails here: this base carries no local patch, so the branch's diff
@@ -669,6 +507,11 @@ const REMEDY = {
     '    that base is not the fork line, so it carries none of those patches: landing this PR would',
     '    take these files upstream without the fork\u2019s change and the next sync would land the',
     '    disagreement — keep that file out of this PR\u2019s diff, or open the PR against the fork instead'
+  ],
+  'stacked-base': [
+    '    that base is another branch in the fork, not the fork line, so no merge-base test applies here:',
+    '    confirm the base branch carries those patches, then base this PR on the fork line — or keep',
+    '    that file out of its diff'
   ]
 }
 

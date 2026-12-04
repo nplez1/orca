@@ -66,7 +66,7 @@ describe('the rule splits on the pull request base', () => {
     })
 
     expect(verdict.findings[0]).toMatchObject({
-      basis: 'foreign-base',
+      basis: 'stacked-base',
       base: 'nplez1/orca#nplez1/topic'
     })
   })
@@ -122,6 +122,7 @@ describe('readUpstreamPulls', () => {
     number: 700,
     baseRefName: 'main',
     headRefName: 'nplez1/topic',
+    headRepositoryOwner: { login: 'nplez1' },
     headRefOid: 'abc',
     changedFiles: 1,
     files: [file('src/main/ipc/runtime.ts')]
@@ -164,6 +165,29 @@ describe('readUpstreamPulls', () => {
     expect(() =>
       readUpstreamPulls({ root: '/fixture', runGh: fakeGh({ upstream: { items: [1], total: 2 } }) })
     ).toThrow(/the two disagree/)
+  })
+
+  it('drops a search hit whose head repository is not this fork', () => {
+    const pulls = readUpstreamPulls({
+      root: '/fixture',
+      runGh: fakeGh({
+        upstream: {
+          items: [700],
+          pull: { ...upstreamPull, headRepositoryOwner: { login: 'someone-else' } }
+        }
+      })
+    })
+
+    expect(pulls).toEqual([])
+  })
+
+  it('refuses a search GitHub reported as incomplete, whose count would match its partial items', () => {
+    expect(() =>
+      readUpstreamPulls({
+        root: '/fixture',
+        runGh: fakeGh({ upstream: { items: [1], incomplete: true } })
+      })
+    ).toThrow(/incomplete results/)
   })
 })
 

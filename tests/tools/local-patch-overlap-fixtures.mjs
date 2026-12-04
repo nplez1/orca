@@ -126,6 +126,7 @@ export function fakeGh({ pulls = [], files = () => '', apiBase = BASE, upstream 
       }
       return JSON.stringify({
         total_count: upstream.total ?? upstream.items.length,
+        incomplete_results: upstream.incomplete === true,
         items: upstream.items.map((number) => ({ number }))
       })
     }
