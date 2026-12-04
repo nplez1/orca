@@ -245,7 +245,8 @@ describe('readOpenPulls', () => {
           pulls: [
             { number: 9, headRefName: 'b', headRefOid: 'abc', changedFiles: 4, files: listed }
           ],
-          files: () => 'a.ts'        })
+          files: () => 'a.ts'
+        })
       })
     ).toThrow(/cannot be verified/)
   })
@@ -533,7 +534,7 @@ describe('the CLI contract the check family reads', () => {
         '--quiet',
         '--no-tags',
         'origin',
-        'main:refs/remotes/origin/main'
+        '+main:refs/remotes/origin/main'
       ])
     } finally {
       fixture.remove()
@@ -554,7 +555,9 @@ describe('the CLI contract the check family reads', () => {
   })
 
   it('asks ancestry only for the patches that own an overlapping file', () => {
-    const fixture = fixtures({ log: `${PATCH_LOG}${record(SHA_C, 'local(lint): elsewhere', ['src/elsewhere.ts'])}` })
+    const fixture = fixtures({
+      log: `${PATCH_LOG}${record(SHA_C, 'local(lint): elsewhere', ['src/elsewhere.ts'])}`
+    })
     try {
       const runGit = fakeGit({ log: readFileSync(fixture.patchList, 'utf8') })
       runCli(fixture, {

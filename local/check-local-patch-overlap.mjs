@@ -200,15 +200,18 @@ export function resolveLineRef(runGit, line = null) {
  * Why: the case this check exists for is a patch that landed on `main`, and a clone whose `origin/main`
  * has not been fetched since does not carry it — so the check would pass on exactly the branch that
  * patch is about to collide with. One fetch is cheaper than a stale pass, and it is the same live read
- * `local/branch-status.mjs` makes. A local ref, or an explicit `--line`, is left alone.
+ * `local/branch-status.mjs` makes. A local ref is left alone; a `--line` that is itself a
+ * remote-tracking ref is still refreshed, because it is the live line either way.
  */
 export function refreshForkLine({ line, runGit }) {
   const tracked = /^refs\/remotes\/([^/]+)\//.exec(String(line ?? ''))
   if (!tracked) {
     return false
   }
+  // Why the `+`: a bare refspec is refused as a non-fast-forward update, so a force-pushed fork line
+  // would make every run after it exit 2 until someone fetched by hand.
   try {
-    runGit(['fetch', '--quiet', '--no-tags', tracked[1], `${branchNameFor(line)}:${line}`])
+    runGit(['fetch', '--quiet', '--no-tags', tracked[1], `+${branchNameFor(line)}:${line}`])
     return true
   } catch (error) {
     throw new Error(
@@ -288,7 +291,14 @@ function completeFiles({ number, repo, runGh, expected }) {
     '--jq',
     '.[].filename'
   ])
-  const files = [...new Set(answered.split('\n').map((line) => line.trim()).filter(Boolean))].sort()
+  const files = [
+    ...new Set(
+      answered
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+    )
+  ].sort()
   if (files.length !== expected) {
     throw new Error(
       `PR #${number} reports ${expected} changed file(s) and GitHub listed ${files.length}, so its file list cannot be verified${expected > REST_FILES_CAP ? ` (the listing stops at ${REST_FILES_CAP})` : ''}`
