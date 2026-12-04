@@ -63,6 +63,8 @@ const REPO = 'nplez1/orca'
 export const LOCAL_PATCH_PREFIX = 'local('
 /** Without an explicit limit `gh pr list` answers with 30, so the 31st open PR would be invisible. */
 export const PULL_LIST_LIMIT = 300
+/** The pull-request files endpoint stops here, so a PR above it cannot have its list verified. */
+export const REST_FILES_CAP = 3000
 /** Records from `git log --format`; a patch subject cannot contain either byte. */
 const RECORD = '\x1e'
 const FIELD = '\x1f'
@@ -193,6 +195,29 @@ export function resolveLineRef(runGit, line = null) {
 }
 
 /**
+ * Fetch the fork line before judging it.
+ *
+ * Why: the case this check exists for is a patch that landed on `main`, and a clone whose `origin/main`
+ * has not been fetched since does not carry it — so the check would pass on exactly the branch that
+ * patch is about to collide with. One fetch is cheaper than a stale pass, and it is the same live read
+ * `local/branch-status.mjs` makes. A local ref, or an explicit `--line`, is left alone.
+ */
+export function refreshForkLine({ line, runGit }) {
+  const tracked = /^refs\/remotes\/([^/]+)\//.exec(String(line ?? ''))
+  if (!tracked) {
+    return false
+  }
+  try {
+    runGit(['fetch', '--quiet', '--no-tags', tracked[1], `${branchNameFor(line)}:${line}`])
+    return true
+  } catch (error) {
+    throw new Error(
+      `could not refresh ${line} from ${tracked[1]} (${firstLine(error)}), so the patch series may be stale`
+    )
+  }
+}
+
+/**
  * The whole local patch series, as `{ ref, sha, patches }`.
  *
  * Why an empty series throws: `main` always carries `local(...)` commits, so zero of them means the ref
@@ -254,14 +279,19 @@ export function changedPaths(pull) {
 }
 
 function completeFiles({ number, repo, runGh, expected }) {
-  const answered = runGh(['pr', 'diff', String(number), '--repo', repo, '--name-only'])
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-  const files = [...new Set(answered)].sort()
+  // Why the REST listing and not `gh pr diff`: GitHub refuses the diff media type above ~300 files, so
+  // a large PR would read as unverifiable for as long as it is open. This endpoint pages up to 3000.
+  const answered = runGh([
+    'api',
+    '--paginate',
+    `repos/${repo}/pulls/${number}/files?per_page=100`,
+    '--jq',
+    '.[].filename'
+  ])
+  const files = [...new Set(answered.split('\n').map((line) => line.trim()).filter(Boolean))].sort()
   if (files.length !== expected) {
     throw new Error(
-      `PR #${number} reports ${expected} changed file(s) and gh pr diff answered ${files.length}, so its file list cannot be verified`
+      `PR #${number} reports ${expected} changed file(s) and GitHub listed ${files.length}, so its file list cannot be verified${expected > REST_FILES_CAP ? ` (the listing stops at ${REST_FILES_CAP})` : ''}`
     )
   }
   return files
@@ -344,6 +374,7 @@ function isAncestor(runGit, sha, of) {
 export function createPendingResolver({ line, repo = REPO, runGit, runGh, patches = [] }) {
   const lineBranch = branchNameFor(line)
   const contained = new Map()
+  const series = patches.map((patch) => patch.sha)
   const baseFor = (pull) => {
     const head = pull.headRefOid
     if (!head) {
@@ -359,16 +390,16 @@ export function createPendingResolver({ line, repo = REPO, runGit, runGh, patche
     }
     return base
   }
-  return (pull) => {
+  return (pull, relevant = series) => {
     const base = baseFor(pull)
     const pending = new Set()
-    for (const patch of patches) {
-      const key = `${base}:${patch.sha}`
+    for (const sha of relevant) {
+      const key = `${base}:${sha}`
       if (!contained.has(key)) {
-        contained.set(key, isAncestor(runGit, patch.sha, base))
+        contained.set(key, isAncestor(runGit, sha, base))
       }
       if (!contained.get(key)) {
-        pending.add(patch.sha)
+        pending.add(sha)
       }
     }
     return { base, pending }
@@ -383,9 +414,11 @@ function hasNoResolver() {
  * The intersection, as findings an operator can act on: one entry per (pull request, file), naming the
  * patches that own the file.
  *
- * `pendingFor(pull)` answers `{ base, pending }` — the commit the branch forked from and the patch
- * shas that landed after it. A file every owning patch already covers goes to `carried` instead of
- * `findings`, so the report still shows it and the exit code does not.
+ * `pendingFor(pull, relevant)` answers `{ base, pending }` — the commit the branch forked from and the
+ * patch shas that landed after it. `relevant` holds the patches that own the overlapping files, so a
+ * series of hundreds costs one ancestry check per owning patch rather than one per patch. A file every
+ * owning patch already covers goes to `carried` instead of `findings`, so the report still shows it and
+ * the exit code does not.
  */
 export function judgeOverlap({ patches = [], pulls = [], pendingFor = null } = {}) {
   if (typeof pendingFor !== 'function') {
@@ -406,7 +439,10 @@ export function judgeOverlap({ patches = [], pulls = [], pendingFor = null } = {
     if (files.length === 0) {
       continue
     }
-    const { base, pending } = pendingFor(pull)
+    const relevant = [
+      ...new Set(files.flatMap((file) => owners.get(file).map((patch) => patch.sha)))
+    ]
+    const { base, pending } = pendingFor(pull, relevant)
     const entry = { number: pull.number, headRefName: pull.headRefName ?? '', base }
     const late = []
     const settled = []
@@ -508,8 +544,8 @@ export function describeVerdict(verdict) {
   if (verdict.findings.length > 0) {
     lines.push(
       'LOCAL-PATCHES.md § Rules: a local patch may only touch files that no PR branch owns. Land the PR',
-      'first, or move the fork hunks into a fork-owned module, so the fork and the branch cannot carry',
-      'two versions of one file.'
+      'before the patch, or rebase the branch onto main where the patch already is, so the fork and the',
+      'branch cannot carry two versions of one file.'
     )
   }
   return lines.join('\n')
@@ -531,20 +567,22 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   const error = deps.error ?? ((line) => console.error(line))
   let verdict
   try {
-    const { ref, sha, patches } = readLocalPatches({ root, line: options.line, runGit })
+    const line = resolveLineRef(runGit, options.line)
+    refreshForkLine({ line, runGit })
+    const { ref, sha, patches } = readLocalPatches({ root, line, runGit })
     const pulls = readOpenPulls({ root, repo, runGh })
     const resolvePending =
       deps.pendingFor ?? createPendingResolver({ line: ref, repo, runGit, runGh, patches })
-    const pendingFor = deps.wrapPendingFor
-      ? deps.wrapPendingFor(resolvePending)
-      : (pull) => {
-          try {
-            return resolvePending(pull)
-          } catch (caught) {
-            const branch = pull.headRefName ? ` (${pull.headRefName})` : ''
-            throw new Error(`PR #${pull.number}${branch}: ${firstLine(caught)}`)
-          }
-        }
+    // Why the wrapper: an unresolved merge base or an unanswerable ancestry question is about one pull
+    // request, and the operator has to know which one before it means anything.
+    const pendingFor = (pull, relevant) => {
+      try {
+        return resolvePending(pull, relevant)
+      } catch (caught) {
+        const branch = pull.headRefName ? ` (${pull.headRefName})` : ''
+        throw new Error(`PR #${pull.number}${branch}: ${firstLine(caught)}`)
+      }
+    }
     verdict = {
       line: ref,
       lineSha: sha,

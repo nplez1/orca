@@ -17,6 +17,7 @@ import {
 const SHA_A = '4fc4ac18cb9a1b2c3d4e5f60718293a4b5c6d7e8'
 const SHA_B = 'cfa65f6c6430a1b2c3d4e5f60718293a4b5c6d7e'
 const SHA_DOCS = '2badaa2e1770a1b2c3d4e5f60718293a4b5c6d7e'
+const SHA_C = '43df32543770a1b2c3d4e5f60718293a4b5c6d7e'
 const LINE_SHA = 'bbd9146413ece308ae0cc808e57d104c534d4721'
 const BASE = '81b3c26f07318b4c6350c6b7e5c55bc64da1f50b'
 
@@ -71,7 +72,8 @@ function fakeGit({
   shallow = false,
   head = 'abc',
   base = BASE,
-  ancestors = []
+  ancestors = [],
+  fetchFails = false
 } = {}) {
   const calls = []
   const run = (rawArgs) => {
@@ -82,6 +84,12 @@ function fakeGit({
         return shallow ? 'true\n' : 'false\n'
       }
       return `${LINE_SHA}\n`
+    }
+    if (args[0] === 'fetch') {
+      if (fetchFails) {
+        throw Object.assign(new Error('could not read from remote repository'), { status: 128 })
+      }
+      return ''
     }
     if (args[0] === 'log') {
       return log
@@ -109,16 +117,16 @@ function fakeGit({
   return run
 }
 
-function fakeGh({ pulls = [], diff = () => '', apiBase = BASE } = {}) {
+function fakeGh({ pulls = [], files = () => '', apiBase = BASE } = {}) {
   return (args) => {
+    if (args[0] === 'api' && String(args[2] ?? '').endsWith('/files?per_page=100')) {
+      return files(Number(/\/pulls\/(\d+)\//.exec(args[2])?.[1]))
+    }
     if (args[0] === 'api') {
       return JSON.stringify({ merge_base_commit: { sha: apiBase } })
     }
     if (args[0] === 'pr' && args[1] === 'list') {
       return JSON.stringify(pulls)
-    }
-    if (args[0] === 'pr' && args[1] === 'diff') {
-      return diff(args[2])
     }
     throw new Error(`unexpected gh call: ${args.join(' ')}`)
   }
@@ -220,7 +228,7 @@ describe('readOpenPulls', () => {
         pulls: [
           { number: 57091, headRefName: 'b', headRefOid: 'abc', changedFiles: 101, files: listed }
         ],
-        diff: () => `${listed.map((entry) => entry.path).join('\n')}\n${hidden}\n`
+        files: () => `${listed.map((entry) => entry.path).join('\n')}\n${hidden}`
       })
     })
 
@@ -237,8 +245,7 @@ describe('readOpenPulls', () => {
           pulls: [
             { number: 9, headRefName: 'b', headRefOid: 'abc', changedFiles: 4, files: listed }
           ],
-          diff: () => 'a.ts\n'
-        })
+          files: () => 'a.ts'        })
       })
     ).toThrow(/cannot be verified/)
   })
@@ -510,6 +517,66 @@ describe('the CLI contract the check family reads', () => {
 
       expect(code).toBe(2)
       expect(err).toContain('so nothing was judged')
+    } finally {
+      fixture.remove()
+    }
+  })
+
+  it('reads the fork line live, so a patch that landed on GitHub main is not missed', () => {
+    const fixture = fixtures()
+    try {
+      const runGit = fakeGit({ log: readFileSync(fixture.patchList, 'utf8') })
+      runCli(fixture, { runGit })
+
+      expect(runGit.calls).toContainEqual([
+        'fetch',
+        '--quiet',
+        '--no-tags',
+        'origin',
+        'main:refs/remotes/origin/main'
+      ])
+    } finally {
+      fixture.remove()
+    }
+  })
+
+  it('exits 2 when the line cannot be refreshed, rather than judging a stale one', () => {
+    const fixture = fixtures()
+    try {
+      const runGit = fakeGit({ log: readFileSync(fixture.patchList, 'utf8'), fetchFails: true })
+      const { code, err } = runCli(fixture, { runGit })
+
+      expect(code).toBe(2)
+      expect(err).toContain('could not refresh refs/remotes/origin/main')
+    } finally {
+      fixture.remove()
+    }
+  })
+
+  it('asks ancestry only for the patches that own an overlapping file', () => {
+    const fixture = fixtures({ log: `${PATCH_LOG}${record(SHA_C, 'local(lint): elsewhere', ['src/elsewhere.ts'])}` })
+    try {
+      const runGit = fakeGit({ log: readFileSync(fixture.patchList, 'utf8') })
+      runCli(fixture, {
+        runGit,
+        runGh: fakeGh({
+          pulls: [
+            {
+              number: 601,
+              headRefName: 'b',
+              headRefOid: 'abc',
+              changedFiles: 1,
+              files: [file('src/main/ipc/runtime.ts')]
+            }
+          ]
+        })
+      })
+      const probes = runGit.calls.filter(
+        (args) => args[0] === 'merge-base' && args[1] === '--is-ancestor'
+      )
+
+      expect(probes).toHaveLength(2)
+      expect(probes.map((args) => args[2])).toEqual([SHA_A, SHA_B])
     } finally {
       fixture.remove()
     }
