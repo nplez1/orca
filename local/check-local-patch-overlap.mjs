@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * An open PR branch that predates a local patch may not change the file that patch touches
- * (`LOCAL-PATCHES.md` § Rules).
+ * An open PR branch may not change a file a local patch owns (`LOCAL-PATCHES.md` § Rules).
  *
  * That rule has been prose since the fork began, and prose does not fail. It cost a real conflict in
  * PR #520: the branch was cut from `main`, a local patch carrying the same rule then landed on `main`,
@@ -15,36 +14,51 @@
  * owned, and a window would make the answer depend on the day it was asked. `LOCAL-PATCHES.md`'s prose
  * entries name anchors for only a subset of those files, so the commit prefix is the ruler.
  *
- * Which overlaps fail is decided by the branch's merge base with the fork line, not by the hunks:
+ * Which rule applies is decided by the pull request's **base**, because that is what decides whether the
+ * patches are in the branch at all:
  *
- *   - a patch that landed **after** that base is not in the branch, so the two sides disagree about
- *     the file today — the #520 shape, and this exits 1;
- *   - a patch the base **already carries** is an ordinary edit on top of the fork's hunks, which
- *     merges cleanly. It is reported under "already carried" and does not fail. Failing it would make
- *     this check red every day a fork PR is open, and a check that is always red is not run.
+ *   - **Base is the fork line** (the fork's own default branch, resolved — see `resolveLineRef`). Here
+ *     the merge base with that line is meaningful: a patch that landed after it is not in the branch,
+ *     so the two sides disagree about the file today (the #520 shape, exit 1, remedy "rebase"); a
+ *     patch the base already carries is an ordinary edit on top of the fork's hunks, printed under
+ *     "already carried" and not a failure. Failing that class would make this red every day a fork PR
+ *     is open, and a check that is always red is not run.
+ *   - **Base is anything else** — an upstream-bound branch, or a fork branch off a non-default base.
+ *     There is no merge-base test to make, because that base carries no local patch at all: the PR's
+ *     diff would take the file upstream without the fork's change and the next sync would land the
+ *     disagreement. **Any** overlap is therefore a finding, and every finding names the base that made
+ *     it one, so the two rules are distinguishable without reading this file.
+ *   - **An unreadable base is cannot-tell** (exit 2). This is the case where guessing is worst: the base
+ *     is the only thing that says which rule to apply.
+ *
+ * Fork-based pull requests are read from `nplez1/orca`; upstream-bound ones live on `stablyai/orca`, so
+ * they are found with one search for open pull requests whose head is this fork (`head:nplez1`) and then
+ * read individually — the upstream repository has thousands of open PRs and enumerating them to throw
+ * almost all away would make every run slow.
  *
  * Closed and merged pull requests are not candidates: a merged branch's files are in `main` already, so
  * the disagreement it could cause has either happened or not, and flagging it forever would make this
  * useless. A file both sides changed is a finding whatever the hunks would do — the rule is file
  * ownership, and a silent disagreement about one is worse than a conflict that announces itself.
  *
- * An empty intersection is a pass and costs one `git log` and one `gh pr list` per run. The file list is
- * verified rather than trusted: `gh pr list` reports how many files a PR changes but asks GitHub for at
- * most 100 of them, so a short or odd-shaped list is completed with one `gh pr diff --name-only` and is
- * "cannot tell" when the two still disagree. A truncated list would hide a finding.
+ * An empty intersection is a pass and costs one `git log`, two listings and one fetch of the fork line.
+ * The file list is verified rather than trusted: `gh pr list` reports how many files a PR changes but
+ * asks GitHub for at most 100 of them, so a short or oddly-shaped list is completed by paging the
+ * pull-request files endpoint, and is "cannot tell" when the two still disagree — a truncated list would
+ * hide a finding.
  *
  *   node local/check-local-patch-overlap.mjs               report
  *   node local/check-local-patch-overlap.mjs --json        the same facts as JSON
- *   node local/check-local-patch-overlap.mjs --line <ref>  judge a fork line other than origin/main
+ *   node local/check-local-patch-overlap.mjs --line <ref>  judge a fork line other than origin's default
  *
- * Exit codes are the contract: 0 no branch predates a patch on a file it changes, 1 one does, 2 cannot
+ * Exit codes are the contract: 0 no open branch changes a file a local patch owns, 1 one does, 2 cannot
  * tell. "Cannot tell" is not a pass — no `gh`, no fork line, a shallow clone (whose `git log` reads the
- * series short), an empty series, an unverifiable file list or an unknown merge base all exit 2 rather
- * than report a clean intersection.
+ * series short), an empty series, an unverifiable file list, an unreadable pull request base or an
+ * unknown merge base all exit 2 rather than report a clean intersection.
  *
- * Not covered, deliberately: upstream-bound PRs live on `stablyai/orca` and are not listed here (the
- * rule names them as the leak path, and a later change can add them); a PR-side rename reports only its
- * new path, so a patch-owned file moved to a fresh name does not intersect.
+ * Not covered, deliberately: a PR-side rename reports only its new path, so a patch-owned file moved to
+ * a fresh name does not intersect; and the upstream search is scoped to this fork's head owner, so a
+ * pull request opened upstream from an account this fork does not push with would not be seen.
  *
  * Wiring it into the family later is one row in `local/ci-health-report.mjs`'s `CHECKS`, `{ name:
  * 'check-local-patch-overlap', script: 'local/check-local-patch-overlap.mjs' }`. It is not wired here
@@ -59,10 +73,16 @@ import { FORK_LINE_REFS } from './fork-owned-paths.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const REPO = 'nplez1/orca'
+/** Where an upstream-bound pull request lives, which is where the rule says a patch could leak. */
+const UPSTREAM = 'stablyai/orca'
+/** This fork's GitHub owner: the head-owner the upstream search is scoped to. */
+const FORK_OWNER = 'nplez1'
 /** The subject prefix `LOCAL-PATCHES.md` § Rules mandates for a fork-only commit. */
 export const LOCAL_PATCH_PREFIX = 'local('
 /** Without an explicit limit `gh pr list` answers with 30, so the 31st open PR would be invisible. */
 export const PULL_LIST_LIMIT = 300
+/** GitHub's search API pages at 100, so a larger upstream result set cannot be read in one run. */
+export const SEARCH_PAGE_LIMIT = 100
 /** The pull-request files endpoint stops here, so a PR above it cannot have its list verified. */
 export const REST_FILES_CAP = 3000
 /** Records from `git log --format`; a patch subject cannot contain either byte. */
@@ -160,6 +180,19 @@ function commitPresent(runGit, revision) {
 
 /** The first fork-line ref that resolves, so a stale `origin/main` cannot silently stand in for `main`. */
 export function forkLineRef(runGit) {
+  // Why `symbolic-ref` first: the remote's own default branch, which is the resolved answer rather
+  // than this file's guess at it.
+  try {
+    const head = runGit(['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']).trim()
+    const resolved = head.replace(/^refs\/remotes\/origin\//, '')
+    if (resolved !== '' && resolved !== head) {
+      const ref = `refs/remotes/origin/${resolved}`
+      runGit(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
+      return ref
+    }
+  } catch {
+    // No `origin/HEAD` in this clone: fall through to the list.
+  }
   for (const ref of FORK_LINE_REFS) {
     try {
       runGit(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
@@ -178,6 +211,16 @@ export function branchNameFor(ref) {
 }
 
 /** The fork line to judge: `--line` when given, else the first of `FORK_LINE_REFS` that resolves. */
+/**
+ * The fork line to judge: `--line` when given, else `origin`'s own default branch, else the first of
+ * `FORK_LINE_REFS` that resolves.
+ *
+ * Why the remote's default and not the literal `main`: which branch this fork's line is on is a fact
+ * about the remote, and a check that hard-codes it would silently judge the wrong branch after a rename
+ * — the 2026-11-09 rename of `nplez1/main` to `main` is exactly that hazard. `refs/remotes/origin/HEAD`
+ * is git's own record of it, written by `git clone` and repairable with `git remote set-head`; a clone
+ * without it falls back to the list, which is still `origin/main` first.
+ */
 export function resolveLineRef(runGit, line = null) {
   if (line) {
     try {
@@ -308,11 +351,42 @@ function completeFiles({ number, repo, runGh, expected }) {
 }
 
 /**
- * The OPEN pull requests on this repository, each with every file it changes.
+ * One pull request as this check reads it, from whichever listing produced it.
  *
  * Every unreadable answer throws rather than being skipped: a PR that cannot be read is a PR whose
- * overlap is unknown, and dropping it would report the obstacle as a clean result.
+ * overlap is unknown, and dropping it would report the obstacle as a clean result. The base is the one
+ * field that decides which rule applies, so a pull request without one is refused here rather than
+ * classified by a guess.
  */
+function pullFrom({ pull, repo, runGh }) {
+  const number = Number(pull?.number)
+  if (!Number.isInteger(number) || number <= 0) {
+    throw new Error(`a listing answered a pull request with no number: ${JSON.stringify(pull)}`)
+  }
+  const baseRefName = String(pull.baseRefName ?? '').trim()
+  if (baseRefName === '') {
+    throw new Error(
+      `PR #${number} on ${repo} answered no base branch, so whether the fork line is its base cannot be answered`
+    )
+  }
+  const expected = Number(pull.changedFiles)
+  if (!Number.isInteger(expected) || expected < 0) {
+    throw new Error(
+      `the listing answered no changedFiles for PR #${number}, so its file list cannot be verified`
+    )
+  }
+  const listed = changedPaths(pull)
+  return {
+    number,
+    repo,
+    baseRefName,
+    headRefName: pull.headRefName ?? '',
+    headRefOid: pull.headRefOid ?? '',
+    files: listed.length === expected ? listed : completeFiles({ number, repo, runGh, expected })
+  }
+}
+
+/** The OPEN pull requests on this repository, each with its base and every file it changes. */
 export function readOpenPulls({ root = ROOT, repo = REPO, runGh = ghRunner(root) } = {}) {
   const pulls = JSON.parse(
     runGh([
@@ -325,7 +399,7 @@ export function readOpenPulls({ root = ROOT, repo = REPO, runGh = ghRunner(root)
       '--limit',
       String(PULL_LIST_LIMIT),
       '--json',
-      'number,headRefName,headRefOid,changedFiles,files'
+      'number,baseRefName,headRefName,headRefOid,changedFiles,files'
     ])
   )
   if (!Array.isArray(pulls)) {
@@ -338,25 +412,66 @@ export function readOpenPulls({ root = ROOT, repo = REPO, runGh = ghRunner(root)
       `the open PR list hit its --limit ${PULL_LIST_LIMIT}, so older open PRs were not read`
     )
   }
-  return pulls.map((pull) => {
-    const number = Number(pull.number)
-    if (!Number.isInteger(number) || number <= 0) {
-      throw new Error(`gh pr list answered a pull request with no number: ${JSON.stringify(pull)}`)
-    }
-    const expected = Number(pull.changedFiles)
-    if (!Number.isInteger(expected) || expected < 0) {
-      throw new Error(
-        `gh pr list answered no changedFiles for PR #${number}, so its file list cannot be verified`
-      )
-    }
-    const listed = changedPaths(pull)
-    return {
-      number,
-      headRefName: pull.headRefName ?? '',
-      headRefOid: pull.headRefOid ?? '',
-      files: listed.length === expected ? listed : completeFiles({ number, repo, runGh, expected })
-    }
-  })
+  return pulls.map((pull) => pullFrom({ pull, repo, runGh }))
+}
+
+/**
+ * The OPEN pull requests on upstream whose head branch belongs to this fork — the leak path the rule
+ * names.
+ *
+ * Why a search and not a listing: `stablyai/orca` has thousands of open pull requests (4516 on
+ * 2026-12-04), so enumerating them to discard all but a handful would cost ~46 paginated calls every
+ * run. `head:<owner>` is GitHub's own head-owner qualifier and answers this directly; the result is
+ * then read per pull request, so its base and files are the same facts the fork listing gives. A result
+ * larger than one search page is cannot-tell rather than a partial read — if that qualifier were ever
+ * ignored, the guard turns a silent miss into a visible exit 2.
+ */
+export function readUpstreamPulls({
+  root = ROOT,
+  upstream = UPSTREAM,
+  owner = FORK_OWNER,
+  runGh = ghRunner(root)
+} = {}) {
+  const answered = JSON.parse(
+    runGh([
+      'api',
+      `search/issues?q=repo:${upstream}+type:pr+state:open+head:${owner}&per_page=${SEARCH_PAGE_LIMIT}`
+    ])
+  )
+  const total = Number(answered?.total_count)
+  if (!Number.isInteger(total) || total < 0) {
+    throw new Error(`the upstream search answered no total_count, so its pull requests are unknown`)
+  }
+  if (total > SEARCH_PAGE_LIMIT) {
+    throw new Error(
+      `upstream answered ${total} open pull requests headed by ${owner}, more than the ${SEARCH_PAGE_LIMIT} one search page returns, so they were not all read`
+    )
+  }
+  const numbers = (answered.items ?? [])
+    .map((item) => Number(item?.number))
+    .filter((number) => Number.isInteger(number) && number > 0)
+  if (numbers.length !== total) {
+    throw new Error(
+      `the upstream search counted ${total} pull request(s) and listed ${numbers.length}, so the two disagree`
+    )
+  }
+  return numbers.map((number) =>
+    pullFrom({
+      pull: JSON.parse(
+        runGh([
+          'pr',
+          'view',
+          String(number),
+          '--repo',
+          upstream,
+          '--json',
+          'number,baseRefName,headRefName,headRefOid,changedFiles,files'
+        ])
+      ),
+      repo: upstream,
+      runGh
+    })
+  )
 }
 
 function isAncestor(runGit, sha, of) {
@@ -422,17 +537,25 @@ function hasNoResolver() {
 
 /**
  * The intersection, as findings an operator can act on: one entry per (pull request, file), naming the
- * patches that own the file.
+ * patches that own the file and the base that decided the rule.
  *
- * `pendingFor(pull, relevant)` answers `{ base, pending }` — the commit the branch forked from and the
- * patch shas that landed after it. `relevant` holds the patches that own the overlapping files, so a
- * series of hundreds costs one ancestry check per owning patch rather than one per patch. A file every
- * owning patch already covers goes to `carried` instead of `findings`, so the report still shows it and
- * the exit code does not.
+ * `forkBase` is `{ repo, branch }` — the fork's own line, resolved by the caller. A pull request based on
+ * it inherits the patches its base already carries, so `pendingFor(pull, relevant)` splits them:
+ * `{ base, pending }` is the commit the branch forked from and the patch shas that landed after it, and a
+ * file every owning patch already covers goes to `carried` rather than `findings`. Any other base carries
+ * no patch at all, so every overlapping file there is a finding and no merge base is asked for.
  */
-export function judgeOverlap({ patches = [], pulls = [], pendingFor = null } = {}) {
+export function judgeOverlap({
+  patches = [],
+  pulls = [],
+  pendingFor = null,
+  forkBase = null
+} = {}) {
   if (typeof pendingFor !== 'function') {
     hasNoResolver()
+  }
+  if (!forkBase || !forkBase.repo || !forkBase.branch) {
+    throw new Error('judgeOverlap needs the fork base ({ repo, branch }) to tell the rules apart')
   }
   const owners = new Map()
   for (const patch of patches) {
@@ -442,6 +565,7 @@ export function judgeOverlap({ patches = [], pulls = [], pendingFor = null } = {
       owners.set(file, list)
     }
   }
+  const forkLine = `${forkBase.repo}#${forkBase.branch}`
   const findings = []
   const carried = []
   for (const pull of [...pulls].sort((left, right) => left.number - right.number)) {
@@ -449,11 +573,29 @@ export function judgeOverlap({ patches = [], pulls = [], pendingFor = null } = {
     if (files.length === 0) {
       continue
     }
+    const onForkLine = pull.repo === forkBase.repo && pull.baseRefName === forkBase.branch
+    const entry = {
+      number: pull.number,
+      repo: pull.repo ?? forkBase.repo,
+      headRefName: pull.headRefName ?? '',
+      baseRefName: pull.baseRefName ?? '',
+      basis: onForkLine ? 'fork-line' : 'foreign-base'
+    }
+    if (!onForkLine) {
+      // Why every overlapping file fails here: this base carries no local patch, so the branch's diff
+      // would take the file upstream without the fork's change.
+      findings.push({
+        ...entry,
+        base: `${entry.repo}#${pull.baseRefName ?? '?'}`,
+        forkLine,
+        files: files.map((file) => ({ file, patches: owners.get(file), carried: 0 }))
+      })
+      continue
+    }
     const relevant = [
       ...new Set(files.flatMap((file) => owners.get(file).map((patch) => patch.sha)))
     ]
     const { base, pending } = pendingFor(pull, relevant)
-    const entry = { number: pull.number, headRefName: pull.headRefName ?? '', base }
     const late = []
     const settled = []
     for (const file of files) {
@@ -466,10 +608,10 @@ export function judgeOverlap({ patches = [], pulls = [], pendingFor = null } = {
       }
     }
     if (late.length > 0) {
-      findings.push({ ...entry, files: late })
+      findings.push({ ...entry, base, forkLine, files: late })
     }
     if (settled.length > 0) {
-      carried.push({ ...entry, files: settled })
+      carried.push({ ...entry, base, forkLine, files: settled })
     }
   }
   const countFiles = (entries) => entries.reduce((total, entry) => total + entry.files.length, 0)
@@ -477,6 +619,10 @@ export function judgeOverlap({ patches = [], pulls = [], pendingFor = null } = {
     patches: patches.length,
     patchFiles: owners.size,
     pulls: pulls.length,
+    forkLineBased: pulls.filter(
+      (pull) => pull.repo === forkBase.repo && pull.baseRefName === forkBase.branch
+    ).length,
+    forkLine,
     fileCount: countFiles(findings),
     carriedCount: countFiles(carried),
     findings,
@@ -490,7 +636,10 @@ const PATCHES_PER_FILE = 3
 
 function describePull(entry, lines) {
   const branch = entry.headRefName ? ` (${entry.headRefName})` : ''
-  const base = entry.base ? `, forked from ${String(entry.base).slice(0, 11)},` : ''
+  const base =
+    entry.basis === 'fork-line'
+      ? `, forked from ${String(entry.base).slice(0, 11)},`
+      : `, based on ${entry.base},`
   lines.push(
     `PR #${entry.number}${branch}${base} changes ${entry.files.length} file(s) a local patch owns:`
   )
@@ -511,30 +660,35 @@ function describePull(entry, lines) {
   }
 }
 
+const REMEDY = {
+  'fork-line': [
+    '    those patches landed after the branch was cut, so the branch and the fork line disagree about',
+    '    these files now — rebase the branch onto the fork line, where the patches already are'
+  ],
+  'foreign-base': [
+    '    that base is not the fork line, so it carries none of those patches: landing this PR would',
+    '    take these files upstream without the fork\u2019s change and the next sync would land the',
+    '    disagreement — keep that file out of this PR\u2019s diff, or open the PR against the fork instead'
+  ]
+}
+
 export function describeVerdict(verdict) {
   const line = verdict.lineSha
     ? `${verdict.line}@${String(verdict.lineSha).slice(0, 11)}`
     : String(verdict.line ?? 'the fork line')
-  const scope =
-    `${verdict.patches} local patch(es) touch ${verdict.patchFiles} file(s); ` +
-    `${verdict.pulls} open PR(s) were read against ${line}`
+  const offLine = verdict.pulls - (verdict.forkLineBased ?? verdict.pulls)
+  const apart = offLine > 0 ? ` (${offLine} based elsewhere, where any overlap fails)` : ''
+  const scope = `${verdict.patches} local patch(es) touch ${verdict.patchFiles} file(s); ${verdict.pulls} open PR(s) were read against ${line}${apart}`
   const lines = []
   if (verdict.findings.length > 0) {
-    lines.push(
-      `local patch ownership: ${verdict.fileCount} file(s) an open PR branch changes after a local patch landed`,
-      ''
-    )
+    lines.push(`local patch ownership: ${verdict.fileCount} file(s) an open PR branch owns`, '')
     for (const entry of verdict.findings) {
       describePull(entry, lines)
-      lines.push(
-        '    those patches landed after the branch was cut, so the branch and main disagree about',
-        '    these files now — rebase the branch onto main, where the patches already are',
-        ''
-      )
+      lines.push(...(REMEDY[entry.basis] ?? REMEDY['fork-line']), '')
     }
   } else {
     lines.push(
-      `local patch ownership: pass — ${scope}, and no branch predates a patch on a file it changes.`
+      `local patch ownership: pass — ${scope}, and no open branch owns a file a patch owns.`
     )
     if (verdict.carried.length > 0) {
       lines.push('')
@@ -544,7 +698,7 @@ export function describeVerdict(verdict) {
     lines.push(
       verdict.findings.length > 0
         ? `already carried, not a disagreement (${verdict.carriedCount} file(s)):`
-        : `already carried by ${verdict.carried.length} PR(s), which is an ordinary edit on top of the fork's hunks:`
+        : `already carried by ${verdict.carried.length} PR(s) off the fork line, which is an ordinary edit on top of the fork's hunks:`
     )
     for (const entry of verdict.carried) {
       describePull(entry, lines)
@@ -554,8 +708,8 @@ export function describeVerdict(verdict) {
   if (verdict.findings.length > 0) {
     lines.push(
       'LOCAL-PATCHES.md § Rules: a local patch may only touch files that no PR branch owns. Land the PR',
-      'before the patch, or rebase the branch onto main where the patch already is, so the fork and the',
-      'branch cannot carry two versions of one file.'
+      'before the patch, or rebase the branch onto the fork line where the patch already is, so the fork',
+      'and the branch cannot carry two versions of one file.'
     )
   }
   return lines.join('\n')
@@ -580,7 +734,12 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     const line = resolveLineRef(runGit, options.line)
     refreshForkLine({ line, runGit })
     const { ref, sha, patches } = readLocalPatches({ root, line, runGit })
-    const pulls = readOpenPulls({ root, repo, runGh })
+    // Why both listings: the fork's own pull requests are the branch-versus-patch case, and the ones
+    // opened against upstream from this fork are the leak the rule writes its warning about.
+    const pulls = [
+      ...readOpenPulls({ root, repo, runGh }),
+      ...(deps.upstreamPulls ?? readUpstreamPulls({ root, runGh }))
+    ]
     const resolvePending =
       deps.pendingFor ?? createPendingResolver({ line: ref, repo, runGit, runGh, patches })
     // Why the wrapper: an unresolved merge base or an unanswerable ancestry question is about one pull
@@ -596,7 +755,12 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     verdict = {
       line: ref,
       lineSha: sha,
-      ...judgeOverlap({ patches, pulls, pendingFor })
+      ...judgeOverlap({
+        patches,
+        pulls,
+        pendingFor,
+        forkBase: { repo, branch: branchNameFor(ref) }
+      })
     }
   } catch (caught) {
     const reason = firstLine(caught)

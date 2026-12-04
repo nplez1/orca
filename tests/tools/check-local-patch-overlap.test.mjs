@@ -1,6 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   PULL_LIST_LIMIT,
@@ -8,146 +6,27 @@ import {
   changedPaths,
   describeVerdict,
   judgeOverlap,
-  main,
   parseLocalPatchLog,
   readLocalPatches,
   readOpenPulls
 } from '../../local/check-local-patch-overlap.mjs'
-
-const SHA_A = '4fc4ac18cb9a1b2c3d4e5f60718293a4b5c6d7e8'
-const SHA_B = 'cfa65f6c6430a1b2c3d4e5f60718293a4b5c6d7e'
-const SHA_DOCS = '2badaa2e1770a1b2c3d4e5f60718293a4b5c6d7e'
-const SHA_C = '43df32543770a1b2c3d4e5f60718293a4b5c6d7e'
-const LINE_SHA = 'bbd9146413ece308ae0cc808e57d104c534d4721'
-const BASE = '81b3c26f07318b4c6350c6b7e5c55bc64da1f50b'
-
-/** `git log --format=<RECORD>%H<FIELD>%s --name-only` output for one commit, blank line and all. */
-const record = (sha, subject, files) =>
-  `\x1e${sha}\x1f${subject}\n\n${files.map((file) => `${file}\n`).join('')}`
-
-const PATCH_LOG = [
-  record(SHA_A, 'local(merge): land the merge through the API, approved by the App (#524)', [
-    'local/lib/loop-acts.mjs',
-    'src/main/ipc/runtime.ts'
-  ]),
-  record(SHA_B, 'local(webhooks): the local gh-events switch works (#520)', [
-    'src/main/ipc/runtime.ts',
-    'src/main/github/webhooks/handler.ts'
-  ])
-].join('')
-
-/** A commit git's `--grep` matches on a *body* line, which the subject prefix must then drop. */
-const BODY_MATCH_LOG = `${PATCH_LOG}${record(SHA_DOCS, 'docs(fork): the np.30 release notes', [
-  'docs/release-notes.md'
-])}`
-
-const pull = (over = {}) => ({
-  number: 600,
-  headRefName: 'nplez1/x',
-  headRefOid: 'abc',
-  files: [],
-  ...over
-})
-const file = (path) => ({ path })
-
-/** A scratch directory holding the fixture patch list and the fixture `gh` answer. */
-function fixtures({ log = PATCH_LOG, pulls = [] } = {}) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'orca-patch-overlap-'))
-  const patchList = path.join(dir, 'local-patches.txt')
-  const ghAnswer = path.join(dir, 'open-pulls.json')
-  writeFileSync(patchList, log)
-  writeFileSync(ghAnswer, JSON.stringify(pulls))
-  return {
-    dir,
-    patchList,
-    ghAnswer,
-    readPulls: () => readFileSync(ghAnswer, 'utf8'),
-    remove: () => rmSync(dir, { recursive: true, force: true })
-  }
-}
-
-/** Injected git: real `readLocalPatches`/`createPendingResolver` logic over fixture answers. */
-function fakeGit({
-  log = PATCH_LOG,
-  shallow = false,
-  head = 'abc',
-  base = BASE,
-  ancestors = [],
-  fetchFails = false
-} = {}) {
-  const calls = []
-  const run = (rawArgs) => {
-    calls.push(rawArgs)
-    const args = rawArgs[0] === '-c' ? rawArgs.slice(2) : rawArgs
-    if (args[0] === 'rev-parse') {
-      if (args.includes('--is-shallow-repository')) {
-        return shallow ? 'true\n' : 'false\n'
-      }
-      return `${LINE_SHA}\n`
-    }
-    if (args[0] === 'fetch') {
-      if (fetchFails) {
-        throw Object.assign(new Error('could not read from remote repository'), { status: 128 })
-      }
-      return ''
-    }
-    if (args[0] === 'log') {
-      return log
-    }
-    if (args[0] === 'cat-file') {
-      const revision = String(args[2]).replace('^{commit}', '')
-      if (revision === head) {
-        return ''
-      }
-      throw Object.assign(new Error(`no such commit ${revision}`), { status: 128 })
-    }
-    if (args[0] === 'merge-base' && args[1] === '--is-ancestor') {
-      const [patchSha, of] = [args[2], args[3]]
-      if (ancestors.some(([sha, target]) => sha === patchSha && target === of)) {
-        return ''
-      }
-      throw Object.assign(new Error('not an ancestor'), { status: 1 })
-    }
-    if (args[0] === 'merge-base') {
-      return `${base}\n`
-    }
-    throw new Error(`unexpected git call: ${rawArgs.join(' ')}`)
-  }
-  run.calls = calls
-  return run
-}
-
-function fakeGh({ pulls = [], files = () => '', apiBase = BASE } = {}) {
-  return (args) => {
-    if (args[0] === 'api' && String(args[2] ?? '').endsWith('/files?per_page=100')) {
-      return files(Number(/\/pulls\/(\d+)\//.exec(args[2])?.[1]))
-    }
-    if (args[0] === 'api') {
-      return JSON.stringify({ merge_base_commit: { sha: apiBase } })
-    }
-    if (args[0] === 'pr' && args[1] === 'list') {
-      return JSON.stringify(pulls)
-    }
-    throw new Error(`unexpected gh call: ${args.join(' ')}`)
-  }
-}
-
-/** `{ code, out, err }` from the real `main`, driven by the fixture directory. */
-function runCli(fixture, { argv = ['--json'], runGit, runGh, ...rest } = {}) {
-  const out = []
-  const err = []
-  const code = main(argv, {
-    root: fixture.dir,
-    repo: 'nplez1/orca',
-    runGit: runGit ?? fakeGit({ log: readFileSync(fixture.patchList, 'utf8') }),
-    runGh: runGh ?? fakeGh({ pulls: JSON.parse(fixture.readPulls()) }),
-    log: (line) => out.push(line),
-    error: (line) => err.push(line),
-    ...rest
-  })
-  return { code, out: out.join('\n'), err: err.join('\n') }
-}
-
+import {
+  BASE,
+  BODY_MATCH_LOG,
+  FORK_BASE,
+  LINE_SHA,
+  PATCH_LOG,
+  SHA_A,
+  SHA_B,
+  SHA_C,
+  file,
+  fixtures,
+  fakeGit,
+  fakeGh,
+  pull,
+  record,
+  runCli
+} from './local-patch-overlap-fixtures.mjs'
 describe('parseLocalPatchLog', () => {
   it('reads each commit as a patch with its area and every file it touched', () => {
     const patches = parseLocalPatchLog(PATCH_LOG)
@@ -215,7 +94,14 @@ describe('readOpenPulls', () => {
     })
 
     expect(pulls).toEqual([
-      { number: 7, headRefName: 'b', headRefOid: 'abc', files: ['a.ts', 'b.ts'] }
+      {
+        number: 7,
+        repo: 'nplez1/orca',
+        baseRefName: 'main',
+        headRefName: 'b',
+        headRefOid: 'abc',
+        files: ['a.ts', 'b.ts']
+      }
     ])
   })
 
@@ -283,6 +169,7 @@ describe('judgeOverlap', () => {
   it('names the pull request, the file and the patch that landed after the branch', () => {
     const verdict = judgeOverlap({
       patches: parseLocalPatchLog(PATCH_LOG),
+      forkBase: FORK_BASE,
       pulls: [pull({ files: [file('src/main/ipc/runtime.ts')] })],
       pendingFor: pendingOf([SHA_A])
     })
@@ -297,6 +184,7 @@ describe('judgeOverlap', () => {
   it('reports a file every owning patch already covers as carried, not as a disagreement', () => {
     const verdict = judgeOverlap({
       patches: parseLocalPatchLog(PATCH_LOG),
+      forkBase: FORK_BASE,
       pulls: [pull({ files: [file('src/main/ipc/runtime.ts')] })],
       pendingFor: pendingOf([])
     })
@@ -309,6 +197,7 @@ describe('judgeOverlap', () => {
   it('counts the patches the branch already carries on a file that is still a finding', () => {
     const verdict = judgeOverlap({
       patches: parseLocalPatchLog(PATCH_LOG),
+      forkBase: FORK_BASE,
       pulls: [pull({ files: [file('src/main/ipc/runtime.ts')] })],
       pendingFor: pendingOf([SHA_A])
     })
@@ -319,6 +208,7 @@ describe('judgeOverlap', () => {
   it('orders entries by pull request number, so the report is stable', () => {
     const verdict = judgeOverlap({
       patches: parseLocalPatchLog(PATCH_LOG),
+      forkBase: FORK_BASE,
       pulls: [
         pull({ number: 604, files: [file('src/main/ipc/runtime.ts')] }),
         pull({ number: 602, files: [file('local/lib/loop-acts.mjs')] })
@@ -332,6 +222,7 @@ describe('judgeOverlap', () => {
   it('measures nothing into a pass: counts are reported even when the intersection is empty', () => {
     const verdict = judgeOverlap({
       patches: parseLocalPatchLog(PATCH_LOG),
+      forkBase: FORK_BASE,
       pulls: [pull({ files: [file('src/other.ts')] })],
       pendingFor: pendingOf([])
     })
@@ -350,6 +241,7 @@ describe('describeVerdict', () => {
   const failing = () =>
     judgeOverlap({
       patches: parseLocalPatchLog(PATCH_LOG),
+      forkBase: FORK_BASE,
       pulls: [
         pull({
           number: 601,
@@ -370,7 +262,7 @@ describe('describeVerdict', () => {
     expect(text).toContain('PR #601 (nplez1/webhooks), forked from 81b3c26f073')
     expect(text).toContain('src/main/ipc/runtime.ts')
     expect(text).toContain(`patch ${SHA_A.slice(0, 11)} local(merge)`)
-    expect(text).toContain('rebase the branch onto main')
+    expect(text).toContain('rebase the branch onto the fork line')
     expect(text).toContain('LOCAL-PATCHES.md § Rules')
   })
 
@@ -380,6 +272,7 @@ describe('describeVerdict', () => {
       lineSha: LINE_SHA,
       ...judgeOverlap({
         patches: parseLocalPatchLog(PATCH_LOG),
+        forkBase: FORK_BASE,
         pulls: [pull({ files: [] })],
         pendingFor: () => ({ base: BASE, pending: new Set() })
       })
@@ -396,6 +289,7 @@ describe('describeVerdict', () => {
       lineSha: LINE_SHA,
       ...judgeOverlap({
         patches: parseLocalPatchLog(PATCH_LOG),
+        forkBase: FORK_BASE,
         pulls: [pull({ files: [file('src/main/ipc/runtime.ts')] })],
         pendingFor: () => ({ base: BASE, pending: new Set() })
       })
