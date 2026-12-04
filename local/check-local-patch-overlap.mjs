@@ -1,44 +1,54 @@
 #!/usr/bin/env node
 /**
- * An open PR branch may not change a file a local patch touches (`LOCAL-PATCHES.md` § Rules).
+ * An open PR branch that predates a local patch may not change the file that patch touches
+ * (`LOCAL-PATCHES.md` § Rules).
  *
  * That rule has been prose since the fork began, and prose does not fail. It cost a real conflict in
- * PR #520: the branch and `main` carried the same rule, which produced a conflict, a rebase and a full
- * re-review round on a branch that had already been reviewed twice. Nothing said so before the merge
- * was attempted, which is the whole of this check's job.
+ * PR #520: the branch was cut from `main`, a local patch carrying the same rule then landed on `main`,
+ * and the merge produced a conflict, a rebase and a full re-review round on a branch already reviewed
+ * twice. This check says so before the merge is attempted.
  *
  * What counts as a local patch: a commit reachable from the fork line whose subject begins `local(`,
  * the prefix that section mandates and that `.husky/commit-msg` and `local/open-pr.mjs` both read. Its
- * files are the paths the commit changed, read with `--no-renames` so both sides of a rename count. The
- * whole series counts rather than a recent window: a patch on `main` is permanent, so the file it owns
- * stays owned however old the commit is, and a window would make the answer depend on the day it was
- * asked. `LOCAL-PATCHES.md`'s 102 entries are prose with `Anchor:` lines naming a subset of those files,
- * so they are not the ruler — the commit prefix is the only machine-readable mark this fork has.
+ * files are the paths it changed, read with `--no-renames` so both sides of a rename count. The whole
+ * series counts rather than a recent window: a patch on `main` is permanent, so the file it owns stays
+ * owned, and a window would make the answer depend on the day it was asked. `LOCAL-PATCHES.md`'s prose
+ * entries name anchors for only a subset of those files, so the commit prefix is the ruler.
+ *
+ * Which overlaps fail is decided by the branch's merge base with the fork line, not by the hunks:
+ *
+ *   - a patch that landed **after** that base is not in the branch, so the two sides disagree about
+ *     the file today — the #520 shape, and this exits 1;
+ *   - a patch the base **already carries** is an ordinary edit on top of the fork's hunks, which
+ *     merges cleanly. It is reported under "already carried" and does not fail. Failing it would make
+ *     this check red every day a fork PR is open, and a check that is always red is not run.
  *
  * Closed and merged pull requests are not candidates: a merged branch's files are in `main` already, so
  * the disagreement it could cause has either happened or not, and flagging it forever would make this
- * useless. A file both sides changed is a finding whether or not the hunks would merge cleanly, because
- * the rule is about ownership of the file and a silent disagreement about one is worse than a conflict
- * that announces itself.
+ * useless. A file both sides changed is a finding whatever the hunks would do — the rule is file
+ * ownership, and a silent disagreement about one is worse than a conflict that announces itself.
  *
- * An empty intersection is a pass and costs one `git log`, one `gh pr list` and no per-PR diffs — with
- * one exception: `gh pr list` asks GitHub for at most 100 files per pull request (measured 2026-12-04:
- * upstream #57091 reports 100 of its 2132 changed files), so a PR listing at that cap is completed with
- * one `gh pr diff --name-only`. A truncated listing would hide a finding, and a check that cannot see a
- * file must not call the file clean.
+ * An empty intersection is a pass and costs one `git log` and one `gh pr list` per run. The file list is
+ * verified rather than trusted: `gh pr list` reports how many files a PR changes but asks GitHub for at
+ * most 100 of them, so a short or odd-shaped list is completed with one `gh pr diff --name-only` and is
+ * "cannot tell" when the two still disagree. A truncated list would hide a finding.
  *
  *   node local/check-local-patch-overlap.mjs               report
  *   node local/check-local-patch-overlap.mjs --json        the same facts as JSON
  *   node local/check-local-patch-overlap.mjs --line <ref>  judge a fork line other than origin/main
  *
- * Exit codes are the contract: 0 no overlap, 1 an open PR changes a file a local patch owns, 2 cannot
- * tell. "Cannot tell" is not a pass — a missing `gh`, an unresolvable fork line, an empty patch series
- * or a file listing that could not be completed must never read as a clean intersection.
+ * Exit codes are the contract: 0 no branch predates a patch on a file it changes, 1 one does, 2 cannot
+ * tell. "Cannot tell" is not a pass — no `gh`, no fork line, a shallow clone (whose `git log` reads the
+ * series short), an empty series, an unverifiable file list or an unknown merge base all exit 2 rather
+ * than report a clean intersection.
+ *
+ * Not covered, deliberately: upstream-bound PRs live on `stablyai/orca` and are not listed here (the
+ * rule names them as the leak path, and a later change can add them); a PR-side rename reports only its
+ * new path, so a patch-owned file moved to a fresh name does not intersect.
  *
  * Wiring it into the family later is one row in `local/ci-health-report.mjs`'s `CHECKS`, `{ name:
- * 'check-local-patch-overlap', script: 'local/check-local-patch-overlap.mjs' }`. It is left out of that
- * list here on purpose: the check exits 2 when `gh` is unreachable, and a harness fault must not turn
- * the daily health issue red before the gate that would act on it exists.
+ * 'check-local-patch-overlap', script: 'local/check-local-patch-overlap.mjs' }`. It is not wired here
+ * because that lane runs from a depth-1 checkout, which this check refuses rather than judge.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -51,8 +61,6 @@ const ROOT = resolve(import.meta.dirname, '..')
 const REPO = 'nplez1/orca'
 /** The subject prefix `LOCAL-PATCHES.md` § Rules mandates for a fork-only commit. */
 export const LOCAL_PATCH_PREFIX = 'local('
-/** `gh pr list`'s file field is capped here; a listing at the cap has to be completed. */
-export const GH_FILES_PER_PR = 100
 /** Without an explicit limit `gh pr list` answers with 30, so the 31st open PR would be invisible. */
 export const PULL_LIST_LIMIT = 300
 /** Records from `git log --format`; a patch subject cannot contain either byte. */
@@ -139,6 +147,15 @@ function ghRunner(root) {
     })
 }
 
+function commitPresent(runGit, revision) {
+  try {
+    runGit(['cat-file', '-e', `${revision}^{commit}`])
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** The first fork-line ref that resolves, so a stale `origin/main` cannot silently stand in for `main`. */
 export function forkLineRef(runGit) {
   for (const ref of FORK_LINE_REFS) {
@@ -152,25 +169,59 @@ export function forkLineRef(runGit) {
   return null
 }
 
-/**
- * The whole local patch series, as `{ ref, patches }`.
- *
- * Why an empty series throws: `main` always carries `local(...)` commits, so zero of them means the
- * ref or the format is wrong, and a ruler that measures nothing must not report a clean intersection.
- */
-export function readLocalPatches({ root = ROOT, line = null, runGit = gitRunner(root) } = {}) {
-  const ref = line ?? forkLineRef(runGit)
+/** `refs/remotes/origin/main` → `main`, which is the name the compare API takes. */
+export function branchNameFor(ref) {
+  const match = /^(?:refs\/remotes\/[^/]+\/|refs\/heads\/)(.+)$/.exec(String(ref ?? ''))
+  return match ? match[1] : String(ref ?? '')
+}
+
+/** The fork line to judge: `--line` when given, else the first of `FORK_LINE_REFS` that resolves. */
+export function resolveLineRef(runGit, line = null) {
+  if (line) {
+    try {
+      runGit(['rev-parse', '--verify', '--quiet', '--end-of-options', `${String(line)}^{commit}`])
+      return line
+    } catch {
+      throw new Error(`--line ${String(line)} is not a commit in this clone`)
+    }
+  }
+  const ref = forkLineRef(runGit)
   if (ref === null) {
     throw new Error(`no fork line ref resolves (${FORK_LINE_REFS.join(', ')})`)
   }
+  return ref
+}
+
+/**
+ * The whole local patch series, as `{ ref, sha, patches }`.
+ *
+ * Why an empty series throws: `main` always carries `local(...)` commits, so zero of them means the ref
+ * or the format is wrong, and a ruler that measures nothing must not report a clean intersection. Why a
+ * shallow clone throws: `git log` there reads only the tip, so the series comes back short and a
+ * shallow tip that happens to be a `local(...)` commit would look like a whole one-commit series.
+ */
+export function readLocalPatches({ root = ROOT, line = null, runGit = gitRunner(root) } = {}) {
+  if (runGit(['rev-parse', '--is-shallow-repository']).trim() === 'true') {
+    throw new Error(
+      'this clone is shallow, so the fork line carries only its recent commits and the patch series would be read short'
+    )
+  }
+  const ref = resolveLineRef(runGit, line)
+  const sha = runGit(['rev-parse', '--verify', `${ref}^{commit}`]).trim()
+  // Why the git config: a quoted non-ASCII path never matches gh's raw one, and a signature line would
+  // be parsed as a path. Both turn a real overlap into a silent miss.
   const logText = runGit([
+    '-c',
+    'core.quotePath=false',
     'log',
-    ref,
     '--grep',
     `^${LOCAL_PATCH_PREFIX}`,
+    '--basic-regexp',
+    '--no-show-signature',
     '--no-renames',
     '--name-only',
-    `--format=${RECORD}%H${FIELD}%s`
+    `--format=${RECORD}%H${FIELD}%s`,
+    ref
   ])
   // Why the subject test as well as --grep: git greps the whole message, so a body line beginning
   // `local(` is not the prefix the rule is about (one `docs(fork):` commit on `main` matches that way).
@@ -184,27 +235,36 @@ export function readLocalPatches({ root = ROOT, line = null, runGit = gitRunner(
       `no ${LOCAL_PATCH_PREFIX}…) commit is reachable from ${ref}, so nothing was judged`
     )
   }
-  return { ref, patches }
-}
-
-function pullFiles(pull) {
-  return [...new Set((pull.files ?? []).map((file) => file?.path).filter(Boolean))].sort()
+  return { ref, sha, patches }
 }
 
 /**
- * A pull request's changed paths, tolerant of both shapes it arrives in: GitHub's `{ path }` entries and
- * the strings `readOpenPulls` normalises them to. Why tolerant rather than strict: a mismatch here
- * intersects nothing, and an empty intersection is this check's pass — a silent green of exactly the kind
- * it exists to prevent.
+ * A pull request's changed paths. Tolerant of both shapes it arrives in — GitHub's `{ path }` entries
+ * and the strings this module normalises them to — because a mismatch here intersects nothing, and an
+ * empty intersection is this check's pass.
  */
-function changedPaths(pull) {
+export function changedPaths(pull) {
   return [
     ...new Set(
-      (pull.files ?? [])
+      (pull?.files ?? [])
         .map((entry) => (typeof entry === 'string' ? entry : entry?.path))
         .filter(Boolean)
     )
   ].sort()
+}
+
+function completeFiles({ number, repo, runGh, expected }) {
+  const answered = runGh(['pr', 'diff', String(number), '--repo', repo, '--name-only'])
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const files = [...new Set(answered)].sort()
+  if (files.length !== expected) {
+    throw new Error(
+      `PR #${number} reports ${expected} changed file(s) and gh pr diff answered ${files.length}, so its file list cannot be verified`
+    )
+  }
+  return files
 }
 
 /**
@@ -214,19 +274,20 @@ function changedPaths(pull) {
  * overlap is unknown, and dropping it would report the obstacle as a clean result.
  */
 export function readOpenPulls({ root = ROOT, repo = REPO, runGh = ghRunner(root) } = {}) {
-  const raw = runGh([
-    'pr',
-    'list',
-    '--repo',
-    repo,
-    '--state',
-    'open',
-    '--limit',
-    String(PULL_LIST_LIMIT),
-    '--json',
-    'number,headRefName,headRefOid,files'
-  ])
-  const pulls = JSON.parse(raw)
+  const pulls = JSON.parse(
+    runGh([
+      'pr',
+      'list',
+      '--repo',
+      repo,
+      '--state',
+      'open',
+      '--limit',
+      String(PULL_LIST_LIMIT),
+      '--json',
+      'number,headRefName,headRefOid,changedFiles,files'
+    ])
+  )
   if (!Array.isArray(pulls)) {
     throw new Error('gh pr list did not answer with a list of pull requests')
   }
@@ -242,45 +303,94 @@ export function readOpenPulls({ root = ROOT, repo = REPO, runGh = ghRunner(root)
     if (!Number.isInteger(number) || number <= 0) {
       throw new Error(`gh pr list answered a pull request with no number: ${JSON.stringify(pull)}`)
     }
-    const files = pullFiles(pull)
-    if (files.length < GH_FILES_PER_PR) {
-      return {
-        number,
-        headRefName: pull.headRefName ?? '',
-        headRefOid: pull.headRefOid ?? '',
-        files
-      }
-    }
-    const diffFiles = runGh(['pr', 'diff', String(number), '--repo', repo, '--name-only'])
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-    if (diffFiles.length < files.length) {
+    const expected = Number(pull.changedFiles)
+    if (!Number.isInteger(expected) || expected < 0) {
       throw new Error(
-        `PR #${number} listed ${files.length} files and gh pr diff answered ${diffFiles.length}, so its file list is incomplete`
+        `gh pr list answered no changedFiles for PR #${number}, so its file list cannot be verified`
       )
     }
+    const listed = changedPaths(pull)
     return {
       number,
       headRefName: pull.headRefName ?? '',
       headRefOid: pull.headRefOid ?? '',
-      files: [...new Set(diffFiles)].sort()
+      files: listed.length === expected ? listed : completeFiles({ number, repo, runGh, expected })
     }
   })
 }
 
-const UNKNOWN_CONTAINMENT = () => null
+function isAncestor(runGit, sha, of) {
+  try {
+    runGit(['merge-base', '--is-ancestor', sha, of])
+    return true
+  } catch (error) {
+    if (error?.status === 1) {
+      return false
+    }
+    throw new Error(
+      `git could not compare ${sha.slice(0, 11)} with ${of.slice(0, 11)} (${firstLine(error)}) — fetch that commit and re-run`
+    )
+  }
+}
 
 /**
- * The intersection, as findings an operator can act on: one per (pull request, file), naming the patch
- * or patches that own the file.
+ * The commit a pull request branched from, and the local patches it therefore does not carry.
  *
- * `contains(patchSha, headOid)` answers whether the branch's base already carries that patch — `true`,
- * `false`, or `null` when the clone cannot say. It is context, never a filter: the rule is about who
- * owns the file, and a branch that predates a patch and one that already carries it still disagree with
- * the fork the moment the branch edits it.
+ * Why the merge base and not `baseRefOid`: GitHub reports the base branch's *current* tip, which
+ * includes patches landed after the branch was cut, so it would call every overlapping patch already
+ * carried. The branch's own head is the only honest answer: locally when the clone has it, else
+ * GitHub's compare API, which is one call for a PR that already has an overlap and none otherwise.
  */
-export function judgeOverlap({ patches = [], pulls = [], contains = UNKNOWN_CONTAINMENT } = {}) {
+export function createPendingResolver({ line, repo = REPO, runGit, runGh, patches = [] }) {
+  const lineBranch = branchNameFor(line)
+  const contained = new Map()
+  const baseFor = (pull) => {
+    const head = pull.headRefOid
+    if (!head) {
+      throw new Error('gh pr list answered no head commit')
+    }
+    if (commitPresent(runGit, head)) {
+      return runGit(['merge-base', line, head]).trim()
+    }
+    const answer = JSON.parse(runGh(['api', `repos/${repo}/compare/${lineBranch}...${head}`]))
+    const base = answer?.merge_base_commit?.sha
+    if (typeof base !== 'string' || base === '') {
+      throw new Error('the compare API answered no merge base')
+    }
+    return base
+  }
+  return (pull) => {
+    const base = baseFor(pull)
+    const pending = new Set()
+    for (const patch of patches) {
+      const key = `${base}:${patch.sha}`
+      if (!contained.has(key)) {
+        contained.set(key, isAncestor(runGit, patch.sha, base))
+      }
+      if (!contained.get(key)) {
+        pending.add(patch.sha)
+      }
+    }
+    return { base, pending }
+  }
+}
+
+function hasNoResolver() {
+  throw new Error('judgeOverlap needs a pendingFor(pull) resolver')
+}
+
+/**
+ * The intersection, as findings an operator can act on: one entry per (pull request, file), naming the
+ * patches that own the file.
+ *
+ * `pendingFor(pull)` answers `{ base, pending }` — the commit the branch forked from and the patch
+ * shas that landed after it. A file every owning patch already covers goes to `carried` instead of
+ * `findings`, so the report still shows it and the exit code does not.
+ */
+export function judgeOverlap({ patches = [], pulls = [], pendingFor = null } = {}) {
+  if (typeof pendingFor !== 'function') {
+    hasNoResolver()
+  }
   const owners = new Map()
   for (const patch of patches) {
     for (const file of patch.files) {
@@ -290,117 +400,119 @@ export function judgeOverlap({ patches = [], pulls = [], contains = UNKNOWN_CONT
     }
   }
   const findings = []
+  const carried = []
   for (const pull of [...pulls].sort((left, right) => left.number - right.number)) {
     const files = changedPaths(pull).filter((file) => owners.has(file))
     if (files.length === 0) {
       continue
     }
-    findings.push({
-      number: pull.number,
-      headRefName: pull.headRefName ?? '',
-      files: files.map((file) => ({
-        file,
-        patches: owners.get(file).map((patch) => ({
-          sha: patch.sha,
-          subject: patch.subject,
-          area: patch.area,
-          inBranch: contains(patch.sha, pull.headRefOid)
-        }))
-      }))
-    })
+    const { base, pending } = pendingFor(pull)
+    const entry = { number: pull.number, headRefName: pull.headRefName ?? '', base }
+    const late = []
+    const settled = []
+    for (const file of files) {
+      const owning = owners.get(file)
+      const pendingHere = owning.filter((patch) => pending.has(patch.sha))
+      if (pendingHere.length > 0) {
+        late.push({ file, patches: pendingHere, carried: owning.length - pendingHere.length })
+      } else {
+        settled.push({ file, patches: owning })
+      }
+    }
+    if (late.length > 0) {
+      findings.push({ ...entry, files: late })
+    }
+    if (settled.length > 0) {
+      carried.push({ ...entry, files: settled })
+    }
   }
+  const countFiles = (entries) => entries.reduce((total, entry) => total + entry.files.length, 0)
   return {
     patches: patches.length,
     patchFiles: owners.size,
     pulls: pulls.length,
-    fileCount: findings.reduce((total, finding) => total + finding.files.length, 0),
-    findings
+    fileCount: countFiles(findings),
+    carriedCount: countFiles(carried),
+    findings,
+    carried
   }
-}
-
-const CONTAINMENT = {
-  true: 'the branch already carries that patch, so only its own edits can disagree with it',
-  false: 'the branch does not carry that patch, so the two sides disagree about this file today',
-  null: "the branch's head is not in this clone, so whether it carries that patch is unknown"
 }
 
 /** How many files one PR may list before the rest are counted rather than printed. */
 const FILES_PER_PULL = 10
 const PATCHES_PER_FILE = 3
 
+function describePull(entry, lines) {
+  const branch = entry.headRefName ? ` (${entry.headRefName})` : ''
+  const base = entry.base ? `, forked from ${String(entry.base).slice(0, 11)},` : ''
+  lines.push(
+    `PR #${entry.number}${branch}${base} changes ${entry.files.length} file(s) a local patch owns:`
+  )
+  for (const file of entry.files.slice(0, FILES_PER_PULL)) {
+    lines.push(`  ${file.file}`)
+    for (const patch of file.patches.slice(0, PATCHES_PER_FILE)) {
+      lines.push(`    patch ${patch.sha.slice(0, 11)} ${patch.subject}`)
+    }
+    if (file.patches.length > PATCHES_PER_FILE) {
+      lines.push(`    …and ${file.patches.length - PATCHES_PER_FILE} more patch(es)`)
+    }
+    if (file.carried > 0) {
+      lines.push(`    (the branch already carries ${file.carried} other patch(es) on this file)`)
+    }
+  }
+  if (entry.files.length > FILES_PER_PULL) {
+    lines.push(`  …and ${entry.files.length - FILES_PER_PULL} more file(s)`)
+  }
+}
+
 export function describeVerdict(verdict) {
+  const line = verdict.lineSha
+    ? `${verdict.line}@${String(verdict.lineSha).slice(0, 11)}`
+    : String(verdict.line ?? 'the fork line')
   const scope =
     `${verdict.patches} local patch(es) touch ${verdict.patchFiles} file(s); ` +
-    `${verdict.pulls} open PR(s) were read`
-  if (verdict.findings.length === 0) {
-    return `local patch ownership: pass — ${scope}, and none of them changes those files.`
-  }
-  const lines = [`local patch ownership: ${verdict.fileCount} file(s) an open PR branch changes`]
-  for (const finding of verdict.findings) {
-    const branch = finding.headRefName ? ` (${finding.headRefName})` : ''
+    `${verdict.pulls} open PR(s) were read against ${line}`
+  const lines = []
+  if (verdict.findings.length > 0) {
     lines.push(
-      '',
-      `PR #${finding.number}${branch} changes ${finding.files.length} file(s) a local patch also touches:`
+      `local patch ownership: ${verdict.fileCount} file(s) an open PR branch changes after a local patch landed`,
+      ''
     )
-    for (const entry of finding.files.slice(0, FILES_PER_PULL)) {
-      lines.push(`  ${entry.file}`)
-      for (const patch of entry.patches.slice(0, PATCHES_PER_FILE)) {
-        lines.push(`    patch ${patch.sha.slice(0, 11)} ${patch.subject}`)
-        lines.push(`      ${CONTAINMENT[String(patch.inBranch)]}`)
-      }
-      if (entry.patches.length > PATCHES_PER_FILE) {
-        lines.push(`    …and ${entry.patches.length - PATCHES_PER_FILE} more patch(es)`)
-      }
+    for (const entry of verdict.findings) {
+      describePull(entry, lines)
+      lines.push(
+        '    those patches landed after the branch was cut, so the branch and main disagree about',
+        '    these files now — rebase the branch onto main, where the patches already are',
+        ''
+      )
     }
-    if (finding.files.length > FILES_PER_PULL) {
-      lines.push(`  …and ${finding.files.length - FILES_PER_PULL} more file(s)`)
+  } else {
+    lines.push(
+      `local patch ownership: pass — ${scope}, and no branch predates a patch on a file it changes.`
+    )
+    if (verdict.carried.length > 0) {
+      lines.push('')
     }
   }
-  lines.push(
-    '',
-    'LOCAL-PATCHES.md § Rules: a local patch may only touch files that no PR branch owns. Land the PR',
-    'first, or move the fork hunks into a fork-owned module, so the fork and the branch cannot carry',
-    'two versions of one file.'
-  )
+  if (verdict.carried.length > 0) {
+    lines.push(
+      verdict.findings.length > 0
+        ? `already carried, not a disagreement (${verdict.carriedCount} file(s)):`
+        : `already carried by ${verdict.carried.length} PR(s), which is an ordinary edit on top of the fork's hunks:`
+    )
+    for (const entry of verdict.carried) {
+      describePull(entry, lines)
+      lines.push('')
+    }
+  }
+  if (verdict.findings.length > 0) {
+    lines.push(
+      'LOCAL-PATCHES.md § Rules: a local patch may only touch files that no PR branch owns. Land the PR',
+      'first, or move the fork hunks into a fork-owned module, so the fork and the branch cannot carry',
+      'two versions of one file.'
+    )
+  }
   return lines.join('\n')
-}
-
-function commitPresent(runGit, revision) {
-  try {
-    runGit(['cat-file', '-e', `${revision}^{commit}`])
-    return true
-  } catch {
-    return false
-  }
-}
-
-/**
- * Whether a pull request's head already contains a patch commit.
- *
- * Why `null` and not a fetch: this runs from an operator's checkout, and a check that fetched every PR
- * head would write refs on every run for one line of context. The head simply being absent is reported
- * as unknown, which is what it is.
- */
-export function containmentProbe({ root = ROOT, runGit = gitRunner(root) } = {}) {
-  const heads = new Map()
-  return (patchSha, headOid) => {
-    if (!headOid) {
-      return null
-    }
-    if (!heads.has(headOid)) {
-      heads.set(headOid, commitPresent(runGit, headOid))
-    }
-    if (heads.get(headOid) === false) {
-      return null
-    }
-    try {
-      runGit(['merge-base', '--is-ancestor', patchSha, headOid])
-      return true
-    } catch (error) {
-      // `merge-base --is-ancestor` exits 1 for "no"; anything else means the question was not answered.
-      return error?.status === 1 ? false : null
-    }
-  }
 }
 
 function firstLine(error) {
@@ -414,19 +526,29 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   const root = deps.root ?? ROOT
   const repo = deps.repo ?? REPO
   const runGit = deps.runGit ?? gitRunner(root)
+  const runGh = deps.runGh ?? ghRunner(root)
   const log = deps.log ?? ((line) => console.log(line))
   const error = deps.error ?? ((line) => console.error(line))
   let verdict
   try {
-    const { ref, patches } = readLocalPatches({ root, line: options.line, runGit })
-    const pulls = readOpenPulls({ root, repo, runGh: deps.runGh ?? ghRunner(root) })
+    const { ref, sha, patches } = readLocalPatches({ root, line: options.line, runGit })
+    const pulls = readOpenPulls({ root, repo, runGh })
+    const resolvePending =
+      deps.pendingFor ?? createPendingResolver({ line: ref, repo, runGit, runGh, patches })
+    const pendingFor = deps.wrapPendingFor
+      ? deps.wrapPendingFor(resolvePending)
+      : (pull) => {
+          try {
+            return resolvePending(pull)
+          } catch (caught) {
+            const branch = pull.headRefName ? ` (${pull.headRefName})` : ''
+            throw new Error(`PR #${pull.number}${branch}: ${firstLine(caught)}`)
+          }
+        }
     verdict = {
       line: ref,
-      ...judgeOverlap({
-        patches,
-        pulls,
-        contains: deps.contains ?? containmentProbe({ root, runGit })
-      })
+      lineSha: sha,
+      ...judgeOverlap({ patches, pulls, pendingFor })
     }
   } catch (caught) {
     const reason = firstLine(caught)
@@ -455,8 +577,8 @@ if (
   existsSync(process.argv[1]) &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
-  // Why: an uncaught throw exits 1, the same code as "an overlap was found", so a crash must report 2
-  // (cannot tell) instead of masquerading as a finding.
+  // Why: an uncaught throw exits 1, the same code as "a branch predates a patch", so a crash must
+  // report 2 (cannot tell) instead of masquerading as a finding.
   try {
     process.exit(main())
   } catch (error) {
