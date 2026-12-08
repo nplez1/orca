@@ -4,9 +4,31 @@
 // status lines — is not something to send. Nothing runs unless the chat is one this channel opened, so a
 // bot's ordinary chats never post anywhere.
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
-import { structuredAgentSessionTurnAssistantMessage } from '../../../shared/agent-session/requests/structured-agent-session-latest-request'
+import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { rootAssistantProse } from '../../../shared/agent-session/requests/structured-agent-session-latest-request'
 import type { TurnEndedRows } from '../../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import type { PhotonThreadMap } from './photon-thread-map'
+
+/**
+ * Newest root-agent prose written inside one turn; empty when it wrote none, never an earlier turn's.
+ * Why local: upstream dropped this fork-only export from the shared module, and selecting by
+ * `turnItemId` is the whole point here — the shared `latest…` helpers cannot answer "that turn".
+ */
+function turnAssistantMessage(
+  items: readonly AgentJournalRenderItem[],
+  turnItemId: string
+): string {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]
+    if (item?.turnScope?.kind === 'turn' && item.turnScope.turnItemId === turnItemId) {
+      const prose = rootAssistantProse(item)
+      if (prose.trim()) {
+        return prose
+      }
+    }
+  }
+  return ''
+}
 
 /** Turn records in the rows, oldest first, as `[itemId, turnId]`. */
 function turnRecordsOf(rows: TurnEndedRows): { itemId: string; turnId: string }[] {
@@ -38,7 +60,7 @@ export function photonTurnResultText(rows: TurnEndedRows, turnId?: string): stri
   if (!mine) {
     return null
   }
-  const prose = structuredAgentSessionTurnAssistantMessage(rows.items, mine.itemId).trim()
+  const prose = turnAssistantMessage(rows.items, mine.itemId).trim()
   return prose.length > 0 ? prose : null
 }
 

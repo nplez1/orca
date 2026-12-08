@@ -113,7 +113,7 @@ describe('RateLimitService fork provider sibling cycle', () => {
 
   it('settles the fork chips within the cycle instead of leaving them fetching', async () => {
     const service = new RateLimitService()
-    service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-fork-cycle-key' }))
+    service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-fork-cycle-key', source: 'saved' }))
     const pendingDeepSeek = deferred<ProviderRateLimits>()
     vi.mocked(fetchDeepSeekRateLimits).mockImplementationOnce(() => pendingDeepSeek.promise)
 
@@ -132,7 +132,7 @@ describe('RateLimitService fork provider sibling cycle', () => {
   })
 
   it('never reads a disabled fork provider credentials', async () => {
-    const deepSeekResolver = vi.fn(() => ({ apiKey: 'sk-live' }))
+    const deepSeekResolver = vi.fn(() => ({ apiKey: 'sk-live', source: 'saved' as const }))
     const fireworksResolver = vi.fn(() => ({ apiKey: 'fw-live', accountIdOverride: null }))
     const copilotResolver = vi.fn(() => ({ token: 'ghp_live', enterpriseSlug: '' }))
     const service = new RateLimitService({
@@ -185,7 +185,10 @@ describe('RateLimitService fork provider sibling cycle', () => {
         )
         vi.mocked(fetchDeepSeekRateLimits).mockImplementation(async () => rateLimitedDeepSeek())
         const service = new RateLimitService()
-        service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-rate-limited' }))
+        service.setDeepSeekConfigResolver(() => ({
+          apiKey: 'sk-rate-limited',
+          source: 'saved'
+        }))
         service.attach(asRateLimitWindow(new FakeRateLimitWindow()))
         service.start()
 
@@ -209,7 +212,10 @@ describe('RateLimitService fork provider sibling cycle', () => {
         )
         vi.mocked(fetchDeepSeekRateLimits).mockImplementation(async () => rateLimitedDeepSeek())
         const service = new RateLimitService()
-        service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-rate-limited' }))
+        service.setDeepSeekConfigResolver(() => ({
+          apiKey: 'sk-rate-limited',
+          source: 'saved'
+        }))
         service.attach(asRateLimitWindow(new FakeRateLimitWindow()))
         service.start()
 
@@ -233,7 +239,10 @@ describe('RateLimitService fork provider sibling cycle', () => {
         )
         vi.mocked(fetchDeepSeekRateLimits).mockImplementation(async () => rateLimitedDeepSeek())
         const service = new RateLimitService()
-        service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-rate-limited' }))
+        service.setDeepSeekConfigResolver(() => ({
+          apiKey: 'sk-rate-limited',
+          source: 'saved'
+        }))
         await service.refresh()
 
         // Claude is now stale, so the activation plan runs a full, unforced cycle.
@@ -260,7 +269,10 @@ describe('RateLimitService fork provider sibling cycle', () => {
         mockFreshBackgroundProviderFetches()
         vi.mocked(fetchDeepSeekRateLimits).mockImplementation(async () => rateLimitedDeepSeek())
         const service = new RateLimitService()
-        service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-rate-limited' }))
+        service.setDeepSeekConfigResolver(() => ({
+          apiKey: 'sk-rate-limited',
+          source: 'saved'
+        }))
 
         await service.refresh()
         await service.refresh()

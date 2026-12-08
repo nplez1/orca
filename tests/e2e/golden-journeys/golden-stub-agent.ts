@@ -58,7 +58,7 @@ export async function launchGoldenStubAgentFromNewTab(
   await openNewTabMenu(page)
   const launchOption = page.getByRole('menuitem', { name: menuItemName }).first()
   await expect(launchOption).toBeVisible({ timeout: 15_000 })
-  await launchOption.click({ force: true })
+  await launchOption.click()
   await focusActiveTerminalInput(page)
   await waitForTerminalOutput(page, GOLDEN_STUB_READY_MARKER, 20_000)
 }

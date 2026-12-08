@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gitExecFileAsync } from './git/command-runner/git-exec-file'
 import { runProcessSync } from '@orca/process-host'
 import { getRepoMainWorktreeId } from '../shared/worktree/id'
+import type { Repo } from '../shared/repository/repo-types'
 import {
   planPrimaryCheckoutRelocation,
   relocatePrimaryCheckout,
@@ -24,6 +25,11 @@ import {
 let root: string
 let checkout: string
 let container: string
+
+/** The relocation record's own fields: the id re-key reads the repo kind, not just its path. */
+function repoAt(path: string): Pick<Repo, 'id' | 'path' | 'kind' | 'folderUpgradeGitRootPath'> {
+  return { id: 'repo-homelab', path }
+}
 
 function git(cwd: string, ...args: string[]): void {
   const result = runProcessSync({
@@ -131,8 +137,8 @@ describe('relocating a primary checkout with linked worktrees', () => {
     // Records: the path write, then the id re-key, then the notification.
     expect(deps.setRepoPath).toHaveBeenCalledWith(target)
     expect(deps.migrateWorktreeIdentity).toHaveBeenCalledWith(
-      getRepoMainWorktreeId({ id: 'repo-homelab', path: checkout }),
-      getRepoMainWorktreeId({ id: 'repo-homelab', path: target })
+      getRepoMainWorktreeId(repoAt(checkout)),
+      getRepoMainWorktreeId(repoAt(target))
     )
     expect(deps.notifyRepoRelocated).toHaveBeenCalledOnce()
   })

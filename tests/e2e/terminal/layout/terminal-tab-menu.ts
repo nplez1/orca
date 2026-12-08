@@ -4,20 +4,6 @@ import { getActiveTabId } from '../../desktop/renderer-probes/store'
 
 export const SORTABLE_TAB = '[data-testid="sortable-tab"]'
 
-/**
- * Opens the tab bar's create menu. With a launchable default agent the "+" is a split
- * button whose menu lives behind the chevron; without one the "+" itself is the trigger.
- * Clicking the primary control would launch the agent instead of opening the menu.
- */
-export async function openNewTabMenu(scope: Page | Locator): Promise<void> {
-  const menuTrigger = scope.getByTestId('new-tab-menu-trigger').first()
-  if ((await menuTrigger.count()) > 0) {
-    await menuTrigger.click({ force: true })
-    return
-  }
-  await scope.getByTestId('new-tab-button').first().click({ force: true })
-}
-
 // Why: split groups and hidden worktrees keep extra tab bars mounted, so the "+" has to come from
 // the active group's strip; the pre-layout titlebar fallback has no strip to scope to.
 async function activeTabBarRoot(page: Page): Promise<Locator> {
@@ -40,12 +26,28 @@ async function activeTabBarRoot(page: Page): Promise<Locator> {
   return (await strip.count()) > 0 ? strip : page.locator('body')
 }
 
+/**
+ * Opens the tab bar's create menu. With a launchable default agent the "+" is a split
+ * button whose menu lives behind the chevron; without one the "+" itself is the trigger.
+ * Clicking the primary control would launch the agent instead of opening the menu.
+ */
+export async function openNewTabMenu(page: Page, tabBar?: Locator): Promise<void> {
+  const scope = tabBar ?? (await activeTabBarRoot(page))
+  const menuTrigger = scope.getByTestId('new-tab-menu-trigger').first()
+  if ((await menuTrigger.count()) > 0) {
+    await menuTrigger.click({ force: true })
+    return
+  }
+  // Unforced so Playwright waits until + is visible, stable and topmost after agent/terminal re-renders.
+  await scope.getByRole('button', { name: 'New tab' }).click()
+}
+
 export async function createTerminalTabFromMenu(page: Page): Promise<string> {
   const tabBar = await activeTabBarRoot(page)
   const tabsBefore = await tabBar.locator(SORTABLE_TAB).count()
   const activeBefore = await getActiveTabId(page)
 
-  await openNewTabMenu(tabBar)
+  await openNewTabMenu(page, tabBar)
   await page
     .getByRole('menu')
     .getByRole('button', { name: /New Terminal/i })

@@ -31,6 +31,11 @@ export function killLocalPrecheckProcessTree(
   return killLocalCommandProcessTree(child, PRECHECK_RUN.killSite)
 }
 
+/** The Windows branch alone, for callers that qualify a precheck child on win32 only. */
+export function killWindowsPrecheckProcessTree(child: ChildProcess): void {
+  killLocalCommandProcessTree(child, PRECHECK_RUN.killSite)
+}
+
 export async function runAutomationPrecheck(args: {
   precheck: AutomationPrecheck
   target: HostCommandTarget

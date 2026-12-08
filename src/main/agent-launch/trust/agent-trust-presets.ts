@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
+import { withoutByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { grantCodexProjectTrustOffMain } from '../../codex/trust/project-trust/codex-project-trust-worker-client'
 import { runExclusivelyForCodexTrustConfig } from '../../codex/trust/toml/codex-trust-config-mutation-queue'
 import { recordOrcaCreatedAntigravityTrust } from './antigravity-workspace-trust-ownership'
 import { appendAgentTrustEntry, parseAgentTrustConfig } from './agent-trust-config-jsonc'
 import type { TuiAgentConfig } from '../../../shared/agent-launch/catalog/tui-agent-config-types'
+import { cursorWorkspaceSlug } from '../../../shared/agent-launch/cursor-workspace-slug'
 
 export type AgentTrustPreset = NonNullable<TuiAgentConfig['preflightTrust']>
 
@@ -54,11 +56,16 @@ export async function markCursorWorkspaceTrusted(
  * both read/write this exact key, and folder comparison is done after a
  * realpath() resolution).
  *
- * We append to the array in-place so unrelated config keys (loggedInUsers,
- * copilotTokens, etc.) survive untouched.
+ * Why COPILOT_HOME: the agent reads its config from there when it is set, so a grant written to
+ * ~/.copilot would never be seen.
  */
-export async function markCopilotFolderTrusted(workspacePath: string, home: string): Promise<void> {
-  const configDir = join(home, '.copilot')
+export async function markCopilotFolderTrusted(
+  workspacePath: string,
+  home: string,
+  env?: Record<string, string | undefined>
+): Promise<void> {
+  const copilotHome = env?.COPILOT_HOME?.trim()
+  const configDir = copilotHome && isAbsolute(copilotHome) ? copilotHome : join(home, '.copilot')
   await appendTrustedConfigEntry({
     configPath: join(configDir, 'config.json'),
     configDir,
@@ -125,7 +132,9 @@ function readTrustedConfig(configPath: string): TrustedConfigSource | null {
     return { text: null, config: {} }
   }
   try {
-    const text = readFileSync(configPath, 'utf-8')
+    // Why the strip: a BOM is the editor's, not a syntax error; keeping it would make every later
+    // jsonc edit unverifiable and skip the grant.
+    const text = withoutByteOrderMark(readFileSync(configPath, 'utf-8'))
     // Why null and not `{}`: a top level that is not an object is not a config this path can extend,
     // and writing over it would drop whatever the agent keeps there. A corrupted config is the
     // user's to fix; the agent rewrites the file itself after the user accepts the prompt.
@@ -186,7 +195,7 @@ async function appendTrustedConfigEntry(args: TrustedEntryConfig): Promise<void>
       return
     }
     if (!existsSync(args.configDir)) {
-      mkdirSync(args.configDir, { recursive: true })
+      mkdirSync(args.configDir, { recursive: true, mode: 0o700 })
     }
     writeFileAtomically(
       args.configPath,
@@ -257,12 +266,4 @@ async function canonicalize(p: string): Promise<string> {
   } catch {
     return p
   }
-}
-
-function cursorWorkspaceSlug(absPath: string): string {
-  // Mirrors cursor-agent's project-directory name; any mismatch leaves the trust menu up.
-  return absPath
-    .replace(/[^a-zA-Z0-9]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
 }

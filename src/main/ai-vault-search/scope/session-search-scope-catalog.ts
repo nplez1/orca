@@ -7,7 +7,13 @@ import type { WorktreeMeta } from '../../../shared/worktree/meta-types'
 export type SessionSearchScopeCatalog = {
   repos: readonly (Pick<
     Repo,
-    'id' | 'path' | 'kind' | 'worktreeBasePath' | 'connectionId' | 'executionHostId'
+    | 'id'
+    | 'path'
+    | 'kind'
+    | 'folderUpgradeGitRootPath'
+    | 'worktreeBasePath'
+    | 'connectionId'
+    | 'executionHostId'
   > & {
     // fork-comment-ok: a nested checkout's own folder is the branch, so its project folder is found by name.
     displayName?: Repo['displayName']

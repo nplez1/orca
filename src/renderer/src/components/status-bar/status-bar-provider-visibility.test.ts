@@ -23,6 +23,7 @@ function snapshot(
 function allUnavailable(overrides: Partial<Snapshots> = {}): Snapshots {
   return {
     claude: snapshot('claude', 'unavailable'),
+    gemini: snapshot('gemini', 'unavailable'),
     codex: snapshot('codex', 'unavailable'),
     opencodeGo: snapshot('opencode-go', 'unavailable'),
     kimi: snapshot('kimi', 'unavailable'),

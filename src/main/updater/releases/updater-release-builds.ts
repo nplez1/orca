@@ -133,7 +133,8 @@ function parseReleaseEntry(
   entry: GitHubReleaseEntry | null,
   repo: string,
   platform: NodeJS.Platform,
-  arch: NodeJS.Architecture
+  arch: NodeJS.Architecture | undefined,
+  requiredAsset?: string
 ): ReleaseBuild | null {
   if (!entry || typeof entry.tag_name !== 'string' || entry.draft === true) {
     return null
@@ -147,7 +148,11 @@ function parseReleaseEntry(
   // Platform release legs publish independently; offer only artifacts that actually exist for
   // this architecture.
   const assetNames = readAssetNames(entry.assets)
-  if (!hasInstallableArtifactForPlatform(platform, assetNames, arch)) {
+  if (
+    requiredAsset
+      ? !assetNames.includes(requiredAsset)
+      : !hasInstallableArtifactForPlatform(platform, assetNames, arch)
+  ) {
     return null
   }
   const installerAsset = findInstallerAssetName(platform, assetNames, arch)
@@ -172,9 +177,10 @@ function parseReleaseEntry(
 async function fetchReleaseBuildsPage(
   channel: ReleaseChannel,
   platform: NodeJS.Platform,
-  arch: NodeJS.Architecture,
   page: ReleasePage,
-  budget?: AbortSignal
+  budget?: AbortSignal,
+  arch: NodeJS.Architecture | undefined = platform === process.platform ? process.arch : undefined,
+  requiredAsset?: string
 ): Promise<{ builds: ReleaseBuild[]; isLastPage: boolean }> {
   const repo = getReleaseRepoForChannel(channel)
   // Skip a known-exhausted token bucket and try the separate per-IP quota.
@@ -206,17 +212,16 @@ async function fetchReleaseBuildsPage(
     throw new UpdaterCodedError('releaseListUnreadable', { channel })
   }
   const builds = payload
-    .map((entry) => parseReleaseEntry(entry, repo, platform, arch))
+    .map((entry) => parseReleaseEntry(entry, repo, platform, arch, requiredAsset))
     .filter((build): build is ReleaseBuild => build !== null)
   return { builds, isLastPage: payload.length < page.perPage }
 }
 
 export async function listReleaseBuilds(
   channel: ReleaseChannel,
-  platform: NodeJS.Platform = process.platform,
-  arch: NodeJS.Architecture = process.arch
+  platform: NodeJS.Platform = process.platform
 ): Promise<ReleaseBuild[]> {
-  const { builds } = await fetchReleaseBuildsPage(channel, platform, arch, {
+  const { builds } = await fetchReleaseBuildsPage(channel, platform, {
     perPage: MAX_LISTED_BUILDS,
     page: 1
   })
@@ -227,17 +232,24 @@ export async function listReleaseBuilds(
 export async function listMainRepoReleaseBuildsUntil(
   hasEnough: (builds: ReleaseBuild[]) => boolean,
   platform: NodeJS.Platform = process.platform,
-  arch: NodeJS.Architecture = process.arch
+  arch: NodeJS.Architecture | undefined = platform === process.platform ? process.arch : undefined,
+  options?: { signal?: AbortSignal; requiredAsset?: string }
 ): Promise<ReleaseBuild[]> {
   const builds: ReleaseBuild[] = []
-  const budget = AbortSignal.timeout(DELAY_LOOKUP_BUDGET_MS)
+  const budget = options?.signal
+    ? AbortSignal.any([AbortSignal.timeout(DELAY_LOOKUP_BUDGET_MS), options.signal])
+    : AbortSignal.timeout(DELAY_LOOKUP_BUDGET_MS)
   for (let page = 1; page * DELAY_LOOKUP_PAGE_SIZE <= MAX_LISTED_BUILDS; page++) {
+    if (budget.aborted) {
+      break
+    }
     const result = await fetchReleaseBuildsPage(
       'stable',
       platform,
-      arch,
       { perPage: DELAY_LOOKUP_PAGE_SIZE, page },
-      budget
+      budget,
+      arch,
+      options?.requiredAsset
     )
     builds.push(...result.builds)
     if (result.isLastPage || hasEnough(builds)) {

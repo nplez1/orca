@@ -53,7 +53,7 @@ vi.mock('./workspace-model/useTabGroupWorkspaceModel', () => ({
 import { TooltipProvider } from '@/components/ui/tooltip'
 import TabGroupPanel from './TabGroupPanel'
 
-function panel(tabStrip: 'attached' | 'external' = 'attached'): React.JSX.Element {
+function panel(): React.JSX.Element {
   return (
     <TooltipProvider>
       <TabGroupPanel
@@ -62,9 +62,6 @@ function panel(tabStrip: 'attached' | 'external' = 'attached'): React.JSX.Elemen
         isVisible
         isFocused
         hasSplitGroups={false}
-        tabStrip={tabStrip}
-        touchesLeftEdge={false}
-        touchesRightEdge={false}
         reserveClosedExplorerToggleSpace={false}
         reserveCollapsedSidebarHeaderSpace={false}
       />
@@ -103,13 +100,5 @@ describe('TabGroupPanel empty workspace surface', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New terminal' }))
 
     expect(mocks.newTerminalTab).toHaveBeenCalledTimes(1)
-  })
-
-  // Why: the floating panel owns its own titlebar strip and its own empty state, and it is never a
-  // workspace, so the workspace surface must not mount inside it.
-  it('does not render for an externally stripped panel', () => {
-    render(panel('external'))
-
-    expect(screen.queryByText('This workspace has no open tabs.')).toBeNull()
   })
 })

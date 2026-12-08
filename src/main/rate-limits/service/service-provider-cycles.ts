@@ -1,11 +1,5 @@
 import { RateLimitServiceFullCycleApplication } from './service-full-cycle-application'
-import { fetchActiveClaudeRateLimits } from '../providers/claude/claude-active-usage-fetch'
-import { fetchGrokRateLimits } from '../providers/grok/grok-fetcher'
-import { readGrokAuthSession } from '../providers/grok/grok-auth'
-import { fetchAntigravityReadingForTarget } from './antigravity-reading-fetch'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
-import { hasKnownProvenanceChange } from './service-result-policy'
-import { localAccountRuntimeTargetKey } from '../../../shared/agent-accounts/local-account-runtime'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFullCycleApplication {
@@ -164,23 +158,29 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       claude: this.withFetchingStatus(previousState.claude, 'claude')
     })
 
-    const claude = await fetchActiveClaudeRateLimits({
-      authPreparation: claudeAuthPreparation,
-      allowPtyFallback: this.shouldAllowClaudePtyFallback(claudeAuthPreparation),
-      allowUsagePanelSupplement: this.shouldAllowClaudeUsagePanelSupplement(),
-      usageEndpointRetryAtMs: options?.force
-        ? null
-        : (previousState.claude?.usageMetadata?.retryAtMs ?? null),
-      networkProxySettings: this.networkProxySettingsResolver?.(),
-      signal: claudeSignal
-    }).catch((err): ProviderRateLimits => ({
-      provider: 'claude',
-      session: null,
-      weekly: null,
-      updatedAt: Date.now(),
-      error: err instanceof Error ? err.message : 'Unknown error',
-      status: 'error'
-    }))
+    const claude = await import('../providers/claude/claude-active-usage-fetch')
+      .then(({ fetchActiveClaudeRateLimits }) =>
+        claudeSignal.aborted
+          ? providerDisabledUsageSnapshot('claude')
+          : fetchActiveClaudeRateLimits({
+              authPreparation: claudeAuthPreparation,
+              allowPtyFallback: this.shouldAllowClaudePtyFallback(claudeAuthPreparation),
+              allowUsagePanelSupplement: this.shouldAllowClaudeUsagePanelSupplement(),
+              usageEndpointRetryAtMs: options?.force
+                ? null
+                : (previousState.claude?.usageMetadata?.retryAtMs ?? null),
+              networkProxySettings: this.networkProxySettingsResolver?.(),
+              signal: claudeSignal
+            })
+      )
+      .catch((err): ProviderRateLimits => ({
+        provider: 'claude',
+        session: null,
+        weekly: null,
+        updatedAt: Date.now(),
+        error: err instanceof Error ? err.message : 'Unknown error',
+        status: 'error'
+      }))
 
     if (
       signal.aborted ||
@@ -225,7 +225,6 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     // Why: a disabled provider is never polled; clear any prior reading and stop.
     if (this.isUsageProviderDisabled('grok')) {
       this.grokAuthConfigured = false
-      this.updateState(this.state)
       return
     }
     if (!options?.force && !this.isProviderUsageEnabled('grok')) {
@@ -233,6 +232,16 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     }
     const grokProviderSignal = this.providerUsageAbortSignal('grok')
     const grokSignal = options?.force ? signal : AbortSignal.any([signal, grokProviderSignal])
+    const [{ readGrokAuthSession }, { fetchGrokRateLimits }] = await Promise.all([
+      import('../providers/grok/grok-auth'),
+      import('../providers/grok/grok-fetcher')
+    ])
+    if (
+      signal.aborted ||
+      (!options?.force && (grokProviderSignal.aborted || !this.isProviderUsageEnabled('grok')))
+    ) {
+      return
+    }
     const previousState = this.state
     const grokAuthReadResult = readGrokAuthSession()
     this.grokAuthConfigured = grokAuthReadResult.status === 'ok'
@@ -268,59 +277,10 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     })
   }
 
-  protected async runFetchAntigravityOnlyCycle(
+  protected runFetchAntigravityOnlyCycle(
     signal: AbortSignal,
-    options?: { force?: boolean }
+    options?: { force?: boolean; allowDisabled?: boolean }
   ): Promise<void> {
-    if (signal.aborted) {
-      return
-    }
-    if (this.isUsageProviderDisabled('antigravity') || !this.isAntigravityUsageEnabled()) {
-      if (this.state.antigravity !== null) {
-        this.updateState({ ...this.state, antigravity: null })
-      }
-      return
-    }
-    if (!options?.force && this.shouldSkipAutomatedFetch('antigravity', this.state.antigravity)) {
-      return
-    }
-    const generation = this.antigravityFetchGeneration
-    const target = this.antigravityFetchTarget
-    const targetKey = localAccountRuntimeTargetKey(target)
-    const previousAntigravity = this.state.antigravity
-    this.antigravityFetchStartedAt = Date.now()
-    this.updateState({
-      ...this.state,
-      antigravity: this.withFetchingStatus(previousAntigravity, 'antigravity')
-    })
-
-    const antigravity = await fetchAntigravityReadingForTarget({
-      signal,
-      target,
-      targetKey,
-      networkProxySettings: this.networkProxySettingsResolver?.(),
-      isStillValid: () =>
-        !signal.aborted &&
-        this.isAntigravityUsageEnabled() &&
-        generation === this.antigravityFetchGeneration &&
-        localAccountRuntimeTargetKey(this.antigravityFetchTarget) === targetKey
-    })
-
-    if (
-      !antigravity ||
-      signal.aborted ||
-      !this.isAntigravityUsageEnabled() ||
-      generation !== this.antigravityFetchGeneration ||
-      localAccountRuntimeTargetKey(this.antigravityFetchTarget) !== targetKey
-    ) {
-      return
-    }
-    this.trackActiveFailureStreak('antigravity', antigravity)
-    this.updateState({
-      ...this.state,
-      antigravity: hasKnownProvenanceChange(previousAntigravity, antigravity)
-        ? antigravity
-        : this.applyStalePolicy(antigravity, previousAntigravity)
-    })
+    return this.runAntigravityUsageFetchCycle(signal, options)
   }
 }

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 283 lines, budget 300); the fork's delta takes it to 337. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 // Keep Electron imports out: both desktop and orcad bundle these account services.
 import { readDeepSeekApiKey } from '../../deepseek/deepseek-api-key-store'
 import { readDeepInfraApiKey } from '../../deepinfra/deepinfra-api-key-store'
@@ -5,6 +6,7 @@ import { readFireworksCredentials } from '../../fireworks/fireworks-credentials-
 import { readCopilotCredentials } from '../../copilot-credentials/copilot-credentials-store'
 import { refreshCopilotGhCredentials } from '../../rate-limits/copilot/copilot-gh-credentials'
 import { readZcodePlanApiKey } from '../../zcode/zcode-plan-api-key-store'
+import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/native-account-host'
 import {
   isDisableableUsageProviderId,
   isUsageProviderDisabled
@@ -28,7 +30,9 @@ import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../shared/agent-accounts/ho
 import type { ClaudeStatusLineRateLimits } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
+import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import { resolveProviderUsagePolicy } from './provider-usage-policy'
+import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
 
 export type ProviderAccountServices = {
   rateLimits: RateLimitService
@@ -57,6 +61,10 @@ export function createProviderAccountServices(
     isUsageProviderDisabled: (providerId) =>
       isUsageProviderDisabled(store.getSettings().disabledUsageProviders, providerId)
   })
+  const accountSwitchingEnabled = () => true
+  rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
+  rateLimits.setAccountUsageDeltasEnabled(accountSwitchingEnabled)
+  setAntigravityAccountSwitchingEnabled(accountSwitchingEnabled)
   const codexRuntimeHome = new CodexRuntimeHomeService(store)
   const codexAccounts = new CodexAccountService(
     store,
@@ -97,7 +105,7 @@ export function createProviderAccountServices(
       .then(({ noteChatNotMovedToAccount }) =>
         noteChatNotMovedToAccount(getStructuredAgentSessionHost(), {
           ...chat,
-          to: AGY_HOST_SELECTION.email(chat.to) ?? 'the selected account'
+          to: AGY_HOST_SELECTION.label(chat.to) ?? 'the selected account'
         })
       )
       .catch((error: unknown) => {
@@ -114,6 +122,7 @@ export function createProviderAccountServices(
     resolveKimiHome(resolveLocalAccountUsageTarget(store.getSettings()))
   )
   rateLimits.setAntigravityFetchTarget(resolveLocalAccountUsageTarget(store.getSettings()))
+  rateLimits.setAntigravityAccountUsageRecorder(createAntigravityAccountUsageRecorder())
   rateLimits.setClaudeFetchTarget(getInitialClaudeRateLimitTarget(store.getSettings()))
   const syncAccountRuntimeTargets = createAccountRuntimeTargetSettingsSync(
     rateLimits,
@@ -131,7 +140,8 @@ export function createProviderAccountServices(
     if (
       'disabledTuiAgents' in updates ||
       'claudeManagedAccounts' in updates ||
-      'codexManagedAccounts' in updates
+      'codexManagedAccounts' in updates ||
+      'geminiCliOAuthEnabled' in updates
     ) {
       rateLimits.reconcileProviderUsage()
     }
@@ -148,14 +158,9 @@ export function createProviderAccountServices(
           )
         })
     }
-    if (updates.antigravityUsageEnabled === false) {
-      rateLimits.discardAntigravityUsage()
-    } else if (updates.antigravityUsageEnabled === true) {
-      void rateLimits.refreshAntigravity().catch((error: unknown) => {
-        console.warn(
-          '[rate-limits] Failed to refresh Antigravity usage after enabling usage meter:',
-          error
-        )
+    if (updates.geminiCliOAuthEnabled === true) {
+      void rateLimits.refresh().catch((error: unknown) => {
+        console.warn('[rate-limits] Failed to refresh Gemini usage after enabling it:', error)
       })
     }
     // Auto runtime selection remains live as provider settings change.
@@ -204,6 +209,14 @@ export function createProviderAccountServices(
   rateLimits.setClaudeAuthPreparationResolver((target) =>
     claudeRuntimeAuth.prepareForRateLimitFetch(target)
   )
+  rateLimits.setSelectedHostClaudeAccountIdResolver(() => {
+    const settings = store.getSettings()
+    return (
+      settings.activeClaudeManagedAccountIdsByRuntime?.host ??
+      settings.activeClaudeManagedAccountId ??
+      null
+    )
+  })
   // Live statusLine usage avoids OAuth endpoint polling and its 429s.
   options.setClaudeStatusLineListener((event) => {
     rateLimits.ingestLiveClaudeRateLimits(event)
@@ -239,7 +252,10 @@ export function createProviderAccountServices(
     site: store.getSettings().zcodePlanSite ?? 'zai',
     apiKey: (await readZcodePlanApiKey()) ?? ''
   }))
-  rateLimits.setDeepSeekConfigResolver(async () => ({ apiKey: (await readDeepSeekApiKey()) ?? '' }))
+  rateLimits.setDeepSeekConfigResolver(async () => {
+    const { apiKey, source } = await readDeepSeekApiKey()
+    return { apiKey: apiKey ?? '', source }
+  })
   rateLimits.setDeepInfraConfigResolver(async () => ({
     apiKey: (await readDeepInfraApiKey()) ?? ''
   }))
@@ -267,6 +283,7 @@ export function createProviderAccountServices(
   if (!isUsageProviderDisabled(store.getSettings().disabledUsageProviders, 'copilot')) {
     void refreshCopilotGhCredentials()
   }
+  rateLimits.setGeminiCliOAuthEnabledResolver(() => store.getSettings().geminiCliOAuthEnabled)
   rateLimits.setClaudeOAuthUsageEnabledResolver(() => store.getSettings().claudeOAuthUsageEnabled)
   // Cache the two status-bar fields so policy lookups never rebuild full persisted UI maps.
   const initialUI = store.getUI()
@@ -294,10 +311,6 @@ export function createProviderAccountServices(
     lastStatusBarItems = nextItems
     rateLimits.reconcileProviderUsage()
   })
-  // Opt-in only: stays off until the user accepts the risk disclaimer.
-  rateLimits.setAntigravityUsageEnabledResolver(
-    () => store.getSettings().antigravityUsageEnabled === true
-  )
   rateLimits.setNetworkProxySettingsResolver(() => store.getSettings())
   rateLimits.setInactiveClaudeAccountsResolver(() => {
     const settings = store.getSettings()

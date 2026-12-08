@@ -86,7 +86,9 @@ function sectionsInput(
       accountOwnerKey: 'local',
       accountOwnerPlatform: null,
       accountRuntime: { runtime: 'host', wslDistro: null },
-      accountRuntimeSentenceLabel: 'this device'
+      accountRuntimeSentenceLabel: 'this device',
+      accountSwitchingEnabled: true,
+      reorderEnabled: true
     },
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: meteredSections is empty here, so no builder path reads this context.
     providerContext: {} as ProviderAccountsSectionContext,

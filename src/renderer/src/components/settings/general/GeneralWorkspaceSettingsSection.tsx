@@ -1,6 +1,7 @@
 import { GENERAL_SETTING_ANCHORS } from './general-setting-anchors'
 import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages'
 import type React from 'react'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import {
   layoutModeNestsWorkspaces,
@@ -14,6 +15,7 @@ import { WorkspaceDirectorySetting } from './WorkspaceDirectorySetting'
 import { RepoRootSetting } from './RepoRootSetting'
 import {
   LOCAL_SETTINGS_HOST_SCOPE,
+  isServerScope,
   type SettingsHostScope
 } from '../host-scope/settings-host-scope'
 import { useTranslate } from '@/i18n/use-translate'
@@ -33,12 +35,6 @@ type GeneralWorkspaceSettingsSectionProps = {
   /** The machine chosen at the top of Settings. */
   hostScope: SettingsHostScope
   updateSettings: (updates: Partial<GlobalSettings>) => void
-  updateSettingsOrThrow?: (updates: Partial<GlobalSettings>) => void | Promise<void>
-  defaultsSupported?: boolean
-  sourceDefaultsSupported?: boolean
-  /** Worktree-visibility defaults belong to the default host, which may not be the picked one. */
-  defaultsEditAnotherHost?: boolean
-  defaultsHostLabel?: string
 }
 
 /** The host that creates a workspace decides its folder layout, so this writes the legacy boolean there. */
@@ -61,6 +57,7 @@ export function useNestWorkspacesSetting(
   const remote = target?.kind === 'environment'
   return {
     setting: target === null ? { state: 'loading' } : host.setting,
+    readOnly: host.readOnly,
     update: async (value) => {
       // Why this computer's copy too: a create sends its own boolean, which the host prefers.
       await updateSettings({ nestWorkspaces: value })
@@ -76,12 +73,7 @@ export function GeneralWorkspaceSettingsSection({
   openInDraft,
   settings,
   updateSettings,
-  updateSettingsOrThrow = updateSettings,
-  defaultsSupported = true,
-  sourceDefaultsSupported = true,
-  defaultsEditAnotherHost = false,
-  defaultsHostLabel = '',
-  hostScope
+  hostScope = LOCAL_SETTINGS_HOST_SCOPE
 }: GeneralWorkspaceSettingsSectionProps): React.JSX.Element {
   const t = useTranslate()
   const nestWorkspaces = useNestWorkspacesSetting(hostScope, settings, updateSettings)
@@ -184,21 +176,12 @@ export function GeneralWorkspaceSettingsSection({
               'GSD'
             ]}
           >
-            {defaultsEditAnotherHost ? (
-              <p className="pb-2 text-xs text-muted-foreground">
-                {t(
-                  'auto.components.settings.GeneralWorkspaceSettingsSection.defaultsEditAnotherHost',
-                  'These defaults belong to {{value0}}, the default host, not the host selected above.',
-                  { value0: defaultsHostLabel }
-                )}
-              </p>
+            {isServerScope(hostScope) ? (
+              <GlobalWorktreeVisibilitySourcesSetting
+                key={getRuntimeTargetHostId(hostScope.target)}
+                hostScope={hostScope}
+              />
             ) : null}
-            <GlobalWorktreeVisibilitySourcesSetting
-              settings={settings}
-              defaultsSupported={defaultsSupported}
-              sourceDefaultsSupported={sourceDefaultsSupported}
-              updateSettings={updateSettingsOrThrow}
-            />
           </SearchableSetting>
         </div>
       ) : (

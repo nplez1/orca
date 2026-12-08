@@ -35,6 +35,7 @@ import {
 } from './copilot/copilot-gh-credentials'
 import { fetchGrokRateLimits } from './providers/grok/grok-fetcher'
 import { fetchAntigravityRateLimits } from './providers/antigravity/antigravity-usage-fetcher'
+import { fetchGeminiRateLimits } from './providers/gemini/gemini-usage-fetcher'
 import { readGrokAuthSession } from './providers/grok/grok-auth'
 import { fetchCursorRateLimits } from './providers/cursor/cursor-fetcher'
 import { readCursorAuthSession } from './providers/cursor/cursor-auth'
@@ -73,6 +74,10 @@ vi.mock('./providers/zcode/zcode-usage-fetcher', () => ({
 
 vi.mock('./providers/muse/muse-usage-fetcher', () => ({
   fetchMuseRateLimits: vi.fn()
+}))
+
+vi.mock('./providers/gemini/gemini-usage-fetcher', () => ({
+  fetchGeminiRateLimits: vi.fn()
 }))
 
 vi.mock('./providers/minimax/minimax-fetcher', () => ({
@@ -201,7 +206,10 @@ function createCredentialReadSpies() {
     zcodePlanConfig: vi
       .fn(() => ({ site: 'zai' as const, apiKey: 'plan-key' }))
       .mockName('zcodePlanConfig'),
-    deepSeekConfig: vi.fn(() => ({ apiKey: 'sk-deepseek' })).mockName('deepSeekConfig'),
+    deepSeekConfig: vi
+      .fn(() => ({ apiKey: 'sk-deepseek', source: 'saved' as const }))
+      .mockName('deepSeekConfig'),
+    geminiCliOAuthEnabled: vi.fn(() => true).mockName('geminiCliOAuthEnabled'),
     fireworksConfig: vi
       .fn(() => ({ apiKey: 'fw-live', accountIdOverride: null }))
       .mockName('fireworksConfig'),
@@ -232,6 +240,12 @@ function providerWiring(
     'opencode-go': {
       query: skipped(() => vi.mocked(fetchOpenCodeGoUsage)),
       credentialReads: [() => spies.openCodeGoConfig, () => spies.openCodeGoApiKey]
+    },
+    // Why only the fetch: the Gemini fetch reads its own OAuth files, and the opt-in flag is the
+    // switch it honours rather than a key this cycle resolves.
+    gemini: {
+      query: skipped(() => vi.mocked(fetchGeminiRateLimits)),
+      credentialReads: [() => spies.geminiCliOAuthEnabled]
     },
     kimi: {
       query: skipped(() => vi.mocked(fetchKimiRateLimits)),
@@ -305,8 +319,9 @@ function configureLiveProviderAccess(service: RateLimitService, spies: Credentia
   service.setDeepInfraConfigResolver(spies.deepInfraConfig)
   service.setCopilotConfigResolver(spies.copilotConfig)
   service.setMuseUsageEnabledResolver(() => true)
-  // Antigravity is opt-in behind its risk disclaimer, so the switch alone would not query it.
-  service.setAntigravityUsageEnabledResolver(() => true)
+  service.setGeminiCliOAuthEnabledResolver(spies.geminiCliOAuthEnabled)
+  // Why no antigravity opt-in: upstream's usage-policy gate owns it now; with no policy resolver
+  // installed the gate answers `enabled`, so the provider switch is again the only thing that stops a query.
 }
 
 function expectProviderNotQueried(
@@ -376,6 +391,7 @@ describe('usage provider enablement conformance', () => {
     vi.mocked(hasDeepInfraApiKey).mockResolvedValue(true)
     vi.mocked(hasCopilotCredentials).mockResolvedValue(true)
     vi.mocked(fetchAntigravityRateLimits).mockResolvedValue(okProvider('antigravity', 12))
+    vi.mocked(fetchGeminiRateLimits).mockResolvedValue(okProvider('gemini', 12))
     // Why a live session each: a `missing` reader makes the grok/cursor presence flags read
     // false whether or not the switch gates them, so the flag assertions would be vacuous.
     vi.mocked(readGrokAuthSession).mockReturnValue({

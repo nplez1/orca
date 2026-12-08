@@ -57,7 +57,9 @@
       },
       "status": {
         "bar": {
-          "ResourceUsageStatusSegment": {}
+          "ResourceUsageStatusSegment": {
+            "288a4dd177": null
+          }
         }
       },
       "stats": {

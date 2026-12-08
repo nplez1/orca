@@ -59,6 +59,7 @@ const sorted = (values: Iterable<string>): string[] => [...values].sort()
 const EXPECTED_PENDING_READOUT: Record<ProviderRateLimits['provider'], object> = {
   claude: {},
   codex: {},
+  gemini: { buckets: [] },
   'opencode-go': { monthly: null },
   kimi: {},
   // Antigravity publishes no readout: its slot is classified so older clients' menus load.

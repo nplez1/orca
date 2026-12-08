@@ -48,6 +48,17 @@ export function notifyWatchedWorktreeCatalogChanged(
   notifyWorktreeCatalogChanged(mainWindow, repoId)
 }
 
+/** Every invalidator already ran after the change; the renderer and remote clients still refetch. */
+export function notifyWatchedWorktreeCatalogSettled(
+  mainWindow: BrowserWindow,
+  repoId: string
+): void {
+  if (!mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('worktrees:changed', { repoId })
+  }
+  notifyWatchedWorktreeHeadsPatched(repoId)
+}
+
 /** Listed heads moved without structure: stale owners must rescan, but the local renderer patches its rows. */
 export function notifyWatchedWorktreeHeadsMoved(repoId: string): void {
   runWorktreeChangeInvalidators(repoId)

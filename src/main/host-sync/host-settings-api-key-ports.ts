@@ -63,7 +63,7 @@ export const HOST_SETTINGS_API_KEY_PORTS: HostSettingsCredentialPort[] = [
     canSeal,
     store: {
       has: hasDeepSeekApiKey,
-      read: readDeepSeekApiKey,
+      read: async () => (await readDeepSeekApiKey()).apiKey,
       save: saveDeepSeekApiKey,
       clear: clearDeepSeekApiKey,
       protection: getDeepSeekApiKeyProtection

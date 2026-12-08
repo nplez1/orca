@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
+import { fileExplorerOwnerReadOnly } from '../tree/file-explorer-types'
 import { basename, dirname, joinPath } from '@/lib/path'
 import {
   EditorPathMoveRetargetError,
@@ -81,6 +82,9 @@ export async function moveFileExplorerPath(
     sourceDir = dirname(sourcePath)
   const newPath = joinPath(destDir, fileName)
   const operationOwner = getOperationOwnerForPath(sourcePath)
+  if (fileExplorerOwnerReadOnly(operationOwner)) {
+    return { status: 'skipped' }
+  }
 
   try {
     const operationGuard = captureFileExplorerOperationGuard(activeWorktreeId, operationOwner)

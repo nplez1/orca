@@ -26,6 +26,7 @@ export const SELF_CONTAINED_TRANSCRIPT_AGENTS = {
   qoder: true,
   codebuddy: true,
   codex: false, // session_index.jsonl can override titles.
+  gemini: true,
   copilot: true,
   cursor: false, // Sibling chat metadata enriches the transcript.
   antigravity: false, // Workspace history enriches the transcript separately.
@@ -45,7 +46,8 @@ export const SELF_CONTAINED_TRANSCRIPT_AGENTS = {
   kimi: false, // agents/main/wire.jsonl supplies messages.
   muse: true,
   jcode: true,
-  kiro: false // A .jsonl sidecar supplies messages.
+  kiro: false, // A .jsonl sidecar supplies messages.
+  dsh: false // Compressed frames cannot resume from a plain byte offset.
 } satisfies Record<AiVaultAgent, boolean>
 
 /** Proven index gaps need whole reads; declined transfers leave committed coverage unchanged. */
@@ -180,6 +182,7 @@ class SessionSearchReadConsumer implements TranscriptReadConsumer {
       return
     }
     let committed = false
+    let cancelled = false
     try {
       // Incomplete streams cannot advance the index cursor.
       committed =
@@ -187,10 +190,16 @@ class SessionSearchReadConsumer implements TranscriptReadConsumer {
     } catch (error) {
       this.store.reportWriteFailure(error)
     } finally {
+      // Sample cancellation before discard(), since worker stores mark discarded writes cancelled.
+      cancelled = !committed && this.write.cancelled?.() === true
       this.write.discard()
     }
     if (committed) {
       this.store.writeCommitted(candidate)
+      return
+    }
+    // A fenced/removed/closing write must not resurrect a deleted file or mark a healthy row failed.
+    if (cancelled) {
       return
     }
     // Stamp and count repeated read failures so unchanged unreadable files can be held out.

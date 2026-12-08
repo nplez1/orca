@@ -162,7 +162,7 @@ export function getProviderUsageStatusBarToggleEntries(): StatusBarToggleSearchE
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.deepseekToggleDescription',
-        'Show DeepSeek account balance in the status bar.'
+        'Show DeepSeek API prepaid balance.'
       )
     },
     {
@@ -231,7 +231,7 @@ export function getProviderUsageStatusBarToggleEntries(): StatusBarToggleSearchE
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.copilotToggleDescription',
-        'Show GitHub Copilot AI credit usage in the status bar.'
+        'Show remaining AI credits for your GitHub Copilot CLI account.'
       )
     },
     getGrokStatusBarToggleSearchEntry(),

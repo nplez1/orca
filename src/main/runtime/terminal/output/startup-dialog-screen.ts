@@ -10,9 +10,11 @@ import type { HeadlessEmulator } from '../../../daemon/emulation/headless-emulat
 import { findTerminalWaitBlockedSignal } from '../../agent-state-rules/blocked-text-layer'
 
 // A live dialog ends on its key footer; quoted dialog text in a reply does not.
+// Codex's startup trust ends `enter continue · esc back`; its mid-session pickers end `enter confirm · esc back`.
+// OMP's setup wizard ends on its default-keybinding row; custom bindings relabel it, so those panes get no card.
 // Pi's own selector paints `↑↓ navigate  enter select  escape/ctrl+c cancel` under its choices.
 const TRUST_DIALOG_FOOTER_RE =
-  /^(?:enter to confirm \u00b7 esc to cancel|space to select \u00b7 esc to reject all|enter(?:\/esc)? (?:continue|confirm) \u00b7 (?:esc (?:quit|skip)|ctrl\+c quit)|(?<escBack>enter continue \u00b7 esc back)|\u2191\u2193 navigate\s+enter select\s+escape\/ctrl\+c cancel)$/
+  /^(?:enter to confirm \u00b7 esc to cancel|space to select \u00b7 esc to reject all|enter(?:\/esc)? (?:continue|confirm) \u00b7 (?:esc (?:quit|skip)|ctrl\+c quit)|(?<escBack>enter continue \u00b7 esc back)|up\/down select \u00b7 enter confirm \u00b7 esc skip \u00b7 ctrl\+c exit setup|\u2191\u2193 navigate\s+enter select\s+escape\/ctrl\+c cancel)$/
 const TRUST_REASONS: ReadonlySet<RuntimeTerminalWaitBlockedReason> = new Set([
   'agent-trust-workspace',
   'codex-trust-workspace'

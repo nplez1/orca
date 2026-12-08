@@ -32,9 +32,47 @@ export type RuntimeCompatibilityCacheEntry = {
 }
 
 export const runtimeCompatibilityChecks = new Map<string, RuntimeCompatibilityCacheEntry>()
+const compatibilityStatusListeners = new Set<(environmentId: string) => void>()
 const workspacePathSearchCapabilityInvalidationListeners = new Set<
   (environmentId: string | null) => void
 >()
+
+/** Fires with the changed environment id, or `''` when the whole cache clears. */
+export function subscribeRuntimeCompatibilityStatus(
+  listener: (environmentId: string) => void
+): () => void {
+  compatibilityStatusListeners.add(listener)
+  return () => compatibilityStatusListeners.delete(listener)
+}
+
+export function notifyRuntimeCompatibilityStatusChanged(environmentId: string): void {
+  for (const listener of compatibilityStatusListeners) {
+    listener(environmentId)
+  }
+}
+
+export function subscribeRuntimeWorkspacePathSearchCapabilityInvalidation(
+  listener: (environmentId: string | null) => void
+): () => void {
+  workspacePathSearchCapabilityInvalidationListeners.add(listener)
+  return () => workspacePathSearchCapabilityInvalidationListeners.delete(listener)
+}
+
+function notifyWorkspacePathSearchCapabilityInvalidation(environmentId: string | null): void {
+  for (const listener of workspacePathSearchCapabilityInvalidationListeners) {
+    listener(environmentId)
+  }
+}
+
+export function invalidateWorkspacePathSearchCapabilitiesForReplacement(
+  previous: RuntimeStatus | null,
+  current: RuntimeStatus,
+  environmentId: string
+): void {
+  if (previous && previous.runtimeId !== current.runtimeId) {
+    notifyWorkspacePathSearchCapabilityInvalidation(environmentId)
+  }
+}
 
 /** A pending probe by default; an observed status is proof of itself. */
 export function compatibilityEntry(
@@ -79,6 +117,7 @@ export function rememberRuntimeEnvironmentCompatibility(
   environmentId: string,
   entry: RuntimeCompatibilityCacheEntry
 ): void {
+  const previousStatus = runtimeCompatibilityChecks.get(environmentId)?.status ?? null
   // Why: saved/removed remote runtimes can churn through unique ids in long
   // renderer sessions; compatibility cache entries should not grow forever.
   runtimeCompatibilityChecks.delete(environmentId)
@@ -88,30 +127,14 @@ export function rememberRuntimeEnvironmentCompatibility(
     if (oldest === undefined) {
       break
     }
+    const evictedStatus = runtimeCompatibilityChecks.get(oldest)?.status ?? null
     runtimeCompatibilityChecks.delete(oldest)
+    if (evictedStatus !== null) {
+      notifyRuntimeCompatibilityStatusChanged(oldest)
+    }
   }
-}
-
-export function subscribeRuntimeWorkspacePathSearchCapabilityInvalidation(
-  listener: (environmentId: string | null) => void
-): () => void {
-  workspacePathSearchCapabilityInvalidationListeners.add(listener)
-  return () => workspacePathSearchCapabilityInvalidationListeners.delete(listener)
-}
-
-function notifyWorkspacePathSearchCapabilityInvalidation(environmentId: string | null): void {
-  for (const listener of workspacePathSearchCapabilityInvalidationListeners) {
-    listener(environmentId)
-  }
-}
-
-export function invalidateWorkspacePathSearchCapabilitiesForReplacement(
-  previous: RuntimeStatus | null,
-  current: RuntimeStatus,
-  environmentId: string
-): void {
-  if (previous && previous.runtimeId !== current.runtimeId) {
-    notifyWorkspacePathSearchCapabilityInvalidation(environmentId)
+  if (entry.status !== previousStatus) {
+    notifyRuntimeCompatibilityStatusChanged(environmentId)
   }
 }
 
@@ -149,12 +172,17 @@ export function clearRecentRuntimeCompatibilityFailure(
 export function clearRuntimeCompatibilityCache(environmentId?: string | null): void {
   const trimmed = environmentId?.trim()
   if (trimmed) {
-    runtimeCompatibilityChecks.delete(trimmed)
-    notifyWorkspacePathSearchCapabilityInvalidation(trimmed)
+    if (runtimeCompatibilityChecks.delete(trimmed)) {
+      notifyRuntimeCompatibilityStatusChanged(trimmed)
+      notifyWorkspacePathSearchCapabilityInvalidation(trimmed)
+    }
     return
   }
-  runtimeCompatibilityChecks.clear()
-  notifyWorkspacePathSearchCapabilityInvalidation(null)
+  if (runtimeCompatibilityChecks.size > 0) {
+    runtimeCompatibilityChecks.clear()
+    notifyRuntimeCompatibilityStatusChanged('')
+    notifyWorkspacePathSearchCapabilityInvalidation(null)
+  }
 }
 
 export function markRuntimeEnvironmentCompatible(

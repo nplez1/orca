@@ -14,7 +14,8 @@ import {
 } from '../../../providers/execution-host-provider-dispatch'
 import type {
   createLocalGitProvider,
-  LocalGitProvider
+  LocalGitProvider,
+  LocalGitProviderOptions
 } from '../../../providers/git/local-provider'
 import { SshHostNotServedError } from '../../../providers/ssh-host-not-served-error'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../../text-generation/execution/commit-message-agent-environment'
@@ -86,11 +87,11 @@ export function requireLocalRuntimeGitRoute(
 /** A provider for the target's own host; an `ssh:` host and a `runtime:` host both throw. */
 export function requireRuntimeGitProvider(
   target: RuntimeGitTarget,
-  env?: NodeJS.ProcessEnv
+  options?: Pick<LocalGitProviderOptions, 'diffEncoding' | 'env'>
 ): LocalGitProvider {
   return requireLocalRuntimeGitRoute(target).createProvider({
     ...localGitOptionsForTarget(target),
-    ...(env ? { env } : {}),
+    ...options,
     getSharedLinkPaths: () => (target.repo ? getWorktreeSharedLinkPaths(target.repo) : [])
   })
 }

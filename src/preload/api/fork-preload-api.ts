@@ -1,12 +1,10 @@
 import type {
   CopilotCredentialsApi,
   DeepInfraCredentialsApi,
-  DeepSeekCredentialsApi,
   FireworksCredentialsApi
 } from './agent-accounts/agent-account-api'
 import { copilotCredentialsApi } from './copilot-credentials-bridge'
 import { deepinfraCredentialsApi } from './deepinfra-credentials-bridge'
-import { deepseekCredentialsApi } from './deepseek-credentials-bridge'
 import { fireworksCredentialsApi } from './fireworks-credentials-bridge'
 import type { JenkinsApi } from './jenkins-api'
 import { jenkinsApi } from './jenkins-bridge'
@@ -30,7 +28,6 @@ export type ForkPreloadApi = {
   hostMesh: HostMeshApi
   uiHangDiagnostics: UiHangDiagnosticsApi
   sessionSummary: SessionSummaryApi
-  deepseekCredentials: DeepSeekCredentialsApi
   deepinfraCredentials: DeepInfraCredentialsApi
   fireworksCredentials: FireworksCredentialsApi
   copilotCredentials: CopilotCredentialsApi
@@ -42,7 +39,6 @@ export const forkPreloadApi: ForkPreloadApi = {
   hostMesh: hostMeshApi,
   uiHangDiagnostics: uiHangDiagnosticsApi,
   sessionSummary: sessionSummaryApi,
-  deepseekCredentials: deepseekCredentialsApi,
   deepinfraCredentials: deepinfraCredentialsApi,
   fireworksCredentials: fireworksCredentialsApi,
   copilotCredentials: copilotCredentialsApi

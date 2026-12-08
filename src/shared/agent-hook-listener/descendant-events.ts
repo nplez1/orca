@@ -192,6 +192,8 @@ const DESCENDANT_PROVIDERS: Record<AgentHookSource, DescendantProviderAdapter | 
   omp: null,
   'prime-agent': null,
   antigravity: null,
+  // Why null: gemini emits no descendant lifecycle facts, same as antigravity above.
+  gemini: null,
   amp: null,
   opencode: null,
   opencode2: null,

@@ -15,8 +15,10 @@ import {
   rememberUnwatchableRoot,
   registerWatcherSenderCleanup,
   takeCancelledInstallWaiter,
-  takeLocalCapacityRetryListeners
+  takeLocalCapacityRetryListeners,
+  trackDetachedLocalUnsubscribe
 } from './filesystem-watcher-listener-lifecycle'
+import { cancelLocalBatchFlush } from './filesystem-watcher-batch-control'
 import { scheduleLocalCapacityRetry } from './filesystem-watcher-local-capacity'
 import { installLocalWatcher } from './filesystem-watcher-local-install'
 import { undeliveredBatchPayload } from './filesystem-watcher-local-events'
@@ -119,6 +121,34 @@ export function unsubscribeLocalPathIndexWatcher(worktreePath: string): void {
   if (root.listeners.size === 0 && root.indexConsumers.size === 0) {
     scheduleLocalWatcherTeardown(rootKey, root)
   }
+}
+
+/** A mounted volume can cover the directory an existing native subscription watches. */
+export async function rewatchLocalRootAfterRemount(worktreePath: string): Promise<void> {
+  const { key: rootKey } = getLocalWatcherRoot(worktreePath)
+  const generation = watcherLifecycleState.localWatcherLifecycleGeneration
+  const pending = watcherLifecycleState.pendingLocalInstallPromises.get(rootKey)
+  if (pending) {
+    await pending.catch(() => {})
+  }
+  const root = watcherLifecycleState.watchedRoots.get(rootKey)
+  if (!root || generation !== watcherLifecycleState.localWatcherLifecycleGeneration) {
+    // Missing roots already have their own deferred rewatch.
+    return
+  }
+  watcherLifecycleState.watchedRoots.delete(rootKey)
+  cancelLocalBatchFlush(root)
+  const detached = trackDetachedLocalUnsubscribe(rootKey, root)
+  scheduleLocalCapacityRetry(
+    rootKey,
+    worktreePath,
+    root.listeners,
+    subscribeLocalWatcher,
+    (retry) => {
+      void detached.then(retry, retry)
+      return () => {}
+    }
+  )
 }
 
 async function subscribeWhileRemovalAllowed(

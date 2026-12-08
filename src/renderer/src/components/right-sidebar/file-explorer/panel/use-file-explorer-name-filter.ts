@@ -1,5 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store'
@@ -9,99 +8,65 @@ import {
   type RuntimeFileListState
 } from '@/components/file-actions/quick-open/quick-open-file-list'
 import {
-  FILE_EXPLORER_NAME_FILTER_MAX_RESULTS,
-  isFileExplorerNameFilterQueryTooLarge,
-  type FileExplorerNameFilterProjectionSource
-} from '../tree/file-explorer-name-filter-projection'
+  findNameMatches,
+  isNameFilterQueryTooLarge,
+  NAME_MATCH_PREVIEW_LIMIT,
+  prepareNameMatchCandidates,
+  type NameMatchCandidates,
+  type NameMatchResults
+} from '../combined-search/name-match-results'
+
+const NO_NAME_MATCHES: NameMatchResults = { total: 0, matches: [] }
+const NO_CANDIDATES: NameMatchCandidates = []
 
 type UseFileExplorerNameFilterResult = {
-  nameFilterQuery: string
-  setNameFilterQuery: Dispatch<SetStateAction<string>>
-  nameFilterCollapsedPaths: Set<string>
-  setNameFilterCollapsedPaths: Dispatch<SetStateAction<Set<string>>>
-  hasNameFilter: boolean
   hasNameFilterQuery: boolean
   nameFilterFiles: RuntimeFileListState
-  nameFilterSource: FileExplorerNameFilterProjectionSource | null
-  handleClearNameFilter: () => void
-  reduceNameFilterPageLimit: () => void
+  /** null while the listing for this query is loading. */
+  nameMatches: NameMatchResults | null
+  /** Too large to list here or on the host, so an empty result describes no search. */
+  nameQuerySkipped: boolean
+  /** Show all is on for this query, so `nameMatches` lists every match. */
+  showingAllNames: boolean
+  showAllNameMatches: () => void
 }
 
+/** Name half of the combined search: the same listing request as the old name filter, projected to flat ranked rows. */
 export function useFileExplorerNameFilter({
-  isFilesViewActive,
-  activeWorktreeId
+  query,
+  activeWorktreeId,
+  worktreePath,
+  displayRootPath,
+  showDotfiles,
+  remotePreviewLimit = NAME_MATCH_PREVIEW_LIMIT
 }: {
-  isFilesViewActive: boolean
+  query: string
   activeWorktreeId: string | null
+  worktreePath: string | null
+  displayRootPath: string | null
+  showDotfiles: boolean
+  /** Legacy remote listings can include ignored paths that consume preview slots. */
+  remotePreviewLimit?: number
 }): UseFileExplorerNameFilterResult {
-  const [nameFilterQuery, setNameFilterQueryState] = useState('')
-  const nameFilterQueryRef = useRef(nameFilterQuery)
-  // Why: the ref must mirror state for back-to-back imperative updates, but writing it during render
-  // is a render-phase mutation; sync it after commit instead.
-  useEffect(() => {
-    nameFilterQueryRef.current = nameFilterQuery
-  }, [nameFilterQuery])
-  const [queryInputAt, setQueryInputAt] = useState(0)
-  const setNameFilterQuery = useCallback<Dispatch<SetStateAction<string>>>((nextValue) => {
-    const nextQuery =
-      typeof nextValue === 'function' ? nextValue(nameFilterQueryRef.current) : nextValue
-    if (nextQuery === nameFilterQueryRef.current) {
-      return
-    }
-    nameFilterQueryRef.current = nextQuery
-    setQueryInputAt(performance.now())
-    setNameFilterQueryState(nextQuery)
-  }, [])
-  const [nameFilterCollapsedPaths, setNameFilterCollapsedPaths] = useState<Set<string>>(
-    () => new Set()
-  )
-  const [nameFilterPageLimit, setNameFilterPageLimit] = useState(
-    FILE_EXPLORER_NAME_FILTER_MAX_RESULTS
-  )
-  const hasNameFilterQuery = nameFilterQuery.trim().length > 0
-  const nameFilterQueryTooLarge = useMemo(
-    () => isFileExplorerNameFilterQueryTooLarge(nameFilterQuery),
-    [nameFilterQuery]
-  )
-  const hasNameFilter = isFilesViewActive && hasNameFilterQuery
-  const worktreePath = useAppStore((state) =>
-    activeWorktreeId ? (state.getKnownWorktreeById(activeWorktreeId)?.path ?? null) : null
-  )
-  const operationOwner = useAppStore(
+  const hasNameFilterQuery = query.trim().length > 0
+  const queryTooLarge = useMemo(() => isNameFilterQueryTooLarge(query), [query])
+  const showGitIgnoredFiles = useAppStore((state) => state.settings?.showGitIgnoredFiles ?? true)
+  const operationOwnerForLease = useAppStore(
     useShallow((state) => getFileExplorerOperationOwnerFromState(state, activeWorktreeId))
   )
-  const operationOwnerKey = JSON.stringify(operationOwner)
-  // Clear on deactivation during render so the tree never commits stale filter collapses.
-  const [prevHasNameFilter, setPrevHasNameFilter] = useState(hasNameFilter)
-  if (prevHasNameFilter !== hasNameFilter) {
-    setPrevHasNameFilter(hasNameFilter)
-    if (!hasNameFilter && nameFilterCollapsedPaths.size > 0) {
-      setNameFilterCollapsedPaths(new Set())
-    }
-  }
-  const showGitIgnoredFiles = useAppStore((state) => state.settings?.showGitIgnoredFiles ?? true)
-  const showDotfiles = useAppStore((state) =>
-    activeWorktreeId ? (state.showDotfilesByWorktree[activeWorktreeId] ?? true) : true
-  )
-  useEffect(() => {
-    setNameFilterPageLimit(FILE_EXPLORER_NAME_FILTER_MAX_RESULTS)
-  }, [activeWorktreeId, nameFilterQuery, operationOwnerKey, showDotfiles, showGitIgnoredFiles])
-  const reduceNameFilterPageLimit = useCallback(() => {
-    setQueryInputAt(performance.now())
-    setNameFilterPageLimit((current) => Math.max(1, Math.floor(current / 2)))
-  }, [])
+  const operationOwnerKey = JSON.stringify(operationOwnerForLease)
+  // Why: the listener owns the path index for the host's name filter; hold its lease while one runs.
   useEffect(() => {
     if (
-      !isFilesViewActive ||
+      !hasNameFilterQuery ||
       !worktreePath ||
-      operationOwner.kind !== 'local' ||
+      operationOwnerForLease.kind !== 'local' ||
       !window.api?.fs?.acquireQuickOpenPathInventoryLease
     ) {
       return
     }
     let released = false
     let leaseId: string | null = null
-    // Phase 4 can attach renderer dispatch, projection, and paint timings to this ID.
     const correlationId = createBrowserUuid()
     void window.api.fs
       .acquireQuickOpenPathInventoryLease({
@@ -130,83 +95,74 @@ export function useFileExplorerNameFilter({
     }
   }, [
     activeWorktreeId,
-    isFilesViewActive,
-    operationOwner.kind,
+    hasNameFilterQuery,
+    operationOwnerForLease.kind,
     operationOwnerKey,
     showGitIgnoredFiles,
     worktreePath
   ])
   const nameFilterFiles = useRuntimeFileListForWorktree({
-    enabled: hasNameFilter && !nameFilterQueryTooLarge,
+    enabled: hasNameFilterQuery && !queryTooLarge,
     worktreeId: activeWorktreeId,
-    query: nameFilterQuery,
-    // Why: substring-AND is this pane's filter semantics, and it renders a tree, not a ranked list.
-    queryMode: 'name-filter',
-    queryLimit: nameFilterPageLimit,
-    // Why: a local listing that hit its cap cannot answer the filter client-side, so it re-lists on the host with the filter applied.
+    query,
     hostFilterWhenCapped: true,
-    // Why: host filtering and page retention must use the same visibility scope as the tree; an
+    // Why: host filtering and page retention must use the same visibility scope as the rows; an
     // ignored-inclusive scan is a superset the size of the whole ignored tree.
     includeIgnoredFiles: showGitIgnoredFiles,
-    includeDotfiles: showDotfiles,
-    queryInputAt
+    includeDotfiles: showDotfiles
   })
-  const nameFilterSource = useMemo(
-    () =>
-      hasNameFilter
-        ? {
-            query: nameFilterFiles.resultQuery ?? nameFilterQuery,
-            operationOwner: nameFilterFiles.operationOwner,
-            totalCount: nameFilterFiles.totalCount ?? null,
-            truncated: !!nameFilterFiles.truncated,
-            ignoredRelativePaths: nameFilterFiles.ignoredFiles,
-            workspacePathSearch: nameFilterFiles.workspacePathSearch,
-            correlationId: nameFilterFiles.correlationId,
-            scopeIdentity: nameFilterFiles.scopeIdentity,
-            previousResults: !!nameFilterFiles.previousResults,
-            searching: !!nameFilterFiles.searching,
-            loadError: nameFilterFiles.loadError,
-            relativePaths: nameFilterQueryTooLarge
-              ? []
-              : (nameFilterFiles.searching || nameFilterFiles.loading) &&
-                  nameFilterFiles.files.length === 0
-                ? null
-                : nameFilterFiles.files
-          }
-        : null,
-    [
-      hasNameFilter,
-      nameFilterFiles.files,
-      nameFilterFiles.ignoredFiles,
-      nameFilterFiles.loading,
-      nameFilterFiles.operationOwner,
-      nameFilterFiles.totalCount,
-      nameFilterFiles.truncated,
-      nameFilterFiles.workspacePathSearch,
-      nameFilterFiles.correlationId,
-      nameFilterFiles.scopeIdentity,
-      nameFilterFiles.previousResults,
-      nameFilterFiles.searching,
-      nameFilterFiles.loadError,
-      nameFilterFiles.resultQuery,
-      nameFilterQuery,
-      nameFilterQueryTooLarge
-    ]
+  const [showAllQuery, setShowAllQuery] = useState<string | null>(null)
+  const showAll = showAllQuery === query
+  const { files, loading, operationOwner } = nameFilterFiles
+  const previewLimit =
+    operationOwner?.kind === 'runtime' || operationOwner?.kind === 'ssh'
+      ? remotePreviewLimit
+      : NAME_MATCH_PREVIEW_LIMIT
+  // Why: local listings keep their identity across queries, so keystrokes reuse the normalized paths.
+  const candidates = useMemo(
+    () => (worktreePath ? prepareNameMatchCandidates(files, worktreePath) : NO_CANDIDATES),
+    [files, worktreePath]
   )
-  const handleClearNameFilter = useCallback(() => {
-    setNameFilterQuery('')
-  }, [setNameFilterQuery])
+  const nameMatches = useMemo(() => {
+    if (!hasNameFilterQuery || !worktreePath) {
+      return null
+    }
+    if (queryTooLarge) {
+      return NO_NAME_MATCHES
+    }
+    if (loading) {
+      return null
+    }
+    return findNameMatches({
+      candidates,
+      query,
+      worktreePath,
+      displayRootPath: displayRootPath ?? worktreePath,
+      showDotfiles,
+      limit: showAll ? null : previewLimit
+    })
+  }, [
+    candidates,
+    displayRootPath,
+    hasNameFilterQuery,
+    loading,
+    previewLimit,
+    query,
+    queryTooLarge,
+    showAll,
+    showDotfiles,
+    worktreePath
+  ])
+  const showAllNameMatches = useCallback(() => setShowAllQuery(query), [query])
 
+  const nameQuerySkipped =
+    hasNameFilterQuery && (queryTooLarge || nameFilterFiles.querySkipped === true)
   return {
-    nameFilterQuery,
-    setNameFilterQuery,
-    nameFilterCollapsedPaths,
-    setNameFilterCollapsedPaths,
-    hasNameFilter,
     hasNameFilterQuery,
     nameFilterFiles,
-    nameFilterSource,
-    handleClearNameFilter,
-    reduceNameFilterPageLimit
+    nameMatches,
+    nameQuerySkipped,
+    showingAllNames: showAll,
+    showAllNameMatches
   }
 }

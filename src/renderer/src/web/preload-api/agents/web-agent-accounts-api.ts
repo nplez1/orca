@@ -50,6 +50,26 @@ export function createZcodePlanCredentialsApi(): PreloadApi['zcodePlanCredential
   }
 }
 
+export function createDeepSeekCredentialsApi(): PreloadApi['deepseekCredentials'] {
+  const status = {
+    detailsUnavailable: true,
+    apiKeyConfigured: false,
+    envKeyConfigured: false,
+    apiKeyProtection: null
+  }
+  const unsupported = () =>
+    Promise.reject(
+      new Error(
+        'DeepSeek API keys can only be changed in the desktop app on the computer running Orca.'
+      )
+    )
+  return {
+    getStatus: () => Promise.resolve(status),
+    saveApiKey: unsupported,
+    clearApiKey: unsupported
+  }
+}
+
 export function createCursorAccountsApi(): NonNullable<Partial<PreloadApi>['cursorAccounts']> {
   // Cursor auth is host-owned and unreadable here; claiming signed-out would contradict the host-provided usage meter.
   return {
@@ -69,26 +89,31 @@ export function createCursorAccountsApi(): NonNullable<Partial<PreloadApi>['curs
   }
 }
 
+export function createCopilotAccountsApi(): NonNullable<Partial<PreloadApi>['copilotAccounts']> {
+  // Copilot CLI login is host-owned and unreadable in the web client.
+  return {
+    getStatus: () =>
+      Promise.resolve({
+        signedIn: false,
+        login: null,
+        host: null,
+        planType: null,
+        source: null,
+        mismatchLogin: null,
+        error: translate(
+          'auto.components.web.preloadApi.copilotAccounts.hostOnly',
+          'Copilot CLI sign-in details are only readable on the computer running Orca.'
+        )
+      })
+  }
+}
+
 export function createOpenCodeGoCredentialsApi(): PreloadApi['opencodeGoCredentials'] {
   const notConfigured = { apiKeyConfigured: false }
   return {
     getStatus: () => Promise.resolve(notConfigured),
     saveApiKey: () =>
       Promise.reject(new Error('OpenCode Go key storage is only available in the desktop app.')),
-    clearApiKey: () => Promise.resolve(notConfigured)
-  }
-}
-
-export function createDeepSeekCredentialsApi(): NonNullable<
-  Partial<PreloadApi>['deepseekCredentials']
-> {
-  const notConfigured = { configured: false, apiKeyConfigured: false }
-  const unsupportedError = new Error(
-    'DeepSeek API key storage is only available in the desktop app.'
-  )
-  return {
-    getStatus: () => Promise.resolve(notConfigured),
-    saveApiKey: () => Promise.reject(unsupportedError),
     clearApiKey: () => Promise.resolve(notConfigured)
   }
 }

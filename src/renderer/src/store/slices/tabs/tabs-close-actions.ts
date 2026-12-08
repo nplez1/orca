@@ -1,5 +1,6 @@
 import { editorTabRetirement } from '../editor/tabs/editor-tab-retirement'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import type { AppState } from '../../types'
 import { retireNativeChatTab } from '@/components/native-chat/session/native-chat-removed-tab-retirement'
 import { releaseRemovedChatTabsLater } from '@/components/native-chat/session/native-chat-removed-tab-releaser'
 import { retireStructuredAgentSessionReadOwner } from '@/components/native-chat/session/structured/read/structured-agent-session-read-owner-registry'
@@ -225,6 +226,9 @@ export function createTabsCloseActions(
         ORCA_LAYOUT_OWNER_IS_MAIN &&
         closeContentTabThroughLayoutOwner(get, tab, {
           nextActiveTabId,
+          ...(isEditorTabContentType(tab.contentType)
+            ? { recordClose: opts?.recordClose ?? editorTabReopenRecord(state, tab) }
+            : {}),
           closeHere: () => {
             closeHere()
             retireEditor()
@@ -276,4 +280,14 @@ function reopenChatTab(worktreeId: string, sessionId: string, agent: TuiAgent): 
           activate: false
         })
     )
+}
+
+/** As the window's own reopen list: an unedited untitled placeholder or a rendered preview is not kept. */
+function editorTabReopenRecord(
+  state: Pick<AppState, 'openFiles' | 'editorDrafts'>,
+  tab: Pick<Tab, 'entityId'>
+): 'user' | 'cleanup' {
+  const file = state.openFiles.find((entry) => entry.id === tab.entityId)
+  const placeholder = file?.isUntitled && !file.isDirty && !state.editorDrafts[file.id]
+  return placeholder || file?.mode === 'markdown-preview' ? 'cleanup' : 'user'
 }

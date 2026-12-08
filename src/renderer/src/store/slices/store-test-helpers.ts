@@ -26,6 +26,7 @@ import {
   createMuseUsageSlice,
   createOpenCodeUsageSlice
 } from './usage/usage-provider-slices'
+import { createTeammateViewSlice } from './teammate-view/teammate-view-slice'
 import { createBrowserSlice } from './browser/create-browser-slice'
 import { createRateLimitSlice } from './usage/rate-limits'
 import { createSshSlice } from './ssh/create-ssh-slice'
@@ -81,6 +82,7 @@ export function createTestStore() {
     withTestStorePolicies(
       (...a) => ({
         ...createRepoSlice(...a),
+        ...createTeammateViewSlice(...a),
         ...createSparsePresetsSlice(...a),
         ...createWorktreeSlice(...a),
         ...createTerminalSlice(...a),

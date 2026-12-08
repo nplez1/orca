@@ -6,8 +6,7 @@ import { parseGitdirMarkerPayload } from '../../shared/git/metadata/gitdir-marke
 import {
   differentCheckoutAtPathError,
   LeftoverCheckoutFolderError,
-  leftoverCheckoutFolderOf,
-  unregisteredFolderRefusal
+  leftoverCheckoutFolderOf
 } from '../../shared/worktree/removal/removal'
 import { join, win32 } from 'node:path'
 import { lstat, lstatBigInt, readUtf8File, readdir, rm, rmdir, unlink } from './asar-transparent-fs'
@@ -15,7 +14,11 @@ import { isWindowsAbsolutePathLike } from '../../shared/file-access/cross-platfo
 import { isWslUncPath } from '../../shared/file-access/wsl-paths'
 import { stripWin32LongPathPrefix } from '../../shared/file-access/windows-path-access'
 import { removeTree } from '../../shared/file-write/windows-transient-lock-removal'
-import { describeRemovalFailure } from './host-tree-removal-failure'
+import {
+  describeRemovalFailure,
+  describeRemovalFailureWithProcesses,
+  handleCheckoutRemovalFailure
+} from './host-tree-removal-failure'
 
 // A child that only Windows transient-lock retries can clear; anything else aborts the delete at once.
 const TOLERATED_CHILD_FAILURES = ['EBUSY', 'EPERM', 'ENOTEMPTY']
@@ -30,20 +33,36 @@ export function toHostFilesystemPath(targetPath: string): string {
     : targetPath
 }
 
-export function toHostRemovalPath(targetPath: string): string {
-  // Node deletion uses Win32 long paths even after Git has verified the target.
-  return toHostFilesystemPath(targetPath)
-}
+// Node deletion uses Win32 long paths even after Git has verified the target.
+export const toHostRemovalPath = toHostFilesystemPath
 
 /** Recursively remove a host directory tree, retrying transient Windows locks as whole passes. */
 export async function removeHostTree(
   targetPath: string,
-  options: { signal?: AbortSignal } = {}
+  options: {
+    signal?: AbortSignal
+    beforeAttempt?: () => Promise<boolean>
+    identifyBlockingProcesses?: boolean
+  } = {}
 ): Promise<void> {
+  const { signal, beforeAttempt, identifyBlockingProcesses = false } = options
   try {
-    await removeTree(toHostRemovalPath(targetPath), { rm, signal: options.signal })
+    await removeTree(toHostRemovalPath(targetPath), {
+      signal,
+      rm: beforeAttempt
+        ? async (path, rmOptions) => {
+            if (!(await beforeAttempt())) {
+              return
+            }
+            signal?.throwIfAborted()
+            await rm(path, rmOptions)
+          }
+        : rm
+    })
   } catch (error) {
-    throw describeRemovalFailure(error)
+    throw identifyBlockingProcesses
+      ? await describeRemovalFailureWithProcesses(error, targetPath, signal)
+      : describeRemovalFailure(error)
   }
 }
 
@@ -68,6 +87,22 @@ async function deleteHostChildren(
     throw failure.reason
   }
   return failures.find(({ reason }) => isToleratedChildFailure(reason))
+}
+
+function isToleratedChildFailure(error: unknown): boolean {
+  const code = error instanceof Error && 'code' in error ? String(error.code) : ''
+  return TOLERATED_CHILD_FAILURES.includes(code)
+}
+
+// Name the file the OS refused, preferring a held handle over the parent's "directory not empty".
+function blockingFileOf(failures: PromiseRejectedResult[]): string | undefined {
+  const busy = failures.find(({ reason }) => getErrorCode(reason) === 'EBUSY') ?? failures[0]
+  return blockingPathOf(busy?.reason)
+}
+
+function blockingPathOf(error: unknown): string | undefined {
+  const path = error instanceof Error && 'path' in error ? error.path : undefined
+  return path === undefined ? undefined : stripWin32LongPathPrefix(String(path))
 }
 
 function orNullIfMissing<T>(promise: Promise<T>): Promise<T | null> {
@@ -169,7 +204,8 @@ export async function removeHostCheckout(
             }
           }
         }
-        if (!(await inspectHostDirectoryRoot(root, targetPath, initialRoot))) {
+        initialRoot = (await inspectHostDirectoryRoot(root, targetPath, initialRoot)) ?? undefined
+        if (!initialRoot) {
           return
         }
         await removeHostEmptyDirectory(root)
@@ -180,33 +216,10 @@ export async function removeHostCheckout(
     if (leftoverCheckoutFolderOf(error)) {
       throw error
     }
-    if (markerGone && getErrorCode(error) === 'ENOTEMPTY') {
-      throw (await hasAnyCheckoutMarkerEntry(join(root, '.git')))
-        ? differentCheckoutAtPathError(targetPath)
-        : unregisteredFolderRefusal(targetPath)
-    }
-    throw describeRemovalFailure(error)
+    const verifyRoot = async () =>
+      !initialRoot || Boolean(await inspectHostDirectoryRoot(root, targetPath, initialRoot))
+    await handleCheckoutRemovalFailure(root, targetPath, error, markerGone, verifyRoot, signal)
   }
-}
-
-function isToleratedChildFailure(error: unknown): boolean {
-  const code = error instanceof Error && 'code' in error ? String(error.code) : ''
-  return TOLERATED_CHILD_FAILURES.includes(code)
-}
-
-// Name the file the OS refused, preferring a held handle over the parent's "directory not empty".
-function blockingFileOf(failures: PromiseRejectedResult[]): string | undefined {
-  const busy = failures.find(({ reason }) => getErrorCode(reason) === 'EBUSY') ?? failures[0]
-  return blockingPathOf(busy?.reason)
-}
-
-function blockingPathOf(error: unknown): string | undefined {
-  const path = error instanceof Error && 'path' in error ? error.path : undefined
-  return path === undefined ? undefined : stripWin32LongPathPrefix(String(path))
-}
-
-async function hasAnyCheckoutMarkerEntry(markerPath: string): Promise<boolean> {
-  return (await orNullIfMissing(lstat(markerPath))) !== null
 }
 
 // The volume decides case folding: `.GIT` is the marker only if it is the same file `.git` resolves to.
@@ -265,9 +278,11 @@ export async function removeUnregisteredHostCheckout(
     forbidAnyMarker?: boolean
     expectedRoot?: string
     requireMarker?: boolean
+    identifyBlockingProcesses?: boolean
   } = {}
 ): Promise<void> {
   const { expectedMarker, forbidAnyMarker = false, expectedRoot, requireMarker } = markerOptions
+  const identifyProcesses = markerOptions.identifyBlockingProcesses ?? true
   const root = toHostRemovalPath(targetPath)
   const initialRoot = await inspectHostDirectoryRoot(root, targetPath, expectedRoot)
   if (!initialRoot) {
@@ -306,7 +321,7 @@ export async function removeUnregisteredHostCheckout(
     if (!(await inspectHostDirectoryRoot(root, targetPath, initialRoot))) {
       return false
     }
-    if (await hasAnyCheckoutMarkerEntry(markerPath)) {
+    if ((await orNullIfMissing(lstat(markerPath))) !== null) {
       throw differentCheckoutAtPathError(targetPath)
     }
     return true
@@ -337,12 +352,17 @@ export async function removeUnregisteredHostCheckout(
       }
     })
   } catch (error) {
-    if (swept && getErrorCode(error) === 'ENOTEMPTY') {
-      throw requireMarker || (await hasAnyCheckoutMarkerEntry(markerPath))
-        ? differentCheckoutAtPathError(targetPath)
-        : unregisteredFolderRefusal(targetPath)
-    }
-    throw describeRemovalFailure(error)
+    const verifyRoot = async () =>
+      Boolean(await inspectHostDirectoryRoot(root, targetPath, initialRoot))
+    await handleCheckoutRemovalFailure(
+      root,
+      targetPath,
+      error,
+      swept,
+      verifyRoot,
+      signal,
+      identifyProcesses
+    )
   }
 }
 

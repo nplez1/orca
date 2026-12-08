@@ -60,6 +60,8 @@ export type ContentTabClose = {
   closeHere: () => void
   /** Why a browser tab closes: a cleanup close stays off main's reopen list. */
   recordClose?: 'user' | 'cleanup'
+  /** A browser tab's shown page, for main's reopen list. */
+  closedPageUrl?: string
   /** The window's own cleanup once main's frame dropped the tab, before the selection moves. */
   closed?: () => void
 }
@@ -112,7 +114,8 @@ export function closeContentTabThroughLayoutOwner(
     {
       type: 'closeTabs',
       tabIds: [tab.id],
-      ...(close.recordClose ? { recordClose: close.recordClose } : {})
+      ...(close.recordClose ? { recordClose: close.recordClose } : {}),
+      ...(close.closedPageUrl ? { closedPageUrl: close.closedPageUrl } : {})
     },
     {
       apply: (result) => {

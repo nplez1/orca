@@ -31,8 +31,6 @@ type SourceControlHeaderToolbarProps = SourceControlFileFilterProps & {
   visibleCreatePrHeaderAction: PrimaryAction | null
   displayedReview: HostedReviewInfo | null
   reviewSelection: WorkspaceReviewSelection
-  isCreatePrIntentInFlight: boolean
-  isCreatingPr: boolean
   onCreatePrHeaderClick: () => void
   onOpenHostedReviewInChecks: () => void
   suppressedGitHubPRNumber: number | null
@@ -59,8 +57,6 @@ export function SourceControlHeaderToolbar({
   visibleCreatePrHeaderAction,
   displayedReview,
   reviewSelection,
-  isCreatePrIntentInFlight,
-  isCreatingPr,
   onCreatePrHeaderClick,
   onOpenHostedReviewInChecks,
   suppressedGitHubPRNumber,
@@ -93,12 +89,7 @@ export function SourceControlHeaderToolbar({
       onRelink={onRelinkSuppressedGitHubPR}
     />
   ) : visibleCreatePrHeaderAction ? (
-    <CreatePrHeaderButton
-      action={visibleCreatePrHeaderAction}
-      isCreatePrIntentInFlight={isCreatePrIntentInFlight}
-      isCreatingPr={isCreatingPr}
-      onClick={onCreatePrHeaderClick}
-    />
+    <CreatePrHeaderButton action={visibleCreatePrHeaderAction} onClick={onCreatePrHeaderClick} />
   ) : null
 
   const branchContext = (
@@ -169,13 +160,10 @@ export function SourceControlHeaderToolbar({
   )
 }
 
-/** Renders its block only when a child has content, so an empty header leaves no bordered strip. */
+/** Renders its block only when a child has content, so an empty header leaves no padded strip. */
 function SourceControlHeaderBlock({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <div
-      className="flex flex-col border-b border-border px-3 py-1 empty:hidden"
-      data-testid="source-control-header"
-    >
+    <div className="flex flex-col px-3 py-1 empty:hidden" data-testid="source-control-header">
       {children}
     </div>
   )

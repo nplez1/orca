@@ -5,10 +5,21 @@ import { relayContextualLink, forgetContextualLinkRouter } from '../contextual-l
 
 /** Route a link the renderer did not handle in-app; only a window without a router opens it in the OS browser. */
 function openExternalLink(contents: WebContents, url: string): void {
-  const externalUrl = normalizeExternalBrowserUrl(url)
+  const externalUrl = normalizePrivilegedExternalUrl(url)
   if (externalUrl && !relayContextualLink(contents, externalUrl)) {
     void shell.openExternal(externalUrl)
   }
+}
+
+// Allow only Orca's plain support address (no query string, headers, or other recipients).
+const ALLOWED_PRIVILEGED_MAILTO_URLS = new Set(['mailto:help@stably.ai'])
+
+export function normalizePrivilegedExternalUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim()
+  if (ALLOWED_PRIVILEGED_MAILTO_URLS.has(trimmed.toLowerCase())) {
+    return trimmed
+  }
+  return normalizeExternalBrowserUrl(rawUrl)
 }
 
 /** Keep remote documents from inheriting an Orca window's privileged preload. */

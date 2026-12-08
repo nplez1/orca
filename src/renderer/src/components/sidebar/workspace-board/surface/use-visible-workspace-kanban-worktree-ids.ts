@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import { getAgentStatusEpochNow } from '@/lib/agent-status/evidence/agent-status-epoch-clock'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
-import type { Worktree } from '../../../../../../shared/worktree/types'
 import '../../worktree-list/listing/visible-worktrees'
 import { computeVisibleWorktrees } from '../../worktree-list/listing/compute-visible-worktrees'
 import { createLiveAgentWorktreeIdsSelector } from '@/lib/workspace/activity/worktree-activity-state'
@@ -14,24 +13,27 @@ import {
   EMPTY_PAIRED_DEVICE_IDS_BY_ENVIRONMENT,
   getPairedDeviceIdsByEnvironment
 } from '../../../../../../shared/workspace-view/workspace-creator-visibility'
-import { getStructuredChatWorktreeIds } from '../../worktree-list/listing/visible-worktree-activity-inputs'
+import {
+  getStructuredChatWorktreeIds,
+  getVisibleWorktreeBrowserActivityTabs,
+  getVisibleWorktreeTerminalActivityTabs
+} from '../../worktree-list/listing/visible-worktree-activity-inputs'
 import { useWorktreeIdsWithEmptySurface } from '../../workspace-actions/sleep/use-worktree-sleep-state'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { indexHiddenProjects } from '../../../../../../shared/project/catalog/hidden-projects'
 
 type UseVisibleWorkspaceKanbanWorktreeIdsParams = {
-  allWorktrees: readonly Worktree[]
   repoMap: Map<string, Repo>
 }
 
 const EMPTY_WORKTREE_ID_SET: ReadonlySet<string> = new Set()
 const EMPTY_HIDDEN_WORKSPACE_STATUS_IDS: readonly string[] = []
+const EMPTY_SORTED_IDS: string[] = []
 const EMPTY_RUNTIME_ENVIRONMENTS: AppState['runtimeEnvironments'] = []
 const EMPTY_RUNTIME_STATUS_BY_ENVIRONMENT_ID: RuntimeStatuses = new Map()
 
 export function useVisibleWorkspaceKanbanWorktreeIds({
-  allWorktrees,
   repoMap
 }: UseVisibleWorkspaceKanbanWorktreeIdsParams): ReadonlySet<string> {
   const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
@@ -53,10 +55,12 @@ export function useVisibleWorkspaceKanbanWorktreeIds({
   const visibleWorkspaceHostIds = useAppStore((s) => s.visibleWorkspaceHostIds)
   const settings = useAppStore((s) => s.settings)
   const filterRepoIds = useAppStore((s) => s.filterRepoIds)
-  const tabsByWorktree = useAppStore((s) => (!showSleepingWorkspaces ? s.tabsByWorktree : null))
+  const tabsByWorktree = useAppStore((s) =>
+    !showSleepingWorkspaces ? getVisibleWorktreeTerminalActivityTabs(s.tabsByWorktree) : null
+  )
   const ptyIdsByTabId = useAppStore((s) => (!showSleepingWorkspaces ? s.ptyIdsByTabId : null))
   const browserTabsByWorktree = useAppStore((s) =>
-    !showSleepingWorkspaces ? s.browserTabsByWorktree : null
+    !showSleepingWorkspaces ? getVisibleWorktreeBrowserActivityTabs(s.browserTabsByWorktree) : null
   )
   const worktreeIdsWithStructuredChat = useAppStore((s) =>
     getStructuredChatWorktreeIds(
@@ -80,14 +84,10 @@ export function useVisibleWorkspaceKanbanWorktreeIds({
   const sleepingSweepExemptWorktreeIds = useWorktreeIdsWithEmptySurface(!showSleepingWorkspaces)
 
   return useMemo(() => {
-    // Why: the board has its own status ordering, but visibility must match
-    // the sidebar filters exactly so hidden workspaces do not reappear here.
-    // The status filter is the one exception: a board whose lanes are emptied
-    // by it gives no way to drag a card out of a hidden status.
-    const sortedIds = allWorktrees.map((worktree) => worktree.id)
+    // Board status ordering differs, so pass no rank list and return an unordered visible Set.
     const defaultHostId = getSettingsFocusedExecutionHostId(settings)
     return new Set(
-      computeVisibleWorktrees(worktreesByRepo, sortedIds, {
+      computeVisibleWorktrees(worktreesByRepo, EMPTY_SORTED_IDS, {
         filterRepoIds,
         showSleepingWorkspaces,
         tabsByWorktree,
@@ -117,7 +117,6 @@ export function useVisibleWorkspaceKanbanWorktreeIds({
       }).map(getWorktreeHostIdentity)
     )
   }, [
-    allWorktrees,
     browserTabsByWorktree,
     filterRepoIds,
     hideDefaultBranchWorkspace,

@@ -1,19 +1,18 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at its budget (242/300); the fork's +65-line delta rides inside it, and splitting costs a permanent sync hunk. */
+/* eslint-disable max-lines -- Why: upstream-owned and at its budget (282/300); the fork's +65-line delta rides inside it, and splitting costs a permanent sync hunk. */
 import { RateLimitServiceResultPolicy } from './service-result-policy'
 import { withUsageReadingAccount } from '../providers/usage-reading-account'
 import {
   isSystemDefaultClaudeAuth,
   type MiniMaxResolvedConfig,
   type ZcodePlanResolvedConfig,
-  type OpenCodeGoResolvedConfig,
   type DeepSeekResolvedConfig,
+  type OpenCodeGoResolvedConfig,
   type DeepInfraResolvedConfig,
   type FireworksResolvedConfig,
   type CopilotResolvedConfig,
-  type CopilotRateLimitConfig,
-  type DeepInfraRateLimitConfig,
-  type DeepSeekRateLimitConfig,
   type FireworksRateLimitConfig,
+  type DeepInfraRateLimitConfig,
+  type CopilotRateLimitConfig,
   toErrorMessage
 } from './service-types'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
@@ -28,8 +27,8 @@ import type {
   CodexRateLimitResetOutcome,
   UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type { DisableableUsageProviderId } from '../../../shared/usage-provider-enablement'
 import { ApiKeyFileUnreadableError } from '../../credentials/api-key-file-unreadable-error'
+import type { DisableableUsageProviderId } from '../../../shared/usage-provider-enablement'
 
 const CODEX_RESET_REFRESH_RETRIES = 3
 const CODEX_RESET_REFRESH_DELAY_MS = 250
@@ -211,15 +210,6 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
     return process.platform !== 'win32'
   }
 
-  // fork-comment-ok: fork-only behaviour; the why must sit above the code a sync rewrites.
-  // Why: a disabled provider must not read the credential store at all, so the
-  // empty config is returned before the injected resolver (and its disk read) runs.
-  setDeepSeekConfigResolver(
-    resolver: () => DeepSeekRateLimitConfig | Promise<DeepSeekRateLimitConfig>
-  ): void {
-    this.deepSeekConfigResolver = resolver
-  }
-
   setFireworksConfigResolver(
     resolver: () => FireworksRateLimitConfig | Promise<FireworksRateLimitConfig>
   ): void {
@@ -238,6 +228,9 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
     this.copilotConfigResolver = resolver
   }
 
+  // fork-comment-ok: fork-only behaviour; the why must sit above the code a sync rewrites.
+  // Why: a disabled provider must not read the credential store at all, so the
+  // empty config is returned before the injected resolver (and its disk read) runs.
   protected async resolveOpenCodeGoConfig(): Promise<OpenCodeGoResolvedConfig> {
     if (this.isUsageProviderDisabled('opencode-go')) {
       return {
@@ -329,24 +322,10 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
     }
   }
 
-  protected async resolveApiKeyProviderConfig<Config>(
-    provider: DisableableUsageProviderId,
-    resolver: (() => Config | Promise<Config>) | null,
-    fallback: Config
-  ): Promise<{ config: Config; error: string | null }> {
-    if (this.isUsageProviderDisabled(provider)) {
-      return { config: fallback, error: null }
-    }
-    try {
-      return { config: (await resolver?.()) ?? fallback, error: null }
-    } catch (error) {
-      return { config: fallback, error: toErrorMessage(error) }
-    }
-  }
-
   protected async resolveDeepSeekConfig(): Promise<DeepSeekResolvedConfig> {
     return this.resolveApiKeyProviderConfig('deepseek', this.deepSeekConfigResolver, {
-      apiKey: ''
+      apiKey: '',
+      source: null
     })
   }
 
@@ -368,5 +347,22 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
       token: '',
       enterpriseSlug: ''
     })
+  }
+
+  // fork-comment-ok: a disabled provider must not read the credential store at all (local(usage)).
+  // Why: the empty config is returned before the injected resolver (and its disk read) runs.
+  protected async resolveApiKeyProviderConfig<Config>(
+    provider: DisableableUsageProviderId,
+    resolver: (() => Config | Promise<Config>) | null,
+    fallback: Config
+  ): Promise<{ config: Config; error: string | null }> {
+    if (this.isUsageProviderDisabled(provider)) {
+      return { config: fallback, error: null }
+    }
+    try {
+      return { config: (await resolver?.()) ?? fallback, error: null }
+    } catch (error) {
+      return { config: fallback, error: toErrorMessage(error) }
+    }
   }
 }

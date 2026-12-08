@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's 94-code-line delta rides inside it, and splitting costs a permanent sync hunk. */
+/* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's Kimi, DeepInfra, Fireworks, Muse and managed-data catalogs ride inside it, and splitting costs a permanent sync hunk. */
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
@@ -9,13 +9,26 @@ import {
   getAccountsDevinManagedSearchEntries,
   getAccountsOpenCodeManagedSearchEntries
 } from './accounts-managed-data-search'
+import { getAccountsGeminiSearchEntries } from './accounts-gemini-search'
+import {
+  ACCOUNTS_COPILOT_SECTION_ID,
+  getAccountsCopilotSearchEntries
+} from './accounts-copilot-search'
+import {
+  ACCOUNTS_DEEPSEEK_SECTION_ID,
+  getAccountsDeepSeekSearchEntries
+} from './accounts-deepseek-search'
+
+export { getAccountsCopilotSearchEntries, getAccountsDeepSeekSearchEntries }
 
 export const ACCOUNTS_SECTION_IDS = {
   codex: 'accounts-codex',
   minimax: 'accounts-minimax',
   grok: 'accounts-grok',
   antigravity: 'accounts-antigravity',
-  cursor: 'accounts-cursor'
+  cursor: 'accounts-cursor',
+  copilot: ACCOUNTS_COPILOT_SECTION_ID,
+  deepseek: ACCOUNTS_DEEPSEEK_SECTION_ID
 } as const
 
 export const getAccountsLocationSearchEntries = createLocalizedCatalog(() => [
@@ -300,23 +313,6 @@ export const getAccountsMuseSearchEntries = createLocalizedCatalog(() => {
   return [{ title, description, keywords }]
 })
 
-export const getAccountsDeepSeekSearchEntries = createLocalizedCatalog(() => [
-  {
-    title: translate('auto.components.settings.accounts.search.0bbd8d1b24', 'DeepSeek Usage'),
-    description: translate(
-      'auto.components.settings.accounts.search.d9d1e324dc',
-      'Configure DeepSeek usage tracking with an API key. DeepSeek publishes only the account balance, not usage or cost history.'
-    ),
-    keywords: [
-      translate('auto.components.settings.accounts.search.249878a2e7', 'deepseek'),
-      translate('auto.components.settings.accounts.search.54714130c4', 'api key'),
-      translate('auto.components.settings.accounts.search.c0a759aceb', 'balance'),
-      translate('auto.components.settings.accounts.search.ca8cf669e2', 'usage'),
-      translate('auto.components.settings.accounts.search.aef1562679', 'credits')
-    ]
-  }
-])
-
 export const getAccountsDeepInfraSearchEntries = createLocalizedCatalog(() => [
   {
     title: translate('auto.components.settings.accounts.search.a0995731bd', 'DeepInfra Usage'),
@@ -351,39 +347,23 @@ export const getAccountsFireworksSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-export const getAccountsCopilotSearchEntries = createLocalizedCatalog(() => [
-  {
-    title: translate('settings.accounts.search.copilotTitle', 'GitHub Copilot Usage'),
-    description: translate(
-      'settings.accounts.search.copilotDescription',
-      'Track GitHub Copilot AI credit usage for your enterprise through your GitHub CLI sign-in, or a GitHub token with enterprise billing read. The enterprise slug is detected for you.'
-    ),
-    keywords: [
-      translate('settings.accounts.search.copilotKeyword', 'copilot'),
-      translate('settings.accounts.search.githubKeyword', 'github'),
-      translate('settings.accounts.search.aiCreditsKeyword', 'ai credits'),
-      translate('auto.components.settings.accounts.search.ca8cf669e2', 'usage'),
-      translate('settings.accounts.search.tokenKeyword', 'token')
-    ]
-  }
-])
-
 export const getAccountsPaneSearchEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   ...getAccountsLocationSearchEntries(),
   ...getAccountsClaudeSearchEntries(),
   ...getAccountsCodexSearchEntries(),
   ...getAccountsOpencodeSearchEntries(),
-  ...getAccountsKimiSearchEntries(),
   ...getAccountsMiniMaxSearchEntries(),
+  ...getAccountsGrokSearchEntries(),
+  ...getAccountsAntigravitySearchEntries(),
+  ...getAccountsGeminiSearchEntries(),
+  ...getAccountsCursorSearchEntries(),
+  ...getAccountsCopilotSearchEntries(),
+  ...getAccountsZcodePlanSearchEntries(),
   ...getAccountsDeepSeekSearchEntries(),
+  ...getAccountsKimiSearchEntries(),
   ...getAccountsDeepInfraSearchEntries(),
   ...getAccountsFireworksSearchEntries(),
-  ...getAccountsCopilotSearchEntries(),
-  ...getAccountsGrokSearchEntries(),
   ...getAccountsOpenCodeManagedSearchEntries(),
   ...getAccountsDevinManagedSearchEntries(),
-  ...getAccountsAntigravitySearchEntries(),
-  ...getAccountsCursorSearchEntries(),
-  ...getAccountsZcodePlanSearchEntries(),
   ...getAccountsMuseSearchEntries()
 ])

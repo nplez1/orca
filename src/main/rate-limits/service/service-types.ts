@@ -43,6 +43,25 @@ export type InactiveCodexAccountInfo = {
   resolveHome: () => InactiveCodexHome | Promise<InactiveCodexHome>
 }
 
+export type SwitchAccountCheckResult =
+  | { kind: 'ok'; reading: ProviderRateLimits }
+  | { kind: 'rejected'; signedOutAt: number }
+  | { kind: 'unchecked' }
+  | { kind: 'skipped' }
+
+export type SwitchAccountCheckEntry =
+  | {
+      status: 'in-flight'
+      lastAuthenticatedAt: number
+      promise: Promise<SwitchAccountCheckResult>
+    }
+  | {
+      status: 'settled'
+      lastAuthenticatedAt: number
+      result: SwitchAccountCheckResult
+      settledAt: number
+    }
+
 export type CodexHomePathResolver = (
   target?: CodexAccountSelectionTarget
 ) => CodexRateLimitHomeResolution | Promise<CodexRateLimitHomeResolution>
@@ -90,6 +109,7 @@ export type ZcodePlanResolvedConfig = {
 
 export type DeepSeekRateLimitConfig = {
   apiKey: string
+  source: 'saved' | 'env' | null
 }
 
 export type DeepSeekResolvedConfig = {
@@ -128,12 +148,15 @@ export type CopilotResolvedConfig = {
 }
 export { USAGE_PROVIDER_STATE_KEYS } from '../../../shared/usage-providers/usage-provider-readouts'
 
-export type AntigravityUsageEnabledResolver = () => boolean
+export type GeminiCliOAuthEnabledResolver = () => boolean
 export type ClaudeOAuthUsageEnabledResolver = () => boolean
 export type MuseUsageEnabledResolver = () => boolean
-export type GatedUsageProvider = Exclude<ProviderRateLimits['provider'], 'kimi' | 'antigravity'>
+export type GatedUsageProvider = Exclude<ProviderRateLimits['provider'], 'kimi'>
 export type ProviderUsagePolicy = 'enabled' | 'configured-only' | 'disabled'
-export type ProviderUsagePolicyContext = { hasPairedViewer: boolean }
+export type ProviderUsagePolicyContext = {
+  hasPairedViewer: boolean
+  nativeChatPreview?: boolean
+}
 export type ProviderUsagePolicyResolver = (
   provider: GatedUsageProvider,
   context: ProviderUsagePolicyContext
@@ -178,17 +201,18 @@ export const DEFERRED_STARTUP_ACTIVE_REFRESH_MS = 1000
 export type InternalRateLimitState = {
   claude: ProviderRateLimits | null
   codex: ProviderRateLimits | null
+  gemini: ProviderRateLimits | null
   opencodeGo: ProviderRateLimits | null
   kimi: ProviderRateLimits | null
   minimax: ProviderRateLimits | null
   grok: ProviderRateLimits | null
   antigravity: ProviderRateLimits | null
   cursor: ProviderRateLimits | null
+  copilot: ProviderRateLimits | null
   zcode: ProviderRateLimits | null
   deepseek: ProviderRateLimits | null
   fireworks: ProviderRateLimits | null
   deepinfra: ProviderRateLimits | null
-  copilot: ProviderRateLimits | null
   muse: ProviderRateLimits | null
 }
 

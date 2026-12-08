@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 276 lines, budget 300); the fork's delta takes it to 392. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import type { WorkspaceSessionState } from '../../../shared/workspace-session/workspace-session-state-types'
 
 export type SessionFieldRepoRemovalDisposition =
@@ -220,6 +221,11 @@ export const WORKSPACE_SESSION_FIELD_DISPOSITION = {
     onTransfer: 'copiedByOwnerKey',
     onWorkspaceRemoval: 'bespoke'
   },
+  tabListChangedAtByWorktree: {
+    onRepoRemoval: 'prunedByOwnerKey',
+    onTransfer: 'copiedByOwnerKey',
+    onWorkspaceRemoval: 'ownerKey'
+  },
   defaultTerminalTabsAppliedByWorktreeId: {
     onRepoRemoval: 'prunedByOwnerKey',
     onTransfer: 'copiedByOwnerKey',
@@ -343,6 +349,7 @@ export const WORKSPACE_SESSION_HOST_SYNC_DISPOSITION = {
   desktopRelayOwnerByTabId: 'hostLocal',
   desktopRelayAdoptionVersion: 'hostLocal',
   lastVisitedAtByWorktreeId: 'hostLocal',
+  tabListChangedAtByWorktree: 'hostLocal',
   defaultTerminalTabsAppliedByWorktreeId: 'hostLocal',
   sleepingAgentSessionsByPaneKey: 'hostLocal',
   terminalPtyIncarnationsByPaneKey: 'hostLocal',

@@ -31,6 +31,8 @@ export type RemoveWorktreeArgs = {
   /** Opt-in `git push --delete` of the branch's upstream, cleared only by the delete dialog. */
   deleteRemoteBranch?: boolean
   snapshotPruneBatchId?: string
+  /** Only unregister a freshly verified absent prunable checkout; keep if a directory reappeared. */
+  requireMissingCheckout?: boolean
 }
 
 export type DetectedWorktreeRequestArgs = { repoId: string } | ListDetectedWorktreesArgs

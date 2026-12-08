@@ -1,4 +1,10 @@
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
+import type {
+  AntigravityAccountUsage,
+  ProviderRateLimits,
+  RateLimitState
+} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { USAGE_PROVIDER_IDS } from '../../../../../shared/usage-provider-enablement'
 import { hasUsageData as hasUsageWindowData } from '../../../../../shared/agent-usage/display/usage-provider-windows'
@@ -19,7 +25,10 @@ import {
 
 export type UsageProviderSettings = Pick<
   GlobalSettings,
-  'codexManagedAccounts' | 'claudeManagedAccounts' | 'opencodeSessionCookie'
+  | 'codexManagedAccounts'
+  | 'claudeManagedAccounts'
+  | 'opencodeSessionCookie'
+  | 'geminiCliOAuthEnabled'
 > & {
   // Why: MiniMax/Grok sign-in live on disk, not in settings; main sets these each poll.
   minimaxCookieConfigured: boolean
@@ -30,19 +39,28 @@ export type UsageProviderSettings = Pick<
   opencodeGoApiKeyConfigured: boolean
   grokAuthConfigured: boolean
   cursorAuthConfigured: boolean
+  copilotAuthConfigured: boolean
+  deepseekApiKeyConfigured?: boolean
+  // Derived in the status bar from PATH detection, saved accounts, or remote sign-out status.
+  antigravityConfigured?: boolean
+  // Why kept: `USAGE_PROVIDER_MANIFEST` still names this flag, and `settings[flag]` has to index it.
+  antigravityUsageConfigured?: boolean
 } & ForkUsageProviderSettings
 
 type UsageProviderSnapshots = {
   claude: ProviderRateLimits | null | undefined
   codex: ProviderRateLimits | null | undefined
+  gemini: ProviderRateLimits | null | undefined
   opencodeGo: ProviderRateLimits | null | undefined
   kimi: ProviderRateLimits | null | undefined
   minimax: ProviderRateLimits | null | undefined
   grok: ProviderRateLimits | null | undefined
   antigravity?: ProviderRateLimits | null
   cursor: ProviderRateLimits | null | undefined
+  copilot?: ProviderRateLimits | null
   zcode?: ProviderRateLimits | null
   muse?: ProviderRateLimits | null
+  deepseek?: ProviderRateLimits | null
 } & ForkUsageProviderSnapshots
 
 type UsageProviderId = ProviderRateLimits['provider']
@@ -83,8 +101,11 @@ export function hasUsageProviderSettings(
   }
   // Why: a switched-off provider's durable setup must not count, or the status
   // bar keeps a pending bar for a provider the user explicitly disabled.
-  return USAGE_PROVIDER_IDS.some((providerId) =>
-    hasUsageProviderSettingsForProvider(providerId, settings)
+  return (
+    settings.geminiCliOAuthEnabled === true ||
+    USAGE_PROVIDER_IDS.some((providerId) =>
+      hasUsageProviderSettingsForProvider(providerId, settings)
+    )
   )
 }
 
@@ -109,10 +130,20 @@ export function hasUsageProviderSettingsForProvider(
   if (providerId === 'codex') {
     return (settings.codexManagedAccounts?.length ?? 0) > 0
   }
+  if (providerId === 'gemini') {
+    return settings.geminiCliOAuthEnabled === true
+  }
   if (providerId === 'opencode-go') {
     return (
       Boolean(settings.opencodeSessionCookie?.trim()) || hasConfiguredFlag(providerId, settings)
     )
+  }
+  // Why: upstream renamed two flags the manifest rows still spell the old way.
+  if (providerId === 'copilot') {
+    return settings.copilotAuthConfigured === true
+  }
+  if (providerId === 'antigravity') {
+    return settings.antigravityConfigured === true
   }
   return hasConfiguredFlag(providerId, settings)
 }
@@ -133,6 +164,70 @@ export function createPendingProviderSnapshot(providerId: UsageProviderId): Prov
     updatedAt: 0,
     error: null,
     status: 'fetching'
+  }
+}
+
+export function isAntigravityUsageConfigured(options: {
+  remoteOwned: boolean
+  isWslOwner: boolean
+  detectedAgentIds: readonly TuiAgent[] | null
+  disabledTuiAgents: readonly TuiAgent[] | undefined
+  antigravity: ProviderRateLimits | null | undefined
+  antigravityAccounts: readonly AntigravityAccountUsage[] | undefined
+}): boolean {
+  const hasAccounts = (options.antigravityAccounts?.length ?? 0) > 0
+  if (options.remoteOwned && !options.isWslOwner) {
+    // Remote hosts publish providerDisabledUsageSnapshot (unavailable, updatedAt 0, no error/metadata) when disabled.
+    const remoteDisabled =
+      options.antigravity?.status === 'unavailable' &&
+      options.antigravity.updatedAt === 0 &&
+      options.antigravity.error === null &&
+      options.antigravity.usageMetadata === undefined
+    if (remoteDisabled) {
+      return false
+    }
+    return hasAccounts || options.antigravity?.usageMetadata?.failureKind === 'missing-credentials'
+  }
+  if (!isTuiAgentEnabled('antigravity', options.disabledTuiAgents)) {
+    return false
+  }
+  if (options.isWslOwner) {
+    return hasAccounts
+  }
+  // If the displayed runtime proved agy is missing, do not let another runtime's PATH detection override it.
+  if (options.antigravity?.usageMetadata?.failureKind === 'cli-unavailable' && !hasAccounts) {
+    return false
+  }
+  return options.detectedAgentIds?.includes('antigravity') === true || hasAccounts
+}
+
+export function buildStatusBarUsageSettings(options: {
+  rateLimits: RateLimitState
+  settings: GlobalSettings | null | undefined
+  remoteOwned: boolean
+  isWslOwner: boolean
+  detectedAgentIds: readonly TuiAgent[] | null
+}): Partial<UsageProviderSettings> {
+  const { rateLimits, settings, remoteOwned } = options
+  // Use owner-specific durable setup flags; viewer credentials cannot establish remote configuration.
+  return {
+    ...(remoteOwned ? {} : settings),
+    minimaxCookieConfigured: rateLimits.minimaxCookieConfigured,
+    minimaxApiKeyConfigured: rateLimits.minimaxApiKeyConfigured,
+    opencodeGoApiKeyConfigured: rateLimits.opencodeGoApiKeyConfigured,
+    grokAuthConfigured: rateLimits.grokAuthConfigured,
+    cursorAuthConfigured: rateLimits.cursorAuthConfigured,
+    copilotAuthConfigured: rateLimits.copilotAuthConfigured,
+    zcodePlanApiKeyConfigured: rateLimits.zcodePlanApiKeyConfigured,
+    deepseekApiKeyConfigured: rateLimits.deepseekApiKeyConfigured,
+    antigravityConfigured: isAntigravityUsageConfigured({
+      remoteOwned,
+      isWslOwner: options.isWslOwner,
+      detectedAgentIds: options.detectedAgentIds,
+      disabledTuiAgents: settings?.disabledTuiAgents,
+      antigravity: rateLimits.antigravity,
+      antigravityAccounts: rateLimits.antigravityAccounts
+    })
   }
 }
 
@@ -203,39 +298,9 @@ export function isAnyUsageProviderFetching(providers: UsageProviderSnapshots): b
     providers.minimax,
     providers.grok,
     providers.cursor,
+    providers.copilot,
     providers.zcode,
-    providers.muse
+    providers.muse,
+    providers.deepseek
   ].some((provider) => provider?.status === 'fetching')
-}
-
-export type AntigravityStatusBarToggleState = {
-  remoteOwned: boolean
-  antigravityUsageEnabled: boolean
-  itemVisible: boolean
-}
-
-export type AntigravityStatusBarToggleAction = 'toggle-item' | 'request-enable' | 'disable-and-hide'
-
-// Remote hosts enforce their own opt-in; local workspaces require this device's opt-in too.
-export function isAntigravityStatusBarToggleChecked({
-  remoteOwned,
-  antigravityUsageEnabled,
-  itemVisible
-}: AntigravityStatusBarToggleState): boolean {
-  return (remoteOwned || antigravityUsageEnabled) && itemVisible
-}
-
-// Remote visibility toggles never mutate local polling; hiding locally also stops local polling.
-export function getAntigravityStatusBarToggleAction({
-  remoteOwned,
-  antigravityUsageEnabled,
-  itemVisible
-}: AntigravityStatusBarToggleState): AntigravityStatusBarToggleAction {
-  if (remoteOwned) {
-    return 'toggle-item'
-  }
-  if (!antigravityUsageEnabled) {
-    return 'request-enable'
-  }
-  return itemVisible ? 'disable-and-hide' : 'toggle-item'
 }

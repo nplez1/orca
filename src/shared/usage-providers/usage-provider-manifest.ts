@@ -105,6 +105,20 @@ export const USAGE_PROVIDER_MANIFEST = {
       { kind: 'tool-owned', reason: 'The Codex CLI keeps its own auth.json in its runtime home.' }
     ]
   },
+  gemini: {
+    owner: 'upstream',
+    stateKey: 'gemini',
+    // Why no flag: the Gemini CLI's own login files are the credential, so there is no key here.
+    configuredFlags: [],
+    pendingReadout: ['buckets'],
+    credentials: [
+      {
+        kind: 'tool-owned',
+        storeModule: 'rate-limits/providers/gemini/gemini-oauth-sources',
+        reason: 'The Gemini CLI keeps its login; Orca reads those files and refreshes the token in place.'
+      }
+    ]
+  },
   'opencode-go': {
     owner: 'upstream',
     stateKey: 'opencodeGo',
@@ -199,7 +213,7 @@ export const USAGE_PROVIDER_MANIFEST = {
   copilot: {
     owner: 'fork',
     stateKey: 'copilot',
-    configuredFlags: ['copilotTokenConfigured'],
+    configuredFlags: ['copilotTokenConfigured', 'copilotAuthConfigured'],
     pendingReadout: ['monthly', 'allowance'],
     credentials: [
       {

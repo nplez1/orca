@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at its budget (296/300); the fork's +8-line delta rides inside it, and splitting costs a permanent sync hunk. */
 import type { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import {
   readAgentAttentionUnreadReason,
@@ -15,6 +14,7 @@ import {
 import type { TitleDerivedPaneForeground } from '@/components/sidebar/workspace-card/activity/title-derived-pane-agent-identity'
 
 import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
+import type { AgentListStatus } from '../../../../../shared/agent-status/presentation/agent-list-status'
 import { agentVerdictDisplayMark } from '../../../../../shared/agent-status/lifecycle/agent-main-agent-verdict'
 import { resolveProgramStatusPresentation } from '../../../../../shared/program-status/presentation'
 import {
@@ -237,16 +237,16 @@ export function isTerminalTabActivityLive(status: TerminalTabActivityStatus): bo
   return status === 'working' || status === 'monitoring' || status === 'permission'
 }
 
-/** Map attention to state glyphs or unread bells; quiet activity leaves identity icons unobscured. */
-export type TerminalTabAttentionBadge =
+/** Map attention to state glyphs or unread bells; seen done and quiet activity leave identity icons unobscured. */
+export type TerminalTabAttentionDotState =
   | 'working'
   | 'monitoring'
   | 'permission'
   | 'failed'
   | 'interrupted'
   | 'unconfirmed'
-  | 'unread'
-  | 'done'
+
+export type TerminalTabAttentionBadge = TerminalTabAttentionDotState | 'unread'
 
 /** Share attention precedence across tab-strip and recent rows: live state, unread bell, then settled verdict. */
 export function resolveTerminalTabAttentionBadge({
@@ -256,51 +256,42 @@ export function resolveTerminalTabAttentionBadge({
   status: WorktreeStatus | null | undefined
   hasUnread: boolean
 }): TerminalTabAttentionBadge | null {
-  if (status === 'working') {
-    return 'working'
-  }
-  if (status === 'permission') {
-    return 'permission'
-  }
-  if (status === 'monitoring') {
-    return 'monitoring'
+  if (status === 'working' || status === 'permission' || status === 'monitoring') {
+    return status
   }
   if (hasUnread) {
     return 'unread'
   }
-  if (status === 'done') {
-    return 'done'
-  }
-  if (status === 'failed' || status === 'interrupted' || status === 'unconfirmed') {
-    return status
-  }
-  return null
+  return status ? terminalTabActivityToAgentDotState(status) : null
 }
 
-/** Map a container activity status onto AgentStateDot's vocabulary (no unread — that's a bell). */
+/** Map a tab or pane status onto AgentStateDot's vocabulary (seen done and idle leave only the identity icon). */
 export function terminalTabActivityToAgentDotState(
   status: TerminalTabActivityStatus
-):
-  | 'working'
-  | 'monitoring'
-  | 'permission'
-  | 'failed'
-  | 'interrupted'
-  | 'unconfirmed'
-  | 'done'
-  | null {
+): TerminalTabAttentionDotState | null
+export function terminalTabActivityToAgentDotState(
+  status: TerminalTabActivityStatus | AgentListStatus
+): TerminalTabAttentionDotState | 'blocked' | 'waiting' | null
+export function terminalTabActivityToAgentDotState(
+  status: TerminalTabActivityStatus | AgentListStatus
+): TerminalTabAttentionDotState | 'blocked' | 'waiting' | null {
   switch (status) {
     case 'working':
     case 'monitoring':
     case 'permission':
+    case 'blocked':
+    case 'waiting':
     case 'failed':
     case 'interrupted':
     case 'unconfirmed':
-    case 'done':
       return status
-    // Why: setup is a worktree-level fact; a single tab has no setup state of its own.
+    case 'done':
     case 'active':
     case 'inactive':
+    case 'idle':
+    case 'unverifiable':
+      return null
+    // Why: setup is a worktree-level fact; a single tab has no setup state of its own.
     case 'setup':
       return null
   }

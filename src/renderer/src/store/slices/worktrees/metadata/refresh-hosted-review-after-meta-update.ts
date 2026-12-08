@@ -30,6 +30,7 @@ export function refreshHostedReviewAfterMetaUpdate(args: {
     repoId: reviewRepo.id,
     repoOwnerExecutionHostId: args.review.repoOwnerExecutionHostId,
     ...getWorkspaceReviewRefreshHints(args.targetEnriched, worktreeForUpdate),
+    currentHeadOid: worktreeForUpdate?.head ?? null,
     force: true
   })
 }

@@ -1,3 +1,4 @@
+import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import {
   throwIfSignalAborted,
@@ -16,7 +17,6 @@ import {
 import { validateLegacyQuickOpenRecentCandidates } from './runtime-legacy-quick-open-inventory'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
 import { RuntimeRpcCallError } from '../../rpc/calls/runtime-rpc-result'
-import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
 export async function searchRuntimeFiles(
   context: RuntimeFileOperationArgs,
@@ -52,7 +52,10 @@ export async function searchRuntimeFiles(
   return callRuntimeRpc<SearchResult>(
     target,
     'files.search',
-    { worktree: toRuntimeWorktreeSelector(context.worktreeId), ...runtimeOptions },
+    {
+      worktree: toRuntimeWorktreeSelector(context.worktreeId),
+      ...runtimeOptions
+    },
     { timeoutMs: 15_000, signal }
   )
 }

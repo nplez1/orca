@@ -21,6 +21,7 @@ export const SESSION_SUMMARY_RPC_METHODS = [
   defineMethod({
     name: 'sessionSummary.openOnHost',
     permission: 'workspace',
+    share: 'not-shared',
     params: SessionSummaryOpenOnHostParams,
     handler: async (params) => {
       // Why reject rather than fall back: the requesting client resolved this from its own
@@ -49,12 +50,14 @@ export const SESSION_SUMMARY_RPC_METHODS = [
   defineMethod({
     name: 'sessionSummary.snapshotOnHost',
     permission: 'workspace',
+    share: 'not-shared',
     params: SessionSummarySnapshotOnHostParams,
     handler: async (params) => sessionSummaryHostService().peek(params.paneKey)
   }),
   defineMethod({
     name: 'sessionSummary.closeOnHost',
     permission: 'workspace',
+    share: 'not-shared',
     params: SessionSummaryCloseOnHostParams,
     handler: async (params) => {
       sessionSummaryHostService().close({

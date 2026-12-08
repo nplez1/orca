@@ -141,8 +141,6 @@ export function createTerminalTitleTracker(
   // Why: seeds carry persisted state (possibly a mid-turn checkpoint frame), never live evidence.
   let lastTitleRestoredUnconfirmed = options.initialTitle !== undefined
   let staleTitleTimer: ReturnType<typeof setTimeout> | null = null
-  // Timer clears are provenance-tagged so silence cannot become a task completion.
-  let applyingStaleWorkingTitleClear = false
   const initialAgentStatusTitle =
     options.initialTitle !== undefined && !isCursorNativeAgentTitle(options.initialTitle)
       ? options.initialTitle
@@ -150,12 +148,7 @@ export function createTerminalTitleTracker(
   const agentTracker =
     onAgentBecameIdle || onAgentBecameWorking || onAgentExited
       ? createAgentStatusTracker(
-          (title, status) => {
-            onAgentBecameIdle?.(title, {
-              status,
-              ...(applyingStaleWorkingTitleClear ? { staleWorkingTitleClear: true } : {})
-            })
-          },
+          onAgentBecameIdle,
           onAgentBecameWorking,
           onAgentExited,
           initialAgentStatusTitle
@@ -242,13 +235,8 @@ export function createTerminalTitleTracker(
           const cleared = clearWorkingIndicators(lastEmittedTitle)
           lastEmittedTitle = cleared
           // Why: tag timer-synthesized facts so downstream distinguishes a merely-paused agent from a genuine working→idle completion.
-          applyingStaleWorkingTitleClear = true
-          try {
-            onTitle?.(cleared, cleared, { staleWorkingTitleClear: true })
-            agentTracker?.handleTitle(cleared)
-          } finally {
-            applyingStaleWorkingTitleClear = false
-          }
+          onTitle?.(cleared, cleared, { staleWorkingTitleClear: true })
+          agentTracker?.handleTitle(cleared, true)
         }
       }, STALE_WORKING_TITLE_TIMEOUT_MS)
     }

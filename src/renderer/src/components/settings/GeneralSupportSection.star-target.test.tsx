@@ -3,7 +3,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ORCA_REPOSITORY_URL } from '../../../../shared/orca-repository'
-import { GeneralSupportSection } from './general/GeneralSupportSection'
+import { GeneralSupportStarAction } from './general/GeneralSupportSection'
 
 const checkOrcaStarred = vi.fn()
 const starOrca = vi.fn()
@@ -40,7 +40,7 @@ describe('GeneralSupportSection star target', () => {
   it('uses the direct star path from Settings when gh reports no star', async () => {
     checkOrcaStarred.mockResolvedValue(false)
     starOrca.mockResolvedValue(true)
-    render(<GeneralSupportSection hasPrecedingSections={false} />)
+    render(<GeneralSupportStarAction />)
 
     const starButton = await screen.findByRole('button', { name: /star/i })
     await act(async () => {
@@ -53,11 +53,11 @@ describe('GeneralSupportSection star target', () => {
 
   it('opens this build repository when gh cannot report a star state', async () => {
     checkOrcaStarred.mockResolvedValue(null)
-    render(<GeneralSupportSection hasPrecedingSections={false} />)
+    render(<GeneralSupportStarAction />)
 
     // Why: the fallback URL was a literal here too, so a fork's Settings pane sent
     // users to upstream and the fork received no star.
-    const fallbackButton = await screen.findByRole('button', { name: /open github/i })
+    const fallbackButton = await screen.findByRole('button', { name: /star orca on github/i })
     await act(async () => {
       fallbackButton.click()
     })

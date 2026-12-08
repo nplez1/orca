@@ -96,7 +96,7 @@ describe('RuntimeAccountController data accounts', () => {
     const usagePushes: ((usage?: unknown) => void)[] = []
     controller.setServices(servicesWithAccounts((listener) => usagePushes.push(listener)))
     const listener = vi.fn()
-    controller.onChanged(listener, false)
+    controller.onChanged(listener, { includeDataAccounts: false })
 
     // A usage poll carries a state, which is the branch that used to read both stores.
     usagePushes[0]?.({})

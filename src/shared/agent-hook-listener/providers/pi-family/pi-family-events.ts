@@ -78,7 +78,8 @@ export function normalizePiCompatibleEvent(
         : placeholderOpened && restated.state === 'done'
           ? { sessionBoundary: true }
           : {}),
-      ...(eventName === 'model_select' ? { model, modelSwitchCommand } : {}),
+      // OMP stamps its model on every post, so a roster post can outlive the model_select it replaced.
+      ...(model ? { model, modelSwitchCommand } : {}),
       subagents
     })
   }

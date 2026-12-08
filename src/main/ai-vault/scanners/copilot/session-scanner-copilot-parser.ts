@@ -70,18 +70,26 @@ function consumeCopilotRecordLine(accumulator: SessionAccumulator, line: string)
     return
   }
   if (record.type === 'session.info' && data) {
+    accumulator.cwd ??= extractTrustedFolder(data.message)
+    return
+  }
+  if (record.type === 'session.info' && data) {
     // Why: never let a later trust message move the session to another folder —
     // that misattributes it to the wrong workspace and drops it from its own.
     accumulator.cwd ??= extractTrustedFolder(data.message)
     return
   }
   if (record.type === 'user.message' && data) {
-    accumulator.messageCount++
     // Why: `content` is the prompt as typed; `transformedContent` is what the
     // model sees, and Copilot prefixes that with injected context such as
     // `<current_datetime>...</current_datetime>`. Prefer the typed prompt so
     // injected context never becomes the session title, preview, or first prompt.
-    const userText = extractString(data.content) ?? extractString(data.transformedContent)
+    const userText = extractString(data.content)
+    // Skip Copilot's synthetic context turns (memory, autopilot nudges) that carry empty content and a source tag.
+    if (userText === null && extractString(data.source) !== null) {
+      return
+    }
+    accumulator.messageCount++
     accumulator.title ??= normalizeTitleText(userText ?? '')
     addSessionText(accumulator, { role: 'user', text: userText, timestamp: record.timestamp })
     return

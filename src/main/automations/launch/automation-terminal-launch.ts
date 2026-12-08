@@ -86,6 +86,7 @@ export async function launchAutomationTerminalAgent(
           repo: target.repo
         })
         let startupTerminalCreation: RuntimeTerminalCreate | undefined
+        let promptRodeLaunchCommand = false
         const created = await runtime.createManagedWorktree({
           onStartupTerminalCreated: (terminal) => {
             startupTerminalCreation = terminal
@@ -93,7 +94,15 @@ export async function launchAutomationTerminalAgent(
           ...create,
           signal: gate.signal,
           startupAgent,
-          ...(startupPrompt ? { startupPrompt } : {})
+          ...(startupPrompt
+            ? {
+                startupPrompt,
+                startupPromptCarry: 'force-line' as const,
+                onStartupPromptCarry: (carried: boolean) => {
+                  promptRodeLaunchCommand = carried
+                }
+              }
+            : {})
         })
         const startup = created.startupTerminal
         if (!startup?.handle) {
@@ -116,8 +125,8 @@ export async function launchAutomationTerminalAgent(
           startupTerminalHandle: startup.handle,
           startupTerminalCreation,
           ...(startup.paneKey ? { startupTerminalPaneKey: startup.paneKey } : {}),
-          // Creation stages long prompts while keeping them on the launch command.
-          ...(startupPrompt ? { promptRodeLaunchCommand: true } : {})
+          // force-line keeps long prompts on the launch command; one it cannot carry is pasted after start.
+          ...(promptRodeLaunchCommand ? { promptRodeLaunchCommand } : {})
         }
       }
     },
@@ -131,6 +140,7 @@ export async function launchAutomationTerminalAgent(
         if (!resolved) {
           throw new Error('The target workspace is no longer available.')
         }
+        let promptRodeLaunchCommand = false
         const launched = await runtime.launchAgentTerminal(
           `id:${worktreeId}`,
           {
@@ -142,7 +152,10 @@ export async function launchAutomationTerminalAgent(
             // Run now is the user's act and may start a stopped WSL distro; a scheduled run never does.
             ...(run.trigger === 'scheduled' ? {} : { wslUserAct: true as const }),
             surfaceOwner: false,
-            signal: gate.signal
+            signal: gate.signal,
+            onStartupPromptCarry: (carried) => {
+              promptRodeLaunchCommand = carried
+            }
           },
           {
             worktree: resolved,
@@ -154,7 +167,8 @@ export async function launchAutomationTerminalAgent(
           handle: launched.handle,
           terminalCreation: launched,
           ...(launched.paneKey ? { paneKey: launched.paneKey } : {}),
-          ...(startupPrompt ? { promptRodeLaunchCommand: true } : {})
+          // An uncarried prompt is pasted by deliverTerminalPrompt, whose result the run records.
+          ...(promptRodeLaunchCommand ? { promptRodeLaunchCommand } : {})
         }
       },
       deliverTerminalPrompt: ({ handle, prompt, terminalCreation }) => {

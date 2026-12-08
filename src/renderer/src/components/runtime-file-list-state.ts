@@ -23,4 +23,6 @@ export type RuntimeFileListState = {
    */
   ignoredFiles?: string[]
   operationOwner?: FileExplorerOperationOwner
+  /** The host never listed this query (too large for a remote path search), so empty is not a miss. */
+  querySkipped?: boolean
 }

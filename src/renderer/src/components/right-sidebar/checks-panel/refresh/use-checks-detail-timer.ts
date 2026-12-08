@@ -14,6 +14,7 @@ import {
 } from '../../../../../../shared/github/checks/checks-detail-polling-policy'
 import type { ChecksPanelPollingInput, ChecksPanelPollingState } from './use-checks-panel-polling'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { isBridgeReviewRepo } from '@/store/slices/hosted-review/refresh/bridge-review-blur-pause'
 
 export function useChecksDetailTimer({
   model,
@@ -130,6 +131,7 @@ export function useChecksDetailTimer({
     // cooldown; `reset()` on a pending flip clears the flag so the next attempt is a real one.
     const forceWanted = (): boolean => forceNextFetchRef.current && !policyRef.current.failed
     const cleanup = installWindowVisibilityTimeoutPoller({
+      pauseWhileBlurred: () => isBridgeReviewRepo(modelRef.current.repo),
       run: async ({ trigger }) => {
         if (inFlightRef.current?.identity === requestIdentity) {
           return

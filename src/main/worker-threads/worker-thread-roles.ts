@@ -30,4 +30,6 @@ export type WorkerThreadRole =
   | 'orca-warp-theme-parser'
   | 'orca-workspace-path-index'
   | 'orca-workspace-space-scan'
+  | 'orca-worktree-catalog'
+  | 'orca-worktree-stat'
   | 'orcad-event-loop-watchdog'

@@ -62,7 +62,7 @@ export function useChecksPanelReviewLinkActions(
     updateWorktreeMeta
   })
 
-  const handleUnlinkReview = useCallback(() => {
+  const handleUnlinkReview = useCallback(async () => {
     if (!activeWorktreeId || !activeWorktree || !activeReview) {
       return
     }
@@ -101,17 +101,20 @@ export function useChecksPanelReviewLinkActions(
       return
     }
     if (activeReview.provider === 'github') {
-      void unlinkGitHubPullRequest()
+      await unlinkGitHubPullRequest()
       return
     }
     if (linkedGitLabMR === null) {
       return
     }
-    void updateWorktreeMeta(
+    const result = await updateWorktreeMeta(
       activeWorktreeId,
       { linkedGitLabMR: null },
       { executionHostId: activeWorktree.hostId }
     )
+    if (!result.ok) {
+      toast.error(result.error)
+    }
   }, [
     activeReview,
     activeWorktree,

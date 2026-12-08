@@ -1,5 +1,5 @@
 import { normalizeRelativePath } from '../../../../shared/file-access/cross-platform-path'
-import { pathMatchesFileNameFilterTokens } from '../../../../shared/file-listing/file-name-filter-tokens'
+import { createFileNameFilterMatcher } from '../../../../shared/file-listing/file-name-filter-tokens'
 import { isDotfileRelativePath } from './file-explorer/tree/file-explorer-entries'
 import { isPathIgnored } from '../../../../shared/git/status/git-path-decoration'
 import type { FileExplorerNameFilterProjectionSource } from './file-explorer-name-filter-policy'
@@ -56,7 +56,7 @@ export function getAcceptedNameFilterPath(args: {
     return null
   }
   return !args.hostAppliedScope &&
-    !pathMatchesFileNameFilterTokens(relativePath, args.nameFilterTokens)
+    !createFileNameFilterMatcher(args.nameFilterTokens).matches(relativePath.toLowerCase())
     ? null
     : { relativePath }
 }

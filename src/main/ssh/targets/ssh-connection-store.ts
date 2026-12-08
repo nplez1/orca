@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 353 lines, budget 300); the fork's delta takes it to 370. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import type { Store } from '../../persistence/loading-store/store'
 import { isAutoImportedSshTarget } from '../../../shared/ssh-target-visibility'
 import type { SshRepoReadoption, SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
@@ -115,10 +116,17 @@ export class SshConnectionStore {
       key in updates && existing?.[key] !== updates[key]
     const resetsRuntime =
       changed('remoteRuntime') || changed('host') || changed('port') || changed('configHost')
-    const updated = this.store.updateSshTarget(
-      id,
-      resetsRuntime ? { ...updates, remoteRuntimeResolution: undefined } : updates
-    )
+    const clearsIdentityFileNone =
+      typeof updates.identityFile === 'string' && updates.identityFile.trim().length > 0
+    const nextUpdates =
+      resetsRuntime || clearsIdentityFileNone
+        ? {
+            ...updates,
+            ...(resetsRuntime ? { remoteRuntimeResolution: undefined } : {}),
+            ...(clearsIdentityFileNone ? { identityFileNone: undefined } : {})
+          }
+        : updates
+    const updated = this.store.updateSshTarget(id, nextUpdates)
     if (updated) {
       // Explicit edits also reclaim tombstoned aliases.
       this.reclaimAlias(updated.configHost ?? updated.label)
@@ -319,6 +327,7 @@ export class SshConnectionStore {
           port: candidate.port,
           username: candidate.username,
           identityFile: candidate.identityFile,
+          identityFileNone: candidate.identityFileNone,
           identityAgent: candidate.identityAgent,
           identitiesOnly: candidate.identitiesOnly,
           gssapiAuthentication: candidate.gssapiAuthentication,

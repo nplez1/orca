@@ -73,24 +73,28 @@ export const HOST_MESH_METHODS = [
     // A `workspace` caller already runs host-user code, so learning membership is not a new capability;
     // admitting anyone still needs a box only the joining machine's key could have minted.
     permission: 'workspace',
+    share: 'not-shared',
     params: HostMeshJoinParamsSchema,
     handler: async (params, ctx) => await meshService().join(params, meshCaller(ctx))
   }),
   defineMethod({
     name: HOST_MESH_RELAY_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     params: HostMeshRelayParamsSchema,
     handler: async (params, ctx) => await meshService().relayIntroductions(params, meshCaller(ctx))
   }),
   defineMethod({
     name: HOST_MESH_INTRODUCE_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     params: HostMeshIntroduceParamsSchema,
     handler: async (params, ctx) => await meshService().introduce(params, meshCaller(ctx))
   }),
   defineMethod({
     name: HOST_MESH_PENDING_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     params: HostMeshPendingParamsSchema,
     handler: async (params, ctx) => await meshService().pending(params, meshCaller(ctx))
   }),
@@ -99,12 +103,14 @@ export const HOST_MESH_METHODS = [
     // The caller already holds `workspace` here, and the box it hands over is an offer it minted for itself,
     // so this adds no capability to the connection that carries it; this host's Mesh mode is the consent.
     permission: 'workspace',
+    share: 'not-shared',
     params: HostMeshOfferBackParamsSchema,
     handler: async (params, ctx) => await meshService().offerBack(params, meshCaller(ctx))
   }),
   defineMethod({
     name: HOST_MESH_SYNC_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     // Why not `pending`'s schema: a sync publishes where the sender can be dialed, so the narrower strict object
     // refused the only call a pass needs (#492).
     params: HostMeshSyncParamsSchema,
@@ -114,6 +120,7 @@ export const HOST_MESH_METHODS = [
     name: HOST_MESH_REMOVE_METHOD,
     // Removal changes who may connect to this host, so it stays administrative.
     permission: 'host-admin',
+    share: 'not-shared',
     params: HostMeshRemoveParamsSchema,
     handler: async (params, ctx) => await meshService().remove(params, meshCaller(ctx))
   }),
@@ -124,36 +131,42 @@ export const HOST_MESH_METHODS = [
   defineMethod({
     name: 'hostMesh.snapshot',
     permission: 'workspace',
+    share: 'not-shared',
     params: HostMeshLocalSnapshotParamsSchema,
     handler: () => readHostMeshSnapshot()
   }),
   defineMethod({
     name: 'hostMesh.joinGroup',
     permission: 'host-admin',
+    share: 'not-shared',
     params: HostMeshLocalJoinParamsSchema,
     handler: (params) => joinHostMesh(params.environmentId)
   }),
   defineMethod({
     name: 'hostMesh.syncNow',
     permission: 'host-admin',
+    share: 'not-shared',
     params: HostMeshLocalSnapshotParamsSchema,
     handler: () => syncHostMesh()
   }),
   defineMethod({
     name: 'hostMesh.removeMember',
     permission: 'host-admin',
+    share: 'not-shared',
     params: HostMeshLocalRemoveParamsSchema,
     handler: (params) => removeHostMeshMember(params.hostKey)
   }),
   defineMethod({
     name: 'hostMesh.leaveGroup',
     permission: 'host-admin',
+    share: 'not-shared',
     params: HostMeshLocalSnapshotParamsSchema,
     handler: () => leaveHostMeshGroup()
   }),
   defineMethod({
     name: 'hostMesh.settings',
     permission: 'host-admin',
+    share: 'not-shared',
     params: HostMeshSettingsPatchParamsSchema,
     handler: (params) => updateHostMeshSettings(params)
   })

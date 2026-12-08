@@ -94,10 +94,16 @@ export async function resolveRuntimeAutomationTarget(
   return { projectId, workspaceMode: 'new_per_run', workspaceId: null, repo }
 }
 
-export function requireAutomationBot(store: RuntimeStore | null, target: AutomationBotTarget): Bot {
+export function requireAutomationBot(
+  store: RuntimeStore | null,
+  target: AutomationBotTarget,
+  pendingOfferBotId?: string
+): Bot {
   // Every client creates or retargets an automation to a bot through here.
   assertHostBotsEnabled(store?.getSettings())
-  const bot = store?.getBots?.().find((entry) => entry.id === target.botId)
+  const bots =
+    (pendingOfferBotId === target.botId && store?.getBotsIncludingPending?.()) || store?.getBots?.()
+  const bot = bots?.find((entry) => entry.id === target.botId)
   if (!bot) {
     throw new Error('bot_not_found')
   }
@@ -107,10 +113,11 @@ export function requireAutomationBot(store: RuntimeStore | null, target: Automat
 /** Again at the write: a bot deleted while a save awaited its lookups must not get the automation. */
 export function assertAutomationBotAtWrite(
   store: RuntimeStore | null,
-  target: AutomationBotTarget | null | undefined
+  target: AutomationBotTarget | null | undefined,
+  pendingOfferBotId?: string
 ): void {
   if (target) {
-    requireAutomationBot(store, target)
+    requireAutomationBot(store, target, pendingOfferBotId)
   }
 }
 
@@ -195,15 +202,14 @@ export function requireCreatableAutomationBot(
   input: BotOwnedSettings & { bot?: AutomationBotTarget; on?: readonly AutomationEventTrigger[] },
   webhooks: {
     hearing(bot: Bot): Bot
-    cloudRules(
-      on: readonly AutomationEventTrigger[] | undefined
-    ): AutomationEventTrigger[] | undefined
-  }
+    cloudRules(on: readonly AutomationEventTrigger[] | undefined): AutomationEventTrigger[] | undefined
+  },
+  pendingOfferBotId?: string
 ): Bot | null {
   if (!input.bot) {
     return null
   }
-  const bot = requireAutomationBot(store, input.bot)
+  const bot = requireAutomationBot(store, input.bot, pendingOfferBotId)
   const agent = botAutomationAgent(input.bot, bot)
   assertNoBotOwnedSettings(input, agent)
   assertBotHearsEventTriggers(webhooks.hearing(bot), webhooks.cloudRules(input.on))

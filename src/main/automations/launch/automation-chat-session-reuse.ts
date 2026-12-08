@@ -4,6 +4,7 @@ import type {
   AutomationChatAgentLaunch
 } from './automation-chat-agent-launch'
 import { automationRunRecency } from '../../../shared/automations/history/automation-session-reuse'
+import { windowsDriveSeparatorKey } from '../../../shared/terminal/pty/lifecycle/pty-session-id-format'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { AUTOMATION_AGENT_CALLER, automationRunOperationId } from './automation-run-operation'
 import { rpcCallerOperationKey } from '../../runtime/rpc/callers/rpc-caller-identity'
@@ -66,10 +67,15 @@ export async function reuseAutomationChat(
       if (!current) {
         throw new Error('Chat record is unavailable')
       }
-      if (current.provider !== agent || current.location.workspaceId !== automation.workspaceId) {
+      if (
+        current.provider !== agent ||
+        // Either drive-separator spelling names the same workspace.
+        !automation.workspaceId ||
+        windowsDriveSeparatorKey(current.location.workspaceId) !==
+          windowsDriveSeparatorKey(automation.workspaceId)
+      ) {
         continue
       }
-      target.workspaceId = current.location.workspaceId
       if (preparationError || !host) {
         throw preparationError?.error ?? new Error('Chat host is unavailable')
       }
@@ -124,7 +130,7 @@ export async function reuseAutomationChat(
 
 /** A closed chat still receives the queued prompt, so publish that tab without taking focus. */
 async function openReusedAutomationChat(
-  runtime: Pick<OrcaRuntimeService, 'publishStructuredAgentSessionTab'>,
+  runtime: Pick<OrcaRuntimeService, 'publishStructuredAgentSessionTab' | 'chatTabPersonOf'>,
   host: NonNullable<ReturnType<typeof getStructuredAgentSessionHost>>,
   sessionId: string
 ): Promise<void> {

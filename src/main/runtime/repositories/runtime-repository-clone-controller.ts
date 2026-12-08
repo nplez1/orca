@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 307 lines, budget 300); the fork's delta takes it to 332. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import { randomUUID } from 'node:crypto'
 import { refuseWslHostWindowsDrivePath } from '../terminal/launch/wsl-host-windows-drive-guard'
 import { mkdir } from 'node:fs/promises'
@@ -13,24 +14,28 @@ import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { getGitCloneFailureMessage } from '../../../shared/git/remotes/git-clone-failure-message'
 import {
   deriveValidatedClonePath,
-  getClonePathComparisonKey,
   resolveCloneDestination
 } from '../../git/repositories/cloning/repo-clone-path'
 import type {
   CloneTargetArgs,
   CloneTargetCheck
 } from '../../../shared/git/clone/clone-target-check'
-import { runWithGitReadCacheInvalidation } from '../../git/source-control/git-read-cache-invalidation'
 import { invalidateAuthorizedRootsCache } from '../../ipc/worktrees/removal/registered-worktree-roots-cache'
 import { getRepoName } from '../../git/repositories/repository-name'
 import { prepareLocalWorktreeRootForRepo } from '../../workspaces/creation/worktree-root-preparation'
 import type { RuntimeStore } from '../construction/runtime-store-contract'
 import { runtimeRepoIsRegistrationCandidate } from '../workspaces/catalog/runtime-worktree-selection'
 import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-workspace-meta-presence'
+import { resolveCloneTargetPlacement } from '../../ipc/repos/clone-target-placement'
+
 import {
-  resolveCloneTargetPlacement,
-  type CloneTargetPlacement
-} from '../../ipc/repos/clone-target-placement'
+  RepositoryCloneOperations,
+  waitForCloneChildTermination,
+  type CloneCancelOutcome,
+  type CloneCancellation
+} from './repository-clone-operations'
+
+const RUNTIME_CLONE_MAX_ERROR_TAIL_BYTES = 64 * 1024
 
 type RuntimeRepositoryCloneDependencies = {
   getStore: () => RuntimeStore | null
@@ -56,7 +61,27 @@ function findRegistrationCandidateAt(
 }
 
 export class RuntimeRepositoryCloneController {
-  private readonly inFlightByPath = new Map<string, Promise<void>>()
+  private readonly cloneOperations = new RepositoryCloneOperations()
+
+  cloneForDevice(
+    deviceId: string,
+    operationId: string,
+    url: string,
+    destination: string,
+    folderName?: string
+  ): Promise<Repo> {
+    return this.cloneOperations.run(deviceId, operationId, (cancellation) =>
+      this.clone(url, destination, undefined, folderName, cancellation)
+    )
+  }
+
+  cancelForDevice(deviceId: string, operationId: string): Promise<boolean> {
+    return this.cloneOperations.cancel(deviceId, operationId)
+  }
+
+  cancelForDeviceWithOutcome(deviceId: string, operationId: string): Promise<CloneCancelOutcome> {
+    return this.cloneOperations.cancelWithOutcome(deviceId, operationId)
+  }
 
   constructor(private readonly deps: RuntimeRepositoryCloneDependencies) {}
 
@@ -89,7 +114,8 @@ export class RuntimeRepositoryCloneController {
     url: string,
     destination: string,
     executionHostId?: ExecutionHostId | null,
-    folderName?: string
+    folderName?: string,
+    cancellation?: CloneCancellation
   ): Promise<Repo> {
     const store = this.deps.getStore()
     if (!store) {
@@ -102,143 +128,154 @@ export class RuntimeRepositoryCloneController {
     }
     // fork-comment-ok: `~` is this server's home; the branch probe below creates and enters the path.
     const resolvedDestination = resolveCloneDestination(trimmedDestination, homedir())
-    // fork-comment-ok: the branch probe below creates and enters this path, so refuse it first.
-    await refuseWslHostWindowsDrivePath(resolvedDestination)
     // fork-comment-ok: a nested layout has to nest a server-hosted clone the way the local one does.
     const placement = await resolveCloneTargetPlacement({
       url: trimmedUrl,
       destination: resolvedDestination,
       settings: store.getSettings()
     })
+    const { runWithResolvedClonePathLock } = await import(
+      '../../git/repositories/cloning/clone-path-lock'
+    )
     const clonePath = deriveValidatedClonePath({
       url: trimmedUrl,
       destination: resolvedDestination,
       folderName,
       relativeClonePath: placement.relativeClonePath
     })
-    const clonePathKey = getClonePathComparisonKey(clonePath)
-    const previous = this.inFlightByPath.get(clonePathKey) ?? Promise.resolve()
-    let release!: () => void
-    const current = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const tail = previous.then(
-      () => current,
-      () => current
-    )
-    this.inFlightByPath.set(clonePathKey, tail)
-    try {
-      await previous
-      return await runWithGitReadCacheInvalidation(() =>
-        this.cloneAfterPathLock(
+    // fork-comment-ok: the branch probe below creates and enters this path, so refuse it first.
+    await refuseWslHostWindowsDrivePath(resolvedDestination)
+    return runWithResolvedClonePathLock(
+      clonePath,
+      async ({ resolvedClonePath }) => {
+        await refuseWslHostWindowsDrivePath(resolvedClonePath)
+        return this.cloneAfterPathLock(
           trimmedUrl,
           resolvedDestination,
+          resolvedClonePath,
           clonePath,
           executionHostId,
-          placement
+          placement.projectName,
+          cancellation
         )
-      )
-    } finally {
-      release()
-      if (this.inFlightByPath.get(clonePathKey) === tail) {
-        this.inFlightByPath.delete(clonePathKey)
-      }
-    }
+      },
+      cancellation?.signal
+    )
   }
 
   private async cloneAfterPathLock(
     trimmedUrl: string,
     destination: string,
     clonePath: string,
+    typedClonePath: string,
     executionHostId: ExecutionHostId | null | undefined,
-    placement: CloneTargetPlacement
+    projectName: string | undefined,
+    cancellation?: CloneCancellation
   ): Promise<Repo> {
     const store = this.deps.getStore()
     if (!store) {
       throw new Error('runtime_unavailable')
     }
     const [
+      { ensureCloneDestination, getClonePathComparisonKey, getSavedProjectPathKeys },
       {
-        cleanupClaimedCloneTarget,
-        claimCloneTarget,
-        ensureCloneDestination,
-        getClonePathComparisonKey,
-        getSavedProjectPathKeys
+        CLONE_TARGET_ALREADY_EXISTS_ERROR,
+        claimStagedCloneTarget,
+        cleanupFailedCloneTargetWithTreeProof,
+        cloneTargetExists,
+        publishOrPreserveStagedCloneTarget
       },
       { reuseSavedCloneTarget },
-      { gitSpawnAfterWindowsEnvironmentReady },
       { promptGuardGitEnv },
+      { gitExecFileAsync },
       { resolveClonedFolderConversion },
       { inspectGitRepoForRegistrationAsync },
       { detectRepoLocalMetadata }
     ] = await Promise.all([
       import('../../git/repositories/cloning/repo-clone-path'),
+      import('../../git/repositories/cloning/staged-clone-target'),
       import('../../git/repositories/cloning/saved-clone-target'),
-      import('../../git/command-runner/git-spawn'),
       import('../../git/command-runner/git-environment/git-process-env'),
+      import('../../git/command-runner/git-exec-file'),
       import('../../workspaces/catalog/folder-repo-git-conversion'),
       import('../../git/repositories/discovery/repo-detection'),
       import('../../repository-icons/repo-icon-autodetect')
     ])
-    let savedPathKeys = await getSavedProjectPathKeys(clonePath)
+    let savedPathKeys = await getSavedProjectPathKeys(typedClonePath)
     const findSaved = (): Repo | undefined =>
       findRegistrationCandidateAt(store, savedPathKeys, getClonePathComparisonKey, executionHostId)
     const reused = await reuseSavedCloneTarget(findSaved, trimmedUrl, LOCAL_EXECUTION_HOST_ID)
+    cancellation?.signal.throwIfAborted()
     if (reused) {
+      cancellation?.seal()
       return reused
     }
 
     await ensureCloneDestination(destination)
+    cancellation?.signal.throwIfAborted()
     // fork-comment-ok: the claim below is non-recursive, so a nested project folder must exist first.
     await mkdir(dirname(clonePath), { recursive: true })
-    const claimedTarget = await claimCloneTarget(clonePath)
-    let proc: Awaited<ReturnType<typeof gitSpawnAfterWindowsEnvironmentReady>>
-    try {
-      proc = await gitSpawnAfterWindowsEnvironmentReady(
-        ['clone', '--progress', '--', trimmedUrl, clonePath],
-        {
-          cwd: destination,
-          // Host Git on purpose: the clone makes a new repo no project owns, even inside one.
-          hostGit: true,
-          admissionTier: 'interactive',
-          env: promptGuardGitEnv(),
-          stdio: ['ignore', 'ignore', 'pipe']
-        }
-      )
-    } catch (error) {
-      await cleanupClaimedCloneTarget(clonePath, claimedTarget)
-      const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`Clone failed: ${message}`)
+    const targetExists = await cloneTargetExists(clonePath)
+    if (targetExists && cancellation) {
+      throw new Error(CLONE_TARGET_ALREADY_EXISTS_ERROR)
     }
-    await new Promise<void>((resolve, reject) => {
-      let stderrTail = ''
-      let settled = false
-      proc.stderr?.on('data', (chunk: Buffer) => {
-        stderrTail = (stderrTail + chunk.toString()).slice(-4096)
+    const staged = targetExists ? null : await claimStagedCloneTarget(destination)
+    const gitTargetPath = staged ? staged.stagingPath : clonePath
+    const claimedTarget = staged
+      ? staged.claimedTarget
+      : { canCleanup: false, ownedDirectoryIdentity: null }
+    const treeTermination: { promise: Promise<void> | null; settled: boolean } = {
+      promise: null,
+      settled: false
+    }
+    try {
+      cancellation?.signal.throwIfAborted()
+      await gitExecFileAsync(['clone', '--', trimmedUrl, gitTargetPath], {
+        cwd: destination,
+        // This checkout has no project owner and must use the host's Git.
+        hostGit: true,
+        admissionTier: 'interactive',
+        env: promptGuardGitEnv(),
+        allowTruncatedOutput: true,
+        maxBuffer: RUNTIME_CLONE_MAX_ERROR_TAIL_BYTES,
+        ...(cancellation ? { signal: cancellation.signal } : {}),
+        observeTreeTermination: (verified) => {
+          treeTermination.promise = verified
+          treeTermination.settled = false
+          void verified.then(() => {
+            if (treeTermination.promise === verified) {
+              treeTermination.settled = true
+            }
+          })
+        },
+        terminationBarrier: 'wait-for-posix-group'
       })
-      const finish = async (code: number | null, signal: NodeJS.Signals | null, error?: Error) => {
-        if (settled) {
-          return
-        }
-        settled = true
-        if (error || code !== 0 || signal) {
-          await cleanupClaimedCloneTarget(clonePath, claimedTarget)
-        }
-        if (error) {
-          reject(new Error(`Clone failed: ${error.message}`))
-        } else if (signal === 'SIGTERM') {
-          reject(new Error('Clone aborted'))
-        } else if (code === 0) {
-          resolve()
-        } else {
-          reject(new Error(`Clone failed: ${getGitCloneFailureMessage(stderrTail, { clonePath })}`))
-        }
+      cancellation?.signal.throwIfAborted()
+    } catch (error) {
+      const cancelRequested = cancellation?.signal.aborted ?? false
+      if (!cancelRequested) {
+        // Late cancellation must not turn failed best-effort cleanup into a success.
+        cancellation?.seal()
       }
-      proc.on('error', (error) => void finish(null, null, error))
-      proc.on('close', (code, signal) => void finish(code, signal))
-    })
+      await cleanupFailedCloneTargetWithTreeProof({
+        gitTargetPath,
+        claimedTarget,
+        cancelRequested,
+        treeTermination,
+        waitForTreeTermination: waitForCloneChildTermination,
+        onUnconfirmedCancelStop: () => cancellation?.seal(),
+        onDelayedCleaned: () => cancellation?.markCleanedUpAfterUnconfirmed()
+      })
+      cancellation?.signal.throwIfAborted()
+      const stderr = error instanceof Error ? error.message : String(error)
+      throw new Error(`Clone failed: ${getGitCloneFailureMessage(stderr, { clonePath })}`)
+    }
+    cancellation?.seal()
+    if (staged) {
+      await publishOrPreserveStagedCloneTarget(staged, clonePath)
+    }
 
-    savedPathKeys = await getSavedProjectPathKeys(clonePath)
+    savedPathKeys = await getSavedProjectPathKeys(typedClonePath)
     const existing = findSaved()
     if (existing) {
       const conversion = await resolveClonedFolderConversion(store, existing)
@@ -253,18 +290,12 @@ export class RuntimeRepositoryCloneController {
       ) {
         const updated = store.updateRepo(current, { kind: 'git', ...conversion })
         if (updated) {
-          await prepareLocalWorktreeRootForRepo(store, updated)
-          invalidateAuthorizedRootsCache()
-          this.invalidate(updated.id)
-          return updated
+          return this.finalizeRegisteredRepo(store, updated)
         }
       }
       // Recloning replaced the project root; invalidate cached worktree/authorized-root answers from before it returned.
       if (current) {
-        await prepareLocalWorktreeRootForRepo(store, current)
-        invalidateAuthorizedRootsCache()
-        this.invalidate(current.id)
-        return current
+        return this.finalizeRegisteredRepo(store, current)
       }
     }
     // cloneRepo validated and cloned locally; runtime row stamps do not change where files live.
@@ -278,8 +309,7 @@ export class RuntimeRepositoryCloneController {
     const repo: Repo = {
       id: randomUUID(),
       path: repoPath,
-      // fork-comment-ok: a nested checkout's own folder is the branch, so name the project instead.
-      displayName: placement.projectName ?? getRepoName(clonePath),
+      displayName: projectName ?? getRepoName(typedClonePath),
       badgeColor: DEFAULT_REPO_BADGE_COLOR,
       ...(executionHostId != null ? { executionHostId } : {}),
       ...detected,
@@ -288,15 +318,16 @@ export class RuntimeRepositoryCloneController {
       externalWorktreeVisibilityLegacy: false
     }
     store.addRepo(repo)
-    await prepareLocalWorktreeRootForRepo(store, repo)
-    invalidateAuthorizedRootsCache()
-    this.invalidate(repo.id)
+    await this.finalizeRegisteredRepo(store, repo)
     return store.getRepo(repo.id) ?? repo
   }
 
-  private invalidate(repoId: string): void {
+  private async finalizeRegisteredRepo(store: RuntimeStore, repo: Repo): Promise<Repo> {
+    await prepareLocalWorktreeRootForRepo(store, repo)
+    invalidateAuthorizedRootsCache()
     this.deps.invalidateResolvedWorktrees()
-    this.deps.invalidateWorktreeScan(repoId)
+    this.deps.invalidateWorktreeScan(repo.id)
     this.deps.notifyReposChanged()
+    return repo
   }
 }

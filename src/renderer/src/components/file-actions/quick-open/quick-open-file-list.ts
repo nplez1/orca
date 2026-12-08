@@ -300,6 +300,7 @@ export function useRuntimeFileListForWorktree({
     truncated: previousResults ? false : currentListing.truncated,
     totalCount: previousResults ? null : currentListing.totalCount,
     ignoredFiles: currentListing.ignoredFiles,
-    operationOwner: currentListing.operationOwner ?? listedOperationOwner
+    operationOwner: currentListing.operationOwner ?? listedOperationOwner,
+    querySkipped: enabled && usesRuntimePathSearch && remoteQueryTooLarge
   }
 }

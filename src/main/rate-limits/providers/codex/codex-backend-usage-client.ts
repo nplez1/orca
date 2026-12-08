@@ -19,6 +19,7 @@ import {
 import type { CodexRateLimitFetchOptions } from './codex-rate-limit-fetch-options'
 import { mapCodexRateLimitWindow } from './codex-rate-limit-window-mapper'
 import { mapBackendRateLimitResetCredits } from './codex-reset-credit-client'
+import { parseUsageRetryAfterMs } from '../usage-retry-after'
 
 const CODEX_USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage'
 
@@ -175,6 +176,23 @@ export async function requestCodexBackendUsage(
   const response = await request(CODEX_USAGE_URL, { headers, signal })
   if (!response.ok) {
     await cancelUnreadResponseBody(response)
+    if (response.status === 429) {
+      const now = Date.now()
+      const retryAfter = parseUsageRetryAfterMs(response.headers.get('retry-after'), now)
+      return {
+        provider: 'codex',
+        session: null,
+        weekly: null,
+        updatedAt: now,
+        error: 'Codex usage is temporarily rate limited.',
+        status: 'error',
+        usageMetadata: {
+          source: 'web',
+          failureKind: 'rate-limited',
+          ...(retryAfter !== null ? { retryAtMs: now + retryAfter } : {})
+        }
+      }
+    }
     if (response.status === 401) {
       return {
         provider: 'codex',

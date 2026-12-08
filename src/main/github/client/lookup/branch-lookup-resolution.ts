@@ -1,9 +1,11 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 310 lines, budget 300); the fork's delta takes it to 317. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import type { PRRefreshOutcome } from '../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
 import type { ghRepoExecOptions } from '../../repositories/github-repository-identity'
 import type { GitHubRepositoryIdentity as OwnerRepo } from '../../../../shared/github/repositories/repository-identity'
 import { mergedPRHeadMembership } from '../../pull-requests/refresh/merged-pr-head-membership'
 import type { MergedPRHeadRelationship } from '../../pull-requests/refresh/merged-pr-commit-membership'
 import { resolveGitHubApiRepositoryCandidates } from '../../repositories/github-api-repository'
+import { hasNoResolvableLocalGitRemotes } from '../../repositories/local-git-remote-availability'
 import { exactRepositoryCandidates, linkedPRUrlRepository } from '../pull-request-lookup-candidates'
 import {
   ownerRepoFromPullRequestUrl,
@@ -71,7 +73,11 @@ export async function resolvePRForBranchOutcome(input: {
   )
   const reads = { checkPageLimit: options.checkPageLimit, userRefresh: options.userRefresh }
   // Without local cwd, unresolved connection-backed lookups could follow ambient GH_REPO/GH_HOST.
-  if (connectionId && candidates.length === 0) {
+  if (
+    candidates.length === 0 &&
+    (connectionId ||
+      (await hasNoResolvableLocalGitRemotes(repoPath, connectionId, localGitOptions)))
+  ) {
     return { kind: 'no-pr', fetchedAt: Date.now() }
   }
   let data: PullRequestLookupData | null = null

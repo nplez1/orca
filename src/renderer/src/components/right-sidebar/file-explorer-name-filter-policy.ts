@@ -1,8 +1,8 @@
 import { normalizeRelativePath } from '../../../../shared/file-access/cross-platform-path'
 import {
+  createFileNameFilterMatcher,
   FILE_NAME_FILTER_QUERY_MAX_BYTES,
   isFileNameFilterQueryTooLarge,
-  pathMatchesFileNameFilterTokens,
   splitFileNameFilterTokens
 } from '../../../../shared/file-listing/file-name-filter-tokens'
 import type { WorkspacePathSearchResponse } from '../../../../shared/workspace-path-search-contract'
@@ -135,12 +135,13 @@ export function getFileExplorerNameFilterIgnoredQueryRelativePaths(
     return []
   }
   const tokens = getFileExplorerNameFilterTokens(source.query)
+  const { matches } = createFileNameFilterMatcher(tokens)
   return source.relativePaths
     .map((relativePath) => normalizeRelativePath(relativePath))
     .filter(
       (relativePath) =>
         Boolean(relativePath) &&
         (showDotfiles || !isDotfileRelativePath(relativePath)) &&
-        pathMatchesFileNameFilterTokens(relativePath, tokens)
+        matches(relativePath.toLowerCase())
     )
 }

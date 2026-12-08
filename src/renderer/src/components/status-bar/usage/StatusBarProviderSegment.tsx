@@ -1,7 +1,11 @@
-/* eslint-disable max-lines -- Why: upstream 81b3c26f073 ships 392 lines; the fork's credit and owner-not-set-up rows (the review's S-AM-2 fix) take it to 406 — splitting upstream's segment builder is conflict adjacency for twelve lines. */
+/* eslint-disable max-lines -- Why: upstream's segment builder plus the fork's credit and owner-not-set-up rows exceed the 400-line limit; splitting upstream's builder is conflict adjacency for a dozen lines. */
 import { useAppStore } from '@/store/index'
 import { resolveStatusBarUsageTemplate } from '../../../../../shared/status-bar/status-bar-usage-format'
-import { buildUsageFormatValues, renderUsageFormatTemplate } from './usage-format-template'
+import {
+  buildUsageFormatValues,
+  getUsageFormatResetTimestamps,
+  renderUsageFormatTemplate
+} from './usage-format-template'
 import { AlertTriangle } from 'lucide-react'
 import React from 'react'
 import { useSectionOnScreen } from '../../right-sidebar/source-control/panel/section-viewport-presence'
@@ -18,21 +22,22 @@ import {
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { formatCurrencyAmount } from '../../../../../shared/agent-usage/display/currency-format'
 import { formatCreditCount } from '../../../../../shared/agent-usage/display/credit-count-format'
+import { formatPrepaidBalanceSummary } from '../../../../../shared/agent-usage/display/prepaid-balance-format'
+import type { ProviderCredits } from '../../../../../shared/provider-credits'
+import { hasUsageData } from '../composition/status-bar-provider-visibility'
+import { describeCredits, formatCreditsAmount } from '../provider-credits-format'
+import { FORK_USAGE_PROVIDERS, isForkUsageProvider } from '../fork-usage-providers'
 import { ProviderIcon } from './provider-usage-panel'
 import { USAGE_WARNING_PERCENT } from './usage-health-tone'
 import { UsageBar } from './usage-meter'
-import { describeCredits, formatCreditsAmount } from '../provider-credits-format'
-import type { ProviderCredits } from '../../../../../shared/provider-credits'
-import { hasUsageData } from '../composition/status-bar-provider-visibility'
-import { FORK_USAGE_PROVIDERS, isForkUsageProvider } from '../fork-usage-providers'
 import { UsageErrorAlert, getUsageChipDescription } from './UsageErrorAlert'
-import { getOwnerNotSetUpLabel } from '../../../../../shared/agent-usage/status-copy/owner-not-set-up-copy'
 import {
   getProviderUsageErrorMessage,
   getProviderUsageStatusLabel,
   isUsageStatusNotice,
   isUsageWaitingForCli
 } from '../../../../../shared/agent-usage/status-copy/usage-error-copy'
+import { getOwnerNotSetUpLabel } from '../../../../../shared/agent-usage/status-copy/owner-not-set-up-copy'
 import { getTightestUsageSection, getUsageHeadlineSection } from './usage-headline-sections'
 import { formatBareUsagePercentage } from './usage-percentage-label'
 import { formatUsageChipTitle } from './usage-chip-title'
@@ -156,6 +161,8 @@ function getProviderLetter(provider: ProviderRateLimits['provider']): string {
   switch (provider) {
     case 'claude':
       return 'C'
+    case 'gemini':
+      return 'G'
     case 'opencode-go':
       return 'O'
     case 'kimi':
@@ -241,11 +248,12 @@ function CustomUsageText({
   now: number
 }): React.JSX.Element {
   const locale = useIntlLocale()
+  const t = useTranslate()
   return (
     <span className="whitespace-pre tabular-nums">
       {renderUsageFormatTemplate(
         template,
-        buildUsageFormatValues(limits, { display, now, locale })
+        buildUsageFormatValues(limits, { display, now, locale, t })
       )}
     </span>
   )
@@ -295,7 +303,7 @@ export function ProviderSegment({
   const calm = p ? isUsageWaitingForCli(p) : false
   const calmClock = useNow(60_000, calm && p?.status === 'error')
   const tightest = p
-    ? mode === 'compact'
+    ? mode === 'compact' || p.provider === 'antigravity'
       ? getUsageHeadlineSection(p, t, 'all')
       : getTightestUsageSection(p, t, 'all')
     : null
@@ -307,7 +315,7 @@ export function ProviderSegment({
     !countdownActive
       ? []
       : template && p
-        ? [p.session?.resetsAt, p.weekly?.resetsAt, p.fableWeekly?.resetsAt, p.monthly?.resetsAt]
+        ? getUsageFormatResetTimestamps(p)
         : mode === 'verbose'
           ? groupedBuckets
               .filter((bucket) => clampUsedPercent(bucket.usedPercent) >= USAGE_WARNING_PERCENT)
@@ -316,30 +324,36 @@ export function ProviderSegment({
   )
 
   const compactBar = barMode === 'compact'
+  const chipClass = compactBar
+    ? 'inline-flex items-center gap-[5px]'
+    : 'inline-flex items-center gap-1.5'
+  const hasData = p ? hasUsageData(p) : false
+  const credits = p?.credits ?? null
+  const hasCredits = credits !== null
 
   // Why static: unfocused windows never poll, so a pending chip's pulse would redraw the compositor indefinitely.
-  // A fetching provider with kept credits skips the dots; its summary renders instead.
-  if (!p || p.status === 'idle' || (p.status === 'fetching' && !tightest && p.credits == null)) {
+  if (!p || p.status === 'idle' || (p.status === 'fetching' && !hasData)) {
     return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
+      <span className={`${chipClass} text-muted-foreground`}>
         <ProviderIcon provider={provider} size={12} />
-        <span>···</span>
+        <span>{provider === 'antigravity' ? '--' : '···'}</span>
       </span>
     )
   }
+
+  const description = getUsageChipDescription(p, t)
+  const chipTitle =
+    description && !measuring ? [description, hostLabel].filter(Boolean).join('\n') : undefined
 
   if (p.status === 'unavailable') {
     return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground/50">
-        <ProviderIcon provider={provider} size={12} /> --
+      <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
+        <ProviderIcon provider={provider} size={12} />
+        <span>--</span>
       </span>
     )
   }
 
-  const credits = p.credits ?? null
-  const hasCredits = credits !== null
-
-  const description = getUsageChipDescription(p, t)
   if (description) {
     // Why "--", not the alert: not set up, unavailable and similar states are not failures to fix.
     if (isUsageStatusNotice(p)) {
@@ -348,35 +362,40 @@ export function ProviderSegment({
       if (p.usageMetadata?.ownerNotSetUp) {
         return (
           <span
-            className="inline-flex items-center gap-1 text-muted-foreground"
+            className={`${chipClass} text-muted-foreground`}
             title={measuring ? undefined : getProviderUsageErrorMessage(p, t)}
           >
             <ProviderIcon provider={provider} size={12} />
-            {compact ? '--' : <OwnerNotSetUpLabel placeholder={p.usageMetadata.ownerNotSetUp} />}
+            {compact ? (
+              <span>--</span>
+            ) : (
+              <OwnerNotSetUpLabel placeholder={p.usageMetadata.ownerNotSetUp} />
+            )}
           </span>
         )
       }
       return (
-        <span className="inline-flex items-center gap-1 text-muted-foreground">
+        <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
           <ProviderIcon provider={provider} size={12} />
-          --
+          <span>--</span>
         </span>
       )
     }
     // Why: a balance kept through a failed refresh is data, so the alert must not swallow it.
     if (!hasCredits) {
       return (
-        <span className="inline-flex items-center gap-1 text-muted-foreground">
-          <UsageErrorAlert label={description} />
+        <span className={`${chipClass} text-muted-foreground`} title={chipTitle}>
           <ProviderIcon provider={provider} size={12} />
+          <UsageErrorAlert label={description} />
         </span>
       )
     }
   }
 
-  if (p.status === 'error' && !tightest && !hasCredits) {
+  // Why text: only a calm CLI wait reaches here, and it is not a problem to flag.
+  if (p.status === 'error' && !hasData) {
     return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
+      <span className={`${chipClass} text-muted-foreground`}>
         <ProviderIcon provider={provider} size={12} />
         {!compact && <span className="text-[11px] font-medium">{statusLabel}</span>}
       </span>
@@ -399,22 +418,15 @@ export function ProviderSegment({
 
   // Why the form, not barMode: a narrow Detailed chip is a bare percent too, so it needs the name.
   const compactTitle =
-    mode === 'compact' && tightest && !measuring
+    mode === 'compact' && (tightest || p.prepaidBalance) && !measuring
       ? [formatUsageChipTitle(p, sections[0], display, t), hostLabel].filter(Boolean).join('\n')
       : undefined
 
   return (
-    <span
-      className={
-        compactBar ? 'inline-flex items-center gap-[5px]' : 'inline-flex items-center gap-1.5'
-      }
-      title={compactTitle}
-    >
+    <span className={chipClass} title={compactTitle}>
       <ProviderIcon provider={provider} size={12} />
       {!template && mode === 'verbose' && tightest && !compact ? (
         <MiniBar usedPct={clampUsedPercent(tightest.window.usedPercent)} display={display} />
-      ) : sections.length === 0 && credits ? (
-        <CreditsSummary credits={credits} compact={compact} />
       ) : null}
       {template ? (
         <CustomUsageText template={template} limits={p} display={display} now={now} />
@@ -425,6 +437,12 @@ export function ProviderSegment({
           display={display}
           now={now}
         />
+      ) : sections.length === 0 && p.prepaidBalance ? (
+        <span className={compactBar ? 'tabular-nums text-foreground' : 'tabular-nums'}>
+          {formatPrepaidBalanceSummary(p.prepaidBalance)}
+        </span>
+      ) : sections.length === 0 && credits ? (
+        <CreditsSummary credits={credits} compact={compact} />
       ) : (
         sections.map((section, index) => (
           <React.Fragment key={section.key}>

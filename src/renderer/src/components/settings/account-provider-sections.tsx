@@ -21,6 +21,10 @@ export type AccountProviderSectionContext = {
   accountOwnerPlatform: NodeJS.Platform | null
   accountRuntime: { runtime: 'host' | 'wsl'; wslDistro?: string | null }
   accountRuntimeSentenceLabel: string
+  /** False while this host reports no account order, so no switch can be made for it. */
+  accountSwitchingEnabled: boolean
+  /** Off on a host that cannot reorder its own accounts yet. */
+  reorderEnabled: boolean
 }
 
 /**
@@ -147,11 +151,15 @@ export const getAccountProviderSections = createLocalizedCatalog(
           accountOwnerKey,
           accountOwnerPlatform,
           accountRuntime,
-          accountRuntimeSentenceLabel
+          accountRuntimeSentenceLabel,
+          accountSwitchingEnabled,
+          reorderEnabled
         }) => (
           <AntigravityAccountsSection
             key={`antigravity:${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
             owner={accountOwner}
+            accountSwitchingEnabled={accountSwitchingEnabled}
+            reorderEnabled={reorderEnabled}
             target={{ runtime: accountRuntime.runtime, wslDistro: accountRuntime.wslDistro }}
             label={accountRuntimeSentenceLabel}
             ownerPlatform={accountOwnerPlatform}

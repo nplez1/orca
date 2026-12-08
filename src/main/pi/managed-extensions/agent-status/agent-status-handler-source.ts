@@ -3,6 +3,7 @@ import { getPiPrefillHandlerSourceLines } from '../prefill-extension-source'
 import { getAgentStatusInputRedactionSourceLines } from './agent-status-input-redaction-source'
 import { getAgentStatusAssistantTextSourceLines } from '../../agent-status-assistant-text-source'
 import { getPiOwnerLivenessSourceLines } from '../../agent-status-owner-liveness-source'
+import { getPiAgentStatusToolHandlersSourceLines } from './agent-status-tool-handlers-source'
 import type { PiAgentKind } from '../../../../shared/agent-launch/catalog/pi-agent-kind'
 import { getOmpSessionOwnerHandlerSourceLines } from './omp-session-status-owner-source'
 import {
@@ -40,6 +41,7 @@ export function getPiAgentStatusHandlerSourceLines(kind: PiAgentKind): string[] 
           '    syncHeldTurnRepostCheck()',
           '    // Reload replaces registration without ending the turn; preserve status and unread state.',
           "    if (event.reason === 'reload') return",
+          '    clearToolCallInputState()',
           "    post('session_start')",
           ...(kind === 'pi'
             ? [
@@ -152,33 +154,11 @@ export function getPiAgentStatusHandlerSourceLines(kind: PiAgentKind): string[] 
     "    post('agent_start')",
     '  })',
     '',
-    `  onStatus('tool_execution_start', (event${ctxParam}) => {`,
-    ...captureSessionMetadata,
-    ...skipOmpToolOutsideTurn,
-    "    post('tool_execution_start', {",
-    '      tool_name: event.toolName,',
-    '      tool_input: sanitizeStatusToolInput(event.args),',
-    '    })',
-    '  })',
-    '',
-    `  onStatus('tool_call', (event${ctxParam}) => {`,
-    ...captureSessionMetadata,
-    ...skipOmpToolOutsideTurn,
-    "    post('tool_call', {",
-    '      tool_name: event.toolName,',
-    '      tool_input: sanitizeStatusToolInput(event.input),',
-    '    })',
-    '  })',
-    '',
-    `  onStatus('tool_execution_end', (event${ctxParam}) => {`,
-    ...captureSessionMetadata,
-    ...skipOmpToolOutsideTurn,
-    "    post('tool_execution_end', {",
-    '      tool_name: event.toolName,',
-    '    })',
-    ...(kind === 'pi' ? ['    republishLateBusyPostCompletion()'] : []),
-    '  })',
-    '',
+    ...getPiAgentStatusToolHandlersSourceLines(
+      ctxParam,
+      captureSessionMetadata,
+      skipOmpToolOutsideTurn
+    ),
     ...approvalHandlers,
     ...getPiAgentStatusAsyncSubagentSourceLines(kind),
     ...(kind === 'prime-agent' ? [] : getOmpPlanReviewHandlerSourceLines()),
@@ -229,6 +209,7 @@ export function getPiAgentStatusHandlerSourceLines(kind: PiAgentKind): string[] 
     '    lifecycleState.waiting = false',
     '    if (lifecycleState.completionPostedGeneration === lifecycleState.endedRunGeneration) return false',
     '    lifecycleState.completionPostedGeneration = lifecycleState.endedRunGeneration',
+    '    clearToolCallInputState()',
     // Separate from completion generation: a fresh pane without a turn is idle.
     ...(kind === 'pi' ? ['    piTurnInFlight = false'] : []),
     // Session boundary is not successful completion; record it quietly.

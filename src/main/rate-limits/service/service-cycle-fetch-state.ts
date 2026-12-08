@@ -3,7 +3,7 @@ import type {
   ForkUsageStateKey
 } from '../../../shared/usage-providers/usage-provider-manifest'
 import { buildFullCycleStartState } from './full-cycle-start-state'
-import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
+import { RateLimitServiceAntigravityAccounts } from './service-antigravity-accounts'
 import type {
   ActiveRateLimitProvider,
   InternalRateLimitState,
@@ -13,7 +13,7 @@ import type {
 /** The two pieces of fetch-cycle bookkeeping a full cycle needs but that carry no
  *  provider logic of their own: which in-flight fetch each generation stamp
  *  belongs to, and the state a cycle publishes while every provider is fetching. */
-export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceFetchPolicy {
+export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceAntigravityAccounts {
   /** Bump a provider's fetch generation when its credential fingerprint moved, and
    *  answer the generation an in-flight fetch is stamped with. A stale response
    *  whose stamp no longer matches is discarded by the apply phase. */
@@ -112,17 +112,21 @@ export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceFe
    *  Codex makes no attempt, so a "fetching" chip would never settle. */
   protected markProvidersFetching(args: {
     previousState: InternalRateLimitState
-    claude: ProviderRateLimits
+    /** Null on a disabled Claude slot before its first reading, which the builder accepts. */
+    claude: ProviderRateLimits | null
     codexDisabled: boolean
     codexFetchGated: boolean
     codexStateBeforeFetch: ProviderRateLimits | null
     opencodeSkipped: boolean
+    opencodeMissingCredential: boolean
     opencodeConfigChanged: boolean
     miniMaxDisabled: boolean
     miniMaxConfigChanged: boolean
     grokDisabled: boolean
+    geminiDisabled: boolean
     cursorDisabled: boolean
     zcodeSkipped: boolean
+    zcodeMissingCredential: boolean
     zcodeConfigChanged: boolean
     changed: Record<ForkUsageStateKey, boolean>
     withFetchingStatus: (
@@ -143,12 +147,15 @@ export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceFe
         codexFetchGated: args.codexFetchGated,
         codexStateBeforeFetch: args.codexStateBeforeFetch,
         opencodeSkipped: args.opencodeSkipped,
+        opencodeMissingCredential: args.opencodeMissingCredential,
         opencodeConfigChanged: args.opencodeConfigChanged,
         miniMaxDisabled: args.miniMaxDisabled,
         miniMaxConfigChanged: args.miniMaxConfigChanged,
         grokDisabled: args.grokDisabled,
+        geminiDisabled: args.geminiDisabled,
         cursorDisabled: args.cursorDisabled,
         zcodeSkipped: args.zcodeSkipped,
+        zcodeMissingCredential: args.zcodeMissingCredential,
         zcodeConfigChanged: args.zcodeConfigChanged,
         withFetchingStatus
       }),

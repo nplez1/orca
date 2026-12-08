@@ -1,8 +1,7 @@
 import { Readable } from 'node:stream'
 import { net, type ClientRequest, type Session } from 'electron'
+import { NULL_BODY_STATUSES } from '../network/readable-web-body'
 import { getElectronProxyCredentialsForChallenge } from '../network/electron-proxy-credentials'
-
-const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
 
 function webBody(response: Readable, request: ClientRequest): ReadableStream<Uint8Array> {
   const chunks: AsyncIterator<Uint8Array> = response[Symbol.asyncIterator]()

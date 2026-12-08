@@ -1,4 +1,5 @@
 import { RateLimitServiceExplicitProviderCycles } from './service-explicit-provider-cycles'
+import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { MIN_REFETCH_MS } from './service-types'
 
 type FetchCycle = (signal: AbortSignal) => Promise<void>
@@ -28,7 +29,9 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
   }): Promise<void> {
     if (this.isFetching) {
       if (options?.force) {
-        this.codexOnlyFetchQueued = true
+        if (this.codexOnlyFetchQueued !== 'allow-disabled') {
+          this.codexOnlyFetchQueued = options.allowDisabled ? 'allow-disabled' : 'gated'
+        }
         return this.waitForFetchIdle()
       }
       return
@@ -44,7 +47,9 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
   }): Promise<void> {
     if (this.isFetching) {
       if (options?.force) {
-        this.claudeOnlyFetchQueued = true
+        if (this.claudeOnlyFetchQueued !== 'allow-disabled') {
+          this.claudeOnlyFetchQueued = options.allowDisabled ? 'allow-disabled' : 'gated'
+        }
         return this.waitForFetchIdle()
       }
       return
@@ -83,6 +88,19 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
     )
   }
 
+  protected async fetchCopilotOnly(options?: { force?: boolean }): Promise<void> {
+    if (this.isFetching) {
+      if (options?.force) {
+        this.copilotOnlyFetchQueued = true
+        return this.waitForFetchIdle()
+      }
+      return
+    }
+    return this.runFetchQueue((signal) =>
+      this.runFetchCopilotOnlyCycle(signal, { force: options?.force ?? false })
+    )
+  }
+
   protected async fetchOpenCodeGoOnly(options?: { force?: boolean }): Promise<void> {
     if (this.isFetching) {
       if (options?.force) {
@@ -109,23 +127,51 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
     )
   }
 
-  protected async fetchAntigravityOnly(options?: { force?: boolean }): Promise<void> {
-    // Why the settings gate as well as the risk opt-in: a switched-off provider is never polled,
+  protected async fetchDeepSeekOnly(options?: { force?: boolean }): Promise<void> {
+    if (this.isFetching) {
+      if (options?.force) {
+        this.deepseekOnlyFetchQueued = true
+        return this.waitForFetchIdle()
+      }
+      return
+    }
+    return this.runFetchQueue((signal) =>
+      this.runFetchDeepSeekOnlyCycle(signal, { force: options?.force ?? false })
+    )
+  }
+
+  protected async fetchAntigravityOnly(options?: {
+    force?: boolean
+    allowDisabled?: boolean
+  }): Promise<void> {
+    const allowDisabled = options?.allowDisabled === true
+    // Why the settings gate as well as the policy gate: a switched-off provider is never polled,
     // and this lane would otherwise be the one place a disabled provider still starts a read.
-    if (this.isUsageProviderDisabled('antigravity') || !this.isAntigravityUsageEnabled()) {
-      if (this.state.antigravity !== null) {
-        this.updateState({ ...this.state, antigravity: null })
+    if (
+      !allowDisabled &&
+      (this.isUsageProviderDisabled('antigravity') ||
+        !this.isProviderUsageEnabled('antigravity'))
+    ) {
+      const disabledSnapshot = providerDisabledUsageSnapshot('antigravity')
+      if (this.state.antigravity !== disabledSnapshot) {
+        this.updateState({ ...this.state, antigravity: disabledSnapshot })
       }
       return
     }
     if (this.isAntigravityFetching) {
       if (options?.force) {
-        this.antigravityFetchQueued = { force: true }
+        this.antigravityFetchQueued = {
+          force: true,
+          allowDisabled: this.antigravityFetchQueued?.allowDisabled || allowDisabled
+        }
         return this.waitForAntigravityFetchIdle()
+      }
+      if (this.antigravityInFlightAborted) {
+        this.antigravityFetchQueued ??= { force: false }
       }
       return
     }
-    return this.runAntigravityFetchQueue({ force: options?.force ?? false })
+    return this.runAntigravityFetchQueue({ force: options?.force ?? false, allowDisabled })
   }
 
   // A busy shared lane makes every focus event plan a full fetch; don't spawn agy for each one.
@@ -134,11 +180,15 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
     return elapsed >= 0 && elapsed < MIN_REFETCH_MS
   }
 
-  private async runAntigravityFetchQueue(first: { force: boolean }): Promise<void> {
+  private async runAntigravityFetchQueue(first: {
+    force: boolean
+    allowDisabled?: boolean
+  }): Promise<void> {
     this.isAntigravityFetching = true
     try {
-      let next: { force: boolean } | null = first
+      let next: { force: boolean; allowDisabled?: boolean } | null = first
       while (next && !this.publicationStopped) {
+        this.antigravityInFlightAborted = false
         const signal = this.antigravityUsageAbortController.signal
         await this.runFetchAntigravityOnlyCycle(signal, next)
         if (this.publicationStopped) {
@@ -149,6 +199,7 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
       }
     } finally {
       this.isAntigravityFetching = false
+      this.antigravityInFlightAborted = false
       // A request queued after stop() or before a throw would otherwise strand its waiters.
       this.antigravityFetchQueued = null
       this.resolveAntigravityFetchIdleWaiters()
@@ -167,6 +218,14 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
         // Re-read every flag after each cycle: a request can queue while any cycle runs.
         cycle = this.takeQueuedFetchCycle()
       }
+    } catch (error) {
+      this.clearSharedQueuedFetches()
+      const waiters = this.fetchIdleWaiters
+      this.fetchIdleWaiters = []
+      for (const { reject } of waiters) {
+        reject(error)
+      }
+      throw error
     } finally {
       this.isFetching = false
       this.resolveFetchIdleWaiters()
@@ -180,12 +239,14 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
       return (signal) => this.runFetchAllCycle(signal, options)
     }
     if (this.codexOnlyFetchQueued) {
+      const allowDisabled = this.codexOnlyFetchQueued === 'allow-disabled'
       this.codexOnlyFetchQueued = false
-      return (signal) => this.runFetchCodexOnlyCycle(signal)
+      return (signal) => this.runFetchCodexOnlyCycle(signal, { allowDisabled })
     }
     if (this.claudeOnlyFetchQueued) {
+      const allowDisabled = this.claudeOnlyFetchQueued === 'allow-disabled'
       this.claudeOnlyFetchQueued = false
-      return (signal) => this.runFetchClaudeOnlyCycle(signal, { force: true })
+      return (signal) => this.runFetchClaudeOnlyCycle(signal, { force: true, allowDisabled })
     }
     if (this.grokOnlyFetchQueued) {
       this.grokOnlyFetchQueued = false
@@ -195,6 +256,10 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
       this.cursorOnlyFetchQueued = false
       return (signal) => this.runFetchCursorOnlyCycle(signal, { force: true })
     }
+    if (this.copilotOnlyFetchQueued) {
+      this.copilotOnlyFetchQueued = false
+      return (signal) => this.runFetchCopilotOnlyCycle(signal, { force: true })
+    }
     if (this.openCodeGoOnlyFetchQueued) {
       this.openCodeGoOnlyFetchQueued = false
       return (signal) => this.runFetchOpenCodeGoOnlyCycle(signal, { force: true })
@@ -202,6 +267,10 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
     if (this.zcodeOnlyFetchQueued) {
       this.zcodeOnlyFetchQueued = false
       return (signal) => this.runFetchZcodeOnlyCycle(signal, { force: true })
+    }
+    if (this.deepseekOnlyFetchQueued) {
+      this.deepseekOnlyFetchQueued = false
+      return (signal) => this.runFetchDeepSeekOnlyCycle(signal, { force: true })
     }
     return null
   }

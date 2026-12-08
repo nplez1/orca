@@ -1,10 +1,11 @@
-import React from 'react'
+import React, { useEffect, useId } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SwitchIndicator } from '@/components/ui/switch'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { ButtonKeyHint } from '@/components/ui/ButtonKeyHint'
+import { trackCreateMore } from '@/lib/workspace/creation/create-more-telemetry'
 import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-card-props'
 
 type NewWorkspaceComposerFooterProps = Pick<
@@ -20,6 +21,7 @@ type NewWorkspaceComposerFooterProps = Pick<
   | 'identityLocked'
 > & {
   submitShortcutModifierLabel: string
+  createDisabledReason?: string
 }
 
 export function NewWorkspaceComposerFooter({
@@ -32,13 +34,25 @@ export function NewWorkspaceComposerFooter({
   creating,
   primaryActionLabel,
   identityLocked = false,
-  submitShortcutModifierLabel
+  submitShortcutModifierLabel,
+  createDisabledReason
 }: NewWorkspaceComposerFooterProps): React.JSX.Element {
   // Why: a copy pass clears the name, which a locked identity cannot accept a second time.
   const showCreateMultiple = showCreateMultipleProp && !identityLocked
   const t = useTranslate()
+  const disabledReasonId = useId()
+  useEffect(() => {
+    if (showCreateMultiple) {
+      trackCreateMore('shown')
+    }
+  }, [showCreateMultiple])
   return (
     <>
+      {createDisabledReason ? (
+        <p id={disabledReasonId} className="text-xs text-muted-foreground">
+          {createDisabledReason}
+        </p>
+      ) : null}
       {createError ? (
         <div
           role="alert"
@@ -67,7 +81,12 @@ export function NewWorkspaceComposerFooter({
             type="button"
             role="switch"
             aria-checked={createMultiple}
-            onClick={() => onCreateMultipleChange?.(!createMultiple)}
+            onClick={() => {
+              if (!createMultiple) {
+                trackCreateMore('enabled')
+              }
+              onCreateMultipleChange?.(!createMultiple)
+            }}
             className="group flex w-fit cursor-pointer items-center gap-2 rounded-md text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <SwitchIndicator checked={createMultiple} />
@@ -83,6 +102,7 @@ export function NewWorkspaceComposerFooter({
           className="text-xs"
           // Why: the title already says what is created; the button keeps the full name for AT.
           aria-label={primaryActionLabel}
+          aria-describedby={createDisabledReason ? disabledReasonId : undefined}
         >
           {creating ? <LoaderCircle className="size-4 animate-spin" /> : null}
           {t('auto.components.NewWorkspaceComposerFooter.create', 'Create')}
