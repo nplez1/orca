@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTestStore } from './store-test-helpers'
+import { createTestStore } from './store-test-state'
 import type { AppState } from '../types'
 
 const settingsSet = vi.fn()

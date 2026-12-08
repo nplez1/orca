@@ -8,7 +8,6 @@ import {
   readFile,
   rm,
   stat,
-  watch,
   writeFile,
   type FileHandle
 } from 'node:fs/promises'
@@ -36,7 +35,7 @@ import { streamAndHashDownload } from './orcad-release-stream'
 const digest = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'
 const asset = 'orca-server-linux-x64.tar.gz'
 const manifest = 'orca-server-sha256sums.txt'
-const publishedReleaseUrl = 'https://github.com/stablyai/orca/releases'
+const publishedReleaseUrl = 'https://github.com/nplez1/orca/releases'
 const servers: Server[] = []
 const tempDirs: string[] = []
 
@@ -120,6 +119,40 @@ async function appendTarEntry(header: Header, pax?: Pax): Promise<Buffer> {
   header.encode(block)
   const entry = pax ? Buffer.concat([pax.encode(), block]) : block
   return gzipSync(Buffer.concat([tar.subarray(0, -1024), entry, tar.subarray(-1024)]))
+}
+
+async function holdsPartialMember(dir: string, filename: string): Promise<boolean> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  for (const entry of entries) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory() && (await holdsPartialMember(path, filename))) {
+      return true
+    }
+    if (entry.name === filename && ((await stat(path).catch(() => undefined))?.size ?? 0) > 0) {
+      return true
+    }
+  }
+  return false
+}
+
+// Recursive fs events land after the join completes here, so the stop waits on the member's bytes.
+async function waitForPartialMember(remoteRoot: string, filename: string): Promise<void> {
+  const deadline = Date.now() + 10_000
+  for (;;) {
+    const staging = await readdir(remoteRoot, { withFileTypes: true }).catch(() => [])
+    for (const entry of staging) {
+      if (
+        entry.isDirectory() &&
+        (await holdsPartialMember(join(remoteRoot, entry.name), filename))
+      ) {
+        return
+      }
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Never saw a partial ${filename} while joining the release archive.`)
+    }
+    await setImmediate()
+  }
 }
 
 describe.skipIf(process.platform === 'win32')('orcad release archive', () => {
@@ -290,26 +323,15 @@ describe.skipIf(process.platform === 'win32')('orcad release archive', () => {
       )
       const host = new AbortController()
       const stop = new Error('Host stopped during archive work.')
-      const observer = new AbortController()
-      const events = watch(fixture.remoteRoot, { recursive: true, signal: observer.signal })
-      const observed = (async () => {
-        for await (const event of events) {
-          if (event.filename?.split(/[\\/]/u).at(-1) === filename) {
-            host.abort(stop)
-            return
-          }
-        }
-      })()
+      const stopped = waitForPartialMember(fixture.remoteRoot, filename).then(() =>
+        host.abort(stop)
+      )
+      stopped.catch(() => undefined)
       const staging = fixture.stage({ signal: host.signal })
-      try {
-        await expect(staging).rejects.toBe(stop)
-        await observed
-        expect(await readdir(fixture.remoteRoot)).toEqual([])
-        expect((await fixture.stage()).appVersion).toBe('1.4.300')
-      } finally {
-        observer.abort()
-        await observed.catch(() => undefined)
-      }
+      await expect(staging).rejects.toBe(stop)
+      await stopped
+      expect(await readdir(fixture.remoteRoot)).toEqual([])
+      expect((await fixture.stage()).appVersion).toBe('1.4.300')
     },
     15_000
   )

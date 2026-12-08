@@ -149,6 +149,7 @@ function AgentCliUpdateListRow({
                   size="xs"
                   aria-label={named(openInstructions)}
                   data-attention-row-action=""
+                  data-link-url={manual.url}
                   onClick={(event) => openAppHttpLink(manual.url, { event })}
                 >
                   <ExternalLink />

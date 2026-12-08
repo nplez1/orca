@@ -81,6 +81,7 @@ function OpenButton({ url }: { url: string }): React.JSX.Element {
       size="xs"
       className="-my-1"
       aria-label={t('agentCliUpdate.openInstructions', 'Open update instructions')}
+      data-link-url={url}
       onClick={(event) => openAppHttpLink(url, { event })}
     >
       {t('agentCliUpdate.open', 'Open')}

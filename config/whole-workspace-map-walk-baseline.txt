@@ -15,6 +15,7 @@
 1 src/renderer/src/components/settings/repository/runtime/repository-runtime-session-summary.ts
 2 src/renderer/src/components/settings/terminal/session-management/ManageSessionsSection.tsx
 1 src/renderer/src/components/sidebar/workspace-card/activity/use-worktree-activity-status.ts
+1 src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts # hasTab asks whether any workspace's tab exists, a teammate's included
 1 src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-orchestration-index.ts
 1 src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-row-selectors.ts
 2 src/renderer/src/components/status-bar/accounts/codex-restart-status-summary.ts
@@ -40,6 +41,7 @@
 1 src/renderer/src/components/wsl-move/WslMoveOrchestratorStatusLine.tsx
 1 src/renderer/src/components/wsl-move/wsl-move-scope-rows.ts
 1 src/renderer/src/components/wsl-move/wsl-move-slept-pane-bindings.ts
+1 src/renderer/src/hooks/ipc-events/agent-status-routing-readiness.ts # routing readiness asks if any persisted tabs exist, not the owner's
 1 src/renderer/src/hooks/ipc-events/browser/browser-automation-bootstrap-lease.ts
 1 src/renderer/src/hooks/ipc-events/browser/browser-request-ipc-bridge.ts
 1 src/renderer/src/hooks/ipc-events/browser/browser-tab-split-placement.ts

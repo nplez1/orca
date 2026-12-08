@@ -34,7 +34,7 @@ import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { toWebTerminalSurfaceTabId } from '../../../shared/workspace-layout/terminal-surface-id'
 import { getDefaultSettings } from '../../../shared/orca-profiles/constants'
 import type { AppState } from '../store/types'
-import { createTestStore, makeWorktree, seedStore } from '../store/slices/store-test-helpers'
+import { createTestStore, makeWorktree, seedStore } from '../store/slices/store-test-state'
 import {
   markRendererOwnedAgentStatusWrite,
   registerRendererOwnedAgentStatusPane

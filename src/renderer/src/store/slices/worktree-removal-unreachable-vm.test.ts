@@ -12,7 +12,7 @@ import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
 import type { KnownRuntimeEnvironment } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { createCompatibleRuntimeStatusResponseIfNeeded } from '../../runtime/rpc/testing/runtime-compatibility-test-fixture'
 import { clearRuntimeCompatibilityCacheForTests } from '../../runtime/runtime-rpc-client'
-import { createTestStore, makeLayout, makeTab, makeWorktree, seedStore } from './store-test-helpers'
+import { createTestStore, makeLayout, makeTab, makeWorktree, seedStore } from './store-test-state'
 /** window.api double for the store cascades this suite drives; installs itself on globalThis. */
 function createStoreCascadesMockApi() {
   const mockApi = {

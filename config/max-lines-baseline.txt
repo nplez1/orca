@@ -36,7 +36,6 @@ inline src/main/bots/bot-tools-file.ts
 inline src/main/claude/hooks/hook-settings.ts
 inline src/main/daemon/executable-host/windows/daemon-host-relocation.ts
 inline src/main/filesystem/host-tree-removal.ts
-inline src/main/git/command-runner/git-exec-file.ts
 inline src/main/git/command-runner/git-stream-stdout.ts
 inline src/main/git/command-runner/process-capture/exec-file-capture.ts
 inline src/main/git/worktrees/removal/windows-worktree-removal.ts
@@ -60,7 +59,6 @@ inline src/main/ipc/worktrees/removal/remove-registered-local-worktree.ts
 inline src/main/ipc/worktrees/worktree-remote.ts
 inline src/main/muse/hook-service.ts
 inline src/main/orca-profiles/project-transfer/profile-project-session-field-disposition.ts
-inline src/main/orcad/artifact-slots/orcad-artifact-materializer.ts
 inline src/main/persistence/applying-settings/terminal-settings-migrations.ts
 inline src/main/persistence/scheduling-automations/automation-run-operations.ts
 inline src/main/persistence/tracking-repos/repo-update-operations.ts
@@ -94,7 +92,6 @@ inline src/main/runtime/terminal/lifecycle/pty-exit-lifecycle.ts
 inline src/main/runtime/terminal/output/terminal-title-observation.ts
 inline src/main/runtime/workspaces/catalog/repo-worktree-row-resolution.ts
 inline src/main/runtime/workspaces/creation/runtime-local-worktree-create-candidate.ts
-inline src/main/runtime/workspaces/removal/runtime-registered-local-worktree-removal.ts
 inline src/main/runtime/workspaces/removal/workspace-removal.ts
 inline src/main/ssh/connection/ssh-connection.ts
 inline src/main/ssh/protocol/ssh-channel-multiplexer.ts
@@ -104,7 +101,6 @@ inline src/main/startup/pty-startup/main-process-pty-startup.ts
 inline src/main/startup/runtime-startup/main-process-runtime-launch.ts
 inline src/main/tray/system-tray.ts
 inline src/main/updater/lifecycle/updater-setup.ts
-inline src/main/updater/releases/updater-prerelease-feed.ts
 inline src/main/window/clipboard/clipboard-ipc-handlers.ts
 inline src/main/worker-threads/worker-thread-request-queue.ts
 inline src/packages/process-host/src/run-process.ts
@@ -137,16 +133,11 @@ inline src/renderer/src/components/settings/page/use-settings-page-effects.ts
 inline src/renderer/src/components/sidebar/project-admission/dialog/AddRepoDialog.tsx
 inline src/renderer/src/components/sidebar/workspace-actions/deletion/DeleteWorktreeDialog.tsx
 inline src/renderer/src/components/sidebar/workspace-card/activity/worktree-title-derived-agent-rows.ts
-inline src/renderer/src/components/sidebar/workspace-card/review/WorktreeReferenceStack.tsx
 inline src/renderer/src/components/sidebar/workspace-card/surface/WorktreeCardStatusSlot.tsx
 inline src/renderer/src/components/sidebar/worktree-list/viewport/VirtualizedWorktreeViewport.tsx
 inline src/renderer/src/components/status-bar/composition/use-status-bar-controller.ts
 inline src/renderer/src/components/status-bar/usage/StatusBarProviderSegment.tsx
-inline src/renderer/src/components/status-bar/usage/UsageRosterPanel.tsx
 inline src/renderer/src/components/status-bar/usage/provider-usage-panel.tsx
-inline src/renderer/src/components/tab-bar/create-menu/use-tab-bar-create-menu-controller.ts
-inline src/renderer/src/components/tab-bar/terminal-tabs/terminal-tab-activity-status.ts
-inline src/renderer/src/components/tab-group/TabGroupPanel.tsx
 inline src/renderer/src/components/terminal-pane/pty-transport/remote-runtime/remote-runtime-pty-transport.ts
 inline src/renderer/src/components/worktree-jump/workspaces/use-worktree-jump-palette-worktrees.ts
 inline src/renderer/src/hooks/ipc-events/runtime-events/runtime-client-ipc-bridge.ts
@@ -168,6 +159,5 @@ inline src/shared/agent-hook-listener/providers/claude/lifecycle/claude-roster-s
 inline src/shared/agent-launch/catalog/tui-agent-config.ts
 inline src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts
 inline src/shared/remote-runtime/ssh/ssh-types.ts
-inline src/shared/rpc-contract/client-ui/client-ui-params.ts
 inline src/shared/settings/default-global-settings.ts
 inline src/shared/wsl-move/wsl-move-storage-dispositions.ts

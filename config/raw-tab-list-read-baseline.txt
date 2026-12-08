@@ -12,10 +12,10 @@
 1 src/main/runtime/browser/client-pages/runtime-browser-page-registry.ts # pagesOf itself: the per-list filter over every page
 1 src/main/runtime/browser/client-pages/runtime-browser-workspace-routing.ts # census: whether page commands can run with no local bridge
 2 src/main/runtime/client/runtime-client-state.ts # persistence: which workspaces hold pages to save, and whether any page is open
-1 src/main/runtime/construction/runtime-host-services.ts # census: a repo's terminals not known exited, before removing it
 1 src/main/runtime/construction/runtime-repository-command-state.ts # census: a repo's live terminals for repo commands
 1 src/main/runtime/construction/runtime-service-state.ts # census: terminal.list over every PTY; a teammate's call is in the method's filtered class
 1 src/main/runtime/integrations/git/runtime-branch-switch-host.ts # census: terminals in a workspace whose branch is switching
+1 src/main/runtime/orca-runtime-owned-controllers.ts # census: upstream's own project-host-setup read (countRepoTerminalsNotKnownExited over this.ptysById.values() in runtime-host-services.ts), mechanically moved here when this fork split the controllers out
 2 src/main/runtime/orchestration/crew/orchestration-terminal-candidates.ts # lookup by pane: the PTYs a worker's pane may hold
 1 src/main/runtime/orchestration/crew/runtime-agent-orchestration-dependencies.ts # lookup by id: orchestration resolves a worker's terminal by handle
 1 src/main/runtime/orchestration/mailbox/routing/mailbox-terminal-identity.ts # lookup by id: a mailbox names its terminal by handle
