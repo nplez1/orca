@@ -50,7 +50,8 @@ beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   replaceRuntimeEnvironmentRevisions([pairing])
-  vi.stubGlobal('api', { shell: { openUrl } })
+  // This fork routes links in-app and launches the OS browser through openUrlInSystemBrowser.
+  vi.stubGlobal('api', { shell: { openUrl, openUrlInSystemBrowser: openUrl } })
   openUrl.mockResolvedValue(undefined)
   capabilities([CONNECTOR_SIGN_IN_ON_PHONE_RUNTIME_CAPABILITY])
   rpc.mockImplementation(async (_target, method) => {

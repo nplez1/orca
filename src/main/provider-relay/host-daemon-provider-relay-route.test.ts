@@ -209,6 +209,8 @@ describeUnix('installHostDaemonProviderRelayRoute', () => {
       pidPath,
       launchNonce,
       startedAtMs,
+      // Why: a macOS app probes the relay folder before every launch, which only a provider-spawn daemon answers.
+      providerSpawn: true,
       protocolVersion: PROTOCOL_VERSION
     })
     servers.push(server)
@@ -397,6 +399,8 @@ describeUnix('installHostDaemonProviderRelayRoute', () => {
       pidPath,
       launchNonce: randomUUID(),
       startedAtMs: 1_700_000_000_000,
+      // Why: a macOS app probes the relay folder before every launch, which only a provider-spawn daemon answers.
+      providerSpawn: true,
       protocolVersion: PROTOCOL_VERSION
     })
     servers.push(server)
