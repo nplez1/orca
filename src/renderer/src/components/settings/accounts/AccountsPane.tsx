@@ -326,13 +326,16 @@ export function AccountsPane({
     accountRuntime,
     accountRuntimeSentenceLabel,
     accountSwitchingEnabled: accountOrder !== undefined,
-    reorderEnabled: automaticSwitching?.enabled === true
+    reorderEnabled: automaticSwitching?.enabled === true,
+    ...(automaticSwitching?.pausedAccounts
+      ? { pausedAccounts: automaticSwitching.pausedAccounts }
+      : {})
   }
   const shownAccountSections = getAccountProviderSections().filter((provider) =>
     matchesSettingsSearch(searchQuery, provider.searchEntries())
   )
   const automaticSwitchLabel = t('accounts.automaticSwitch.title', 'Switch accounts automatically')
-  // Not a provider, so no registry entry to own its switch; it renders above the provider stack.
+  // Not a provider, so no registry entry owns a switch; the builder names why it has none.
   const automaticSwitchSection =
     automaticSwitching && matchesSettingsSearch(searchQuery, { title: automaticSwitchLabel }) ? (
       <AutomaticAccountSwitchingSetting
@@ -353,7 +356,6 @@ export function AccountsPane({
     <div className="space-y-8">
       {renderAccountsRemovalDialogs(model, removeCodexTarget, removeClaudeTarget, t)}
       <CodexResetConfirmation {...resetDialogProps} />
-      {automaticSwitchSection}
       <AccountsPaneSections
         accountSections={shownAccountSections}
         meteredSections={shownProviderSections}
@@ -362,6 +364,7 @@ export function AccountsPane({
         disabledProviders={disabledUsageProviders}
         onProviderEnabledChange={setUsageProviderEnabled}
         locationSection={locationSection}
+        automaticSwitchingSection={automaticSwitchSection}
       />
     </div>
   )

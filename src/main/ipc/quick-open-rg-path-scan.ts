@@ -146,6 +146,24 @@ export function scanRipgrepPaths(args: {
         resolve()
       }
     }
+    // Why shared: an accumulator verdict settles the walk, so the streaming chunk and the trailing
+    // name the decoder holds back both go through it.
+    const pushPathChunk = (chunk: string): boolean => {
+      const verdict = pathAccumulator.push(chunk, (path) => {
+        processLine(path)
+        return !stopRequested
+      })
+      if (verdict === 'continue') {
+        return true
+      }
+      killSpawnedRipgrepProcess(child)
+      finish(
+        verdict === 'path-too-large'
+          ? new Error('Quick Open file path exceeds the listing limit')
+          : undefined
+      )
+      return false
+    }
     const flushPendingBatch = async (): Promise<void> => {
       while (pendingBatch.length > 0 && !done) {
         const batch = pendingBatch.splice(0, batchSize)
@@ -213,7 +231,10 @@ export function scanRipgrepPaths(args: {
         finish(new Error(`rg killed by ${signal}`))
         return
       }
-      if (!filenameDecoder.finish()) {
+      // Why not a bare falsy check: the decoder returns its final unterminated name ('' when none),
+      // so treating '' as a failure left the scan unsettled until the stall timer killed it.
+      const trailingName = filenameDecoder.finish()
+      if (trailingName && !pushPathChunk(trailingName)) {
         return
       }
       const trailingPath = pathAccumulator.finish()
@@ -231,21 +252,8 @@ export function scanRipgrepPaths(args: {
     }
     const handleStdoutData = (chunk: Buffer | string): void => {
       const decoded = filenameDecoder.decode(chunk)
-      if (decoded === null) {
-        return
-      }
-      const verdict = pathAccumulator.push(decoded, (path) => {
-        processLine(path)
-        return !stopRequested
-      })
-      if (verdict === 'path-too-large') {
-        killSpawnedRipgrepProcess(child)
-        finish(new Error('Quick Open file path exceeds the listing limit'))
-        return
-      }
-      if (verdict === 'stopped') {
-        killSpawnedRipgrepProcess(child)
-        finish()
+      if (decoded !== null) {
+        pushPathChunk(decoded)
       }
     }
     const handleStderrData = (): void => {

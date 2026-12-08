@@ -165,12 +165,17 @@ describe('App global keybindings behind ManagedSignInGate', () => {
     keybindingMountSpy.mockClear()
     keybindingUnmountSpy.mockClear()
     mountOrder.length = 0
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub only supplies window.api.orcaProfiles.initialManagedDevice read by App.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub only supplies the window.api surface App reads.
     window.api = {
       ...originalApi,
       orcaProfiles: {
         ...originalApi?.orcaProfiles,
         initialManagedDevice: true
+      },
+      shell: {
+        ...originalApi?.shell,
+        onContextualLinkRequested: () => () => {},
+        markContextualLinkRouterReady: () => {}
       }
     } as typeof window.api
     useAppStore.setState({ orcaProfileAuthStatus: null })

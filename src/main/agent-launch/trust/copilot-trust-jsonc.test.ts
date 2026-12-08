@@ -28,7 +28,8 @@ afterEach(() => {
 })
 
 describe('markCopilotFolderTrusted', () => {
-  it('appends to JSONC config.json while preserving Copilot header comments and 0600 mode', () => {
+  // Why await: this fork's canonicalize() is async (a stalled volume must not freeze launch).
+  it('appends to JSONC config.json while preserving Copilot header comments and 0600 mode', async () => {
     const home = makeTempDir('orca-copilot-trust-home-')
     const workspace = makeTempDir('orca-copilot-trust-ws-')
     const configDir = join(home, '.copilot')
@@ -50,7 +51,7 @@ describe('markCopilotFolderTrusted', () => {
     ].join('\n')
     writeFileSync(configPath, initial, { mode: 0o600 })
 
-    markCopilotFolderTrusted(workspace, home)
+    await markCopilotFolderTrusted(workspace, home)
 
     const updated = readFileSync(configPath, 'utf-8')
     expect(
@@ -67,13 +68,13 @@ describe('markCopilotFolderTrusted', () => {
     }
   })
 
-  it('uses absolute COPILOT_HOME, creates absent config with 0600, and leaves malformed or non-object files untouched', () => {
+  it('uses absolute COPILOT_HOME, creates absent config with 0600, and leaves malformed or non-object files untouched', async () => {
     const home = makeTempDir('orca-copilot-trust-home-')
     const copilotHome = join(makeTempDir('orca-copilot-trust-override-'), 'nested')
     const workspace = makeTempDir('orca-copilot-trust-ws-')
     const configPath = join(copilotHome, 'config.json')
 
-    markCopilotFolderTrusted(workspace, home, { COPILOT_HOME: copilotHome })
+    await markCopilotFolderTrusted(workspace, home, { COPILOT_HOME: copilotHome })
     expect(parseJsonc(readFileSync(configPath, 'utf-8'))).toEqual({
       trustedFolders: [realpathSync.native(workspace)]
     })
@@ -82,16 +83,16 @@ describe('markCopilotFolderTrusted', () => {
     }
 
     writeFileSync(configPath, '[\n  "not-an-object"\n]\n')
-    markCopilotFolderTrusted(workspace, home, { COPILOT_HOME: copilotHome })
+    await markCopilotFolderTrusted(workspace, home, { COPILOT_HOME: copilotHome })
     expect(readFileSync(configPath, 'utf-8')).toBe('[\n  "not-an-object"\n]\n')
 
     writeFileSync(configPath, '{ "trustedFolders": [\n')
-    markCopilotFolderTrusted(workspace, home, { COPILOT_HOME: copilotHome })
+    await markCopilotFolderTrusted(workspace, home, { COPILOT_HOME: copilotHome })
     expect(readFileSync(configPath, 'utf-8')).toBe('{ "trustedFolders": [\n')
 
     const crlfHeader = '// User settings belong in settings.json.\r\n{}\r\n'
     writeFileSync(configPath, crlfHeader)
-    markCopilotFolderTrusted(workspace, home, { COPILOT_HOME: copilotHome })
+    await markCopilotFolderTrusted(workspace, home, { COPILOT_HOME: copilotHome })
     const updated = readFileSync(configPath, 'utf-8')
     expect(updated.startsWith('// User settings belong in settings.json.\r\n')).toBe(true)
     expect(parseJsonc(updated)).toEqual({

@@ -7,6 +7,7 @@ import { afterEach } from 'vitest'
 import { nodeRuntimeAsset } from '../../../../shared/node-runtime/node-runtime-pin'
 import {
   ORCAD_MOBILE_WEB_MANIFEST,
+  ORCAD_SPECTRUM_CLOSURE_MANIFEST,
   orcadNodeRuntimeRelativePath
 } from '../../../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
 import {
@@ -15,6 +16,8 @@ import {
 } from '../../artifact-slots/orcad-artifact-identity'
 
 const TARGET = 'linux-x64-glibc'
+/** Why (fork): local(orcad) fingerprints the packaged spectrum closure, so a built slot carries its manifest. */
+const SPECTRUM_CLOSURE_FILES = ['node_modules/spectrum-ts/package.json']
 const roots: string[] = []
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
@@ -37,6 +40,7 @@ export async function createQualifiableOrcadSlot(): Promise<{
   await write('.server-target', `${TARGET}\n`)
   await write('.runtime-node', `${digest}\n`)
   await write(ORCAD_MOBILE_WEB_MANIFEST, JSON.stringify({ assets: [{ path: 'index.html' }] }))
+  await write(ORCAD_SPECTRUM_CLOSURE_MANIFEST, JSON.stringify({ files: SPECTRUM_CLOSURE_FILES }))
   const artifacts = await listOrcadArtifactFilenames(slotDir)
   for (const filename of artifacts) {
     if (!existsSync(join(slotDir, filename))) {

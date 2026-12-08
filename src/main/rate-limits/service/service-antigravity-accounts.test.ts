@@ -25,6 +25,17 @@ vi.mock('../../minimax/minimax-cookie-store', () => ({
 vi.mock('../../minimax/minimax-api-key-store', () => ({ hasMiniMaxApiKey: async () => false }))
 vi.mock('../../zcode/zcode-plan-api-key-store', () => ({ hasZcodePlanApiKey: async () => false }))
 vi.mock('../../deepseek/deepseek-api-key-store', () => ({ hasDeepSeekApiKey: async () => false }))
+// Why the fork's three: `getState()` resolves their presence too, and a real disk read there
+// would outlast the microtask window this file's synchronous-clear assertions observe.
+vi.mock('../../fireworks/fireworks-credentials-store', () => ({
+  hasFireworksCredentials: async () => false
+}))
+vi.mock('../../deepinfra/deepinfra-api-key-store', () => ({
+  hasDeepInfraApiKey: async () => false
+}))
+vi.mock('../../copilot-credentials/copilot-credentials-store', () => ({
+  hasCopilotCredentials: async () => false
+}))
 
 const HOST: RateLimitRuntimeTarget = { runtime: 'host', wslDistro: null }
 const START = Date.parse('2026-12-01T12:00:00Z')

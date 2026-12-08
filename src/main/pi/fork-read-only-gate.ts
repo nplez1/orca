@@ -6,7 +6,9 @@
 // `bot-look-around-shell-syntax.ts` module it reads its words and refusals from - so a change to either
 // trips a red here.
 import { LOOK_AROUND_REFUSAL } from '../bots/bot-look-around-policy'
+import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { writePiExtensionFile } from './rpc/launch/pi-extension-file'
+import { PI_LOOK_AROUND_WINDOWS_GATE_SOURCE } from './fork-read-only-gate-windows'
 
 export const PI_LOOK_AROUND_GATE_EXTENSION_FILE = 'orca-look-around-gate.ts'
 
@@ -27,6 +29,11 @@ export function writePiReadOnlyGate(directory: string): Promise<string> {
  */
 export const PI_LOOK_AROUND_GATE_EXTENSION_SOURCE = `// Written by Orca for one look-around run. Refuses anything but a read; do not edit.
 const REFUSAL = ${JSON.stringify(LOOK_AROUND_REFUSAL)}
+
+// Why interpolated: the CLI's own flag tables decide whether a flag takes the next word as its value,
+// and which flags are selectors; a copy here would drift the day upstream adds one.
+const GLOBAL_VALUE_FLAGS = ${JSON.stringify(CLI_GLOBAL_VALUE_FLAGS)}
+const BOOLEAN_FLAGS = new Set(${JSON.stringify([...CLI_BOOLEAN_FLAGS])})
 
 // Mirrored from src/main/bots/bot-look-around-shell-syntax.ts: how a command reads as shell text.
 const PLAIN_WORD = /^[A-Za-z0-9._/:=@,+-]+$/
@@ -130,39 +137,7 @@ function shellSyntaxRefusal(command) {
   return syntaxRefusal('"' + (word ?? command) + '"')
 }
 
-function powerShellWordRefusal(parts) {
-  for (const { text, quoted } of parts) {
-    if (quoted && text.includes('"')) {
-      return syntaxRefusal("a double quote inside 'single quotes' in PowerShell")
-    }
-    if (quoted && (text === '' || text.endsWith('\\\\'))) {
-      return syntaxRefusal("'" + text + "' (empty or ending in \\\\) in PowerShell")
-    }
-    if (!quoted && text.startsWith('@')) {
-      return syntaxRefusal('"' + text + '" (splatting in PowerShell)')
-    }
-    if (!quoted && text.includes(',')) {
-      return syntaxRefusal(
-        '"' + text + '" (an array in PowerShell; repeat the flag per value, as in --json a --json b)'
-      )
-    }
-  }
-  return null
-}
-
-function windowsLauncherWordRefusal(parts) {
-  for (const { text, quoted } of parts) {
-    if (quoted && /[&|<>^%!]/.test(text)) {
-      return syntaxRefusal("'" + text + "' (cmd.exe reads & | < > ^ % ! even in quotes on Windows)")
-    }
-    if (quoted && /[,;]/.test(text) && !/[ \\t]/.test(text)) {
-      return syntaxRefusal(
-        "'" + text + "' (cmd.exe splits a value at , or ; when it has no space; repeat the flag per value, as in --json a --json b)"
-      )
-    }
-  }
-  return null
-}
+${PI_LOOK_AROUND_WINDOWS_GATE_SOURCE}
 
 // Mirrored from src/main/bots/bot-look-around-policy.ts: the reads, what they refuse, and the decision.
 const READ_COMMANDS = {
@@ -200,7 +175,9 @@ const READ_COMMANDS = {
 }
 
 const REFUSED_ARGUMENTS = {
-  orca: (word) => /^--(join|download|out|offer)/.test(word),
+  orca: (word) =>
+    /^--(join|download|out|offer)/.test(word) ||
+    GLOBAL_VALUE_FLAGS.some((flag) => word === '--' + flag || word.startsWith('--' + flag + '=')),
   gh: (word) => /^--(method|input|field|raw-field)/.test(word) || /^-[^-]*[XfF]/.test(word),
   git: (word) =>
     word.startsWith('-c') ||
@@ -238,6 +215,29 @@ function notARead(what) {
   return 'Looking around can only read: ' + what + '. Suggest this as a next step instead.'
 }
 
+// The words the CLI reads as the command path: a flag that isn't boolean takes the next word as its
+// value, so '--bot open' names a bot while '--json open' is still 'open'.
+function cliPositionalWords(args) {
+  const positional = []
+  for (let index = 0; index < args.length; index++) {
+    const word = args[index]
+    if (!word.startsWith('--')) {
+      positional.push(word)
+    } else if (
+      !word.includes('=') &&
+      !BOOLEAN_FLAGS.has(word.slice(2)) &&
+      index + 1 < args.length &&
+      !args[index + 1].startsWith('--')
+    ) {
+      index++
+    }
+  }
+  return positional
+}
+
+// A selector flag, however its part reads: its value may be a pairing credential.
+const SELECTOR_FLAG = new RegExp('--(?:' + GLOBAL_VALUE_FLAGS.join('|') + ')(?![A-Za-z0-9-])')
+
 function partRefusal(part, shell) {
   const read = part.replace(TRAILING_REDIRECT[shell], '')
   const inner =
@@ -274,7 +274,11 @@ function partRefusal(part, shell) {
   const args = rest.slice(path.length)
   const refused = args.find((word) => REFUSED_ARGUMENTS[program]?.(word) === true)
   if (refused !== undefined) {
-    return notARead('"' + refused + '" makes "' + name + '" more than a read')
+    const label = refused.startsWith('--') ? refused.split('=', 1)[0] : refused
+    return notARead('"' + label + '" makes "' + name + '" more than a read')
+  }
+  if (name === 'orca bot chats' && cliPositionalWords(args).includes('open')) {
+    return notARead('"orca bot chats open" changes which tabs are open')
   }
   if (program === 'gh' && !ghStaysOnGitHub(args)) {
     return notARead('"' + name + '" may only read github.com, without --web')
@@ -297,6 +301,11 @@ function lookAroundCommandRefusal(command, shell = 'bash') {
   for (const part of parts) {
     const refusal = partRefusal(part, shell)
     if (refusal !== null) {
+      const selector = SELECTOR_FLAG.exec(part)?.[0]
+      if (selector) {
+        // Named by the flag alone: no refusal may echo the part, or the word a shell check quotes.
+        return notARead('"' + selector + '" makes this more than a read of this Orca')
+      }
       return parts.length > 1 ? refusal + ' Refused part: ' + (part || '(empty)') : refusal
     }
   }

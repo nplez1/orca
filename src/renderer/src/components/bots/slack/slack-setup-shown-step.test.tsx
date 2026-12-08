@@ -41,7 +41,8 @@ const authorizeUrl =
 function installSlackRuntimeMock(readState: () => ConnectorBotSlackStateResponse) {
   let stateCalls = 0
   Reflect.set(window, 'api', {
-    shell: { openUrl: vi.fn() },
+    // Slack's page opens in this computer's system browser, which the router reaches by name.
+    shell: { openUrlInSystemBrowser: vi.fn(async () => undefined), openUrl: vi.fn() },
     runtime: {
       call: async ({ method }: { method: string }) => {
         if (method === 'bots.list') {

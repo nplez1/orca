@@ -12,7 +12,7 @@ import { ProviderAccountsSection } from '../ProviderAccountsSection'
 import { SettingsSectionStack } from '../section-layout/SettingsSectionStack'
 
 /** A pane section that belongs to no provider, so there is nothing to switch off. */
-export type AccountsPaneSwitchlessSectionId = 'location'
+export type AccountsPaneSwitchlessSectionId = 'location' | 'automatic-switching'
 
 /**
  * Every section in AI Provider Accounts that is not a provider names why it has no
@@ -24,7 +24,9 @@ export const ACCOUNTS_PANE_SWITCHLESS_SECTIONS: Readonly<
   Record<AccountsPaneSwitchlessSectionId, string>
 > = {
   location:
-    'Chooses which computer Orca reads provider accounts on. It belongs to no provider, so there is no provider to switch off.'
+    'Chooses which computer Orca reads provider accounts on. It belongs to no provider, so there is no provider to switch off.',
+  'automatic-switching':
+    'Configures when Orca switches accounts on its own across every provider. It belongs to none of them, so each provider keeps its own switch.'
 }
 
 export type AccountsPaneSectionDescriptor =
@@ -47,6 +49,8 @@ export type AccountsPaneSectionsInput = {
   onProviderEnabledChange: (providerId: DisableableProviderId, enabled: boolean) => void
   /** Null when this host keeps accounts in one place, or the search hides it. */
   locationSection: ReactElement | null
+  /** Null when automatic switching is off, or the search hides it. */
+  automaticSwitchingSection?: ReactElement | null
 }
 
 /**
@@ -64,17 +68,25 @@ export function buildAccountsPaneSections(
     providerContext,
     disabledProviders,
     onProviderEnabledChange,
-    locationSection
+    locationSection,
+    automaticSwitchingSection
   } = input
   const descriptors: AccountsPaneSectionDescriptor[] = []
-  if (locationSection) {
+  const switchlessSections: readonly [AccountsPaneSwitchlessSectionId, ReactElement | null][] = [
+    ['location', locationSection],
+    ['automatic-switching', automaticSwitchingSection ?? null]
+  ]
+  for (const [id, section] of switchlessSections) {
+    if (!section) {
+      continue
+    }
     descriptors.push({
       kind: 'switchless',
-      id: 'location',
-      whyNoSwitch: ACCOUNTS_PANE_SWITCHLESS_SECTIONS.location,
+      id,
+      whyNoSwitch: ACCOUNTS_PANE_SWITCHLESS_SECTIONS[id],
       node: (
-        <div key="accounts-location" data-accounts-switchless-section="location">
-          {locationSection}
+        <div key={`accounts-switchless-${id}`} data-accounts-switchless-section={id}>
+          {section}
         </div>
       )
     })

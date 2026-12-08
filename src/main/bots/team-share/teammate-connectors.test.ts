@@ -107,7 +107,10 @@ function fake<T>(value: unknown): T {
 }
 
 beforeEach(() => {
-  runtime = new OrcaRuntimeService(fake({ getBots: () => [AGENT], getSettings: () => ({}) }))
+  runtime = new OrcaRuntimeService(
+    // A host with no repositories: the notifier's fork backfill still asks the store for its rows.
+    fake({ getBots: () => [AGENT], getSettings: () => ({}), getRepos: () => [] })
+  )
   vi.spyOn(runtime.bots, 'list').mockReturnValue([AGENT])
   const composio = composioBotsOf(runtime)
   vi.spyOn(composio, 'connections').mockResolvedValue({

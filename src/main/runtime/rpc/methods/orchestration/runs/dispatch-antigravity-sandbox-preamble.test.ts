@@ -244,9 +244,11 @@ describe('orchestration.dispatch Antigravity sandbox bypass preamble', () => {
     expect(receiptB.preamble).toContain('BypassSandbox: true')
   })
 
-  it('does not let the shared process basename `orca` override cached antigravity', async () => {
+  // Why `orca-np`: this fork's own CLI is the shared basename that maps to claude-agent-teams
+  // (LOCAL(identity) renames the launcher), so that is the name a generic wrapper would show.
+  it('does not let the shared process basename `orca-np` override cached antigravity', async () => {
     const { db, ctx, activeRunId } = setupReusedTerminal({
-      foregroundProcess: 'orca',
+      foregroundProcess: 'orca-np',
       cachedLaunchAgent: 'antigravity'
     })
     const task = db.createTask({ spec: 'Reply with hello', runId: activeRunId })

@@ -54,6 +54,11 @@ export function curlUrl(harness: Harness): string | undefined {
   return curlArgv(harness).findLast((arg) => arg.startsWith('http://'))
 }
 
+/** The `-K` config file the bridge wrote for the last curl.exe: the token rides there, never argv. */
+export function curlConfig(harness: Harness): string | undefined {
+  return harness.writtenFiles.findLast((file) => file.path.endsWith('endpoint.curl'))?.text
+}
+
 /** Fail every curl the bridge spawns until one targeting `healthyUrl` lands, then acknowledge it. */
 export async function resolveCurlCandidates(
   harness: Harness,

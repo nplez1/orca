@@ -5,6 +5,7 @@ import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import type { SettingsSearchEntry } from './search/settings-search'
+import type { AccountsPanePaused } from './accounts/accounts-pane-types'
 import type { ProviderAccountsIcon } from './ProviderAccountsSection'
 import { ManagedDataAccountsSection } from './accounts/providers/ManagedDataAccountsSection'
 import { AntigravityAccountsSection } from './accounts/providers/AntigravityAccountsSection'
@@ -25,6 +26,8 @@ export type AccountProviderSectionContext = {
   accountSwitchingEnabled: boolean
   /** Off on a host that cannot reorder its own accounts yet. */
   reorderEnabled: boolean
+  /** Absent where the host reports no automatic switching, which hides the pause control. */
+  pausedAccounts?: AccountsPanePaused
 }
 
 /**
@@ -153,13 +156,16 @@ export const getAccountProviderSections = createLocalizedCatalog(
           accountRuntime,
           accountRuntimeSentenceLabel,
           accountSwitchingEnabled,
-          reorderEnabled
+          reorderEnabled,
+          pausedAccounts
         }) => (
           <AntigravityAccountsSection
             key={`antigravity:${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
             owner={accountOwner}
             accountSwitchingEnabled={accountSwitchingEnabled}
             reorderEnabled={reorderEnabled}
+            // Why: the pause control is a host-level setting, so the row cannot read it itself.
+            {...(pausedAccounts ? { pausedAccounts } : {})}
             target={{ runtime: accountRuntime.runtime, wslDistro: accountRuntime.wslDistro }}
             label={accountRuntimeSentenceLabel}
             ownerPlatform={accountOwnerPlatform}

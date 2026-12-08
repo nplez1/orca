@@ -47,6 +47,52 @@ vi.mock('../../../main/fireworks/fireworks-credentials-store', () => ({
   hasFireworksCredentials: vi.fn(() => false)
 }))
 vi.mock('../providers/grok/grok-fetcher', () => ({ fetchGrokRateLimits: vi.fn() }))
+// Why: upstream restored Gemini usage (18e66d8c22b), so the cycle now reaches its fetcher; the real
+// module never settles inside this suite's fake-timer window and stalls every provider behind it.
+vi.mock('../providers/gemini/gemini-usage-fetcher', () => ({
+  fetchGeminiRateLimits: vi.fn(async () => ({
+    provider: 'gemini',
+    session: null,
+    weekly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable'
+  }))
+}))
+// Why: upstream made Antigravity usage default-on (8ab71e14123, #54408), so the cycle reaches it
+// too; the real fetcher spawns `agy` and would keep both lanes busy for the whole suite.
+vi.mock('../providers/antigravity/antigravity-usage-fetcher', () => ({
+  fetchAntigravityRateLimits: vi.fn(async () => ({
+    provider: 'antigravity',
+    session: null,
+    weekly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable'
+  }))
+}))
+vi.mock('../providers/gemini/gemini-usage-fetcher', () => ({
+  fetchGeminiRateLimits: vi.fn(async () => ({
+    provider: 'gemini',
+    session: null,
+    weekly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable'
+  }))
+}))
+// Why: upstream made Antigravity usage default-on (8ab71e14123, #54408), so the timer's cycle now
+// reaches it; the real fetcher spawns `agy` and would keep both lanes busy for the whole test.
+vi.mock('../providers/antigravity/antigravity-usage-fetcher', () => ({
+  fetchAntigravityRateLimits: vi.fn(async () => ({
+    provider: 'antigravity',
+    session: null,
+    weekly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable'
+  }))
+}))
 vi.mock('../providers/cursor/cursor-fetcher', () => ({ fetchCursorRateLimits: vi.fn() }))
 vi.mock('../providers/cursor/cursor-auth', () => ({ readCursorAuthSession: vi.fn() }))
 vi.mock('../providers/grok/grok-auth', () => ({
@@ -79,11 +125,17 @@ describe('usage polling without a focused window', () => {
       service.attach(asRateLimitWindow(window))
       service.start({ fetchImmediately: false })
 
-      await vi.advanceTimersByTimeAsync(60 * 1000)
+      await vi.advanceTimersByTimeAsync(1000)
+      await vi.advanceTimersByTimeAsync(0)
       const afterStartup = vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length
       expect(afterStartup).toBeGreaterThan(0)
 
-      await vi.advanceTimersByTimeAsync(15 * 60 * 1000)
+      for (let step = 0; step < 40; step++) {
+        await vi.advanceTimersByTimeAsync(30 * 1000)
+        if (vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length > afterStartup) {
+          break
+        }
+      }
       expect(vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length).toBeGreaterThan(afterStartup)
     } finally {
       vi.useRealTimers()

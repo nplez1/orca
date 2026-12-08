@@ -13,7 +13,7 @@ describe('Windows CLI PATH registration with quoted entries', () => {
       const resourcesPath = join(localAppData, 'Programs', 'orca', 'resources')
       const binDir = join(resourcesPath, 'bin')
       mkdirSync(binDir, { recursive: true })
-      writeFileSync(join(binDir, 'orca.exe'), 'stub')
+      writeFileSync(join(binDir, 'orca-np.exe'), 'stub')
 
       let registryPath = `"%LOCALAPPDATA%\\Programs\\orca\\resources\\bin\\";C:\\Tools`
       const written: string[] = []

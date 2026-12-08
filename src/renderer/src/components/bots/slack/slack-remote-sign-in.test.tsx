@@ -88,7 +88,7 @@ describe('1a: Slack sign-in expired on the bot’s computer', () => {
   it('opens Slack app settings in this computer’s browser, never a browser for the bot’s computer', async () => {
     const opened: string[] = []
     vi.stubGlobal('api', {
-      shell: { openUrl: async (url: string) => void opened.push(url) },
+      shell: { openUrlInSystemBrowser: async (url: string) => void opened.push(url) },
       ui: { readClipboardText: async () => '' }
     })
     try {

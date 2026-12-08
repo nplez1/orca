@@ -21,6 +21,17 @@ vi.mock('../../../../zcode/zcode-plan-api-key-store', () => ({
 vi.mock('../../../../deepseek/deepseek-api-key-store', () => ({
   hasDeepSeekApiKey: async () => false
 }))
+// Why the fork's three: the ready frame carries `getState()`, which resolves their presence too,
+// and a real disk read there lands outside the timer flush this file waits on.
+vi.mock('../../../../fireworks/fireworks-credentials-store', () => ({
+  hasFireworksCredentials: async () => false
+}))
+vi.mock('../../../../deepinfra/deepinfra-api-key-store', () => ({
+  hasDeepInfraApiKey: async () => false
+}))
+vi.mock('../../../../copilot-credentials/copilot-credentials-store', () => ({
+  hasCopilotCredentials: async () => false
+}))
 vi.mock('../../../../rate-limits/providers/claude/claude-active-usage-fetch', () => ({
   fetchActiveClaudeRateLimits: async () => reading('claude')
 }))

@@ -151,6 +151,10 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     const grokDisabled = isBlocked('grok')
     const grokAuthReadResult = grokDisabled ? null : readGrokAuthSession()
     const geminiDisabled = isBlocked('gemini')
+    // Why gated like Grok's auth read: a switched-off provider must not read its own credential.
+    const geminiCliOAuthEnabled = geminiDisabled
+      ? false
+      : (this.geminiCliOAuthEnabledResolver?.() ?? false)
     const cursorDisabled = isBlocked('cursor')
     const zcodeSkipped = zcodeBlockedBeforeProbe || zcodeMissingCredential || isBlocked('zcode')
     const codexFetchGated = codexDisabled || codexHome.skip
@@ -301,7 +305,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       grokDisabled,
       grokAuthReadResult,
       geminiDisabled,
-      geminiCliOAuthEnabled: this.geminiCliOAuthEnabledResolver?.() ?? false,
+      geminiCliOAuthEnabled,
       cursorDisabled,
       onCursorAuthConfigured: (configured) => {
         this.cursorAuthConfigured = configured

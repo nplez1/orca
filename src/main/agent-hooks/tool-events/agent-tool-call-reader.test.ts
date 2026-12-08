@@ -264,9 +264,12 @@ describe('readAgentToolCall', () => {
     releaseIdleFirst()
     await idleDone
     expect(idleHarness.fetchMock).toHaveBeenCalledTimes(2)
+    // Why subagent_runs: this fork's pi lane rides its child set on every post (empty here), because
+    // pi's transport keeps one latest-only slot and absence is the only "no children" reading.
     expect(readPostedPayloads(idleHarness.fetchMock.mock.calls)[1]).toEqual({
       hook_event_name: 'tool_execution_end',
-      tool_name: 'edit'
+      tool_name: 'edit',
+      subagent_runs: []
     })
 
     // 2. With plugin interest, ordered tool_call + tool_result (with or without parentToolCallId) + deduped end all arrive in order.
@@ -351,32 +354,37 @@ describe('readAgentToolCall', () => {
         tool_name: 'edit',
         tool_call_id: 'inner-1',
         parent_tool_call_id: 'outer-1',
-        tool_input: { path: 'src/a.ts' }
+        tool_input: { path: 'src/a.ts' },
+        subagent_runs: []
       },
       {
         hook_event_name: 'tool_execution_end',
         tool_name: 'edit',
         tool_call_id: 'inner-1',
         parent_tool_call_id: 'outer-1',
-        tool_input: { path: 'src/a.ts' }
+        tool_input: { path: 'src/a.ts' },
+        subagent_runs: []
       },
       {
         hook_event_name: 'tool_call',
         tool_name: 'write',
         tool_call_id: 'inner-2',
-        tool_input: { redacted: true }
+        tool_input: { redacted: true },
+        subagent_runs: []
       },
       {
         hook_event_name: 'tool_execution_end',
         tool_name: 'write',
         tool_call_id: 'inner-2',
-        tool_input: { redacted: true }
+        tool_input: { redacted: true },
+        subagent_runs: []
       },
       {
         hook_event_name: 'tool_execution_end',
         tool_name: 'codemode',
         tool_call_id: 'outer-1',
-        tool_input: { code: 'await tools.edit(...)' }
+        tool_input: { code: 'await tools.edit(...)' },
+        subagent_runs: []
       }
     ])
     expect(payloads.at(-1)?.hook_event_name).toBe('agent_end')

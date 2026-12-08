@@ -5,6 +5,7 @@ import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import { botMessageBody } from './bot-run-message-body'
 import { createBotTurnContext } from './bot-turn-context'
 import { HELD_BOT_RULES, TAKEN } from './bot-turn-rules.test-fixture'
+import type { BotTurnLinkedSkills } from './bot-turn-linked-skills'
 import { BOT_UNANSWERED_QUESTION_NOTE } from './bot-unanswered-question-note'
 
 const endedTurnCount = vi.hoisted(() => vi.fn<() => Promise<number>>())
@@ -19,6 +20,13 @@ vi.mock('./bot-active-work-read', () => ({
     needsYou: [{ number: 7, key: 'event-1', chatId: 'home', line: '#7 "Which release?"' }]
   })
 }))
+
+// The link a bot has: rescanned each turn, so the section it names is the one a turn should carry.
+const LINKED_SKILLS: BotTurnLinkedSkills = {
+  projects: () => null,
+  launchScanned: () => null,
+  listed: async () => 'Updated project skills'
+}
 
 it.each(['plan', 'launchUpdate'] as const)(
   '%s keeps Needs you prompts for the owner even when an automation takes the fifth turn',
@@ -35,7 +43,7 @@ it.each(['plan', 'launchUpdate'] as const)(
       undefined,
       undefined,
       undefined,
-      undefined,
+      LINKED_SKILLS,
       undefined,
       runtime.botSessions.unansweredQuestionNote
     )

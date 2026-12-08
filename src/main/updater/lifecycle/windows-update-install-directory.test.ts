@@ -2,15 +2,21 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import {
+  WINDOWS_APP_EXECUTABLE_NAME,
+  WINDOWS_UNINSTALLER_NAME
+} from '../../fork/install-layout-names'
 import { resolveWindowsUpdateInstallDirectory } from './windows-update-install-directory'
 
 const roots: string[] = []
 
+// LOCAL(nplez1): upstream's fixture names `Orca.exe` / `Uninstall Orca.exe`; this build installs
+// beside an official Orca as `Orca NP.exe` with the uninstaller NSIS derives from it.
 function installLayout(directory: string): string {
   mkdirSync(join(directory, 'locales'), { recursive: true })
   mkdirSync(join(directory, 'resources'), { recursive: true })
-  writeFileSync(join(directory, 'Orca.exe'), '')
-  writeFileSync(join(directory, 'Uninstall Orca.exe'), '')
+  writeFileSync(join(directory, WINDOWS_APP_EXECUTABLE_NAME), '')
+  writeFileSync(join(directory, WINDOWS_UNINSTALLER_NAME), '')
   return directory
 }
 
@@ -28,7 +34,7 @@ describe('resolveWindowsUpdateInstallDirectory', () => {
     expect(
       resolveWindowsUpdateInstallDirectory(
         'win32',
-        join(installLayout(join(root, 'moved')), 'Orca.exe')
+        join(installLayout(join(root, 'moved')), WINDOWS_APP_EXECUTABLE_NAME)
       )
     ).toBe(join(root, 'moved'))
     // GetTempFileName does not zero-pad its hex counter, so $PLUGINSDIR can be nsk1D.tmp.
@@ -36,7 +42,10 @@ describe('resolveWindowsUpdateInstallDirectory', () => {
       expect(
         resolveWindowsUpdateInstallDirectory(
           'win32',
-          join(installLayout(join(root, pluginsDirectory, 'old-install')), 'Orca.exe')
+          join(
+            installLayout(join(root, pluginsDirectory, 'old-install')),
+            WINDOWS_APP_EXECUTABLE_NAME
+          )
         )
       ).toBeUndefined()
     }
@@ -51,10 +60,11 @@ describe('resolveWindowsUpdateInstallDirectory', () => {
       const movedInstall = installLayout(join(root, 'nsa98FB.tmp', 'old-install'))
       // Simulate Windows Temp pointing elsewhere so this directory represents a non-Temp moved install.
       expect(
-        resolveWindowsUpdateInstallDirectory('win32', join(movedInstall, 'Orca.exe'), [
-          'C:\\Users\\alice\\AppData\\Local\\Temp',
-          'C:\\'
-        ])
+        resolveWindowsUpdateInstallDirectory(
+          'win32',
+          join(movedInstall, WINDOWS_APP_EXECUTABLE_NAME),
+          ['C:\\Users\\alice\\AppData\\Local\\Temp', 'C:\\']
+        )
       ).toBe(movedInstall)
     }
   )
@@ -68,7 +78,7 @@ describe('resolveWindowsUpdateInstallDirectory', () => {
     ]) {
       const staged = installLayout(join(root, ...segments))
       expect(
-        resolveWindowsUpdateInstallDirectory('win32', join(staged, 'Orca.exe'), [])
+        resolveWindowsUpdateInstallDirectory('win32', join(staged, WINDOWS_APP_EXECUTABLE_NAME), [])
       ).toBeUndefined()
     }
   })

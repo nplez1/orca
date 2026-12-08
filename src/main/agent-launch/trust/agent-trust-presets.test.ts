@@ -15,7 +15,10 @@ afterEach(() => {
 })
 
 describe('markAntigravityWorkspaceTrusted', () => {
-  it('records trust when the settings.json starts with a UTF-8 BOM', () => {
+  // Why await: this fork's canonicalize() is async (a stalled volume must not freeze launch), and the
+  // ownership ledger resolves ORCA_USER_DATA_PATH at write time — an unawaited promise records after
+  // the stub is gone.
+  it('records trust when the settings.json starts with a UTF-8 BOM', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orca-antigravity-trust-'))
     tempDirs.push(dir)
     const workspace = join(dir, 'workspace')
@@ -26,7 +29,7 @@ describe('markAntigravityWorkspaceTrusted', () => {
     writeFileSync(configPath, `\uFEFF${JSON.stringify({ trustedWorkspaces: [], otherKey: 1 })}`)
     vi.stubEnv('ORCA_USER_DATA_PATH', join(dir, 'user-data'))
 
-    markAntigravityWorkspaceTrusted(workspace, join(dir, 'home'))
+    await markAntigravityWorkspaceTrusted(workspace, join(dir, 'home'))
 
     expect(parseJsonWithoutByteOrderMark(readFileSync(configPath, 'utf-8'))).toEqual({
       trustedWorkspaces: [realpathSync.native(workspace)],

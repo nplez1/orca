@@ -34,7 +34,9 @@ function servicesWithAccounts(
     codexAccounts: { listAccounts: async () => emptyClaudeState, onAccountRenamed: noRename },
     rateLimits: {
       getAccountRefreshGenerations: () => [],
-      getState: async () => ({}),
+      accountUsageDeltasEnabled: () => false,
+      // Why this shape: the merged snapshot reads usage off the account stream, not `getState`.
+      getStateForAccountStream: async () => ({ rateLimits: {}, usageRevision: 0 }),
       onStateChange: (listener: (usage?: unknown) => void) => {
         onUsageListener?.(listener)
         return () => {}
@@ -68,8 +70,8 @@ describe('RuntimeAccountController data accounts', () => {
 
     const snapshot = await controller.getStreamSnapshot(false)
 
-    expect(snapshot).not.toHaveProperty('opencode')
-    expect(snapshot).not.toHaveProperty('devin')
+    expect(snapshot.snapshot).not.toHaveProperty('opencode')
+    expect(snapshot.snapshot).not.toHaveProperty('devin')
     expect(mocks.list).not.toHaveBeenCalled()
   })
 
@@ -80,7 +82,9 @@ describe('RuntimeAccountController data accounts', () => {
 
     const snapshot = await controller.getStreamSnapshot()
 
-    expect(Object.keys(snapshot).sort()).toEqual([
+    // Why the wrapper: the merged stream frame carries the snapshot beside its generations and
+    // usage revision, so a client can tell a stale frame from a fresh one.
+    expect(Object.keys(snapshot.snapshot).sort()).toEqual([
       'claude',
       'codex',
       'devin',
@@ -107,9 +111,9 @@ describe('RuntimeAccountController data accounts', () => {
     await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(2))
 
     expect(mocks.list).not.toHaveBeenCalled()
-    for (const [snapshot] of listener.mock.calls) {
-      expect(snapshot).not.toHaveProperty('opencode')
-      expect(snapshot).not.toHaveProperty('devin')
+    for (const [read] of listener.mock.calls) {
+      expect(read.snapshot).not.toHaveProperty('opencode')
+      expect(read.snapshot).not.toHaveProperty('devin')
     }
   })
 })

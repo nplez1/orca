@@ -1,4 +1,8 @@
 import { redactEphemeralVmRecipeDiagnosticText } from '../shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-diagnostic-redaction'
+import {
+  sliceAtCodeUnitLimit,
+  sliceTailAtCodeUnitLimit
+} from '../shared/text/surrogate-safe-text-slice'
 import type { EphemeralVmRecipeDoctorResult } from '../shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipes'
 
 /** Rendering and transcript capping for `orca vm recipe doctor`'s output. */
@@ -30,8 +34,10 @@ export function capTranscriptStream(value: string): string {
     return redacted
   }
   const half = Math.floor(MAX_TRANSCRIPT_STREAM_BYTES / 2)
-  const omitted = redacted.length - half * 2
-  return `${redacted.slice(0, half)}\n…[${omitted} chars omitted]…\n${redacted.slice(-half)}`
+  const head = sliceAtCodeUnitLimit(redacted, half)
+  const tail = sliceTailAtCodeUnitLimit(redacted, half)
+  const omitted = redacted.length - head.length - tail.length
+  return `${head}\n…[${omitted} chars omitted]…\n${tail}`
 }
 
 export function buildProvisionFailureRemediation(stderr: string, stdout: string): string {
@@ -39,7 +45,7 @@ export function buildProvisionFailureRemediation(stderr: string, stdout: string)
   const redactedStdout = redactEphemeralVmRecipeDiagnosticText(stdout).trim()
   const detail = redactedStderr || redactedStdout
   return detail
-    ? `Check recipe output. Last captured output: ${detail.slice(-500)}`
+    ? `Check recipe output. Last captured output: ${sliceTailAtCodeUnitLimit(detail, 500)}`
     : 'Check recipe stderr and ensure stdout contains the VM recipe result JSON.'
 }
 

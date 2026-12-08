@@ -10,7 +10,9 @@ afterEach(() => vi.unstubAllGlobals())
 it('discards canceled and failed lazy sign-in URLs and can retry', async () => {
   const url = 'https://example.test/authorize'
   const opened: string[] = []
-  vi.stubGlobal('api', { shell: { openUrl: async (target: string) => void opened.push(target) } })
+  vi.stubGlobal('api', {
+    shell: { openUrlInSystemBrowser: async (target: string) => void opened.push(target) }
+  })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const container = document.createElement('div')
   const root = createRoot(container)

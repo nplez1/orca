@@ -222,12 +222,15 @@ describe('existing-profile default cohorts', () => {
     // v1.4.156-v1.4.175 saved 'in-window' into every profile as the default.
     expect(everEnabled({ experimentalAgentDashboardMode: 'in-window' })).toBe(false)
     await closeTestStores()
+    // LOCAL(nplez1): this build delivers the dashboard as a content-area view only and has no
+    // `experimentalAgentDashboardMode`, so a stored 'popout' proves no choice it honours — the
+    // cohort is the two flags that remain, not upstream's retired mode string.
     expect(
       everEnabled({
         experimentalAgentDashboardPopout: false,
         experimentalAgentDashboardMode: 'popout'
       })
-    ).toBe(true)
+    ).toBe(false)
     await closeTestStores()
 
     writeDataFile(legacyProfile({ experimentalAgentDashboardPopout: true }))

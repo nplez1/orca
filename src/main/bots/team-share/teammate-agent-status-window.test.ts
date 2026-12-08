@@ -181,7 +181,7 @@ it('leaves a teammate’s agent out of the statuses the owner’s window pulls o
 
   const pulled = z
     .array(z.looseObject({ paneKey: z.string() }))
-    .parse(handlers.get('agentStatus:getSnapshot')?.())
+    .parse(await handlers.get('agentStatus:getSnapshot')?.())
   expect(pulled.map((row) => row.paneKey)).toEqual([ownersTerminal.paneKey])
 })
 
@@ -256,7 +256,7 @@ it('keeps every owner’s status, and drops a teammate’s by its workspace, its
 
   const pulled = z
     .array(z.looseObject({ paneKey: z.string() }))
-    .parse(handlers.get('agentStatus:getSnapshot')?.())
+    .parse(await handlers.get('agentStatus:getSnapshot')?.())
   expect(pulled.map((status) => status.paneKey)).toEqual(owners.map((status) => status.paneKey))
 })
 

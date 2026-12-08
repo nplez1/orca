@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { complete, posts, startAsync } from './managed-extensions/agent-status/agent-status-subagent-event-fixtures'
+import {
+  complete,
+  posts,
+  startAsync
+} from './managed-extensions/agent-status/agent-status-subagent-event-fixtures'
 import {
   curlArgv,
+  curlConfig,
   curlUrl,
   harnessWithEndpoint,
   resolveCurlCandidates,
@@ -223,7 +228,9 @@ it('re-announces through the WSL curl bridge at the endpoint the host serves now
     vi.advanceTimersByTimeAsync(ms)
   )
   expect(curlUrl(harness)).toBe('http://127.0.0.1:5002/hook/pi')
-  expect(curlArgv(harness).join(' ')).toContain('X-Orca-Agent-Hook-Token: second')
+  // Why the config and not argv: the hook token rides curl's -K file, never /proc/<pid>/cmdline.
+  expect(curlArgv(harness).join(' ')).not.toContain('second')
+  expect(curlConfig(harness)).toContain('X-Orca-Agent-Hook-Token: second')
 })
 
 it('starts the WSL bridge at the candidate that landed last', async () => {

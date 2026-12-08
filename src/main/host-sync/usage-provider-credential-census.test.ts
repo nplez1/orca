@@ -59,6 +59,11 @@ const NON_USAGE_CREDENTIAL_STORES: readonly { storeModule: string; reason: strin
       "The ACP chat lane's native `agy` account vault (the signed-in account itself, not a usage reading); usage reading for Antigravity was retired."
   },
   {
+    storeModule: 'backend/desktop-backend-secret-store',
+    reason:
+      "The backend process's `SecretStore` over Electron main's safeStorage; the sealing seam every other store uses, not a credential itself."
+  },
+  {
     storeModule: 'bitbucket/credential-store',
     reason: 'Bitbucket integration credentials; carries host-local site metadata, so no port yet.'
   },
