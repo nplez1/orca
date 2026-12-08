@@ -7603,3 +7603,62 @@ not a refusal.
 - `reviewScopeProblem` moved to `local/review-verdict-artifact.mjs`, where artifact scope belongs, because
   `merge-if-ready.mjs` was at 603 of its 600 counted lines. `local/merge-ci-checks.mjs` was split out of the
   same file for the same reason.
+
+### `local(lint)`: the 2026-12 sync's lint gate
+
+The 2026-12 sync merged upstream `e7e41da89` (2441 commits) as merge `a0e7ea01b03`. The gate closed 46
+of its 60 steps in the tree; two reds are recorded in `local/lint-known-red.json` as whole-step entries
+because neither can pass before `main` is pushed, and both fail before printing a per-file line for a
+`match` entry to name:
+
+- `check:code-quality:changed` diffs the sync branch against `origin/main`, so the whole import reads as
+  added lines and oxlint is handed one ~15k-path argv; `spawnSync` aborts with `E2BIG` before reading a
+  file. Same entry as every prior sync.
+- `check-host-mesh-upstream-seams` reads its seam register through one `spawnSync git` call over the
+  merge-sized diff and now aborts with `ENOBUFS` before measuring a seam. Its per-file findings from the
+  2026-12-01 sync were closed in the tree.
+
+Both go stale on the first run after `git push origin main`, where the diff base stops spanning upstream;
+prune them with `node local/gate-lint.mjs --prune` then. Sixteen stale entries from earlier syncs were
+pruned in this run.
+
+Closed in the tree rather than recorded: two `link-affordance-declares-url` reds on the agent-CLI update
+buttons (`data-link-url`), two new whole-workspace map walks that must see a teammate's workspace (baseline
+rows with their why), `store-test-helpers.ts` renamed to `store-test-state.ts`, five upstream-owned files
+whose blocking-helper rows were raised because upstream's new call sites reach this fork's synchronous
+location probes, and eight fork-comment rows raised while the total was re-taken down to 4781.
+
+### `local(sync)`: the 2026-12 sync
+
+Base `81b3c26f07`, upstream `e7e41da89` (2441 commits), merge `a0e7ea01b03`. 321 conflicted paths:
+both-rewrote 198, union 84, rename-replay 13, modify/delete 8, duplicate-tail 8, duplicate-members 5,
+add/add 5. 24 paths were proved by `conflicts.mjs --apply-proven`; the remaining 297 were resolved in 17
+area batches of at most 20, plus the specials only the release engineer may touch.
+
+- **`package.json` auto-merged**; `pnpm-lock.yaml` was regenerated from the merged manifest with
+  `pnpm install --lockfile-only`. `pnpm-workspace.yaml` takes upstream's raised `dompurify` ceiling and
+  drops the fork's `ws@<8.22.0` override, which upstream's patched ws 8.23.1 supersedes; the regenerated
+  lockfile then has no use for the `picomatch@4.0.4` patch entry, so it is gone with it.
+- **`locales/*.json` are upstream's bytes again.** The fork's strings and orphan tombstones live in
+  `i18n/fork/*.json`; three keys no source references were deleted and two upstream-worded toggle
+  descriptions lost their fork overrides.
+- **Upstream #59312 removed the Checkouts settings section.** The fork keeps
+  `settings/repository/hosts/repository-host-setup-options.ts` because its sidebar "add project to host"
+  menu imports it, and takes the section's removal — the plumbing the section needed is gone from
+  `RepositoryPane.tsx`.
+- **`AgentPeerSigningPolicy` is ported into `OrcaBundleIdentity`** rather than restoring
+  `TrustedOrcaApplication.swift`: the merged `main.swift` calls the policy, and the file it used to live in
+  also carried upstream's `com.stablyai.orca` literals.
+- **The fork's photon `turnAssistantMessage` moved into `photon-turn-result.ts`**, because upstream dropped
+  that fork-only export from `structured-agent-session-latest-request.ts` and nothing upstream ships can
+  select a message by `turnItemId`.
+- **`updater-release-feed-fetch.ts` names `nplez1/orca` again** (feed URL and tag regex), with its two tests.
+- **45 fork-added names** the merged tree no longer declares are recorded under `symbols` in
+  `local/sync/expected-deletions.json`, each with the name that replaced it; `FileExplorerSearchOverlay.tsx`
+  is recorded as superseded by upstream's `FileExplorerSearchPane`.
+- **The fork's bot wiring and `bots.update` deltas** were re-homed into upstream's new
+  `orca-runtime-bot-session-host.ts` and `bots-update.ts` instead of being lost with the old files.
+- One upstream test (`orcad-release-source.test.ts`) now polls for partial member bytes instead of racing
+  macOS fsevents, which delivers `release.tar`/`large.bin` up to 300 ms after the join finishes; the
+  assertions are unchanged and upstream CI's Linux inotify is why the race is invisible there. Its two
+  release-URL constants name `nplez1/orca` to match `MAIN_RELEASE_REPO`.

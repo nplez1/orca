@@ -3178,3 +3178,65 @@ case itself is gone.
 | A `bots.list` row carries `localWebhooks` and, when this computer holds any, `localWebhookHooks`, read from `runtime.getWebhooks().localWebhookFacts()` (`src/main/runtime/rpc/methods/bots.ts:108`).                                                                                                                                                                                                                                           | `src/main/webhooks/local/local-webhook-provider.test.ts` covers the facts themselves — "advertises webhooks while signed out, because this computer serves them", "offers webhooks while signed out, because this computer answers them", "marks the hooks this computer answers, so a signed-out card never calls one paused" — at the provider, not in the RPC projection that reads them.                                       | "carries each bot's waits still waiting, and which rules this computer answers" in `src/main/runtime/rpc/methods/bots.test.ts` is gone with the file, so nothing asserts the row fields any more.                                                                          |
 | The zcode plan API-key envelope is written under this fork's `orca-np` home, not upstream's.                                                                                                                                                                                                                                                                                                                                                    | `src/main/startup/packaged-user-data-path.test.ts` pins packaged runs to `orca-np` and dev runs to `orca-np-dev`; sibling key stores (`deepseek-api-key-store.test.ts`, `fireworks-credentials-store.test.ts`) cover the same home resolution for their own envelopes.                                                                                                                                                             | "stores the envelope under the Orca NP home" in `src/main/zcode/zcode-plan-api-key-store.test.ts` is gone with the file; no test writes this store's file to that home.                                                                                                    |
 | The remote-identity sweep upgrades a single-remote record on the first pass so a fork can link its own repository, and writes a changed key set even when the primary remote stays the same.                                                                                                                                                                                                                                                    | `src/main/persistence/tracking-repos/repo-sanitization.test.ts` covers trimming and deduping `remoteKeys` on ingest only. `src/main/workspaces/catalog/repo-git-remote-identity-enrichment.ts` survives at HEAD untested.                                                                                                                                                                                                          | "upgrades a single-remote record on the first sweep so a fork can link its own repository" and "writes a changed key set even when the primary remote stays the same" in `src/main/workspaces/catalog/repo-git-remote-identity-enrichment.test.ts` are gone with the file. |
+
+---
+
+## 2026-12 sync (upstream `e7e41da89`, 2441 commits)
+
+321 conflicted paths from base `81b3c26f07`; merge `a0e7ea01b03`. Classes: both-rewrote 198, union 84,
+rename-replay 13, modify/delete 8, duplicate-tail 8, duplicate-members 5, add/add 5. Tiers: 24 paths
+proved by `conflicts.mjs --apply-proven`, 297 hand-resolved in 17 area batches of ≤20, plus the
+release engineer's own specials.
+
+### The Checkouts settings section: upstream removed it, the fork keeps only the options module
+
+**Paths:** `src/renderer/src/components/settings/repository/hosts/*`
+
+**Decision** (upstream #59312, `235ba59d575`). Upstream replaced the repository "Checkouts" section with a
+Project Settings overview page. `RepositoryHostSetupActions.tsx` and `RepositoryHostSetupsSection.tsx` go
+with it: the props they needed (`selectedProjectSetupId`, `settingsEntryRepoIds`, `hostSetupEntries`,
+`searchEntries`) are no longer computed in `RepositoryPane.tsx`, so restoring the components would mean
+re-integrating a surface upstream retired, not a re-home. The fork keeps
+`repository-host-setup-options.ts` because the fork-only sidebar hook `use-project-add-to-host.ts`
+imports `buildSetupHostOptions`/`SetupHostOption` from it, and that menu still offers a host per project.
+
+**Do not:** restore the section components to make the sidebar deep link resolve again, and do not
+re-point `getRepositoryHostSetupsSectionId` at a section that does not exist — the menu's `addToHost`
+still preselects the host through `requestProjectHostAdd`.
+
+### Computer-use: upstream's signing rule is ported, its bundle-id enum still is not
+
+**Paths:** `native/computer-use-macos/Sources/OrcaComputerUseMacOSCore/*`
+
+**Decision.** Upstream's new `AgentPeerSigningPolicy` (hardened runtime → demand the helper's own Team ID)
+is real behaviour the merged `main.swift` calls, so it was ported into `OrcaBundleIdentity.swift`. The
+`TrustedOrcaApplication` enum it travelled with is still deleted: its literals are upstream's bundle ids,
+`OrcaBundleIdentity.isTrustedPeer` already does that job identity-aware, and nothing references it.
+
+**Do not:** take `TrustedOrcaApplication.swift` back, or move `AgentPeerSigningPolicy` back beside it when
+upstream edits it again — port the next rule into `OrcaBundleIdentity` the same way.
+
+### Selected-by-turn vs latest: the fork's turn-scoped reader stays fork-only
+
+**Paths:** `src/main/bots/photon/photon-turn-result.ts`,
+`src/shared/agent-session/requests/structured-agent-session-latest-request.ts`
+
+**Decision.** Upstream dropped the fork's `structuredAgentSessionTurnAssistantMessage` export when it rewrote
+that module. The fork's photon delivery selects a message by `turnItemId` — because a second text can start
+turn 2 before turn 1's rows are read behind an `await` — and nothing upstream ships can answer "that turn
+instead of the newest". So the function moved into the fork's own `photon-turn-result.ts` as
+`turnAssistantMessage` rather than being re-added to the shared module.
+
+**Do not:** re-add it to upstream's shared file, or replace it with `latestStructuredAgentSessionAssistantMessage`.
+
+### The updater's feed: upstream's new reader is re-pinned, not bypassed
+
+**Paths:** `src/main/updater/releases/updater-release-feed-fetch.ts`
+
+**Decision.** Upstream moved the atom feed reader into this file with its own repository hard-coded in the
+URL and in the tag regex. Both point at `nplez1/orca` again, and the two tests that assert on those strings
+follow. The fork's older `updater-prerelease-feed.ts` helpers (`fetchReleaseListTags`,
+`fetchReleaseAtomTags`, `RELEASES_API_URL`) are superseded by this one reader and were not restored.
+
+**Do not:** restore the duplicate readers, or leave a `stablyai/orca` literal anywhere under
+`src/main/updater/` — the post-sync row scans that subtree for exactly this.
