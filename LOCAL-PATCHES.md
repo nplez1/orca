@@ -7662,3 +7662,22 @@ area batches of at most 20, plus the specials only the release engineer may touc
   macOS fsevents, which delivers `release.tar`/`large.bin` up to 300 ms after the join finishes; the
   assertions are unchanged and upstream CI's Linux inotify is why the race is invisible there. Its two
   release-URL constants name `nplez1/orca` to match `MAIN_RELEASE_REPO`.
+
+### `local(unit-known-red)`: the 2026-12 sync's origin/main probe
+
+`src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts` has one case,
+"lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch",
+that runs a probe compiled from **`origin/main`**'s build. Before the sync lands, `origin/main` is
+`36c6aae323` (the pre-sync fork tip), which stamps `SCHEMA_VERSION = 52` and predates upstream's v53
+dispatch-brief columns, while this branch stamps 55 — so the fork's own downgrade guard raises
+`OrchestrationSchemaNewerThanBuildError: Orchestration database has schema 55, newer than this build's
+52`. No change in this tree can move the probe's build, and the file's other eight cases pass. The entry
+is recorded with its assertion pinned (`match: newer than this build's \d+`) so a different failure
+under the same title is still a new red, and it is expected to go stale — and be pruned — on the first
+unit-gate run after the merge lands on `main`, which stamps 55.
+
+Two other reds the same gate run reported are **not** recorded, because the gate's own isolated re-run
+settles them: `agy-login-change-watch.test.ts` (a 3 s `vi.waitFor` on an `fs.watch` event) and
+`journal-checkpoint-pinned-reader.test.ts` (a 1 s budget on a 4×38 MiB WAL commit) are byte-identical to
+upstream `e7e41da89`, pass and fail interleaved on an unchanged tree, and fail only while the box carries
+other load (measured at load 8.5 during this release). Loosening either budget was ruled out.

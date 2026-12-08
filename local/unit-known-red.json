@@ -662,6 +662,15 @@
       "owner": "upstream",
       "flaky": true,
       "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12-01 sync's one machine-bound red. The file is untouched by this sync's review repairs (empty `git diff c0b1c904407..HEAD -- src/renderer/src/components/native-chat/`) and passes 35/35 in isolation on this Mac; it fails only inside the full run, where the StrictMode replay's focus assertion lands before jsdom settles under parallel load. The `match` pins the assertion so a different failure under the same title is still a new red."
+    },
+    {
+      "file": "src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts",
+      "test": "lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch",
+      "match": "newer than this build's \\d+",
+      "class": "foreign: the probe builds origin/main, which the sync has not reached yet",
+      "owner": "local(sync)",
+      "flaky": false,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's origin/main probe. The failing case runs a probe compiled from **origin/main**'s build (36c6aae323, the pre-sync fork tip) against a database this branch stamps 55: `OrchestrationSchemaNewerThanBuildError: Orchestration database has schema 55, newer than this build's 52`, raised by the fork's own downgrade guard. Nothing in this tree can change the probe's build, and the other eight cases in the same file pass. It is green the moment the sync lands on `main`, which then stamps 55, so this entry is expected to go stale and be pruned on the first gate run after the merge lands. No schema bump is warranted: only upstream bumped in this sync (52→55) and the fork stayed at 52, so 55 is already strictly above both, which is the ledger's rule."
     }
   ],
   "prunedSince": [
