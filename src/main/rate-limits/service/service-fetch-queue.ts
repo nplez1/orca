@@ -149,8 +149,7 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
     // and this lane would otherwise be the one place a disabled provider still starts a read.
     if (
       !allowDisabled &&
-      (this.isUsageProviderDisabled('antigravity') ||
-        !this.isProviderUsageEnabled('antigravity'))
+      (this.isUsageProviderDisabled('antigravity') || !this.isProviderUsageEnabled('antigravity'))
     ) {
       const disabledSnapshot = providerDisabledUsageSnapshot('antigravity')
       if (this.state.antigravity !== disabledSnapshot) {

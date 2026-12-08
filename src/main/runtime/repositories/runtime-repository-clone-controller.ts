@@ -134,9 +134,8 @@ export class RuntimeRepositoryCloneController {
       destination: resolvedDestination,
       settings: store.getSettings()
     })
-    const { runWithResolvedClonePathLock } = await import(
-      '../../git/repositories/cloning/clone-path-lock'
-    )
+    const { runWithResolvedClonePathLock } =
+      await import('../../git/repositories/cloning/clone-path-lock')
     const clonePath = deriveValidatedClonePath({
       url: trimmedUrl,
       destination: resolvedDestination,

@@ -115,7 +115,8 @@ export const USAGE_PROVIDER_MANIFEST = {
       {
         kind: 'tool-owned',
         storeModule: 'rate-limits/providers/gemini/gemini-oauth-sources',
-        reason: 'The Gemini CLI keeps its login; Orca reads those files and refreshes the token in place.'
+        reason:
+          'The Gemini CLI keeps its login; Orca reads those files and refreshes the token in place.'
       }
     ]
   },

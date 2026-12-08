@@ -249,9 +249,7 @@ export function withSessionMcpToolsEnv(
   // the marker the own-PR guard reads is written at all. A launch that copies `extraEnv` without it
   // carries ORCA_BOT_GH_SHIM_DIR as a bare variable and nothing on PATH.
   if (!tools.relayed) {
-    return withBotGhShimOnPath(
-      Object.keys(tools.env).length > 0 ? { ...env, ...tools.env } : env
-    )
+    return withBotGhShimOnPath(Object.keys(tools.env).length > 0 ? { ...env, ...tools.env } : env)
   }
   // Both CLIs send loopback calls into HTTP(S)_PROXY unless NO_PROXY names loopback.
   return withBotGhShimOnPath(withLoopbackNoProxy({ ...env, ...tools.env }))

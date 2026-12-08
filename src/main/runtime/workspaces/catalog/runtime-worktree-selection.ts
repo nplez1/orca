@@ -23,7 +23,6 @@ export function worktreeRemovalTargetHost(
   )
 }
 
-
 export type RuntimeWorktreeRemovalTarget = {
   id: string
   repoId: string

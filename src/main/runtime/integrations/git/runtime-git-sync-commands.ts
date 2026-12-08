@@ -146,11 +146,8 @@ export class RuntimeGitSyncCommands {
     }
     return requireRuntimeGitProvider(target, {
       env: await runtimeRemoteSyncGitEnv(target)
-    }).syncForkDefaultBranch(
-      target.worktree.path,
-      expectedUpstream,
-      (_originPath, signal) =>
-        fetchGitHubForkParent(target.worktree.path, null, { localGitExecOptions, signal })
+    }).syncForkDefaultBranch(target.worktree.path, expectedUpstream, (_originPath, signal) =>
+      fetchGitHubForkParent(target.worktree.path, null, { localGitExecOptions, signal })
     )
   }
 

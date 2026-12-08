@@ -149,53 +149,56 @@ async function performRemoveWorktree(
     : { ...options, force }
 
   let leftover: LeftoverCheckoutFolder | undefined
-  await runUnderWorktreeDeleteLimit(async () => {
-    // Inside the slot: a checkout swapped in while this request queued must still be refused.
-    await options.beforeCheckoutDelete?.()
-    // Markerless admissions never invoke Git or native recursive deletion so a restored checkout cannot be deleted.
-    if (options.forbidAnyMarker && !isGitFileWorktreePath(targetPath)) {
-      await removeMarkerlessWorktreeDirectly(repoPath, targetPath, cleanupOptions)
-      return
-    }
-    detachedHead = await readDetachedHeadBeforeRemoval(targetPath, detachedHead, options)
-    if (usesNativeWindowsRemoval(worktreePath, options)) {
-      // A folder the OS will not empty is the user's problem; the workspace still gets removed.
-      leftover = await removeWindowsCheckout(repoPath, worktreePath, force, {
-        ...options,
-        knownRemovedWorktree: removedWorktree
-      })
-      // Release only this administrative entry, and never override a newly acquired Git lock.
-      if (
-        !leftover &&
-        (await listWorktreesStrict(repoPath, options)).some((row) =>
-          areWorktreePathsEqual(row.path, worktreePath)
-        )
-      ) {
-        await assertWindowsCheckoutMissing(worktreePath)
-        await removeMissingWorktreeRegistration(repoPath, worktreePath, { ...options, force })
+  await runUnderWorktreeDeleteLimit(
+    async () => {
+      // Inside the slot: a checkout swapped in while this request queued must still be refused.
+      await options.beforeCheckoutDelete?.()
+      // Markerless admissions never invoke Git or native recursive deletion so a restored checkout cannot be deleted.
+      if (options.forbidAnyMarker && !isGitFileWorktreePath(targetPath)) {
+        await removeMarkerlessWorktreeDirectly(repoPath, targetPath, cleanupOptions)
+        return
       }
-    } else {
-      const { hadMarker, expectedRoot } = await captureHostPreGitRemoveState(targetPath, options)
-      try {
-        await gitExecFileAsync(args, execOptions)
-      } catch (error) {
+      detachedHead = await readDetachedHeadBeforeRemoval(targetPath, detachedHead, options)
+      if (usesNativeWindowsRemoval(worktreePath, options)) {
+        // A folder the OS will not empty is the user's problem; the workspace still gets removed.
+        leftover = await removeWindowsCheckout(repoPath, worktreePath, force, {
+          ...options,
+          knownRemovedWorktree: removedWorktree
+        })
+        // Release only this administrative entry, and never override a newly acquired Git lock.
         if (
-          await tryRecoverMissingGitLinkRemovalError({
-            repoPath,
-            targetPath,
-            originalError: error,
-            options: cleanupOptions,
-            beforeCheckoutDelete: options.beforeCheckoutDelete,
-            requireDirectoryRemoved: hadMarker
-          })
+          !leftover &&
+          (await listWorktreesStrict(repoPath, options)).some((row) =>
+            areWorktreePathsEqual(row.path, worktreePath)
+          )
         ) {
-          return
+          await assertWindowsCheckoutMissing(worktreePath)
+          await removeMissingWorktreeRegistration(repoPath, worktreePath, { ...options, force })
         }
-        throw error
+      } else {
+        const { hadMarker, expectedRoot } = await captureHostPreGitRemoveState(targetPath, options)
+        try {
+          await gitExecFileAsync(args, execOptions)
+        } catch (error) {
+          if (
+            await tryRecoverMissingGitLinkRemovalError({
+              repoPath,
+              targetPath,
+              originalError: error,
+              options: cleanupOptions,
+              beforeCheckoutDelete: options.beforeCheckoutDelete,
+              requireDirectoryRemoved: hadMarker
+            })
+          ) {
+            return
+          }
+          throw error
+        }
+        await removeCheckoutLeftByGit(worktreePath, options, expectedRoot)
       }
-      await removeCheckoutLeftByGit(worktreePath, options, expectedRoot)
-    }
-  }, { signal: options.checkoutDeleteSignal })
+    },
+    { signal: options.checkoutDeleteSignal }
+  )
   const warning = leftover ? leftoverCheckoutFolderMessage(leftover) : undefined
 
   if (!branchName) {

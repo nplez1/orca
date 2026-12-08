@@ -202,7 +202,9 @@ export function requireCreatableAutomationBot(
   input: BotOwnedSettings & { bot?: AutomationBotTarget; on?: readonly AutomationEventTrigger[] },
   webhooks: {
     hearing(bot: Bot): Bot
-    cloudRules(on: readonly AutomationEventTrigger[] | undefined): AutomationEventTrigger[] | undefined
+    cloudRules(
+      on: readonly AutomationEventTrigger[] | undefined
+    ): AutomationEventTrigger[] | undefined
   },
   pendingOfferBotId?: string
 ): Bot | null {

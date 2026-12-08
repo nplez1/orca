@@ -7,6 +7,13 @@
   },
   "deletions": [
     {
+      "path": "src/renderer/src/components/right-sidebar/FileExplorerSearchOverlay.tsx",
+      "commit": "a0e7ea01b03",
+      "class": "fork-refactor",
+      "status": "expected-deletion",
+      "reason": "Superseded by upstream's `FileExplorerSearchPane`. This fork's overlay imported `SearchResultsPane` and `useFileSearchPanel`, both retired upstream in the 2026-12 sync (e7e41da89, merge a0e7ea01b03), so it could not compile and nothing at HEAD referenced it. Deleting it follows upstream's shape rather than restoring a dead fork copy; convergence-ledger.md § Explorer name filter and the path index is the surrounding decision."
+    },
+    {
       "path": "src/main/pi/managed-extensions/agent-status/agent-status-extension-held-turn-repost.test.ts",
       "commit": "ff2c90c5211",
       "upstreamBlob": "e1bb6e39464415e2be451dcf666ac7e2b0d5a2cf",
@@ -327,6 +334,13 @@
   "symbols": [
     {
       "path": "config/scripts/check-flaky-test-pattern-ratchet.mjs",
+      "symbol": "OVERLAY_PATH",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this const with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "config/scripts/check-flaky-test-pattern-ratchet.mjs",
       "symbol": "git.maxBuffer",
       "status": "expected-deletion",
       "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
@@ -340,11 +354,32 @@
       "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
     },
     {
-      "path": "config/scripts/check-flaky-test-pattern-ratchet.mjs",
-      "symbol": "OVERLAY_PATH",
+      "path": "local/actions-enablement-contract.mjs",
+      "symbol": "EXPECTED_TRIGGERS..github/workflows/layout-owner-e2e.yml",
       "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this const with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
+      "reason": "Removed in the 2026-11-30 sync for the same reason as zcode-account-contract.yml: upstream #52472 deleted .github/workflows/layout-owner-e2e.yml in this range, and the file is absent at HEAD and at upstream 81b3c26."
+    },
+    {
+      "path": "local/actions-enablement-contract.mjs",
+      "symbol": "EXPECTED_TRIGGERS..github/workflows/unit-module-cache-benchmark.yml",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
+      "reason": "Removed in the 2026-11-30 sync for the same reason as zcode-account-contract.yml: upstream #52472 deleted .github/workflows/unit-module-cache-benchmark.yml in this range, and the file is absent at HEAD and at upstream 81b3c26."
+    },
+    {
+      "path": "local/actions-enablement-contract.mjs",
+      "symbol": "EXPECTED_TRIGGERS..github/workflows/windows-native-preparation-benchmark.yml",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
+      "reason": "Removed in the 2026-11-30 sync for the same reason as zcode-account-contract.yml: upstream #52472 deleted .github/workflows/windows-native-preparation-benchmark.yml in this range, and the file is absent at HEAD and at upstream 81b3c26."
+    },
+    {
+      "path": "local/actions-enablement-contract.mjs",
+      "symbol": "EXPECTED_TRIGGERS..github/workflows/zcode-account-contract.yml",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
+      "reason": "The 2026-11-30 sync removed this entry deliberately: upstream #52472 ('retire 12 temporary/dead workflows') deleted .github/workflows/zcode-account-contract.yml in this range, and the fork follows upstream's workflow tree rather than owning it. EXPECTED_TRIGGERS pins an enabled lane's triggers, so a file that no longer exists has nothing to pin — the entry would make every run report a stale row."
     },
     {
       "path": "local/sync/lib/post-sync-checks.mjs",
@@ -363,13 +398,6 @@
     {
       "path": "src/cli/handlers/orchestration/runtime-compatibility.ts",
       "symbol": "isRecord",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/cli/handlers/repo.ts",
-      "symbol": "formatRepoRelocation",
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
@@ -452,6 +480,55 @@
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
     },
     {
+      "path": "src/cli/handlers/repo.ts",
+      "symbol": "formatRepoRelocation",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
+      "symbol": "hookCommandLines",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
+      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
+    },
+    {
+      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
+      "symbol": "localLegacyHomePrefix",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
+      "reason": "2026-11-26 sync: upstream rewrote managed-hook ownership around managed-hook-command-ownership.ts, which matches the agent-hooks/<script> tail. The fork's home-directory scoping had no home in that shape, so it was re-expressed as a post-check in the merged file instead of the six local helpers it used to carry. The fork's pinned behaviour is preserved and tested; the helpers are not."
+    },
+    {
+      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
+      "symbol": "managedCommandNeedles",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
+      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
+    },
+    {
+      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
+      "symbol": "matchesManagedHook",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
+      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
+    },
+    {
+      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
+      "symbol": "nativeHookNeedle",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
+      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
+    },
+    {
+      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
+      "symbol": "normalizeHookCommandPath",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
+      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
+    },
+    {
       "path": "src/main/agent-hooks/installer-utils.ts",
       "symbol": "ManagedCommandMatcherOptions",
       "status": "expected-deletion",
@@ -502,24 +579,10 @@
     },
     {
       "path": "src/main/ai-vault/session-list-fingerprint.ts",
-      "symbol": "aiVaultListSnapshot",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/main/ai-vault/session-list-fingerprint.ts",
       "symbol": "AiVaultListSnapshot",
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this type. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/main/ai-vault/session-list-fingerprint.ts",
-      "symbol": "aiVaultListSnapshot.digests",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
     },
     {
       "path": "src/main/ai-vault/session-list-fingerprint.ts",
@@ -530,14 +593,35 @@
     },
     {
       "path": "src/main/ai-vault/session-list-fingerprint.ts",
-      "symbol": "aiVaultListSnapshot.fingerprint",
+      "symbol": "AiVaultListSnapshot.fingerprint",
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
     },
     {
       "path": "src/main/ai-vault/session-list-fingerprint.ts",
-      "symbol": "AiVaultListSnapshot.fingerprint",
+      "symbol": "ROW_DIGEST_HEX_LENGTH",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this const. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/main/ai-vault/session-list-fingerprint.ts",
+      "symbol": "aiVaultListSnapshot",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/main/ai-vault/session-list-fingerprint.ts",
+      "symbol": "aiVaultListSnapshot.digests",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/main/ai-vault/session-list-fingerprint.ts",
+      "symbol": "aiVaultListSnapshot.fingerprint",
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
@@ -597,13 +681,6 @@
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/main/ai-vault/session-list-fingerprint.ts",
-      "symbol": "ROW_DIGEST_HEX_LENGTH",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this const. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
     },
     {
       "path": "src/main/ai-vault/session-list-fingerprint.ts",
@@ -795,11 +872,60 @@
       "reason": "This was a fork test double for the runtime's setup-runner arming; the sync deleted the file and upstream's owner-scoped reorganisation moved the worktree IPC suites under src/main/ipc/worktrees/, leaving no importer. The production capability is untouched — armWorktreeSetupRunner is still declared and called on the runtime (src/main/runtime/workspaces/startup/runtime-worktree-terminal-provisioning.ts:48, src/main/ipc/worktrees/worktree-remote.ts:562)."
     },
     {
+      "path": "src/main/ipc/worktrees/removal/remove-registered-local-worktree.ts",
+      "symbol": "finishLocalWorktreeRemoval",
+      "status": "expected-deletion",
+      "supersededBy": "`finishBody` inlined in `prepare()`, src/main/ipc/worktrees/removal/remove-registered-local-worktree.ts:173",
+      "reason": "The merge kept upstream's inline closure and carries every fork hunk inside it (deleteRemoteBranch, onTrashed/registration, orphaned cleanup, preserved-branch target, upstream's runOrcaWorktreeMutation hold); the purge half is purgeRemovedLocalWorktree in registered-local-worktree-purge.ts:12. The fork's top-level extraction was a line-length split, not a capability."
+    },
+    {
+      "path": "src/main/ipc/worktrees/removal/remove-registered-local-worktree.ts",
+      "symbol": "finishLocalWorktreeRemoval.notifyRemoved",
+      "status": "expected-deletion",
+      "supersededBy": "`finishBody` inlined in `prepare()`, src/main/ipc/worktrees/removal/remove-registered-local-worktree.ts:173",
+      "reason": "The merge kept upstream's inline closure and carries every fork hunk inside it (deleteRemoteBranch, onTrashed/registration, orphaned cleanup, preserved-branch target, upstream's runOrcaWorktreeMutation hold); the purge half is purgeRemovedLocalWorktree in registered-local-worktree-purge.ts:12. The fork's top-level extraction was a line-length split, not a capability."
+    },
+    {
+      "path": "src/main/ipc/worktrees/removal/remove-registered-local-worktree.ts",
+      "symbol": "finishLocalWorktreeRemoval.result",
+      "status": "expected-deletion",
+      "supersededBy": "`finishBody` inlined in `prepare()`, src/main/ipc/worktrees/removal/remove-registered-local-worktree.ts:173",
+      "reason": "The merge kept upstream's inline closure and carries every fork hunk inside it (deleteRemoteBranch, onTrashed/registration, orphaned cleanup, preserved-branch target, upstream's runOrcaWorktreeMutation hold); the purge half is purgeRemovedLocalWorktree in registered-local-worktree-purge.ts:12. The fork's top-level extraction was a line-length split, not a capability."
+    },
+    {
       "path": "src/main/native-chat/wsl-transcript-fs-access.ts",
       "symbol": "TRANSCRIPT_WHOLE_FILE_READ_MAX_BYTES",
       "status": "expected-deletion",
       "supersededBy": "relocated to the transcript-filesystem modules upstream split out; the fork test imports it from native-chat/wsl-transcript-gated-fs.ts",
       "reason": "Upstream split wsl-transcript-fs-access.ts and dropped this re-export; the constant's only fork consumer (the grok parser test) imports it from wsl-transcript-gated-fs.ts, which still declares and exports it."
+    },
+    {
+      "path": "src/main/orca-profiles/host-sync-settings-disposition-rows-b.ts",
+      "symbol": "HOST_SYNC_DISPOSITION_ROWS_B.geminiCliOAuthEnabled",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
+      "reason": "The setting itself is gone from GlobalSettings, so its host-sync disposition row cannot exist; the disposition map is typed over the settings record."
+    },
+    {
+      "path": "src/main/orca-profiles/host-sync-settings-disposition.ts",
+      "symbol": "GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION.antigravityManagedAgyEnabled",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired the managed-agy switch itself (07ffb1b9f38, #51467)",
+      "reason": "Not a lost replication rule: this sync took upstream #51467 ('stop installing agy; point users to Google's installer'), which deleted Orca's own agy copy (src/main/antigravity/agy-managed-runtime.ts), dropped `managedCopyAllowed` from the ACP launch contract and removed `antigravityManagedAgyEnabled` from GlobalSettings. The key is now a tombstone in src/main/persistence/applying-settings/terminal-settings-migrations.ts:135 ('Orca no longer keeps its own agy, so its kill switch has nothing to turn off'), stripped from every settings write by stripRetiredGlobalSettings — so a replicated payload carrying it is dropped before any disposition is consulted, and the `satisfies Record<keyof GlobalSettings, …>` table cannot list a field the type no longer declares. Restoring the entry would mean restoring the retired kill switch, not the replication contract."
+    },
+    {
+      "path": "src/main/orca-profiles/host-sync-settings-disposition.ts",
+      "symbol": "GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION.antigravityUsageEnabled",
+      "status": "expected-deletion",
+      "supersededBy": null,
+      "reason": "Upstream retired the setting: e7e41da89's terminal-settings-migrations.ts maps `antigravityUsageEnabled` to a retired placeholder, so this host-sync disposition row went with the setting itself."
+    },
+    {
+      "path": "src/main/orca-profiles/host-sync-settings-disposition.ts",
+      "symbol": "GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION.botsOnboardingCardHidden",
+      "status": "expected-deletion",
+      "supersededBy": null,
+      "reason": "Upstream retired the setting: e7e41da89's terminal-settings-migrations.ts maps `botsOnboardingCardHidden` to a retired placeholder, so this host-sync disposition row went with the setting itself."
     },
     {
       "path": "src/main/orca-profiles/host-sync-settings-disposition.ts",
@@ -893,6 +1019,55 @@
       "reason": "The merge followed upstream's change of calling convention: the cycle now receives already-resolved configs instead of a resolver callback, and prepareForkProviderCycle reads input.configs for all four fork providers. The caller resolves them before the call (src/main/rate-limits/service/service-full-cycle-preparation.ts:135), so no fork provider lost its fetch."
     },
     {
+      "path": "src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts",
+      "symbol": "usageFailureResult",
+      "status": "expected-deletion",
+      "supersededBy": "usageErrorResult(error, credentials, metadata) in the same file",
+      "reason": "Relocation, not a loss: upstream extracted its inline catch-block failure handling into usageErrorResult, which carries the same retryAfterMs / rate-limited / missing-scope message logic the fork's usageFailureResult held, adds the stale-token split, and is what both call sites use at HEAD (claude-active-usage-fetch.ts:227 and :253). The fork's name was only its own spelling of the same function."
+    },
+    {
+      "path": "src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts",
+      "symbol": "usageFailureResult.attemptedSources",
+      "status": "expected-deletion",
+      "supersededBy": "the same field on the readings usageErrorResult(error, credentials, metadata) builds in the same file",
+      "reason": "Same relocation as usageFailureResult.failureKind: every reading usageErrorResult, signInRequiredResult and refreshFailureResult build still carries attemptedSources: ['oauth'], so the field and its meaning survive with the function that replaced the fork's."
+    },
+    {
+      "path": "src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts",
+      "symbol": "usageFailureResult.failureKind",
+      "status": "expected-deletion",
+      "supersededBy": "the same field on the readings usageErrorResult(error, credentials, metadata) builds in the same file",
+      "reason": "Same relocation as usageFailureResult itself: upstream extracted the failure handling into usageErrorResult, and both its branches still stamp failureKind onto the reading (claude-active-usage-fetch.ts:288-320), as do signInRequiredResult and refreshFailureResult. The field a reader keys the status-bar copy off is unchanged; only the function that writes it was replaced."
+    },
+    {
+      "path": "src/main/rate-limits/service/rate-limit-service.ts",
+      "symbol": "RateLimitService.setCopilotConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServiceFetchTargets.setCopilotConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:234",
+      "reason": "Relocated with its siblings into the fetch-targets layer of upstream's mixin chain; same signature, same copilotConfigResolver field (service-state.ts:201), inherited by RateLimitService."
+    },
+    {
+      "path": "src/main/rate-limits/service/rate-limit-service.ts",
+      "symbol": "RateLimitService.setDeepInfraConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServiceFetchTargets.setDeepInfraConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:228",
+      "reason": "Relocated with its siblings into the fetch-targets layer of upstream's mixin chain; same signature, same deepInfraConfigResolver field (service-state.ts:198), inherited by RateLimitService."
+    },
+    {
+      "path": "src/main/rate-limits/service/rate-limit-service.ts",
+      "symbol": "RateLimitService.setDeepSeekConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServiceFetchTargets.setDeepSeekConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:216",
+      "reason": "Relocated, not dropped: upstream split RateLimitService into a mixin chain (… → RateLimitServiceTargetUsageRead → RateLimitServiceAccountRefresh → … → RateLimitServiceFetchTargets), and the fork's four provider config resolvers moved into the fetch-targets layer with the field they assign (deepSeekConfigResolver, still declared in service-state.ts:192). RateLimitService inherits them unchanged, so the four providers are still configurable."
+    },
+    {
+      "path": "src/main/rate-limits/service/rate-limit-service.ts",
+      "symbol": "RateLimitService.setFireworksConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServiceFetchTargets.setFireworksConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:222",
+      "reason": "Relocated with its siblings into the fetch-targets layer of upstream's mixin chain; same signature, same fireworksConfigResolver field (service-state.ts:195), inherited by RateLimitService."
+    },
+    {
       "path": "src/main/rate-limits/service/service-configuration.ts",
       "symbol": "RateLimitServiceConfiguration.setCopilotConfigResolver",
       "status": "expected-deletion",
@@ -919,6 +1094,20 @@
       "status": "expected-deletion",
       "supersededBy": "setFireworksConfigResolver in rate-limits/service/rate-limit-service.ts",
       "reason": "Moved with the rate-limits service/ reorganisation."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-targets.ts",
+      "symbol": "RateLimitServiceFetchTargets.setDeepSeekConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": null,
+      "reason": "Superseded by upstream's single API-key seam: RateLimitServiceFetchTargets resolves provider config through `resolveApiKeyProviderConfig('deepseek', resolver, …)` in service-fetch-targets.ts, so the DeepSeek-specific setter has no separate shape."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-full-cycle-application.ts",
+      "symbol": "RateLimitServiceFullCycleApplication.applyForkProviderResult",
+      "status": "expected-deletion",
+      "supersededBy": "settleForkProviderCycleSlots in src/main/rate-limits/fork/fork-provider-cycle.ts",
+      "reason": "Re-homed by the merge's tc repair (d49cd164299) rather than dropped: the private method became the fork module's settleForkProviderCycleSlots, which keeps all three of its rules (gated keeps the current slot, configChanged takes the fresh reading, otherwise the shared stale policy) and adds a fetch-generation check. The class now publishes its four fork slots through that function (service-full-cycle-application.ts:227)."
     },
     {
       "path": "src/main/rate-limits/service/service-types.ts",
@@ -1132,20 +1321,6 @@
     },
     {
       "path": "src/main/updater-prerelease-feed.ts",
-      "symbol": "fetchReleaseAtomTags",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/main/updater-prerelease-feed.ts",
-      "symbol": "fetchReleaseListTags",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/main/updater-prerelease-feed.ts",
       "symbol": "GitHubReleaseListEntry",
       "status": "expected-deletion",
       "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
@@ -1180,11 +1355,81 @@
       "reason": "The 2026-11-08 sync re-homed this const with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
     },
     {
-      "path": "src/main/updater/testing/updater-test-main-window.ts",
-      "symbol": "createUpdaterMainWindow",
+      "path": "src/main/updater-prerelease-feed.ts",
+      "symbol": "fetchReleaseAtomTags",
       "status": "expected-deletion",
-      "supersededBy": null,
-      "reason": "File retired with the fork's updater test suites (2026-11-24 sync)."
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/main/updater-prerelease-feed.ts",
+      "symbol": "fetchReleaseListTags",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "GitHubReleaseListEntry",
+      "status": "expected-deletion",
+      "supersededBy": "`DatedReleaseTag`, src/main/updater/releases/updater-release-delay.ts:21",
+      "reason": "Release rows are typed by the atom reader's own record and returned by fetchReleaseFeedTags (updater-release-feed-fetch.ts:19)."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "GitHubReleaseListEntry.assets",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this type with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "GitHubReleaseListEntry.draft",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this type with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "GitHubReleaseListEntry.published_at",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this type with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "GitHubReleaseListEntry.tag_name",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this type with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "RELEASES_API_URL",
+      "status": "expected-deletion",
+      "supersededBy": "`ATOM_FEED_URL`, src/main/updater/releases/updater-release-feed-fetch.ts:7",
+      "reason": "Upstream replaced the releases-list API with the atom feed, re-pinned to nplez1/orca by the fork; the atom feed carries stable and prerelease tags without channel filtering."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "fetchLatestStableReleaseTag",
+      "status": "expected-deletion",
+      "supersededBy": "src/main/updater/releases/updater-latest-stable-release.ts — upstream #53115 moved the resolver there, daemon-protocol hold included, and that is the module updater-release-feed.ts already calls",
+      "reason": "Not a lost fork capability: upstream moved this resolver out of the prerelease feed in 81b3c26f073, and the merge left the fork's copy behind as a second reader whose only caller was its test. The fork's -np.<n> allowance now rides the surviving resolver in supersededBy, so deleting the copy changes nothing a user can see."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "fetchReleaseAtomTags",
+      "status": "expected-deletion",
+      "supersededBy": "`fetchReleaseFeedTags` + `parseReleaseFeed`, src/main/updater/releases/updater-release-feed-fetch.ts:19,101",
+      "reason": "The atom half is the only half left, so it is the whole reader; tag/date parsing moved into parseReleaseFeed."
+    },
+    {
+      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
+      "symbol": "fetchReleaseListTags",
+      "status": "expected-deletion",
+      "supersededBy": "`fetchReleaseFeedTags`, src/main/updater/releases/updater-release-feed-fetch.ts:19",
+      "reason": "One feed reader serves every caller (updater-prerelease-feed.ts:104); upstream retired the list-API path, so there is no second reader to keep."
     },
     {
       "path": "src/main/updater/testing/updater-test-main-window.ts",
@@ -1215,6 +1460,13 @@
       "reason": "File retired with the fork's updater test suites (2026-11-24 sync)."
     },
     {
+      "path": "src/main/updater/testing/updater-test-main-window.ts",
+      "symbol": "createUpdaterMainWindow",
+      "status": "expected-deletion",
+      "supersededBy": null,
+      "reason": "File retired with the fork's updater test suites (2026-11-24 sync)."
+    },
+    {
       "path": "src/main/workspaces/creation/worktree-create-first-work-test-harness.ts",
       "symbol": "FirstWorkRenameOutcome",
       "status": "expected-deletion",
@@ -1237,17 +1489,17 @@
     },
     {
       "path": "src/main/workspaces/creation/worktree-create-first-work-test-harness.ts",
-      "symbol": "labelOnlyCreateCases",
-      "status": "expected-deletion",
-      "supersededBy": "nothing referenced it: the harness was retired upstream",
-      "reason": "A const of fixture rows in the same retired harness; nothing imported the module or the const at the pre-sync tip. The sync deleted the file with upstream's retirement of the first-work rename harness, so no live test lost its cases. evidence: the path is absent at HEAD and at upstream/main."
-    },
-    {
-      "path": "src/main/workspaces/creation/worktree-create-first-work-test-harness.ts",
       "symbol": "LabelOnlyCreateRequest",
       "status": "expected-deletion",
       "supersededBy": "nothing referenced it: the harness was retired upstream",
       "reason": "Upstream retired the first-work rename test harness in this sync and the merge deleted the file. `git grep LabelOnlyCreateRequest 1db15d9ff0 -- src` finds no importer even at the pre-sync tip, so this was dead fixture data rather than a lost capability. evidence: the path is absent at HEAD and at upstream/main."
+    },
+    {
+      "path": "src/main/workspaces/creation/worktree-create-first-work-test-harness.ts",
+      "symbol": "labelOnlyCreateCases",
+      "status": "expected-deletion",
+      "supersededBy": "nothing referenced it: the harness was retired upstream",
+      "reason": "A const of fixture rows in the same retired harness; nothing imported the module or the const at the pre-sync tip. The sync deleted the file with upstream's retirement of the first-work rename harness, so no live test lost its cases. evidence: the path is absent at HEAD and at upstream/main."
     },
     {
       "path": "src/main/workspaces/creation/worktree-create-first-work-test-harness.ts",
@@ -1269,6 +1521,20 @@
       "status": "expected-deletion",
       "supersededBy": "a line upstream added in the merged tree",
       "reason": "The merged file no longer declares this name and no file in the merged tree declares its container either, so the declaration was retired with the file's rewrite. Nothing references it."
+    },
+    {
+      "path": "src/preload/api/fork-preload-api.ts",
+      "symbol": "ForkPreloadApi.deepseekCredentials",
+      "status": "expected-deletion",
+      "supersededBy": null,
+      "reason": "Upstream now ships its own src/preload/api/agent-accounts/deepseek-credentials-bridge.ts, so the fork's duplicate member on the fork preload surface is redundant."
+    },
+    {
+      "path": "src/preload/api/fork-preload-api.ts",
+      "symbol": "forkPreloadApi.deepseekCredentials",
+      "status": "expected-deletion",
+      "supersededBy": null,
+      "reason": "Upstream now ships its own src/preload/api/agent-accounts/deepseek-credentials-bridge.ts, so the fork's duplicate member on the fork preload surface is redundant."
     },
     {
       "path": "src/preload/api/shell-api.ts",
@@ -1348,41 +1614,6 @@
       "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
     },
     {
-      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
-      "symbol": "ComposerModalData.lockedWorkspaceBranch",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
-      "symbol": "ComposerModalData.lockedWorkspaceIsPrimary",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
-      "symbol": "ComposerModalData.lockedWorkspacePushTarget",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
-      "symbol": "ComposerModalData.lockedWorkspaceSourceHostId",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
-      "symbol": "ComposerModalData.lockedWorkspaceSourceRuntimeOwnerEnvironmentId",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
       "path": "src/renderer/src/components/new-workspace/NewWorkspaceComposerProjectSection.tsx",
       "symbol": "NewWorkspaceComposerProjectSectionProps.cloneProjectKind",
       "status": "expected-deletion",
@@ -1420,6 +1651,41 @@
     {
       "path": "src/renderer/src/components/new-workspace/NewWorkspaceComposerProjectSection.tsx",
       "symbol": "NewWorkspaceComposerProjectSectionProps.runTargetClone",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
+      "symbol": "ComposerModalData.lockedWorkspaceBranch",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
+      "symbol": "ComposerModalData.lockedWorkspaceIsPrimary",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
+      "symbol": "ComposerModalData.lockedWorkspacePushTarget",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
+      "symbol": "ComposerModalData.lockedWorkspaceSourceHostId",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/new-workspace/composer-modal-data.ts",
+      "symbol": "ComposerModalData.lockedWorkspaceSourceRuntimeOwnerEnvironmentId",
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
@@ -1489,6 +1755,34 @@
     },
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
+      "symbol": "WorkspaceReviewStateInput",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this type with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
+      "symbol": "WorkspaceReviewStateInput.currentHeadOid",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
+      "symbol": "WorkspaceReviewStateInput.hostedEntry",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
+      "symbol": "WorkspaceReviewStateInput.prEntry",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
       "symbol": "gitHubReviewNumberPassesGates",
       "status": "expected-deletion",
       "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
@@ -1531,14 +1825,14 @@
     },
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
-      "symbol": "selectWorkspaceReviewState.linkedGiteaPR",
+      "symbol": "selectWorkspaceReviewState.linkedGitLabMR",
       "status": "expected-deletion",
       "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
       "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
     },
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
-      "symbol": "selectWorkspaceReviewState.linkedGitLabMR",
+      "symbol": "selectWorkspaceReviewState.linkedGiteaPR",
       "status": "expected-deletion",
       "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
       "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
@@ -1560,34 +1854,6 @@
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
       "symbol": "selectWorkspaceReviewState.suppressedGitHubPR",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
-      "symbol": "WorkspaceReviewStateInput",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this type with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
-      "symbol": "WorkspaceReviewStateInput.currentHeadOid",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
-      "symbol": "WorkspaceReviewStateInput.hostedEntry",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel-review.ts",
-      "symbol": "WorkspaceReviewStateInput.prEntry",
       "status": "expected-deletion",
       "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
       "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
@@ -1622,14 +1888,14 @@
     },
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-detail-polling-policy.ts",
-      "symbol": "rollupReportsUnseenRun",
+      "symbol": "STUCK_RUN_BACKOFF_MAX_MS",
       "status": "expected-deletion",
       "supersededBy": "relocated to src/shared/github/checks-detail-polling-policy.ts",
       "reason": "The merge followed upstream s move of the checks-detail polling policy into src/shared/github/, so the declarations now live there with the same names. Not a lost fork capability. evidence: convergence-ledger.md Checks panel polling and review refresh"
     },
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-detail-polling-policy.ts",
-      "symbol": "STUCK_RUN_BACKOFF_MAX_MS",
+      "symbol": "rollupReportsUnseenRun",
       "status": "expected-deletion",
       "supersededBy": "relocated to src/shared/github/checks-detail-polling-policy.ts",
       "reason": "The merge followed upstream s move of the checks-detail polling policy into src/shared/github/, so the declarations now live there with the same names. Not a lost fork capability. evidence: convergence-ledger.md Checks panel polling and review refresh"
@@ -1637,6 +1903,34 @@
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
       "symbol": "ChecksPanelReviewSelectionInput.githubFallback",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
+      "symbol": "WorkspaceReviewStateInput",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this type. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
+      "symbol": "WorkspaceReviewStateInput.currentHeadOid",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
+      "symbol": "WorkspaceReviewStateInput.hostedEntry",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
+      "symbol": "WorkspaceReviewStateInput.prEntry",
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
@@ -1692,14 +1986,14 @@
     },
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
-      "symbol": "selectWorkspaceReviewState.linkedGiteaPR",
+      "symbol": "selectWorkspaceReviewState.linkedGitLabMR",
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
     },
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
-      "symbol": "selectWorkspaceReviewState.linkedGitLabMR",
+      "symbol": "selectWorkspaceReviewState.linkedGiteaPR",
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
@@ -1726,32 +2020,53 @@
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
     },
     {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
-      "symbol": "WorkspaceReviewStateInput",
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "EMPTY_ACK_COUNTS.leftOpen",
       "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this type. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+      "supersededBy": "EMPTY_ACK_COUNTS is gone; upstream #52625 (90c75554199) builds the resolve-only counts inline",
+      "reason": "Same accepted loss as PRCommentAiLaunchAckCounts.leftOpen: the empty-counts table held the reply-only counter set, and upstream #52625 removed both the reply path and the table. See that entry for the follow-up this fork still owes its own copy."
     },
     {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
-      "symbol": "WorkspaceReviewStateInput.currentHeadOid",
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PRCommentAiLaunchAckCounts.leftOpen",
       "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+      "supersededBy": "PRCommentAiLaunchAckCounts.resolved/skipped, the resolve-only counts upstream #52625 (90c75554199) restored",
+      "reason": "Genuine loss, accepted with the sibling row already recorded in local/sync/upstream-deleted-fork-tests-baseline.json: this sync took upstream #52625 ('Stop posting a Fixing reply when sending review comments to an agent'), which deleted the reply path this fork's #169 had turned into a reply-only ack, so HEAD resolves the selected host threads on launch again and posts nothing. Re-landing #169 is a feature port onto upstream's rewritten hook, not a re-home. OWNED FOLLOW-UP: the composer copy this fork kept (use-checks-panel-ai-queue.tsx:280, ChecksPanel.5eb2163b6b) still promises that Orca replies to comments it cannot resolve on the host and leaves every thread open, and the fork's five reply keys are orphaned in en.json — either port #169 or revert that copy to upstream's resolve wording."
     },
     {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
-      "symbol": "WorkspaceReviewStateInput.hostedEntry",
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PendingPRCommentAiAckGithubTarget.ownerHostId",
       "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.ownerHostId in the same file, upstream #52625 (90c75554199)",
+      "reason": "Upstream's resolve-only rework collapsed the fork's reply-target type into PendingPRCommentAiAckGithubResolveTarget, which carries this same host pin (pr-comments-ai-launch-ack.ts:135) and is what the snapshotted-thread resolver reads through pr-comment-snapshotted-thread-resolver.ts. The fork's separate name was only its own spelling of the reply path upstream deleted."
     },
     {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-review.ts",
-      "symbol": "WorkspaceReviewStateInput.prEntry",
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PendingPRCommentAiAckGithubTarget.prNumber",
       "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.prNumber in the same file, upstream #52625 (90c75554199)",
+      "reason": "Same collapse as ownerHostId: the field survives unchanged on PendingPRCommentAiAckGithubResolveTarget (pr-comments-ai-launch-ack.ts:138), which the resolve-only flow snapshots at queue time. prRepo, the fifth member, stayed on the same type as an optional field so degraded PR cache entries can still resolve threads."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PendingPRCommentAiAckGithubTarget.repoId",
+      "status": "expected-deletion",
+      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.repoId in the same file, upstream #52625 (90c75554199)",
+      "reason": "Same collapse as ownerHostId: the field survives unchanged on PendingPRCommentAiAckGithubResolveTarget (pr-comments-ai-launch-ack.ts:137), which the resolve-only flow snapshots at queue time."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "PendingPRCommentAiAckGithubTarget.repoPath",
+      "status": "expected-deletion",
+      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.repoPath in the same file, upstream #52625 (90c75554199)",
+      "reason": "Same collapse as ownerHostId: the field survives unchanged on PendingPRCommentAiAckGithubResolveTarget (pr-comments-ai-launch-ack.ts:136), which the resolve-only flow snapshots at queue time."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
+      "symbol": "acknowledgePRCommentsAfterAiLaunch.leftOpen",
+      "status": "expected-deletion",
+      "supersededBy": "the resolve-only outcome tally in acknowledgePRCommentsAfterAiLaunch, upstream #52625 (90c75554199)",
+      "reason": "Same accepted loss as PRCommentAiLaunchAckCounts.leftOpen: the ack reported how many groups it deliberately left open because it never wrote review state. At HEAD that function resolves closable threads and counts resolved/skipped/failed instead, so the counter and the behaviour behind it went together."
     },
     {
       "path": "src/renderer/src/components/right-sidebar/checks-panel/refresh/checks-panel-polling-test-model.ts",
@@ -1773,6 +2088,83 @@
       "status": "expected-deletion",
       "supersededBy": null,
       "reason": "Upstream retired the file and the polling suites that used it in the 2026-11-24 sync."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-ai-acknowledgement.tsx",
+      "symbol": "useChecksPanelAiAcknowledgement.refreshCommentsAfterReplies",
+      "status": "expected-deletion",
+      "supersededBy": "refreshCommentsAfterBulkResolve in the same hook, upstream #52625 (90c75554199)",
+      "reason": "Same accepted loss as the reply-only ack it served: upstream #52625 replaced the post-reply refresh with refreshCommentsAfterBulkResolve, which also has to hit the GitLab details path now that the ack resolves MR discussions. The latest-consumer refresh ref survives under the new name (convergence-ledger § 'Comment acknowledgements keep the latest-consumer refresh ref'), so the hazard that entry describes is still guarded."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-ai-acknowledgement.tsx",
+      "symbol": "useChecksPanelAiAcknowledgement.replyToSelectedCommentsAfterLaunch",
+      "status": "expected-deletion",
+      "supersededBy": "resolveSelectedThreadsAfterLaunch in the same hook, upstream #52625 (90c75554199)",
+      "reason": "Same accepted loss as the reply-only ack it drove: #169's post-launch step posted fixing replies and never touched review state; upstream's replacement resolves the snapshotted threads through buildSnapshottedThreadResolver, which this sync's merge brought back with the file. Its own hook suite came back with it, which is why the fork's six cases are recorded in local/sync/upstream-deleted-fork-tests-baseline.json rather than re-homed."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/file-explorer/panel/use-file-explorer-name-filter.ts",
+      "symbol": "UseFileExplorerNameFilterResult.reduceNameFilterPageLimit",
+      "status": "expected-deletion",
+      "supersededBy": "`NAME_MATCH_PREVIEW_LIMIT` + `showAllNameMatches`, .../file-explorer/panel/use-file-explorer-name-filter.ts:44 and .../combined-search/FileExplorerSearchPane.tsx:88",
+      "reason": "The merged tree shows name matches as a bounded ranked list with a Show all row rather than a projected filtered tree, so there is no page limit to shrink."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/file-explorer/panel/use-file-explorer-name-filter.ts",
+      "symbol": "useFileExplorerNameFilter.reduceNameFilterPageLimit",
+      "status": "expected-deletion",
+      "supersededBy": "`NAME_MATCH_PREVIEW_LIMIT` + `showAllNameMatches`, .../panel/use-file-explorer-name-filter.ts:44 and .../combined-search/FileExplorerSearchPane.tsx:88",
+      "reason": "The halving existed only to bound a filtered-row tree projection, and FileExplorer.tsx:186 passes nameFilter null because name matches come from the combined search."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/file-explorer/tree/FileExplorerFilesTreePane.tsx",
+      "symbol": "FileExplorerFilesTreePaneProps.canActivateFilteredResults",
+      "status": "expected-deletion",
+      "supersededBy": "the `canActivateFilteredResults` option of `useFileExplorerTreePaneState` (.../tree/use-file-explorer-tree-pane-state.ts:96) feeding `canActivateRows` (.../mutations/use-file-explorer-node-commands.ts:35,117)",
+      "reason": "Activation moved into the pane state the merged pane builds, so the pane no longer takes it as a prop."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/file-explorer/tree/FileExplorerFilesTreePane.tsx",
+      "symbol": "FileExplorerFilesTreePaneProps.projectionError",
+      "status": "expected-deletion",
+      "supersededBy": "the `error` row for `namesError`, .../combined-search/combined-search-rows.ts:128, with the budget case as the 'Too many matches' refine row (:138, CombinedSearchRowView.tsx:253)",
+      "reason": "The fork's 'could not build the filtered list' and 'too large to display' copy is rendered by the combined search's own rows, in upstream's module."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/file-explorer/tree/FileExplorerFilesTreePane.tsx",
+      "symbol": "FileExplorerFilesTreePaneProps.projectionPending",
+      "status": "expected-deletion",
+      "supersededBy": "`nameFilterFiles.loading` passed as `namesLoading`, .../combined-search/FileExplorerSearchPane.tsx:165",
+      "reason": "The merged pane holds no filtered-row projection, so pending is the combined search's own loading state."
+    },
+    {
+      "path": "src/renderer/src/components/settings/BrowserLinkRoutingSetting.tsx",
+      "symbol": "LinkDefaultDestination",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this type with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/settings/MiniMaxAccountsSection.tsx",
+      "symbol": "getMiniMaxConsoleUrl",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/settings/TasksPane.tsx",
+      "symbol": "TasksPaneProps.updateSettingsOrThrow",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/settings/ZcodePlanAccountsSection.tsx",
+      "symbol": "resolveZcodePlanSite",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
     },
     {
       "path": "src/renderer/src/components/settings/ai-generation-fields.tsx",
@@ -1908,25 +2300,130 @@
       "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
     },
     {
-      "path": "src/renderer/src/components/settings/BrowserLinkRoutingSetting.tsx",
-      "symbol": "LinkDefaultDestination",
+      "path": "src/renderer/src/components/settings/general/GeneralPane.tsx",
+      "symbol": "sameRuntimeTarget",
       "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this type with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+      "supersededBy": "`getRuntimeTargetHostId(hostScope.target)` keying `worktreeVisibilityDefaultsByHost`, src/renderer/src/components/settings/general/GeneralPane.tsx:144-152",
+      "reason": "Visibility defaults now follow the host selected at the top of Settings, so the 'these belong to another host' comparison has nothing left to compare and the notice it fed is obsolete."
     },
     {
-      "path": "src/renderer/src/components/settings/MiniMaxAccountsSection.tsx",
-      "symbol": "getMiniMaxConsoleUrl",
+      "path": "src/renderer/src/components/settings/general/GeneralWorkspaceSettingsSection.tsx",
+      "symbol": "GeneralWorkspaceSettingsSectionProps.defaultsEditAnotherHost",
       "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+      "supersededBy": "`useHostSetting`, src/renderer/src/components/settings/host-scope/use-host-setting.ts (called at GeneralWorkspaceSettingsSection.tsx:48)",
+      "reason": "The section now reads and writes the selected host directly, so nothing can show defaults from a different machine."
     },
     {
-      "path": "src/renderer/src/components/settings/TasksPane.tsx",
-      "symbol": "TasksPaneProps.updateSettingsOrThrow",
+      "path": "src/renderer/src/components/settings/general/GeneralWorkspaceSettingsSection.tsx",
+      "symbol": "GeneralWorkspaceSettingsSectionProps.defaultsHostLabel",
       "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+      "supersededBy": "`useSettingsHostLabel`, src/renderer/src/components/settings/host-scope/use-host-setting.ts (called at GeneralWorkspaceSettingsSection.tsx:48)",
+      "reason": "The label belongs to the host the section is editing, so it needs no separate prop."
+    },
+    {
+      "path": "src/renderer/src/components/settings/provider-accounts-sections.tsx",
+      "symbol": "AntigravityIcon",
+      "status": "expected-deletion",
+      "supersededBy": "src/renderer/src/components/settings/accounts/providers/AntigravityAccountsSection.tsx renders its own agent icon",
+      "reason": "The Antigravity accounts section survives the usage retirement, but upstream moved it out of the shared provider list into its own file in the accounts reorganisation, so the fork's icon constant in the shared list has nothing left to render."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "FoldedSettingsSearchEntry",
+      "status": "expected-deletion",
+      "supersededBy": "the `settingsSearchEntryWords` fold cache, src/renderer/src/components/settings/search/settings-search.ts:62,160-170",
+      "reason": "Folding is cached per entry in a WeakMap, so the record type that carried it has no reader."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "FoldedSettingsSearchEntry.description",
+      "status": "expected-deletion",
+      "supersededBy": "the `settingsSearchEntryWords` fold cache, src/renderer/src/components/settings/search/settings-search.ts:62,160-170",
+      "reason": "Folding is cached per entry in a WeakMap, so the record type that carried it has no reader."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "FoldedSettingsSearchEntry.keywords",
+      "status": "expected-deletion",
+      "supersededBy": "the `settingsSearchEntryWords` fold cache, src/renderer/src/components/settings/search/settings-search.ts:62,160-170",
+      "reason": "Folding is cached per entry in a WeakMap, so the record type that carried it has no reader."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "FoldedSettingsSearchEntry.title",
+      "status": "expected-deletion",
+      "supersededBy": "the `settingsSearchEntryWords` fold cache, src/renderer/src/components/settings/search/settings-search.ts:62,160-170",
+      "reason": "Folding is cached per entry in a WeakMap, so the record type that carried it has no reader."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "SettingsSearchMatchMode",
+      "status": "expected-deletion",
+      "supersededBy": "the two entry points `scoreSettingsSearch` / `scoreSettingsSearchPhrase`, src/renderer/src/components/settings/search/settings-search.ts:257,280",
+      "reason": "The mode is which function the caller picks, alongside upstream's isSectionHeader rule, so no mode type is needed."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "foldSettingsSearchEntry",
+      "status": "expected-deletion",
+      "supersededBy": "`settingsSearchEntryWords` cache + `foldSettingsSearchText`, src/renderer/src/components/settings/search/settings-search.ts:99,160-170",
+      "reason": "Same per-field fold, memoised once per entry for the keystroke path."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "foldSettingsSearchEntry.description",
+      "status": "expected-deletion",
+      "supersededBy": "`settingsSearchEntryWords` cache + `foldSettingsSearchText`, src/renderer/src/components/settings/search/settings-search.ts:99,160-170",
+      "reason": "Same per-field fold, memoised once per entry for the keystroke path."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "foldSettingsSearchEntry.keywords",
+      "status": "expected-deletion",
+      "supersededBy": "`settingsSearchEntryWords` cache + `foldSettingsSearchText`, src/renderer/src/components/settings/search/settings-search.ts:99,160-170",
+      "reason": "Same per-field fold, memoised once per entry for the keystroke path."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "foldSettingsSearchEntry.title",
+      "status": "expected-deletion",
+      "supersededBy": "`settingsSearchEntryWords` cache + `foldSettingsSearchText`, src/renderer/src/components/settings/search/settings-search.ts:99,160-170",
+      "reason": "Same per-field fold, memoised once per entry for the keystroke path."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "scoreFoldedSettingsSearchTerm",
+      "status": "expected-deletion",
+      "supersededBy": "the per-word field scoring inside `scoreSettingsSearch`, src/renderer/src/components/settings/search/settings-search.ts:257 (helpers :180-233)",
+      "reason": "One term across title/description/keywords with the same tier order, in upstream's entry."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "scoreFoldedSettingsSearchTerms",
+      "status": "expected-deletion",
+      "supersededBy": "`scoreSettingsSearch` word mode plus the all-words fallback, src/renderer/src/components/settings/search/settings-search.ts:257,278-296",
+      "reason": "Every query word must land in the entry, and the fork's multiplier cases all survive in settings-search.test.ts (16/16 pass on this tree)."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "scoreSettingsSearchEntries",
+      "status": "expected-deletion",
+      "supersededBy": "`scoreSettingsSearch`, src/renderer/src/components/settings/search/settings-search.ts:257",
+      "reason": "Same reduce over entries, still ranking the first entry as the pane title."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "tokenizeSettingsSearchQuery",
+      "status": "expected-deletion",
+      "supersededBy": "`splitSettingsSearchWords`, src/renderer/src/components/settings/search/settings-search.ts:107",
+      "reason": "Upstream's splitter covers whitespace runs, punctuation and unspaced-script boundaries, which subsumes the fork's whitespace tokenizer."
+    },
+    {
+      "path": "src/renderer/src/components/settings/updates/ReleaseChannelSection.tsx",
+      "symbol": "CHANNEL_DESCRIPTIONS.daily",
+      "status": "expected-deletion",
+      "supersededBy": null,
+      "reason": "Upstream deleted `CHANNEL_DESCRIPTIONS` from ReleaseChannelSection in this sync; the fork's `daily` description went with the map it lived in."
     },
     {
       "path": "src/renderer/src/components/settings/virtual-machines/runtimes/EphemeralVmRuntimesSection.tsx",
@@ -1941,125 +2438,6 @@
       "status": "expected-deletion",
       "supersededBy": "ephemeral-vm-runtimes-section-state.ts in the same directory",
       "reason": "Extracted by the 2026-11-10 sync’s max-lines split, behaviour unchanged."
-    },
-    {
-      "path": "src/renderer/src/components/settings/ZcodePlanAccountsSection.tsx",
-      "symbol": "resolveZcodePlanSite",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/compute-visible-worktrees.ts",
-      "symbol": "VisibleWorktreeOptions.hiddenWorkspaceStatusIds",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved to src/renderer/src/components/sidebar/worktree-list/listing/compute-visible-worktrees.ts",
-      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability. evidence: src/renderer/src/components/sidebar/worktree-list/listing/compute-visible-worktrees.ts"
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/activity/use-worktree-activity-status.ts",
-      "symbol": "useWorktreeActivityStatus.permissionYieldingAgentTypes",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/activity/use-worktree-activity-status.ts",
-      "symbol": "useWorktreeActivityStatus.setupRunning",
-      "status": "expected-deletion",
-      "supersededBy": "upstream `resolveWorktreeStatus({ setupRunning })` in the same file",
-      "reason": "The state survives; the returned member does not. The fork returned `setupRunning` on its memoized object, and upstream's rewrite passes it into `resolveWorktreeStatus` instead, so nothing reads a `setupRunning` property any more. The behaviour is preserved and the fork's \"missing slice reads as not setting up\" note is kept."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/activity/use-worktree-activity-status.ts",
-      "symbol": "useWorktreeActivityStatus.terminalPaneIdsByTabId",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
-      "symbol": "addTerminalPaneId",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
-      "symbol": "EMPTY_PERMISSION_YIELDING_AGENT_TYPES",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this const. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
-      "symbol": "EMPTY_SUMMARY.permissionYieldingAgentTypes",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
-      "symbol": "EMPTY_SUMMARY.terminalPaneIdsByTabId",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
-      "symbol": "WorktreeAgentActivitySummary.permissionYieldingAgentTypes",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
-      "symbol": "WorktreeAgentActivitySummary.terminalPaneIdsByTabId",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/workspace-card/surface/worktree-card-presentation.tsx",
-      "symbol": "buildWorktreeCardPresentation.showBranchHostSelect",
-      "status": "expected-deletion",
-      "supersededBy": "the `BranchHostSelect` part in `template/card-identity-parts.tsx`",
-      "reason": "Both files were dead code at the fork's own tip and upstream deleted them; the live rendering of the same feature is the card-template part. The stale entry this replaces named `sidebar/worktree-card-presentation.tsx`, a path the file had already moved from."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
-      "symbol": "MERGE_MARKER_TONE",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this const with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
-      "symbol": "MERGE_MARKER_TONE.blocked",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
-      "symbol": "MERGE_MARKER_TONE.checking",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
-      "symbol": "MERGE_MARKER_TONE.waiting",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
-      "symbol": "ReviewIconWithMergeMarker",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
     },
     {
       "path": "src/renderer/src/components/sidebar/WorktreeCardMetadataStatusBadges.tsx",
@@ -2097,6 +2475,167 @@
       "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
     },
     {
+      "path": "src/renderer/src/components/sidebar/compute-visible-worktrees.ts",
+      "symbol": "VisibleWorktreeOptions.hiddenWorkspaceStatusIds",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved to src/renderer/src/components/sidebar/worktree-list/listing/compute-visible-worktrees.ts",
+      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability. evidence: src/renderer/src/components/sidebar/worktree-list/listing/compute-visible-worktrees.ts"
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/use-worktree-activity-status.ts",
+      "symbol": "useWorktreeActivityStatus.permissionYieldingAgentTypes",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/use-worktree-activity-status.ts",
+      "symbol": "useWorktreeActivityStatus.setupRunning",
+      "status": "expected-deletion",
+      "supersededBy": "upstream `resolveWorktreeStatus({ setupRunning })` in the same file",
+      "reason": "The state survives; the returned member does not. The fork returned `setupRunning` on its memoized object, and upstream's rewrite passes it into `resolveWorktreeStatus` instead, so nothing reads a `setupRunning` property any more. The behaviour is preserved and the fork's \"missing slice reads as not setting up\" note is kept."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/use-worktree-activity-status.ts",
+      "symbol": "useWorktreeActivityStatus.terminalPaneIdsByTabId",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "EMPTY_PERMISSION_YIELDING_AGENT_TYPES",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this const. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "EMPTY_SUMMARY.permissionYieldingAgentTypes",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "EMPTY_SUMMARY.terminalPaneIdsByTabId",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "WorktreeAgentActivitySummary.permissionYieldingAgentTypes",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "WorktreeAgentActivitySummary.terminalPaneIdsByTabId",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "addTerminalPaneId",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/surface/WorktreeCardStatusSlot.tsx",
+      "symbol": "getReviewChecksLabel",
+      "status": "expected-deletion",
+      "supersededBy": "the checks half of `getReviewStatusLabel`, src/renderer/src/components/sidebar/workspace-card/review/worktree-review-presentation.tsx:33-56, suppressed for the summary at WorktreeCardStatusSlot.tsx:188-196",
+      "reason": "One label carries the checks verdict, and the collection-summary branch still restates only the merge blocker, which is what the split was for."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/surface/WorktreeCardStatusSlot.tsx",
+      "symbol": "getReviewStateLabel",
+      "status": "expected-deletion",
+      "supersededBy": "`getReviewStatusLabel`, src/renderer/src/components/sidebar/workspace-card/review/worktree-review-presentation.tsx:22",
+      "reason": "State and checks are one label again; the fork's split existed only for the collection-summary branch, which does not call it."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/surface/worktree-card-presentation.tsx",
+      "symbol": "buildWorktreeCardPresentation.showBranchHostSelect",
+      "status": "expected-deletion",
+      "supersededBy": "the `BranchHostSelect` part in `template/card-identity-parts.tsx`",
+      "reason": "Both files were dead code at the fork's own tip and upstream deleted them; the live rendering of the same feature is the card-template part. The stale entry this replaces named `sidebar/worktree-card-presentation.tsx`, a path the file had already moved from."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/controls/sidebar-filter-actions.ts",
+      "symbol": "selectSidebarFilterState.hiddenWorkspaceStatusIds",
+      "status": "expected-deletion",
+      "supersededBy": "selectSidebarFilterState still returns the field (sidebar-filter-actions.ts:77) inside upstream #51535's memoised selector; the badge that consumes it was re-homed to use-workspace-options-filter-badge.ts:13,28 by the sync repair (d49cd164299)",
+      "reason": "Moved, not lost: upstream #51535 (c4de0d4ce31) memoized selectSidebarFilterState and split the hooks that read it, so the fork's workspace-status badge wiring now lives in the new use-workspace-options-filter-badge.ts (a file that exists only at HEAD, added by this sync's repair). The hidden-status filter is still readable and still consulted before a workspace status row is drawn."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/rows/LineageGuides.fixture.tsx",
+      "symbol": "ctx.branchGroupSelection",
+      "status": "expected-deletion",
+      "supersededBy": "rowContext in src/renderer/src/components/sidebar/worktree-list/rows/lineage-guides-fixture-preview.tsx:32",
+      "reason": "Upstream split the lineage-guides fixture into a preview module that owns the row context, and the field moved with it: lineage-guides-fixture-preview.tsx:32 supplies branchGroupSelection: {} exactly as the old fixture did, and the real context has declared it since (virtual-row-context.ts:55, fed by VirtualizedWorktreeViewport.tsx:130). The fixture still needs nothing from it because no fixture row is a branch-group row."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/rows/LineageGuides.fixture.tsx",
+      "symbol": "ctx.onSelectBranchGroupHost",
+      "status": "expected-deletion",
+      "supersededBy": "rowContext in src/renderer/src/components/sidebar/worktree-list/rows/lineage-guides-fixture-preview.tsx:33",
+      "reason": "Moved with the row context into the preview module: lineage-guides-fixture-preview.tsx:33 supplies the same noop handler, whose real contract is virtual-row-context.ts:56 (called from item-row.tsx:168). No fixture row can select a branch-group host, so the handler stays a stub."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/rows/repo-header-project-actions.tsx",
+      "symbol": "RepoHeaderAddToHostSubmenu",
+      "status": "expected-deletion",
+      "supersededBy": "RepoHeaderAddToHostSubmenu in src/renderer/src/components/sidebar/worktree-list/rows/RepoHeaderProjectActionsMenuContent.tsx:64",
+      "reason": "Relocated, not lost: upstream extracted the project-actions menu content into its own module this sync, and the fork's Add-to-host submenu moved with it under the same name (rendered at RepoHeaderProjectActionsMenuContent.tsx:173), so the multi-host add path the fork wired is intact."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
+      "symbol": "MERGE_MARKER_TONE",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this const with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
+      "symbol": "MERGE_MARKER_TONE.blocked",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
+      "symbol": "MERGE_MARKER_TONE.checking",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
+      "symbol": "MERGE_MARKER_TONE.waiting",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-review-helpers.tsx",
+      "symbol": "ReviewIconWithMergeMarker",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this function with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/components/skills/catalog/skills-page-column.ts",
+      "symbol": "SKILLS_PAGE_TOP_ROW_INSET",
+      "status": "expected-deletion",
+      "supersededBy": "the merged skills-page-column.ts and the `rail-page-row-gutter` utility in src/renderer/src/assets/main.css",
+      "reason": "Upstream's Workbench rail rewrite (#50484) moved every rail page onto the shared gutter utility, which reserves the Windows/Linux window-control width itself, so the fork's bespoke top-row inset has no caller left."
+    },
+    {
       "path": "src/renderer/src/components/skills/installation/SkillInstallManagementDialogContent.tsx",
       "symbol": "SkillInstallManagementDialogContentProps.hiddenSshTargetIds",
       "status": "expected-deletion",
@@ -2111,11 +2650,53 @@
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
     },
     {
+      "path": "src/renderer/src/components/tab-bar/create-menu/tab-bar-create-menu-contract.ts",
+      "symbol": "TabBarCreateMenuController",
+      "status": "expected-deletion",
+      "supersededBy": null,
+      "reason": "The contract type survives in upstream's shape; the fork's split-button member moved to the surface (tab-bar-surface.tsx), which is where the button mounts."
+    },
+    {
+      "path": "src/renderer/src/components/tab-bar/create-menu/tab-bar-create-menu-contract.ts",
+      "symbol": "TabBarCreateMenuController.launchDefaultAgentFromSplitButton",
+      "status": "expected-deletion",
+      "supersededBy": "`launchDefaultAgent` on the surface, src/renderer/src/components/tab-bar/strip/tab-bar-surface.tsx:99, passed to TabBarNewTabButton at :245",
+      "reason": "Upstream mounts the create-menu controller only while the menu is open, so the action cannot live on a controller that is unmounted while the split button is visible."
+    },
+    {
+      "path": "src/renderer/src/components/tab-bar/create-menu/use-tab-bar-create-menu-controller.ts",
+      "symbol": "TabBarCreateMenuController",
+      "status": "expected-deletion",
+      "supersededBy": null,
+      "reason": "The contract type merely moved modules: upstream keeps it in tab-bar-create-menu-contract.ts, which this file imports, and the fork's split-button member moved to the surface (tab-bar-surface.tsx:99)."
+    },
+    {
+      "path": "src/renderer/src/components/tab-bar/create-menu/use-tab-bar-create-menu-controller.ts",
+      "symbol": "TabBarCreateMenuController.launchDefaultAgentFromSplitButton",
+      "status": "expected-deletion",
+      "supersededBy": "`launchDefaultAgent` on the surface, src/renderer/src/components/tab-bar/strip/tab-bar-surface.tsx:99 + launch-default-agent-in-new-tab.ts:27",
+      "reason": "Same reason: the split button's action belongs to the surface that renders it."
+    },
+    {
+      "path": "src/renderer/src/components/tab-bar/create-menu/use-tab-bar-create-menu-controller.ts",
+      "symbol": "useTabBarCreateMenuController.launchDefaultAgentFromSplitButton",
+      "status": "expected-deletion",
+      "supersededBy": "the surface launcher, src/renderer/src/components/tab-bar/strip/tab-bar-surface.tsx:99 + launch-default-agent-in-new-tab.ts:27",
+      "reason": "The hook's return no longer carries the action, so the member is gone with it."
+    },
+    {
       "path": "src/renderer/src/components/tab-bar/use-tab-bar-create-menu-controller.ts",
       "symbol": "TabBarCreateMenuController.queueFocusAfterNewTabMenuClose",
       "status": "expected-deletion",
       "supersededBy": "src/renderer/src/components/tab-bar/create-menu/use-tab-bar-create-menu-controller.ts",
       "reason": "The merged file no longer declares this name. Its containing declaration now lives in src/renderer/src/components/tab-bar/create-menu/use-tab-bar-create-menu-controller.ts, which is upstream's shape for this file after the merge; the fork's declaration was merged into it rather than dropped. Recorded as relocated, not lost."
+    },
+    {
+      "path": "src/renderer/src/components/tab-group/workspace-model/useTabGroupWorkspaceModel.ts",
+      "symbol": "useTabGroupWorkspaceModel.showsEmptyWorkspaceState",
+      "status": "expected-deletion",
+      "supersededBy": "`showsEmptyWorkspaceState` computed in src/renderer/src/components/tab-group/TabGroupPanel.tsx:211 and rendered as WorkspaceEmptyState at :322",
+      "reason": "The merge moved the #96 empty-tabs decision from the workspace model into the panel that renders it, with the same close-record plus shown-this-visit logic, and TabGroupPanel.empty-workspace.test.tsx still pins it."
     },
     {
       "path": "src/renderer/src/hooks/composer-state/target-store-model.ts",
@@ -2231,6 +2812,13 @@
     },
     {
       "path": "src/renderer/src/store/slices/ssh.ts",
+      "symbol": "SshSlice.hiddenSshTargetIds",
+      "status": "expected-deletion",
+      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
+      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/renderer/src/store/slices/ssh.ts",
       "symbol": "createSshSlice.hiddenSshTargetIds",
       "status": "expected-deletion",
       "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
@@ -2239,13 +2827,6 @@
     {
       "path": "src/renderer/src/store/slices/ssh.ts",
       "symbol": "createSshSlice.setSshTargetsMetadata.hiddenSshTargetIds",
-      "status": "expected-deletion",
-      "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
-      "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
-    },
-    {
-      "path": "src/renderer/src/store/slices/ssh.ts",
-      "symbol": "SshSlice.hiddenSshTargetIds",
       "status": "expected-deletion",
       "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
       "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
@@ -2284,6 +2865,13 @@
       "status": "expected-deletion",
       "supersededBy": "the file moved in upstream’s owner-scoped reorganisation",
       "reason": "The 2026-11-08 sync re-homed this member with its file: upstream reorganised the tree into owner-scoped directories, so the old path no longer exists and the name is on a line the fork did not add. Relocation, not a lost fork capability."
+    },
+    {
+      "path": "src/shared/agent-hook-listener/descendant-events.ts",
+      "symbol": "DESCENDANT_PROVIDERS.gemini",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
+      "reason": "The provider adapter map lost `gemini` with the feature; the record's key type no longer accepts it."
     },
     {
       "path": "src/shared/agent-hook-listener/providers/codex-state.ts",
@@ -2329,6 +2917,13 @@
     },
     {
       "path": "src/shared/ephemeral-vm-recipe-runner.ts",
+      "symbol": "EphemeralVmRecipeLifecyclePayload",
+      "status": "expected-deletion",
+      "supersededBy": "relocated to src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-runner.ts",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this re-export. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/shared/ephemeral-vm-recipe-runner.ts",
       "symbol": "buildEphemeralVmRecipeExtendPayload",
       "status": "expected-deletion",
       "supersededBy": "relocated to src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-runner.ts",
@@ -2337,13 +2932,6 @@
     {
       "path": "src/shared/ephemeral-vm-recipe-runner.ts",
       "symbol": "buildEphemeralVmRecipeLifecyclePayload",
-      "status": "expected-deletion",
-      "supersededBy": "relocated to src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-runner.ts",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this re-export. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/shared/ephemeral-vm-recipe-runner.ts",
-      "symbol": "EphemeralVmRecipeLifecyclePayload",
       "status": "expected-deletion",
       "supersededBy": "relocated to src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-runner.ts",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this re-export. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
@@ -2378,17 +2966,17 @@
     },
     {
       "path": "src/shared/github/checks-detail-polling-policy.ts",
-      "symbol": "rollupReportsUnseenRun",
-      "status": "expected-deletion",
-      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
-      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
-    },
-    {
-      "path": "src/shared/github/checks-detail-polling-policy.ts",
       "symbol": "STUCK_RUN_BACKOFF_MAX_MS",
       "status": "expected-deletion",
       "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this const. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
+    },
+    {
+      "path": "src/shared/github/checks-detail-polling-policy.ts",
+      "symbol": "rollupReportsUnseenRun",
+      "status": "expected-deletion",
+      "supersededBy": "the fork name no longer appears in the merged tree; the merged file declares its own equivalent",
+      "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this function. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
     },
     {
       "path": "src/shared/global-settings-types.ts",
@@ -2412,137 +3000,11 @@
       "reason": "2026-11-15 sync: upstream's tree reorganisation moved or rewrote the file that declared this member. No merged file declares the name, and nothing in src/ references it, so the merge did not drop a live fork capability — the behaviour now lives in the file named in supersededBy."
     },
     {
-      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
-      "symbol": "localLegacyHomePrefix",
-      "status": "expected-deletion",
-      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
-      "reason": "2026-11-26 sync: upstream rewrote managed-hook ownership around managed-hook-command-ownership.ts, which matches the agent-hooks/<script> tail. The fork's home-directory scoping had no home in that shape, so it was re-expressed as a post-check in the merged file instead of the six local helpers it used to carry. The fork's pinned behaviour is preserved and tested; the helpers are not."
-    },
-    {
-      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
-      "symbol": "managedCommandNeedles",
-      "status": "expected-deletion",
-      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
-      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
-    },
-    {
-      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
-      "symbol": "nativeHookNeedle",
-      "status": "expected-deletion",
-      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
-      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
-    },
-    {
-      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
-      "symbol": "normalizeHookCommandPath",
-      "status": "expected-deletion",
-      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
-      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
-    },
-    {
-      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
-      "symbol": "hookCommandLines",
-      "status": "expected-deletion",
-      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
-      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
-    },
-    {
-      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts",
-      "symbol": "matchesManagedHook",
-      "status": "expected-deletion",
-      "supersededBy": "upstream's isOwnedManagedHookCommand in managed-hook-command-ownership.ts, plus the fork's scope wrapper in the merged file",
-      "reason": "2026-11-26 sync: same rewrite as localLegacyHomePrefix — upstream's ownership matcher supersedes this helper, and the fork's home scoping rides on top of it as a post-check."
-    },
-    {
-      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.gemini",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
-      "reason": "The provider no longer exists upstream: RateLimitState/ProviderRateLimits lost `gemini`, so a manifest entry for it cannot typecheck. The fork inherited this row from base and added nothing of its own to it."
-    },
-    {
-      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.owner",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
-      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
-    },
-    {
-      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.stateKey",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
-      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
-    },
-    {
-      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.configuredFlags",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
-      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
-    },
-    {
-      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.pendingReadout",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
-      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
-    },
-    {
-      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.credentials",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
-      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
-    },
-    {
-      "path": "src/shared/agent-hook-listener/descendant-events.ts",
-      "symbol": "DESCENDANT_PROVIDERS.gemini",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
-      "reason": "The provider adapter map lost `gemini` with the feature; the record's key type no longer accepts it."
-    },
-    {
-      "path": "src/main/orca-profiles/host-sync-settings-disposition-rows-b.ts",
-      "symbol": "HOST_SYNC_DISPOSITION_ROWS_B.geminiCliOAuthEnabled",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
-      "reason": "The setting itself is gone from GlobalSettings, so its host-sync disposition row cannot exist; the disposition map is typed over the settings record."
-    },
-    {
-      "path": "src/renderer/src/components/settings/provider-accounts-sections.tsx",
-      "symbol": "AntigravityIcon",
-      "status": "expected-deletion",
-      "supersededBy": "src/renderer/src/components/settings/accounts/providers/AntigravityAccountsSection.tsx renders its own agent icon",
-      "reason": "The Antigravity accounts section survives the usage retirement, but upstream moved it out of the shared provider list into its own file in the accounts reorganisation, so the fork's icon constant in the shared list has nothing left to render."
-    },
-    {
-      "path": "src/renderer/src/components/skills/catalog/skills-page-column.ts",
-      "symbol": "SKILLS_PAGE_TOP_ROW_INSET",
-      "status": "expected-deletion",
-      "supersededBy": "the merged skills-page-column.ts and the `rail-page-row-gutter` utility in src/renderer/src/assets/main.css",
-      "reason": "Upstream's Workbench rail rewrite (#50484) moved every rail page onto the shared gutter utility, which reserves the Windows/Linux window-control width itself, so the fork's bespoke top-row inset has no caller left."
-    },
-    {
       "path": "src/shared/usage-providers/usage-provider-manifest.ts",
       "symbol": "USAGE_PROVIDER_MANIFEST.antigravity",
       "status": "expected-deletion",
       "supersededBy": "nothing — upstream retired Antigravity usage reading (289e3c029e2)",
       "reason": "Upstream retired Antigravity usage reading (289e3c029e2) and the fork accepted it; the manifest row went with the RateLimitState slot."
-    },
-    {
-      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.antigravity.owner",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream retired Antigravity usage reading (289e3c029e2)",
-      "reason": "Member of the deleted `antigravity` row; upstream retired Antigravity usage reading (289e3c029e2) and the fork accepted it; the manifest row went with the RateLimitState slot."
-    },
-    {
-      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.antigravity.stateKey",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream retired Antigravity usage reading (289e3c029e2)",
-      "reason": "Member of the deleted `antigravity` row; upstream retired Antigravity usage reading (289e3c029e2) and the fork accepted it; the manifest row went with the RateLimitState slot."
     },
     {
       "path": "src/shared/usage-providers/usage-provider-manifest.ts",
@@ -2553,7 +3015,14 @@
     },
     {
       "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.antigravity.pendingReadout",
+      "symbol": "USAGE_PROVIDER_MANIFEST.antigravity.credentials",
+      "status": "expected-deletion",
+      "supersededBy": "nothing — upstream retired Antigravity usage reading (289e3c029e2)",
+      "reason": "Member of the deleted `antigravity` row; upstream retired Antigravity usage reading (289e3c029e2) and the fork accepted it; the manifest row went with the RateLimitState slot."
+    },
+    {
+      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
+      "symbol": "USAGE_PROVIDER_MANIFEST.antigravity.owner",
       "status": "expected-deletion",
       "supersededBy": "nothing — upstream retired Antigravity usage reading (289e3c029e2)",
       "reason": "Member of the deleted `antigravity` row; upstream retired Antigravity usage reading (289e3c029e2) and the fork accepted it; the manifest row went with the RateLimitState slot."
@@ -2567,199 +3036,59 @@
     },
     {
       "path": "src/shared/usage-providers/usage-provider-manifest.ts",
-      "symbol": "USAGE_PROVIDER_MANIFEST.antigravity.credentials",
+      "symbol": "USAGE_PROVIDER_MANIFEST.antigravity.pendingReadout",
       "status": "expected-deletion",
       "supersededBy": "nothing — upstream retired Antigravity usage reading (289e3c029e2)",
       "reason": "Member of the deleted `antigravity` row; upstream retired Antigravity usage reading (289e3c029e2) and the fork accepted it; the manifest row went with the RateLimitState slot."
     },
     {
-      "path": "src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts",
-      "symbol": "usageFailureResult",
+      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
+      "symbol": "USAGE_PROVIDER_MANIFEST.antigravity.stateKey",
       "status": "expected-deletion",
-      "supersededBy": "usageErrorResult(error, credentials, metadata) in the same file",
-      "reason": "Relocation, not a loss: upstream extracted its inline catch-block failure handling into usageErrorResult, which carries the same retryAfterMs / rate-limited / missing-scope message logic the fork's usageFailureResult held, adds the stale-token split, and is what both call sites use at HEAD (claude-active-usage-fetch.ts:227 and :253). The fork's name was only its own spelling of the same function."
+      "supersededBy": "nothing — upstream retired Antigravity usage reading (289e3c029e2)",
+      "reason": "Member of the deleted `antigravity` row; upstream retired Antigravity usage reading (289e3c029e2) and the fork accepted it; the manifest row went with the RateLimitState slot."
     },
     {
-      "path": "src/main/rate-limits/service/service-full-cycle-application.ts",
-      "symbol": "RateLimitServiceFullCycleApplication.applyForkProviderResult",
+      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
+      "symbol": "USAGE_PROVIDER_MANIFEST.gemini",
       "status": "expected-deletion",
-      "supersededBy": "settleForkProviderCycleSlots in src/main/rate-limits/fork/fork-provider-cycle.ts",
-      "reason": "Re-homed by the merge's tc repair (d49cd164299) rather than dropped: the private method became the fork module's settleForkProviderCycleSlots, which keeps all three of its rules (gated keeps the current slot, configChanged takes the fresh reading, otherwise the shared stale policy) and adds a fetch-generation check. The class now publishes its four fork slots through that function (service-full-cycle-application.ts:227)."
+      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
+      "reason": "The provider no longer exists upstream: RateLimitState/ProviderRateLimits lost `gemini`, so a manifest entry for it cannot typecheck. The fork inherited this row from base and added nothing of its own to it."
     },
     {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
-      "symbol": "PRCommentAiLaunchAckCounts.leftOpen",
+      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
+      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.configuredFlags",
       "status": "expected-deletion",
-      "supersededBy": "PRCommentAiLaunchAckCounts.resolved/skipped, the resolve-only counts upstream #52625 (90c75554199) restored",
-      "reason": "Genuine loss, accepted with the sibling row already recorded in local/sync/upstream-deleted-fork-tests-baseline.json: this sync took upstream #52625 ('Stop posting a Fixing reply when sending review comments to an agent'), which deleted the reply path this fork's #169 had turned into a reply-only ack, so HEAD resolves the selected host threads on launch again and posts nothing. Re-landing #169 is a feature port onto upstream's rewritten hook, not a re-home. OWNED FOLLOW-UP: the composer copy this fork kept (use-checks-panel-ai-queue.tsx:280, ChecksPanel.5eb2163b6b) still promises that Orca replies to comments it cannot resolve on the host and leaves every thread open, and the fork's five reply keys are orphaned in en.json — either port #169 or revert that copy to upstream's resolve wording."
+      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
+      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
     },
     {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
-      "symbol": "EMPTY_ACK_COUNTS.leftOpen",
+      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
+      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.credentials",
       "status": "expected-deletion",
-      "supersededBy": "EMPTY_ACK_COUNTS is gone; upstream #52625 (90c75554199) builds the resolve-only counts inline",
-      "reason": "Same accepted loss as PRCommentAiLaunchAckCounts.leftOpen: the empty-counts table held the reply-only counter set, and upstream #52625 removed both the reply path and the table. See that entry for the follow-up this fork still owes its own copy."
+      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
+      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
     },
     {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
-      "symbol": "acknowledgePRCommentsAfterAiLaunch.leftOpen",
+      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
+      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.owner",
       "status": "expected-deletion",
-      "supersededBy": "the resolve-only outcome tally in acknowledgePRCommentsAfterAiLaunch, upstream #52625 (90c75554199)",
-      "reason": "Same accepted loss as PRCommentAiLaunchAckCounts.leftOpen: the ack reported how many groups it deliberately left open because it never wrote review state. At HEAD that function resolves closable threads and counts resolved/skipped/failed instead, so the counter and the behaviour behind it went together."
+      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
+      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
     },
     {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-ai-acknowledgement.tsx",
-      "symbol": "useChecksPanelAiAcknowledgement.refreshCommentsAfterReplies",
+      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
+      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.pendingReadout",
       "status": "expected-deletion",
-      "supersededBy": "refreshCommentsAfterBulkResolve in the same hook, upstream #52625 (90c75554199)",
-      "reason": "Same accepted loss as the reply-only ack it served: upstream #52625 replaced the post-reply refresh with refreshCommentsAfterBulkResolve, which also has to hit the GitLab details path now that the ack resolves MR discussions. The latest-consumer refresh ref survives under the new name (convergence-ledger § 'Comment acknowledgements keep the latest-consumer refresh ref'), so the hazard that entry describes is still guarded."
+      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
+      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
     },
     {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-ai-acknowledgement.tsx",
-      "symbol": "useChecksPanelAiAcknowledgement.replyToSelectedCommentsAfterLaunch",
+      "path": "src/shared/usage-providers/usage-provider-manifest.ts",
+      "symbol": "USAGE_PROVIDER_MANIFEST.gemini.stateKey",
       "status": "expected-deletion",
-      "supersededBy": "resolveSelectedThreadsAfterLaunch in the same hook, upstream #52625 (90c75554199)",
-      "reason": "Same accepted loss as the reply-only ack it drove: #169's post-launch step posted fixing replies and never touched review state; upstream's replacement resolves the snapshotted threads through buildSnapshottedThreadResolver, which this sync's merge brought back with the file. Its own hook suite came back with it, which is why the fork's six cases are recorded in local/sync/upstream-deleted-fork-tests-baseline.json rather than re-homed."
-    },
-    {
-      "path": "local/actions-enablement-contract.mjs",
-      "symbol": "EXPECTED_TRIGGERS..github/workflows/zcode-account-contract.yml",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
-      "reason": "The 2026-11-30 sync removed this entry deliberately: upstream #52472 ('retire 12 temporary/dead workflows') deleted .github/workflows/zcode-account-contract.yml in this range, and the fork follows upstream's workflow tree rather than owning it. EXPECTED_TRIGGERS pins an enabled lane's triggers, so a file that no longer exists has nothing to pin — the entry would make every run report a stale row."
-    },
-    {
-      "path": "local/actions-enablement-contract.mjs",
-      "symbol": "EXPECTED_TRIGGERS..github/workflows/unit-module-cache-benchmark.yml",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
-      "reason": "Removed in the 2026-11-30 sync for the same reason as zcode-account-contract.yml: upstream #52472 deleted .github/workflows/unit-module-cache-benchmark.yml in this range, and the file is absent at HEAD and at upstream 81b3c26."
-    },
-    {
-      "path": "local/actions-enablement-contract.mjs",
-      "symbol": "EXPECTED_TRIGGERS..github/workflows/windows-native-preparation-benchmark.yml",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
-      "reason": "Removed in the 2026-11-30 sync for the same reason as zcode-account-contract.yml: upstream #52472 deleted .github/workflows/windows-native-preparation-benchmark.yml in this range, and the file is absent at HEAD and at upstream 81b3c26."
-    },
-    {
-      "path": "local/actions-enablement-contract.mjs",
-      "symbol": "EXPECTED_TRIGGERS..github/workflows/layout-owner-e2e.yml",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream retired the workflow file itself (960f98d4f3c, #52472)",
-      "reason": "Removed in the 2026-11-30 sync for the same reason as zcode-account-contract.yml: upstream #52472 deleted .github/workflows/layout-owner-e2e.yml in this range, and the file is absent at HEAD and at upstream 81b3c26."
-    },
-    {
-      "path": "src/main/orca-profiles/host-sync-settings-disposition.ts",
-      "symbol": "GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION.antigravityManagedAgyEnabled",
-      "status": "expected-deletion",
-      "supersededBy": "nothing — upstream retired the managed-agy switch itself (07ffb1b9f38, #51467)",
-      "reason": "Not a lost replication rule: this sync took upstream #51467 ('stop installing agy; point users to Google's installer'), which deleted Orca's own agy copy (src/main/antigravity/agy-managed-runtime.ts), dropped `managedCopyAllowed` from the ACP launch contract and removed `antigravityManagedAgyEnabled` from GlobalSettings. The key is now a tombstone in src/main/persistence/applying-settings/terminal-settings-migrations.ts:135 ('Orca no longer keeps its own agy, so its kill switch has nothing to turn off'), stripped from every settings write by stripRetiredGlobalSettings — so a replicated payload carrying it is dropped before any disposition is consulted, and the `satisfies Record<keyof GlobalSettings, …>` table cannot list a field the type no longer declares. Restoring the entry would mean restoring the retired kill switch, not the replication contract."
-    },
-    {
-      "path": "src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts",
-      "symbol": "usageFailureResult.failureKind",
-      "status": "expected-deletion",
-      "supersededBy": "the same field on the readings usageErrorResult(error, credentials, metadata) builds in the same file",
-      "reason": "Same relocation as usageFailureResult itself: upstream extracted the failure handling into usageErrorResult, and both its branches still stamp failureKind onto the reading (claude-active-usage-fetch.ts:288-320), as do signInRequiredResult and refreshFailureResult. The field a reader keys the status-bar copy off is unchanged; only the function that writes it was replaced."
-    },
-    {
-      "path": "src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts",
-      "symbol": "usageFailureResult.attemptedSources",
-      "status": "expected-deletion",
-      "supersededBy": "the same field on the readings usageErrorResult(error, credentials, metadata) builds in the same file",
-      "reason": "Same relocation as usageFailureResult.failureKind: every reading usageErrorResult, signInRequiredResult and refreshFailureResult build still carries attemptedSources: ['oauth'], so the field and its meaning survive with the function that replaced the fork's."
-    },
-    {
-      "path": "src/main/rate-limits/service/rate-limit-service.ts",
-      "symbol": "RateLimitService.setDeepSeekConfigResolver",
-      "status": "expected-deletion",
-      "supersededBy": "RateLimitServiceFetchTargets.setDeepSeekConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:216",
-      "reason": "Relocated, not dropped: upstream split RateLimitService into a mixin chain (… → RateLimitServiceTargetUsageRead → RateLimitServiceAccountRefresh → … → RateLimitServiceFetchTargets), and the fork's four provider config resolvers moved into the fetch-targets layer with the field they assign (deepSeekConfigResolver, still declared in service-state.ts:192). RateLimitService inherits them unchanged, so the four providers are still configurable."
-    },
-    {
-      "path": "src/main/rate-limits/service/rate-limit-service.ts",
-      "symbol": "RateLimitService.setFireworksConfigResolver",
-      "status": "expected-deletion",
-      "supersededBy": "RateLimitServiceFetchTargets.setFireworksConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:222",
-      "reason": "Relocated with its siblings into the fetch-targets layer of upstream's mixin chain; same signature, same fireworksConfigResolver field (service-state.ts:195), inherited by RateLimitService."
-    },
-    {
-      "path": "src/main/rate-limits/service/rate-limit-service.ts",
-      "symbol": "RateLimitService.setDeepInfraConfigResolver",
-      "status": "expected-deletion",
-      "supersededBy": "RateLimitServiceFetchTargets.setDeepInfraConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:228",
-      "reason": "Relocated with its siblings into the fetch-targets layer of upstream's mixin chain; same signature, same deepInfraConfigResolver field (service-state.ts:198), inherited by RateLimitService."
-    },
-    {
-      "path": "src/main/rate-limits/service/rate-limit-service.ts",
-      "symbol": "RateLimitService.setCopilotConfigResolver",
-      "status": "expected-deletion",
-      "supersededBy": "RateLimitServiceFetchTargets.setCopilotConfigResolver in src/main/rate-limits/service/service-fetch-targets.ts:234",
-      "reason": "Relocated with its siblings into the fetch-targets layer of upstream's mixin chain; same signature, same copilotConfigResolver field (service-state.ts:201), inherited by RateLimitService."
-    },
-    {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
-      "symbol": "PendingPRCommentAiAckGithubTarget.ownerHostId",
-      "status": "expected-deletion",
-      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.ownerHostId in the same file, upstream #52625 (90c75554199)",
-      "reason": "Upstream's resolve-only rework collapsed the fork's reply-target type into PendingPRCommentAiAckGithubResolveTarget, which carries this same host pin (pr-comments-ai-launch-ack.ts:135) and is what the snapshotted-thread resolver reads through pr-comment-snapshotted-thread-resolver.ts. The fork's separate name was only its own spelling of the reply path upstream deleted."
-    },
-    {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
-      "symbol": "PendingPRCommentAiAckGithubTarget.repoPath",
-      "status": "expected-deletion",
-      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.repoPath in the same file, upstream #52625 (90c75554199)",
-      "reason": "Same collapse as ownerHostId: the field survives unchanged on PendingPRCommentAiAckGithubResolveTarget (pr-comments-ai-launch-ack.ts:136), which the resolve-only flow snapshots at queue time."
-    },
-    {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
-      "symbol": "PendingPRCommentAiAckGithubTarget.repoId",
-      "status": "expected-deletion",
-      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.repoId in the same file, upstream #52625 (90c75554199)",
-      "reason": "Same collapse as ownerHostId: the field survives unchanged on PendingPRCommentAiAckGithubResolveTarget (pr-comments-ai-launch-ack.ts:137), which the resolve-only flow snapshots at queue time."
-    },
-    {
-      "path": "src/renderer/src/components/right-sidebar/checks-panel/comments/pr-comments-ai-launch-ack.ts",
-      "symbol": "PendingPRCommentAiAckGithubTarget.prNumber",
-      "status": "expected-deletion",
-      "supersededBy": "PendingPRCommentAiAckGithubResolveTarget.prNumber in the same file, upstream #52625 (90c75554199)",
-      "reason": "Same collapse as ownerHostId: the field survives unchanged on PendingPRCommentAiAckGithubResolveTarget (pr-comments-ai-launch-ack.ts:138), which the resolve-only flow snapshots at queue time. prRepo, the fifth member, stayed on the same type as an optional field so degraded PR cache entries can still resolve threads."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/worktree-list/controls/sidebar-filter-actions.ts",
-      "symbol": "selectSidebarFilterState.hiddenWorkspaceStatusIds",
-      "status": "expected-deletion",
-      "supersededBy": "selectSidebarFilterState still returns the field (sidebar-filter-actions.ts:77) inside upstream #51535's memoised selector; the badge that consumes it was re-homed to use-workspace-options-filter-badge.ts:13,28 by the sync repair (d49cd164299)",
-      "reason": "Moved, not lost: upstream #51535 (c4de0d4ce31) memoized selectSidebarFilterState and split the hooks that read it, so the fork's workspace-status badge wiring now lives in the new use-workspace-options-filter-badge.ts (a file that exists only at HEAD, added by this sync's repair). The hidden-status filter is still readable and still consulted before a workspace status row is drawn."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/worktree-list/rows/LineageGuides.fixture.tsx",
-      "symbol": "ctx.branchGroupSelection",
-      "status": "expected-deletion",
-      "supersededBy": "rowContext in src/renderer/src/components/sidebar/worktree-list/rows/lineage-guides-fixture-preview.tsx:32",
-      "reason": "Upstream split the lineage-guides fixture into a preview module that owns the row context, and the field moved with it: lineage-guides-fixture-preview.tsx:32 supplies branchGroupSelection: {} exactly as the old fixture did, and the real context has declared it since (virtual-row-context.ts:55, fed by VirtualizedWorktreeViewport.tsx:130). The fixture still needs nothing from it because no fixture row is a branch-group row."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/worktree-list/rows/LineageGuides.fixture.tsx",
-      "symbol": "ctx.onSelectBranchGroupHost",
-      "status": "expected-deletion",
-      "supersededBy": "rowContext in src/renderer/src/components/sidebar/worktree-list/rows/lineage-guides-fixture-preview.tsx:33",
-      "reason": "Moved with the row context into the preview module: lineage-guides-fixture-preview.tsx:33 supplies the same noop handler, whose real contract is virtual-row-context.ts:56 (called from item-row.tsx:168). No fixture row can select a branch-group host, so the handler stays a stub."
-    },
-    {
-      "path": "src/renderer/src/components/sidebar/worktree-list/rows/repo-header-project-actions.tsx",
-      "symbol": "RepoHeaderAddToHostSubmenu",
-      "status": "expected-deletion",
-      "supersededBy": "RepoHeaderAddToHostSubmenu in src/renderer/src/components/sidebar/worktree-list/rows/RepoHeaderProjectActionsMenuContent.tsx:64",
-      "reason": "Relocated, not lost: upstream extracted the project-actions menu content into its own module this sync, and the fork's Add-to-host submenu moved with it under the same name (rendered at RepoHeaderProjectActionsMenuContent.tsx:173), so the multi-host add path the fork wired is intact."
-    },
-    {
-      "path": "src/main/updater/releases/updater-prerelease-feed.ts",
-      "symbol": "fetchLatestStableReleaseTag",
-      "status": "expected-deletion",
-      "supersededBy": "src/main/updater/releases/updater-latest-stable-release.ts — upstream #53115 moved the resolver there, daemon-protocol hold included, and that is the module updater-release-feed.ts already calls",
-      "reason": "Not a lost fork capability: upstream moved this resolver out of the prerelease feed in 81b3c26f073, and the merge left the fork's copy behind as a second reader whose only caller was its test. The fork's -np.<n> allowance now rides the surviving resolver in supersededBy, so deleting the copy changes nothing a user can see."
+      "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
+      "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
     }
   ]
 }

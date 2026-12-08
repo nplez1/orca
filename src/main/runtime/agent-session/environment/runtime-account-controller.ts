@@ -81,11 +81,7 @@ type DisabledUsageProvidersResolver = () => ReadonlySet<DisableableUsageProvider
 export type RuntimeAccountsStreamOptions = {
   /** Why: a subscriber that never shows OpenCode/Devin must not make the host list them. */
   includeDataAccounts?: boolean
-  onUsage?: (
-    updates: AccountUsageUpdate[],
-    legacy: AccountUsageUpdate[],
-    revision: number
-  ) => void
+  onUsage?: (updates: AccountUsageUpdate[], legacy: AccountUsageUpdate[], revision: number) => void
 }
 
 // Why: a switched-off provider reports an empty roster; its stored accounts are

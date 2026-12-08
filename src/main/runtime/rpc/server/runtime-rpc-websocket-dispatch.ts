@@ -289,37 +289,29 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcDeviceDispatch {
     if (wsTransport && ws) {
       wsTransport.setClientId(ws, principal.deviceId)
     }
-    await this.dispatchForDevice(
-      request,
-      reply,
-      sendBinary,
-      ws,
-      authenticatedSocket,
-      {
-        deviceId: device.deviceId,
-        parentDeviceId: device.parentDeviceId,
-        scope: device.scope,
-        principal,
-        callerScope,
-        stager: admitted.stager,
-        connectionCapabilities: runtimeClientRelayCapabilities(
-          device,
-          authenticatedSocket,
-          this.mobileDesktopRelay
-        ),
-        // Why a live-registry probe: host settings are pinned to the pairing that configured them, and
-        // removing that pairing on this host is how a user hands the host to another machine.
-        ...(this.deviceRegistry
-          ? {
-              pairedDeviceRegistry: {
-                has: (deviceId: string): boolean =>
-                  this.deviceRegistry?.getDevice(deviceId) !== null
-              }
+    await this.dispatchForDevice(request, reply, sendBinary, ws, authenticatedSocket, {
+      deviceId: device.deviceId,
+      parentDeviceId: device.parentDeviceId,
+      scope: device.scope,
+      principal,
+      callerScope,
+      stager: admitted.stager,
+      connectionCapabilities: runtimeClientRelayCapabilities(
+        device,
+        authenticatedSocket,
+        this.mobileDesktopRelay
+      ),
+      // Why a live-registry probe: host settings are pinned to the pairing that configured them, and
+      // removing that pairing on this host is how a user hands the host to another machine.
+      ...(this.deviceRegistry
+        ? {
+            pairedDeviceRegistry: {
+              has: (deviceId: string): boolean => this.deviceRegistry?.getDevice(deviceId) !== null
             }
-          : {}),
-        ...this.pairedDeviceContext(device, authenticatedSocket, ws)
-      }
-    )
+          }
+        : {}),
+      ...this.pairedDeviceContext(device, authenticatedSocket, ws)
+    })
   }
 
   // Pairing lives above this class in the server chain; RuntimeRpcMobilePairing provides it.

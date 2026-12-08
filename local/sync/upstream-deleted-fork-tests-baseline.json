@@ -2,8 +2,14 @@
   "note": "Fork-modified test files that are gone at HEAD after a sync (deleted by upstream, or by the resolution). Bound to one sync range: a baseline whose base/tip do not match the range being checked records nothing. Regenerate with `node local/sync/lib/deleted-fork-tests.mjs --baseline-init [--accept <reason>]`: a range that adds a path or a case needs a reason, and every case needs one of its own.",
   "base": "e7e41da896a183f35aa6740c18b528d4d91b2834",
   "tip": "36c6aae32394e26f3e157a57338871291cf83a81",
-  "accepted": "2026-12 sync of upstream e7e41da89; the fork modified these test files between the 81b3c26f07 base and the pre-sync tip, and upstream retired them in the same range. None carries a fork-added case that survives elsewhere.",
-  "total": 0,
-  "files": {},
-  "cases": {}
+  "accepted": "2026-12 sync of upstream e7e41da89 (merge a0e7ea01b03): the fork modified acp-chat-temp-folders.performance.test.ts in the pre-sync tip and upstream retired it in this range; TabGroupPanel.empty-workspace.test.tsx lost one case because the merged panel no longer takes the tabStrip prop, and the module it covers survives.",
+  "total": 1,
+  "files": {
+    "src/main/acp/launch/testing/acp-chat-temp-folders.performance.test.ts": true
+  },
+  "cases": {
+    "src/renderer/src/components/tab-group/TabGroupPanel.empty-workspace.test.tsx": {
+      "does not render for an externally stripped panel": "2026-12 sync of upstream e7e41da89 (merge a0e7ea01b03): the fork modified acp-chat-temp-folders.performance.test.ts in the pre-sync tip and upstream retired it in this range; TabGroupPanel.empty-workspace.test.tsx lost one case because the merged panel no longer takes the tabStrip prop, and the module it covers survives."
+    }
+  }
 }

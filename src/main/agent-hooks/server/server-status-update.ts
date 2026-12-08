@@ -61,8 +61,12 @@ export abstract class AgentHookServerStatusUpdate extends AgentHookServerScreenP
     if (!transitioned) {
       return undefined
     }
-    const { authorityRestartId, codexRosterAuthority, liftRestartTokenFence, payload: admitted } =
-      this.stripIngestOnlyFields({ ...rootIdentityIncoming, ...transitioned })
+    const {
+      authorityRestartId,
+      codexRosterAuthority,
+      liftRestartTokenFence,
+      payload: admitted
+    } = this.stripIngestOnlyFields({ ...rootIdentityIncoming, ...transitioned })
     // Why the strip: the marker beside the transcript is the durable half of this link, and a
     // transcript path on every row would ride the persisted snapshot and the renderer fanout for
     // no reader.
