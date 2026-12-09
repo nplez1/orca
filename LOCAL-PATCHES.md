@@ -7729,3 +7729,22 @@ what the gate runs, so it is a diagnostic and not a verdict. After that, localis
 probes (each shard three times) rather than a deterministic bisect. A probe without
 `pkill -9 -f vitest` plus an asserted-empty `pgrep -f vitest` beforehand does not count as evidence: the
 one bisect that produced a false "both directories spin" here was matching a leftover worker.
+
+### `local(identity)`: the Linux packaging test follows the patch, not the other way round
+
+The 2026-12 sync brought upstream's `config/scripts/desktop-distribution/linux/after-install-permission-hardening.test.mjs`
+unchanged, and it asserts the CLI shim at `usr/bin/`**`orca-ide`**. This fork's
+`resources/linux/packaging/after-install.sh` registers **`orca-np`** and says so in its own header — the
+launcher file keeps upstream's name (`launcher_rel="resources/bin/orca-ide"`), the _registered command_
+does not, because an official install owns `orca-ide`. The test therefore failed with
+`ENOENT: readlink '…/usr/bin/orca-ide'` on every run: three times on this Mac and once in the Linux lane
+(run 48235681127, shards 14/24, 17/24 and 12/24 reported a failing row).
+
+Fixed on the test side, in one assertion: it now reads `usr/bin/orca-np` and still expects
+`opt/orca/resources/bin/orca-ide`, which is the fork's real shape — the fake tree, the `chmod` and the
+hardening assertions are untouched. The shipped script's identity was **not** changed to satisfy a test.
+
+**Do not:** rename the registered command to `orca-ide`, or make the script install both names, to keep
+an upstream test green. The identity is the invariant; a test that assumes upstream's name follows it.
+Note the suite is `config/scripts`-side and runs in the unit lane, so a regression here reds the release's
+Linux lane rather than any app behaviour.

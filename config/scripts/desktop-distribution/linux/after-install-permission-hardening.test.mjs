@@ -77,7 +77,11 @@ describe.skipIf(process.platform === 'win32')('after-install.sh permission harde
     expect(mode(join(root, 'opt/orca/resources')) & 0o022).toBe(0)
     expect(mode(join(root, 'opt/orca/resources/loose-file')) & 0o022).toBe(0)
     // Case-insensitive: on macOS dev machines the /opt/Orca candidate matches this opt/orca tree first.
-    expect(readlinkSync(join(root, 'usr/bin/orca-ide')).toLowerCase()).toBe(
+    // Why `orca-np` and not `orca-ide`: the registered command is the fork's, the launcher file keeps
+    // upstream's name — resources/linux/packaging/after-install.sh `link` vs `launcher_rel`, and
+    // LOCAL-PATCHES.md § local(identity). This test came in with the 2026-12 sync still asserting
+    // upstream's command, so it followed the patch rather than the patch following it.
+    expect(readlinkSync(join(root, 'usr/bin/orca-np')).toLowerCase()).toBe(
       join(root, 'opt/orca/resources/bin/orca-ide').toLowerCase()
     )
   })
