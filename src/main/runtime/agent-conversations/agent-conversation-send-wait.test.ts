@@ -799,6 +799,8 @@ it('returns within the deadline under reader contention and propagates abort int
   await writeTurn(current, sent.chat.operationId, 'contended-turn', 'running')
 
   // Case 1: Once the initial running verdict is read, block any subsequent read; deadline must still return promptly.
+  // fork-comment-ok: why the deadline needs headroom over the reads it pays for
+  // It also pays for the receipt, the fence and that first read, so a tighter one expires mid-read.
   const realReads = current.host.journalReads
   let readCalls = 0
   const readsSpy = vi.spyOn(current.host, 'journalReads').mockImplementation(async (id) => {
@@ -806,10 +808,10 @@ it('returns within the deadline under reader contention and propagates abort int
     if (readCalls === 1) {
       return realReads(id)
     }
-    return new Promise(() => {})
+    throw new Error('a wake read the journal again')
   })
   const timedOut = resultOf<AgentWaitResult>(
-    await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 120 })
+    await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 1_000 })
   )
   expect(timedOut).toMatchObject({ status: 'timed_out', stage: 'turn_running' })
   expect(readCalls).toBe(1)
@@ -842,4 +844,58 @@ it('returns within the deadline under reader contention and propagates abort int
     status: 'unproven',
     reason: 'unread'
   })
+})
+
+it('keeps a running turn timed out when the prompt read behind its verdict fails', async () => {
+  const { send, dispatch, rig: current } = await start()
+  const sent = receiptOf(await send(REQUEST_A, 'running turn with an unreadable prompt'))
+  await eventually(async () =>
+    expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
+  )
+  await current.settleAccepted(sent.chat.operationId, 'unreadable-prompt')
+  await writeTurn(current, sent.chat.operationId, 'unreadable-prompt', 'running')
+
+  // fork-comment-ok: why a failing prompt read must not cost the stage already read
+  // The prompt only decorates the verdict: a failing read may cost `blockedOn`, never the stage.
+  const workSpy = vi.spyOn(current.host, 'currentWork').mockImplementation(async () => {
+    throw new Error('journal SQL reader is closed')
+  })
+  expect(
+    resultOf<AgentWaitResult>(
+      await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 1_000 })
+    )
+  ).toMatchObject({ status: 'timed_out', stage: 'turn_running' })
+  expect(workSpy).toHaveBeenCalled()
+})
+
+it('keeps a running turn timed out when the deadline lands in the prompt read', async () => {
+  const { send, dispatch, rig: current } = await start()
+  const sent = receiptOf(await send(REQUEST_A, 'running turn with a slow prompt read'))
+  await eventually(async () =>
+    expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
+  )
+  await current.settleAccepted(sent.chat.operationId, 'slow-prompt')
+  await writeTurn(current, sent.chat.operationId, 'slow-prompt', 'running')
+
+  // fork-comment-ok: this test exists to prove the deadline's own abort does not erase the stage
+  // The deadline withdraws the prompt read, not the turn's stage: that was read before it.
+  const workSpy = vi.spyOn(current.host, 'currentWork').mockImplementation(
+    (_id, options) =>
+      new Promise((_resolve, reject) => {
+        const signal = options?.signal
+        if (!signal) {
+          return
+        }
+        if (signal.aborted) {
+          return reject(signal.reason)
+        }
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      })
+  )
+  expect(
+    resultOf<AgentWaitResult>(
+      await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 1_000 })
+    )
+  ).toMatchObject({ status: 'timed_out', stage: 'turn_running' })
+  expect(workSpy).toHaveBeenCalled()
 })

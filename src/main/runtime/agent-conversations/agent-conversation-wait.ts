@@ -18,6 +18,7 @@ import { createKeyedTrailingEdgeCoalescer } from '../client/events/keyed-trailin
 import { agentSendCallerKey } from './agent-conversation-send'
 import {
   admissionFence,
+  AGENT_WAIT_DEADLINE,
   readAgentSendVerdict,
   type AgentSendAdmissionStore
 } from './agent-conversation-wait-verdict'
@@ -109,7 +110,10 @@ export async function watchAgentSend(
   const readController = new AbortController()
   const onCallerAbort = (): void => readController.abort()
   signal?.addEventListener('abort', onCallerAbort, { once: true })
-  const deadlineTimer = setTimeout(() => readController.abort(), Math.max(0, timeoutMs))
+  const deadlineTimer = setTimeout(
+    () => readController.abort(AGENT_WAIT_DEADLINE),
+    Math.max(0, timeoutMs)
+  )
   const stopCompletions = host.subscribeTurnCompletions({
     id: `agent-wait:${randomUUID()}`,
     sessionId: chat.sessionId,

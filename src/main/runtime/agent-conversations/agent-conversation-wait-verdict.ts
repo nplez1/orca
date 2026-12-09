@@ -9,6 +9,7 @@ import type { AgentJournalSnapshot } from '../../../shared/agent-session/journal
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import {
   observeStructuredSend,
+  type StructuredSendObservation,
   type StructuredSendObservationHost
 } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-send-observation'
 
@@ -60,6 +61,27 @@ export async function admissionFence(
     receipt.status === 'accepted'
     ? null
     : { status: 'unproven', reason: 'admission_mismatch' }
+}
+
+// fork-comment-ok: the sentinel's whole point is that a deadline is not a caller's withdrawal
+/** Withdrawn by the wait's own deadline: the verdict read before it still stands. */
+export const AGENT_WAIT_DEADLINE = new DOMException('agent wait deadline', 'AbortError')
+
+// fork-comment-ok: why a failed prompt read must not decide a stage that was already read
+/** The prompt only decorates a running turn's verdict; a caller who withdrew is owed none. */
+async function promptInRunningTurn(
+  observed: StructuredSendObservation,
+  turnItemId: string,
+  signal?: AbortSignal
+): Promise<'question' | 'permission' | null> {
+  try {
+    return await observed.asking(turnItemId)
+  } catch (error) {
+    if (signal?.aborted && signal.reason !== AGENT_WAIT_DEADLINE) {
+      throw error
+    }
+    return null
+  }
 }
 
 /** This send's own verdict now; `timed_out` while its card waits or its turn runs. `final` also
@@ -130,7 +152,11 @@ export async function readAgentSendVerdict(
   const running = sent.turn.state === 'running'
   // A turn stopped on a question or permission for the person has not finished.
   const asking =
-    (running && final) || outcome === 'success' ? await observed.asking(sent.itemId) : null
+    running && final
+      ? await promptInRunningTurn(observed, sent.itemId, signal)
+      : outcome === 'success'
+        ? await observed.asking(sent.itemId)
+        : null
   if (running || asking) {
     return { status: 'timed_out', stage: 'turn_running', ...(asking ? { blockedOn: asking } : {}) }
   }
