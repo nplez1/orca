@@ -7681,3 +7681,51 @@ settles them: `agy-login-change-watch.test.ts` (a 3 s `vi.waitFor` on an `fs.wat
 `journal-checkpoint-pinned-reader.test.ts` (a 1 s budget on a 4×38 MiB WAL commit) are byte-identical to
 upstream `e7e41da89`, pass and fail interleaved on an unchanged tree, and fail only while the box carries
 other load (measured at load 8.5 during this release). Loosening either budget was ruled out.
+
+### `local(unit-known-red)`: the 2026-12 sync's unit-suite hang (unresolved, follow-up)
+
+The full unit suite does not exit on this machine after the 2026-12 sync. This is **not** recorded in
+`local/unit-known-red.json`: that file allowlists named failing cases, and a spin is not a case that
+fails — it is a worker that never stops, so an entry there would hide the next real red behind it.
+
+**Shapes observed** (all on `2bfc4adae86`..`d58ea4e1365`):
+
+- the gate's own aggregate run hangs **5 of 5** — 60 min, three at 120 min (16 workers, then 8) and 180
+  min on an idle box — each reporting ~5,185 of ~5,195 files and then never exiting, so `gate-unit`
+  records no verdict;
+- one live run sampled at 61 min had a **single** `forks.js` worker at ~100 % CPU for 59 minutes while
+  every other worker idled, i.e. a loop, not an idle teardown;
+- `pnpm test --project bun` is **nondeterministic**: it completed once (968 files, two real failures) and
+  hung on the same command with `--reporter=json` (exit 124 at 50 min);
+- a shard descent on `--project bun` went 2/4 → 4/8 → 8/16 → 16/32 → stall at 31/64 → 62/128 → 124/256 →
+  **248/512, which then ran clean** (2 files, 7 tests). The null is the finding: a single-observation
+  bisect invents a culprit when the signal is probabilistic.
+
+**Ruled out, with the reason:**
+
+- _the shared-worker reset module_ (`config/scripts/test-runtime/environment/vitest-shared-worker-file-reset.mjs`,
+  rewritten 25 lines by this sync) — by **config**, not by a run: it is in the `*-shared` project's
+  `setupFiles` only, and `runtimeProject.test.exclude` removes those same `sharedWorkerFiles` from the
+  `bun`/`node` projects, so the two sets are disjoint and the module never loads in the project that
+  spins. The project that does load it (`bun-shared`) completes all 3,426 files.
+- _`tests/tools`_ (the git-spawning family, the one whose log ends on a test's own `git rebase`) —
+  57 files, 56 passed / 1 failed, completes. The 1 red was this release's own known-red arithmetic, fixed
+  in `d58ea4e1365`.
+- _the renderer regex/glob suites nearest this sync_ (`right-sidebar/file-explorer` + `settings/search`) —
+  268 passed, completes.
+- _cross-project interaction_ — `--project bun` alone reproduces it.
+- _worker-count contention and the JSON reporter_ — 8 and 16 workers both hang; single projects complete
+  with the same reporters.
+
+**Tool limits on this box, so nobody spends the hour again:** `sudo -n` fails, so `fs_usage` (which would
+name the file a spinning worker still reads in 15 s) is unavailable; `sample` returns only
+`??? in bun.exe` because bun-compiled workers carry no JS symbols; `lsof -p` on a spinning worker shows
+nothing but cwd, because it re-reads already-open handles.
+
+**First step for the follow-up:** run `ORCA_VITEST_ISOLATE_EVERY_FILE=1 gate-unit` once. That leaves
+`sharedWorkerFiles` empty (`config/vitest.config.ts`), deletes the `-shared` projects entirely and runs
+every file in its own worker — the cheapest test of whether worker reuse is involved at all. It changes
+what the gate runs, so it is a diagnostic and not a verdict. After that, localise with **repeated**
+probes (each shard three times) rather than a deterministic bisect. A probe without
+`pkill -9 -f vitest` plus an asserted-empty `pgrep -f vitest` beforehand does not count as evidence: the
+one bisect that produced a false "both directories spin" here was matching a leftover worker.
