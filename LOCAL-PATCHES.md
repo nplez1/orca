@@ -7603,3 +7603,31 @@ not a refusal.
 - `reviewScopeProblem` moved to `local/review-verdict-artifact.mjs`, where artifact scope belongs, because
   `merge-if-ready.mjs` was at 603 of its 600 counted lines. `local/merge-ci-checks.mjs` was split out of the
   same file for the same reason.
+
+### `local(lint)`: the 2026-12-11 PR gate — one upstream comment accepted, fifteen stale entries pruned
+
+The PR gatekeeper refused #537 on gate 3, which found two things at once, and neither was this
+branch's own red.
+
+- **`check-upstream-file-comments` grew by one line**, 4878 → 4879, from the backport of
+  `stablyai/orca#56684` (`9685c172912`): upstream's fix replaces `posixHolderGoneTest` with
+  `posixHolderMarkedTest` and rewrites the rationale above the steal gate, and a rewritten comment
+  line counts as an added one. Dropping or rewording it was the alternative and it is the worse one —
+  the line is upstream's own text, so a byte-identical hunk is what the next sync merges clean, while a
+  delete-vs-rewrite in the same place is a conflict at exactly the seam this ratchet exists to keep
+  quiet. Recorded with `--init --accept`, and the baseline's `accepted` field now says which line and
+  why. It also records that the allowance expires on its own: `9685c172912` is already an ancestor of
+  `upstream/main`, so once the next sync moves the merge base past it the line stops counting and the
+  total returns to 4878 — the +1 is a counter artifact (a rewritten comment is counted as an added
+  one, and upstream's removed JSDoc line is not subtracted), not a lasting allowance.
+- **Fifteen entries were stale** — thirteen `check-host-mesh-upstream-seams` and two
+  `check:code-quality:changed` — pruned with `node local/gate-lint.mjs --only
+  check-host-mesh-upstream-seams,check:code-quality:changed --prune`. Both steps diff
+  `merge-base(HEAD, origin/main)..HEAD`; on the sync branch that merge base was the whole 1,535-commit
+  import, which is what charged upstream's own rewrites to the fork's budgets, and on a PR branch it
+  is the branch's own diff. The trigger had already fired: #531 and #533 ran the same gate after the
+  sync landed and each ended `PASS (stale entries: run --prune)` with all fifteen named, and nothing
+  acted on it — so this is the first PR to prune them, not the first to see them. Three StarNag
+  `check:code-quality:changed` entries from the same sync went earlier, in `dc21876169c`.
+- The `check:agent-status-map-ratchet` whole-step entry stays, as its own note says: the ENOBUFS abort
+  it covers is a tree-size effect at this tree's file count, not a merge-base one.

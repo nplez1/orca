@@ -39,9 +39,10 @@
     "2026-11-20 sync (upstream 0c6207e3d7): one whole-step entry for `check:code-quality:changed`, which cannot pass before `main` is pushed — E2BIG on the 2000-commit diff, see LOCAL-PATCHES.md § `local(lint)`: the 2026-11-20 sync's lint gate. It goes stale on the first run after `git push origin main`; prune it then. The three ratchets that arrived with this sync were closed in the tree and in two new `.fork.txt` overlays, not here.",
     "2026-12-01 sync (upstream 81b3c26f073): one whole-step entry for `check:agent-status-map-ratchet`, whose upstream checker cannot reach its inputs at this tree's size — `execFileSync git ls-files` aborts with ENOBUFS past the 1 MiB default before reading a file. The ratchet itself measured 0 violations over 13223 files; why it is recorded rather than patched, and the prune trigger: LOCAL-PATCHES.md § `local(ratchets)`: the 2026-12-01 sync's agent-status-map ratchet.",
     "2026-12-01 sync (upstream 81b3c26f073): thirteen `check-host-mesh-upstream-seams` entries, one per declared seam file. That step diffs merge-base(HEAD, origin/main)..HEAD, which on a sync branch is the whole 1535-commit import, so upstream's own rewrites of those files are charged to the fork's seam budget. No seam grew: the fork's added-line set is byte-identical before the sync and in the merged tree in eleven of the thirteen files, `config/main-blocking-helper-baseline.txt` shrank to one row, and `config/react-compiler-bailout-baseline.txt` is generated and re-taken each sync with no host-mesh row in it at all. Prune all thirteen with `node local/gate-lint.mjs --prune` on the first run after this sync lands on `main`, where the base stops spanning upstream: LOCAL-PATCHES.md § `local(lint)`: the 2026-12-01 sync scores a merge commit, so the mesh seam register reds on thirteen files.",
-    "2026-12-01 sync (upstream 81b3c26f073): five `check:code-quality:changed` entries, three upstream casts and the star toast's amber palette. They red here because that step diffs `origin/main` (`acc45632bef`, the pre-sync tip), so the whole 1535-commit import reads as added lines, while every one of the flagged lines is upstream's own code: the flagged files are byte-identical to `upstream/main`, or carry the fork's delta elsewhere in them. The step's other three findings, the fork's own `link-affordance-declares-url` rule on upstream's new GitHub link buttons, were closed in the tree with `data-link-url` rather than recorded. Prune all five with `node local/gate-lint.mjs --prune` on the first run after this sync lands on `main`: LOCAL-PATCHES.md § `local(lint)`: the 2026-12-01 sync's changed-code gate."
+    "2026-12-01 sync (upstream 81b3c26f073): five `check:code-quality:changed` entries, three upstream casts and the star toast's amber palette. They red here because that step diffs `origin/main` (`acc45632bef`, the pre-sync tip), so the whole 1535-commit import reads as added lines, while every one of the flagged lines is upstream's own code: the flagged files are byte-identical to `upstream/main`, or carry the fork's delta elsewhere in them. The step's other three findings, the fork's own `link-affordance-declares-url` rule on upstream's new GitHub link buttons, were closed in the tree with `data-link-url` rather than recorded. Prune all five with `node local/gate-lint.mjs --prune` on the first run after this sync lands on `main`: LOCAL-PATCHES.md § `local(lint)`: the 2026-12-01 sync's changed-code gate.",
+    "2026-12-11: the fifteen entries still listed from the 2026-12-01 sync were pruned — thirteen `check-host-mesh-upstream-seams` and two `check:code-quality:changed`; three StarNag `check:code-quality:changed` entries from the same sync went earlier, in dc21876169c — after #531 and #533 had already reported all fifteen stale (`PASS (stale entries: run --prune)`) and nobody acted on it. Both steps diff `merge-base(HEAD, origin/main)..HEAD`: on the sync branch that base was the whole 1535-commit import, which charged upstream's own rewrites to the fork's budgets, and on a PR branch it is the branch's own diff. The `check:agent-status-map-ratchet` whole-step entry stays, as its own note says — the ENOBUFS abort it covers is a tree-size effect, not a merge-base one: LOCAL-PATCHES.md § `local(lint)`: the 2026-12-11 PR gate."
   ],
-  "recordedAt": "2026-12-01",
+  "recordedAt": "2026-12-11",
   "entries": [
     {
       "step": "check:agent-status-map-ratchet",
@@ -49,111 +50,6 @@
       "class": "upstream-spawnsync-output-cap",
       "owner": "local(ratchets)",
       "evidence": "LOCAL-PATCHES.md § local(ratchets): the 2026-12-01 sync's agent-status-map ratchet. Upstream's checker (e516efcb61c, byte-identical at 81b3c26f073) lists src/renderer/src and tests with an execFileSync git ls-files call that passes no maxBuffer, so the 1 MiB default aborts it at this tree's size: 1062607 bytes over 13569 paths at cf94b76d45c, against 1011215 bytes over 12936 paths at the fork tip acc45632bef before that merge. The abort is ENOBUFS, so the step prints no failure line and only wholeStep can cover it. The ratchet has nothing to report: driven through its own violations() export over 13223 files, 336 of them carrying the status-map symbols, it finds 0 violations at 2095ea8d192. Not a fork-introduced finding; prune when upstream passes a maxBuffer."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^config/main-blocking-helper-baseline\\.txt: \\d+ line\\(s\\) against a budget of 1",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. Upstream re-measures this baseline file itself, so the 149 lines are its rows moving across a diff base that spans 1535 upstream commits. The fork's own surface here shrank: `git diff 27a700fd8d6..origin/main` charged 13+/1- to this file at the pre-sync fork tip and `git diff 81b3c26f073..HEAD` charges 1+/1- (the 21 to 22 raise on bot-tools-file.ts), because the fork's other rows moved to config/main-blocking-helper-baseline.fork.txt, an overlay the check skips."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^config/react-compiler-bailout-baseline\\.txt: \\d+ line\\(s\\) against a budget of 2",
-      "class": "foreign: a generated baseline re-taken at the merged tree",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The file says `Generated; never hand-edit` and every sync re-takes it with `pnpm check:react-compiler-compat-ratchet --update`, so its rows measure the merged tree, not this branch's work: no row names a host-mesh or host-graph file now or at origin/main, and the register's own row records that the mesh hook stopped bailing out and its row was pruned. The 44 lines are upstream's re-measured rows plus that re-take, and the step cannot tell either from a seam."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^config/zod-prefer-lazy-baseline\\.txt: \\d+ line\\(s\\) against a budget of 1",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(sync)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. Upstream's eager-zod baseline, which no host code touches: the fork's delta is 0+/1- both at origin/main against 27a700fd8d6 and at HEAD against 81b3c26f073, and the register's row records that the 2026-11-27 sync repair removed one row and that its budget is not mesh allowance. The 135 lines are upstream's own schema rewrites inside a diff base that spans the whole import."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/main/ipc/mobile\\.ts: \\d+ line\\(s\\) against a budget of 3",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The fork's added lines are byte-identical on both sides of the sync — 5+/1- against 27a700fd8d6 at origin/main and 5+/1- against 81b3c26f073 at HEAD (two imports of fork modules, one fork-comment-ok line, the meshOwned const and the filter that reads it) — so the 40 lines are upstream's rewrite of this handler. Separately noted in that patch: this 6-line seam already exceeds the register row's budget of 3 on the pre-sync tree, a staleness the empty diff on main hides and this branch does not spend."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/main/runtime/rpc/methods/rpc-method-registry\\.ts: \\d+ line\\(s\\) against a budget of 2",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. Upstream rewrote the registry in this sync, so the 347 lines are its own churn. The fork's seam is exactly the two lines the budget allows, unchanged from origin/main: `git diff 81b3c26f073..HEAD` on the file prints one FORK_RPC_METHODS import and one spread and nothing else, the same 2+/0- `git diff 27a700fd8d6..origin/main` charged before the merge."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/main/runtime/rpc/server/pairing/pairing-offer-requests\\.ts: \\d+ line\\(s\\) against a budget of 9",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The fork's 6+/1- (the `fresh` and `offerTtlMs` arguments and their pass-through) is byte-identical at origin/main and at HEAD, so the 57 lines are upstream's rewrite of the offer path. Measured against the merged upstream the seam is 7 lines, inside its 9-line budget."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/main/runtime/rpc/server/runtime-rpc-pairing\\.ts: \\d+ line\\(s\\) against a budget of 10",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The fork's 6+/3- (`fresh` plus the branch choosing addDevice over the reuse paths) is byte-identical at origin/main and at HEAD, so the 16 lines are upstream's own changes to the registry boundary. Measured against the merged upstream the seam is 9 lines, inside its 10-line budget."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/main/startup/runtime-startup/main-process-runtime-launch\\.ts: \\d+ line\\(s\\) against a budget of 3",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The fork's 3+/0- (one import, one installHostMeshRuntime call and the max-lines directive) is byte-identical at origin/main and at HEAD, and is exactly the declared budget when measured against the merged upstream; the 175 lines are upstream's rewrite of the launch script."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/renderer/src/components/settings/host-rows/ServerListRow\\.tsx: \\d+ line\\(s\\) against a budget of 2",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The fork's 1+/1- (`py-px` and `leading-4` off upstream's chip) is byte-identical at origin/main and at HEAD, and is exactly the declared budget against the merged upstream; the 187 lines are upstream's rewrite of the settings row."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/renderer/src/components/settings/runtime-environments/catalog/RuntimeEnvironmentsPane\\.tsx: \\d+ line\\(s\\) against a budget of 3",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The fork's 3+/0- (one import and one <HostGroupSection /> element) is byte-identical at origin/main and at HEAD, and is exactly the declared budget against the merged upstream; the 52 lines are upstream's rewrite of the pane."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/renderer/src/components/settings/runtime-environments/server-rows/runtime-server-row-menu\\.tsx: \\d+ line\\(s\\) against a budget of 3",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The fork's 3+/0- (one optional `meshItems` slot beside the row actions) is byte-identical at origin/main and at HEAD, and is exactly the declared budget against the merged upstream; the 18 lines are upstream's rewrite of the overflow menu."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/renderer/src/components/settings/runtime-environments/server-rows/runtime-server-row\\.tsx: \\d+ line\\(s\\) against a budget of 3",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The fork's 3+/0- (one import, the <MeshMemberAffordance /> chip and the `meshItems` slot) is byte-identical at origin/main and at HEAD, and is exactly the declared budget against the merged upstream; the 150 lines are upstream's rewrite of the host row."
-    },
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "match": "^src/shared/remote-runtime/protocol/protocol-version\\.ts: \\d+ line\\(s\\) against a budget of 2",
-      "class": "foreign: a merge diff charges upstream's own rewrite to the fork",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync scores a merge commit. The fork's 10+/12- is byte-identical at origin/main and at HEAD, and only two of those lines are this register's (one import, one capability entry): the rest are other features' seams in upstream's capability list — host-settings replication, host graph, Jira, workspace-path search and the runtime-protocol-versions re-export — which the register deliberately does not budget. The 4 lines the step charges are upstream's own edits to the file."
-    },
-    {
-      "step": "check:code-quality:changed",
-      "match": "^src/renderer/src/components/right-sidebar/checks-panel/comments/comments-list\\.tsx: Do not use any type assertions\\.",
-      "class": "foreign: a merge diff reports upstream's own moved cast as an added line",
-      "owner": "local(lint)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync's changed-code gate. The file is byte-identical to upstream/main, so `setDisplayMode(value as PRCommentsListDisplayMode)` at :207 is upstream's code, not the fork's. It first appears upstream in 2536c1d569f (#38101), a module reorganisation whose own changed-lines gate read the cast as moved code; this fork's base predates that move and holds no copy of the assertion text at any changed path the existing-assertion matcher seeds from, so the merge makes it a new red here."
-    },
-    {
-      "step": "check:code-quality:changed",
-      "match": "^src/main/ipc/settings/settings-update-side-effects\\.ts: Do not use any type assertions\\.",
-      "class": "foreign: a merge diff reports upstream's own cast as an added line",
-      "owner": "local(lint)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12-01 sync's changed-code gate. Upstream created this file in ec25d2e38ff (#51047); the fork's entire delta in it is the `worktreeLayoutMode` hunk at :101-107 (`git diff upstream/main HEAD` prints that hunk and nothing else), and neither flagged line (:120 `(before as Record<string, unknown>)[key]`, :130 `key as SettingsChangedKey`) is in it. The fork's overlay line is what puts the file in the changed set, so this is the shape the gate's own SUPPRESSED_CHANGED_LINES_DIAGNOSTICS exempts for `tui-agent-config.ts`; it is recorded here instead because that map belongs to the step."
     }
   ]
 }
