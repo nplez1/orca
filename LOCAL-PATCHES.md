@@ -7843,3 +7843,25 @@ that names no id). Each fails if the tolerance is reverted; the neighbouring sui
 
 Not done deliberately: the Rust host is not taught to emit the canonical order. It emits nothing, and
 inventing copy there is what drifted in the first place.
+
+### `local(runtime)`: a status probe no longer blanks a view's known status
+
+Completes the fixture entry above: that one keeps a real view's menu from re-keying, this one removes
+the fragility underneath it, which the fixture change would otherwise have left unproven.
+
+`getRuntimeEnvironmentStatus` published its pending cache entry with `status: null` and notified, so
+every reader that keys on the view's `runtimeId` (the teammate view's status, the agent-launch
+preferences resource) re-keyed, re-acquired and re-probed — one microtask round each time, never yielding
+to a macrotask. It now **carries the previous observed status forward** while the refresh is in flight,
+keeps `statusCheckedAt = null` so the read still counts as stale, and notifies when a failed refresh drops
+a carried status.
+
+`src/renderer/src/runtime/rpc/compatibility/runtime-compatibility-probe.test.ts` pins it: a sync read
+during an in-flight refresh still sees the last status, and a failed refresh clears the entry so the next
+call probes again. The first case fails with `expected null to deeply equal {…}` if the carry is removed,
+so the fix cannot be dropped silently while the corrected fixture keeps the end-to-end test green.
+
+Left alone, recorded rather than fixed: `ensureRuntimeEnvironmentCompatible` in the same file and the
+fork's copy in `src/renderer/src/runtime/runtime-rpc-client.ts:144-182` build their pending entries the
+same way. Neither is on the path that looped, and widening this diff into three call sites during a
+release buys nothing the pin does not already hold.
