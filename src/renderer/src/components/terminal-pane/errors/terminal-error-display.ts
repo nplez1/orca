@@ -56,7 +56,8 @@ const LEGACY_TERMINAL_HOST_GONE_PATTERN =
 const UNREATTACHABLE_SESSIONS = [
   'SSH_SESSION_EXPIRED:[ \\t]*\\S*(?:[ \\t]+SSH_PTY_IDENTITY_MISMATCH)?',
   'PTY "[^"\\r\\n]*" not found(?: \\(identity mismatch\\))?',
-  '(?:SessionNotFoundError: )?Session not found: \\S+'
+  '(?:SessionNotFoundError: )?Session not found: \\S+',
+  '(?:SessionNotFoundError: )?Session \\S+ not found'
 ].map(tokenPattern)
 
 // Retired delivery proves the shell is alive; separate it from missing sessions so the copy cannot tell users to abandon a running agent.

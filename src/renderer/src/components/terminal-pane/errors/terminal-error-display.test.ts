@@ -1,0 +1,15 @@
+import { describe, expect, it } from 'vitest'
+import { humanizeTerminalError } from './terminal-error-display'
+
+const CANONICAL = 'SessionNotFoundError: Session not found: abc-123'
+const SWAPPED = 'Session abc-123 not found'
+
+describe('humanizeTerminalError session absence', () => {
+  it('replaces either word order with copy a user can act on, never the transport string', () => {
+    for (const message of [CANONICAL, SWAPPED]) {
+      const shown = humanizeTerminalError(message)
+      expect(shown).not.toBe(message)
+      expect(shown).not.toContain('abc-123')
+    }
+  })
+})

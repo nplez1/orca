@@ -7770,3 +7770,32 @@ hardening assertions are untouched. The shipped script's identity was **not** ch
 an upstream test green. The identity is the invariant; a test that assumes upstream's name follows it.
 Note the suite is `config/scripts`-side and runs in the unit lane, so a regression here reds the release's
 Linux lane rather than any app behaviour.
+
+### `local(pty)`: a session absence reads as recoverable in either word order (#534)
+
+Fork issue #534: after a relaunch, restored panes showed a raw `Terminal error — Session <handle> not
+found` instead of cold-restoring. The report traced it to the packaged Rust host wording the id in the
+middle (`server.rs`) while every recognizer matched the Node daemon's `Session not found: <id>`.
+
+**The producer is already gone on this branch.** The sync's v69 detached Rust PTY host (`776ca9210e0`)
+has no session-absence copy at all — `grep -rc "not found" native/orca-terminal-host/src/*.rs` is 0 in
+all seven files — and signals an exited session structurally, through `exitedSessions`. The only producer
+left is the Node daemon's own `SessionNotFoundError` (`src/main/daemon/protocol/daemon-errors.ts:45`),
+which already writes the canonical order. So #534's symptom cannot occur with this release's host.
+
+What remains is the fragility that cost a release: the classification downstream is an error **class**,
+not a string, and the class was only produced by a literal prefix match, so a second wording degraded
+silently into a fatal toast. Both orders are now accepted, at each of the four places that read the
+string: `daemon-errors.ts` (`decodeDaemonResponseError`), `ipc-pty-connect.ts` (`LOCAL_SESSION_NOT_FOUND`,
+the respawn path), `terminal-error-display.ts` (`UNREATTACHABLE_SESSIONS`, the localized copy) and
+`liveness.ts` (`isPtyAlreadyGoneError`, which never matched the middle-id form despite reading as if it
+did).
+
+Two tests pin the wording, as the issue asked: `src/main/daemon/protocol/daemon-errors.test.ts`
+(producer → decoder, plus the neighbouring refusal staying a protocol error) and
+`src/renderer/src/components/terminal-pane/errors/terminal-error-display.test.ts` (raw string → copy
+that names no id). Each fails if the tolerance is reverted; the neighbouring suites
+(`adopt-stable-absent-swap`, `daemon-protocol-bump`, `TerminalErrorToast.host-connect`) stay green.
+
+Not done deliberately: the Rust host is not taught to emit the canonical order. It emits nothing, and
+inventing copy there is what drifted in the first place.

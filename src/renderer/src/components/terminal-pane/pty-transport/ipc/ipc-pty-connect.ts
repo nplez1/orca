@@ -24,7 +24,8 @@ import { isWindowsCodexRestartKeptRunning } from '@/lib/agent-session/accounts/a
 import type { IpcPtyTransportOptions, PtyConnectResult, PtyTransport } from '../pty-transport-types'
 
 const SSH_PTY_CONNECTION_MISMATCH_MARKER = 'belongs to SSH connection'
-const LOCAL_SESSION_NOT_FOUND = /Session not found: \S/
+// Either word order: the daemon puts the id last, a host may put it in the middle.
+const LOCAL_SESSION_NOT_FOUND = /Session not found: \S|Session \S+ not found/
 
 type PtyConnectOptions = Parameters<PtyTransport['connect']>[0]
 
