@@ -34,6 +34,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
 import { resolveWorkspaceAgent } from '../../../../shared/bots/workspace-agent-resolution'
 import { STRUCTURED_AGENT_SESSION_REVEAL_RUNTIME_CAPABILITY } from '../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
+import { AGENT_LAUNCH_SETTINGS_CAPABILITY } from '../../../../shared/agent-launch/contracts/agent-launch-runtime-capability'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
@@ -80,7 +81,10 @@ const VIEW_ENV_STATUS = {
   liveLeafCount: 1,
   runtimeProtocolVersion: RUNTIME_PROTOCOL_VERSION,
   minCompatibleRuntimeClientVersion: MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION,
-  capabilities: [STRUCTURED_AGENT_SESSION_REVEAL_RUNTIME_CAPABILITY],
+  capabilities: [
+    STRUCTURED_AGENT_SESSION_REVEAL_RUNTIME_CAPABILITY,
+    AGENT_LAUNCH_SETTINGS_CAPABILITY
+  ],
   appVersion: '1.0.0',
   protocolVersion: RUNTIME_PROTOCOL_VERSION,
   minCompatibleMobileVersion: MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION

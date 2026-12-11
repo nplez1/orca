@@ -7752,6 +7752,50 @@ culprit, and when the harness kills it the worker can survive as an orphan — o
 A probe without `pkill -9 -f vitest` plus an asserted-empty `pgrep -f vitest` beforehand does not count as
 evidence: the one bisect that produced a false "both directories spin" was matching a leftover worker.
 
+**Resolved 2026-12-11 — see the next entry.** The menu _does_ open in this test: its body is
+rendered and then re-rendered forever from microtasks, so the DOM never reaches a settled commit the
+`findByText` poll can see. It is a fixture defect, not a product regression.
+
+### `local(test)`: the teammate view's fixture advertises the agent-launch settings it really has
+
+Fixes the hang in the previous entry. Anchor: `VIEW_ENV_STATUS.capabilities` in
+`src/renderer/src/components/bots/workspace-agent-resolution.test.tsx` (about line 84, plus one import
+of `AGENT_LAUNCH_SETTINGS_CAPABILITY`). The fixture's view advertised only
+`STRUCTURED_AGENT_SESSION_REVEAL_RUNTIME_CAPABILITY`; it now also advertises
+`settings.agent-launch.v1`. Nothing else in the test changed: no timeout, no skip, no assertion.
+
+**How it was found.** `kill -USR1` on the spinning `forks.js` worker opens the inspector even while JS
+is busy (`--report-on-signal` does not: it needs the event loop). CDP `Debugger.pause` then showed
+`processRootScheduleInMicrotask → performSyncWorkOnRoot` rendering `TabBarNewTabMenuBody` /
+`BotNewChatMenuItems`, so the menu was open. Breakpoints on `scheduleUpdateOnFiber` and on the resource's
+`refresh`/`forget` showed the cycle.
+
+**The cycle.** The open menu's `useHostAgentMenuSettings` acquires
+`host-agent-launch-preferences-resource` keyed `[environmentId, pairingRevision, runtimeId]`, with
+`observe=true`, so each acquire calls `refresh` → `readHostAgentLaunchSettings` →
+`runtimeEnvironmentSupportsCapability('settings.agent-launch.v1')`. The capability is missing, so
+`readFreshCached` nulls `statusCheckedAt` and the next read calls `getRuntimeEnvironmentStatus` again.
+That function installs a pending cache entry with `status: null` and notifies, so the teammate view's
+`runtimeId` (read from that cache by `teammateViewStatus`) becomes null. The key flips, so the resource
+is forgotten and re-acquired, which refreshes again. When the probe resolves, `runtimeId` returns,
+the key flips back, and the cycle repeats. The mocked `status.get` resolves in a microtask, so the
+loop never yields to a macrotask: every timer, `waitFor` and `--testTimeout` starves.
+
+**Why it is not a product bug.** A view's `status.get` is answered in-process by the owner's own main
+(`answerTeammateViewStatus`, `teammate-view-channel.ts`) from this build's `RUNTIME_CAPABILITIES`. That
+list includes `AGENT_LAUNCH_RUNTIME_CAPABILITIES`, and both status builders filter only browser
+capabilities. So a real view always has the capability. The first probe then keeps a fresh
+`statusCheckedAt`, the next refresh reads the cache, and the cycle ends after one round. Measured: with
+the capability the test opens the menu, clicks `New Home Chat` and sees `bots.chat.reset` reach the view
+environment.
+
+**Upstream's latent fragility, not patched here.** Two flaws only sustain the loop together: a status
+probe blanks a teammate view's known `runtimeId` while it is in flight, and the menu's preferences
+subscription is keyed on that `runtimeId`. By reading the code (not measured in the app), a menu open
+on a view whose status is older than the 60 s TTL should re-key the resource twice and then settle. The smallest upstream fix is for `getRuntimeEnvironmentStatus`
+to carry the previous `status` on its pending entry (or for `teammateViewStatus` to read the last
+verified one). That is product code in upstream's renderer, so it is upstream's to make.
+
 ### `local(identity)`: the Linux packaging test follows the patch, not the other way round
 
 The 2026-12 sync brought upstream's `config/scripts/desktop-distribution/linux/after-install-permission-hardening.test.mjs`
