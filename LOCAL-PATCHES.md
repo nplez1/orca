@@ -7682,17 +7682,37 @@ settles them: `agy-login-change-watch.test.ts` (a 3 s `vi.waitFor` on an `fs.wat
 upstream `e7e41da89`, pass and fail interleaved on an unchanged tree, and fail only while the box carries
 other load (measured at load 8.5 during this release). Loosening either budget was ruled out.
 
-### `local(unit-known-red)`: the 2026-12 sync's unit-suite hang (unresolved, follow-up)
+### `local(unit-known-red)`: the 2026-12 sync's unit-suite hang is one upstream test
 
-The full unit suite does not exit on this machine after the 2026-12 sync. This is **not** recorded in
+The full unit suite did not exit on this machine after the 2026-12 sync. This is **not** recorded in
 `local/unit-known-red.json`: that file allowlists named failing cases, and a spin is not a case that
 fails — it is a worker that never stops, so an entry there would hide the next real red behind it.
+
+**Cause (found 2026-12-09).** One file, one test:
+`src/renderer/src/components/bots/workspace-agent-resolution.test.tsx`, 842 lines added by this sync
+(`0e62c87264e`, upstream #58665). Five of its six tests pass in milliseconds; test 4 (line 439,
+`routes TabBar, search picker, and Chats panel actions in K through the view environment`) hangs alone,
+2 of 2, under **both** bun and node at `--maxWorkers=1`.
+
+The hang is inside `bar.findByText('New Home Chat')`, after `fireEvent.pointerDown` on TabBar's `New tab`
+button: a synchronous `queryByText` at that point returns in 0 ms and finds nothing, and the DOM stays at
+41 nodes, so the `+` create menu never opens in this test's context. From that moment **timers are dead**:
+no `useFakeTimers` exists in any setup file, yet `setTimeout(50)` never resolves, RTL's 1 s `waitFor`
+never expires and `--testTimeout=5000` never fires — a task-starving loop, which is why the worker grew
+to 57 GB and spun one core for 23 h once a killed run orphaned it.
+
+Ruled out by measurement, each with its evidence: the bot catalog (instrumented `publishBots`, 0 calls);
+the menu and the button alone (`tab-bar-create-menu-lazy.test.tsx` 3/3, `TabBarNewTabButton.test.tsx` 8/8);
+a dependency bump (the sync changed no radix / happy-dom / testing-library / react-dom version); and a
+test-only event mistake (this repo's own `pointerDown(trigger, { button: 0, ctrlKey: false })` + `click`
+convention, `tab-bar-create-menu-lazy.test.tsx:180`, still does not open it).
 
 **Shapes observed** (all on `2bfc4adae86`..`d58ea4e1365`):
 
 - the gate's own aggregate run hangs **5 of 5** — 60 min, three at 120 min (16 workers, then 8) and 180
-  min on an idle box — each reporting ~5,185 of ~5,195 files and then never exiting, so `gate-unit`
-  records no verdict;
+  min on an idle box — each reporting ~5,185 files and then never exiting, so `gate-unit` records no
+  verdict; the runnable set is **5,235** files (`runnableFiles()` in `local/unit-lane-files.mjs`), so that
+  5,185 is every file but the one test;
 - one live run sampled at 61 min had a **single** `forks.js` worker at ~100 % CPU for 59 minutes while
   every other worker idled, i.e. a loop, not an idle teardown;
 - `pnpm test --project bun` is **nondeterministic**: it completed once (968 files, two real failures) and
@@ -7722,13 +7742,15 @@ name the file a spinning worker still reads in 15 s) is unavailable; `sample` re
 `??? in bun.exe` because bun-compiled workers carry no JS symbols; `lsof -p` on a spinning worker shows
 nothing but cwd, because it re-reads already-open handles.
 
-**First step for the follow-up:** run `ORCA_VITEST_ISOLATE_EVERY_FILE=1 gate-unit` once. That leaves
-`sharedWorkerFiles` empty (`config/vitest.config.ts`), deletes the `-shared` projects entirely and runs
-every file in its own worker — the cheapest test of whether worker reuse is involved at all. It changes
-what the gate runs, so it is a diagnostic and not a verdict. After that, localise with **repeated**
-probes (each shard three times) rather than a deterministic bisect. A probe without
-`pkill -9 -f vitest` plus an asserted-empty `pgrep -f vitest` beforehand does not count as evidence: the
-one bisect that produced a false "both directories spin" here was matching a leftover worker.
+**What found it, so the next hang costs minutes instead of a day.** `ORCA_VITEST_ISOLATE_EVERY_FILE=1
+gate-unit` reproduced the hang unchanged (5,185 files, log frozen 6 min in), which ruled worker reuse out
+and left a single worker. The localiser is the **file-set diff**: `runnableFiles()` from
+`local/unit-lane-files.mjs` minus the paths the run log reports (`^ ✓|❯|×` lines, `|project| path`) —
+that leaves 50 files here, 49 of them platform skips that report `10 skipped` each and one that hangs.
+Run the survivors **one at a time** under `/usr/bin/timeout`, never as a batch: a batch hides the
+culprit, and when the harness kills it the worker can survive as an orphan — one did here for 23 h.
+A probe without `pkill -9 -f vitest` plus an asserted-empty `pgrep -f vitest` beforehand does not count as
+evidence: the one bisect that produced a false "both directories spin" was matching a leftover worker.
 
 ### `local(identity)`: the Linux packaging test follows the patch, not the other way round
 
