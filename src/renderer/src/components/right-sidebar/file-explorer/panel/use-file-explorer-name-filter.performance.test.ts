@@ -1,9 +1,4 @@
 // @vitest-environment happy-dom
-// Perf contract for #57195: typing in Files search prepares each path of a listing once, not once
-// per rendered row. The fork answers a typed query from the host path index, so the renderer never
-// lists the workspace here: one host search per keystroke, and each response page is normalized,
-// lowercased and composed (NFC) exactly once. Counted on listed paths only, with dotfiles shown so
-// the per-hit dotfile check stays out of the count.
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as CrossPlatformPath from '../../../../../../shared/file-access/cross-platform-path'
@@ -132,13 +127,11 @@ describe('Files name search while typing', () => {
     }
 
     expect(hook.result.current.nameMatches?.total).toBe(1)
-    // A typed query is the host's index search, never an unscoped listing the renderer re-filters.
     expect({ listCalls, searchCalls, lastHostQuery }).toEqual({
       listCalls: 0,
       searchCalls: 7,
       lastHostQuery: 'café-42'
     })
-    // One preparation per path per response page: 7 pages of 400 paths, 100 of them non-ASCII.
     expect({
       normalized: normalized.calls,
       lowercased: lowercased.calls,

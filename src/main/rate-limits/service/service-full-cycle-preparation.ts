@@ -30,8 +30,6 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     }
     const providerSignals = this.providerUsageGate.captureAllSignals()
     const force = options?.force === true
-    // Why: a disabled provider is neither polled nor read from local tooling; each
-    // gate below skips a credential read or substitutes a hidden snapshot.
     const disabled = this.disabledUsageProviderIds()
     const isBlocked = (p: GatedUsageProvider): boolean =>
       disabled.has(p) || providerSignals[p].aborted || !this.isProviderUsageEnabled(p)

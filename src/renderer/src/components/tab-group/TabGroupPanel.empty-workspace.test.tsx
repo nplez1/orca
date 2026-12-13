@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => {
     // not for one that has simply never been seeded.
     closedTerminalTabTombstonesByTabId: {
       'wt-a-emptied': {
-        closedAt: Date.now(),
+        closedAt: 1_700_000_000_000,
         worktreeId: 'wt-a',
         reason: 'user',
         scope: 'workspace'

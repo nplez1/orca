@@ -7865,3 +7865,30 @@ Left alone, recorded rather than fixed: `ensureRuntimeEnvironmentCompatible` in 
 fork's copy in `src/renderer/src/runtime/runtime-rpc-client.ts:144-182` build their pending entries the
 same way. Neither is on the path that looped, and widening this diff into three call sites during a
 release buys nothing the pin does not already hold.
+
+### `local(lint)`: the 2026-12 sync's gate tail, closed
+
+Closing the reds the release gate found once the suite could finish at all:
+
+- **A wall clock in a test.** `TabGroupPanel.empty-workspace.test.tsx` stamped a tombstone with
+  `Date.now()`, which the `test-no-wall-clock` rule refuses. The tombstone needs a number, not the clock:
+  it is now a fixed stamp.
+- **The fork-comment budget.** Three files went over their per-file maxima while the sync's repairs were
+  being written, and are now trimmed to the baseline: `agent-status-extension-test-harness.ts` (16→13),
+  `service-full-cycle-preparation.ts` (8→6) and
+  `use-file-explorer-name-filter.performance.test.ts` (7→0, its contract rationale belongs in this ledger,
+  not above upstream's code). A further 40 lines sit below the guard's per-file threshold, where growth
+  is only visible in the frozen total; those are the repairs' own "why" comments, so the total was
+  re-frozen at 4,821 through the guard's sanctioned `--init --accept` rather than deleting them. The
+  reason is persisted as `accepted` **inside** `local/upstream-file-comments-baseline.json`, so the
+  growth is auditable where the number lives. Trimming them instead would remove the explanation of nine
+  machine-bound reds to satisfy a metric.
+- **The v52 allowlist entry named a title the run no longer reports.** The sync wrapped
+  `lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch` in a
+  describe, so the entry read as `unseen` while the same case failed as `UNEXPECTED`. Re-named to the
+  title the run prints; the case and its evidence are unchanged.
+
+**Not a tree red at all:** `worker-entry-chunk-isolation` fails on a _stale_ `out/main` — five guarded
+entries the older build never emitted. That test's own contract is "when present on disk", so a tree
+without one passes it (measured 4/4 after moving the stale directory aside), and the release build
+regenerates `out/`. Any local gate red here means the build is old, not that the entries are wrong.

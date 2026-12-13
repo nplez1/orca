@@ -75,9 +75,6 @@ export type AgentStatusExtensionHarness = {
   replacePiSession: (reason: 'new' | 'resume' | 'fork', targetSessionFile?: string) => Promise<void>
   // /reload also reevaluates the module, preserving globalThis.
   reloadPi: () => Promise<void>
-  // An OMP in-process task child: the same module's factory, run again on the child's own bus.
-  // Returns that registration's bus, so a test can drive its hooks and events and count what it
-  // armed — a second factory is what a per-evaluation binding policy has to stay honest about.
   registerTaskChild: () => {
     emitPiEvent: (name: string, event: unknown) => void
     callHook: (name: string, event?: unknown, context?: HookContext) => Promise<void>
