@@ -1,5 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
+import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -50,6 +50,25 @@ let verdict: LocalWebhookVerdict
 
 const post = (path: string, body: string, headers: Record<string, string> = {}) =>
   fetch(`http://127.0.0.1:${listener.port() ?? 0}${path}`, { method: 'POST', body, headers })
+
+/**
+ * Takes `port` for this test, or finds it already taken: either way it is not this host's to bind.
+ * Returns the server holding it, so the port can be given back, or null when someone else holds it.
+ */
+async function takePort(port: number): Promise<Server | null> {
+  const squatter = createServer()
+  const mine = await new Promise<boolean>((resolve, reject) => {
+    squatter.once('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE') {
+        resolve(false)
+        return
+      }
+      reject(error)
+    })
+    squatter.listen(port, '127.0.0.1', () => resolve(true))
+  })
+  return mine ? squatter : null
+}
 
 beforeEach(async () => {
   userDataPath = mkdtempSync(join(tmpdir(), 'orca-local-webhooks-listener-'))
@@ -106,16 +125,13 @@ describe('this computer’s webhook listener', () => {
   })
 
   it('falls back to an ephemeral port, and says so, when its own port is taken', async () => {
-    const wanted = localWebhookPort(userDataPath)
-    // This profile's port, held by something else before this host gets to it.
-    listener.stop()
-    const squatter = createServer()
-    await new Promise<void>((resolve, reject) => {
-      squatter.once('error', reject)
-      squatter.listen(wanted, '127.0.0.1', resolve)
-    })
+    // A profile of its own: the port has to be taken before this host asks for it, and `stop()` only
+    // starts the close, so squatting the port the listener above just held was a race the nightly lost.
+    const takenPath = mkdtempSync(join(tmpdir(), 'orca-local-webhooks-taken-'))
+    const wanted = localWebhookPort(takenPath)
+    const squatter = await takePort(wanted)
     const other = new LocalWebhookListener({
-      userDataPath,
+      userDataPath: takenPath,
       hook: () => hook(),
       taken: () => 0,
       deliver: async () => 'kept',
@@ -127,13 +143,14 @@ describe('this computer’s webhook listener', () => {
       expect(other.port()).not.toBe(wanted)
       expect(other.stable()).toBe(false)
       const endpoint = readFileSync(
-        join(userDataPath, LOCAL_WEBHOOK_DIR, getEndpointFileName()),
+        join(takenPath, LOCAL_WEBHOOK_DIR, getEndpointFileName()),
         'utf8'
       )
       expect(endpoint).toContain('ORCA_LOCAL_WEBHOOK_STABLE=0')
     } finally {
       other.stop()
-      squatter.close()
+      squatter?.close()
+      rmSync(takenPath, { recursive: true, force: true })
     }
   })
 
