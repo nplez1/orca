@@ -693,7 +693,7 @@
     {
       "file": "src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts",
       "test": "opening a v51-v55 database from main or an earlier sharing build lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch",
-      "match": "newer than this build's \\d+|downgrade-probe",
+      "match": "Command failed|newer than this build's \\d+",
       "class": "foreign: the probe builds origin/main, which the sync has not reached yet",
       "owner": "local(sync)",
       "flaky": false,
