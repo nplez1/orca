@@ -86,6 +86,8 @@ function panel(): React.JSX.Element {
 }
 
 beforeEach(() => {
+  // The panel reads tombstones against the clock, so pin both: a stale stamp hides the surface.
+  vi.useFakeTimers({ now: 1_700_000_000_000, shouldAdvanceTime: true })
   Object.assign(window, {
     api: {
       gh: {
@@ -101,6 +103,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.useRealTimers()
 })
 
 describe('TabGroupPanel empty workspace surface', () => {

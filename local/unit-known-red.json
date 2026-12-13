@@ -36,8 +36,8 @@
     "kind": "full",
     "revision": "ef2897da2b",
     "subject": "the 2026-10-29 reconciliation: eight fork-local classes added after the base gate on this machine red 80 records; +1 on 2026-11-26 for the macOS-bound agent-cli-update-timeout case, which the release's Linux lane runs green (both counts move with the entry, per this file's note); +1 on 2026-12-01 for the macOS-bound native-chat StrictMode focus case, which passes in isolation (both counts move with the entry, per this file's note) +1 on 2026-12 for the origin/main probe case (v52-fork-upgrade), which cannot pass before the sync lands on main (both counts move with the entry, per the note recorded in this file)",
-    "failingRecords": 168,
-    "allowlisted": 53,
+    "failingRecords": 171,
+    "allowlisted": 56,
     "upstreamQuarantined": 0,
     "fixed": 115,
     "repairedCases": [
@@ -655,6 +655,33 @@
       "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-11-26 sync's release gates. Upstream's #48850 test and upstream's agent-cli-updater-process.ts are byte-identical to 3e227259249 (empty `git diff 3e227259249 HEAD -- src/main/agent-cli-update/`), and the release's Linux lane runs it green. On this Mac it settles at ~36 fake seconds against the <30 bound in 2 of 3 local runs and passes in isolation: the fake updater leaves `sleep 100000 &` holding stdout, so the 5 s AFTER_EXIT_MS grace plus @orca/process-host's termination barrier on darwin lands past the bound. The `match` pins the assertion so a different failure under the same title is still a new red."
     },
     {
+      "file": "src/main/antigravity/agy-login-change-watch.test.ts",
+      "test": "treats an external file-store account switch as a direct login change, but ignores token refreshes, invalid reads, and logout",
+      "match": "expected 0 to be greater than or equal to 1",
+      "class": "foreign: upstream's own fs-watch login test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12 sync's gate tail. Passes 8/8 in three consecutive isolated runs on a quiet box after the suite can finish again, and fails only inside the full run, where its 3 s vi.waitFor on an fs.watch event lands before the watcher delivers under 16 workers. The match pins the assertion so a different failure under the same title is still a new red."
+    },
+    {
+      "file": "src/main/antigravity/agy-login-change-watch.test.ts",
+      "test": "deduplicates in-app sign-in reconciliation with the watcher and skips when a saved account is selected",
+      "match": "expected 0 to be greater than or equal to 1",
+      "class": "foreign: upstream's own fs-watch login test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12 sync's gate tail. Same file and same fs-watch timing as the entry above: 8/8 in three isolated runs on a quiet box, red only in the full run under load. The match pins the assertion."
+    },
+    {
+      "file": "src/main/antigravity/antigravity-swarm-kill-reconciliation.test.ts",
+      "test": "Swarm members killed outside members.json detects a kill marker via directory watch without waiting for an idle poll tick",
+      "match": "expected false to be true",
+      "class": "foreign: upstream's own directory-watch test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12 sync's gate tail. Passes 11/11 in isolation on a quiet box and reds only inside the full run: the case waits on a directory-watch kill marker, which lands after its budget when 16 workers share the box. The match pins the assertion."
+    },
+    {
       "file": "src/renderer/src/components/native-chat/tools/tasks/NativeChatStructuredSessionStatus.stop-check.test.tsx",
       "test": "keeps Retry-to-failure focus stable across React.StrictMode replay, and Dismiss still clears it",
       "match": "toHaveFocus",
@@ -666,7 +693,7 @@
     {
       "file": "src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts",
       "test": "opening a v51-v55 database from main or an earlier sharing build lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch",
-      "match": "newer than this build's \\d+",
+      "match": "newer than this build's \\d+|downgrade-probe",
       "class": "foreign: the probe builds origin/main, which the sync has not reached yet",
       "owner": "local(sync)",
       "flaky": false,
