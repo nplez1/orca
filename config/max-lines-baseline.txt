@@ -72,6 +72,7 @@ inline src/main/rate-limits/service/service-fetch-targets.ts
 inline src/main/rate-limits/service/service-full-cycle-preparation.ts
 inline src/main/rate-limits/service/service-polling.ts
 inline src/main/rate-limits/service/service-state.ts
+inline src/main/runtime/agent-conversations/agent-conversation-send-wait.test.ts
 inline src/main/runtime/agent-session/environment/runtime-account-controller.ts
 inline src/main/runtime/construction/runtime-construction.ts
 inline src/main/runtime/construction/runtime-service-state.ts

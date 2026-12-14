@@ -57,7 +57,6 @@ afterEach(async () => {
     rmSync(directory, { recursive: true, force: true })
     directory = undefined
   }
-  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -571,34 +570,13 @@ it('waits as a long poll, subscribed before it reads, and lets go on every exit'
     }
   })
   const reads = current.host.journalReads
-  let windowRead = Promise.withResolvers<void>()
   const journalReads = vi.spyOn(current.host, 'journalReads').mockImplementation(async (id) => {
     order.push('read')
-    const journal = await reads(id)
-    return {
-      ...journal,
-      operationWindow: async (anchors, options) => {
-        const window = await journal.operationWindow(anchors, options)
-        windowRead.resolve()
-        return window
-      }
-    }
+    return reads(id)
   })
-  // Ending a wait mid-read cuts the read short (`unproven`), so each exit waits until the read has
-  // landed. Racing the pending wait keeps an early exit a failed assertion instead of a hang.
-  const readLanded = async (pending: Promise<unknown>): Promise<void> => {
-    await Promise.race([windowRead.promise, pending])
-    windowRead = Promise.withResolvers<void>()
-  }
 
-  // Timeout. The clock stands still until the read has landed, so a slow runner can't let the
-  // deadline abort the read first.
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-  const timedOut = agentWait(REQUEST_A, 30)
-  await readLanded(timedOut)
-  await vi.advanceTimersByTimeAsync(30)
-  expect((await timedOut).status).toBe('timed_out')
-  vi.useRealTimers()
+  // Timeout.
+  expect((await agentWait(REQUEST_A, 30)).status).toBe('timed_out')
   expect(order[0]).toBe('subscribe')
   expect(live).toBe(0)
 
@@ -610,26 +588,22 @@ it('waits as a long poll, subscribed before it reads, and lets go on every exit'
     {},
     { signal: controller.signal }
   )
-  await readLanded(aborted)
-  expect(live).toBe(2)
+  await vi.waitFor(() => expect(live).toBe(2))
   controller.abort()
   expect(resultOf<AgentWaitResult>(await aborted).status).toBe('timed_out')
   expect(live).toBe(0)
 
-  // Error: the journal can't be read. The long deadline means only the failed read can end it.
+  // Error: the journal can't be read.
   journalReads.mockRejectedValueOnce(new Error('journal unreadable'))
-  expect(await agentWait(REQUEST_A, 60_000)).toMatchObject({
-    status: 'unproven',
-    reason: 'unread'
-  })
+  expect(await agentWait(REQUEST_A, 30)).toMatchObject({ status: 'unproven', reason: 'unread' })
   expect(live).toBe(0)
 
-  // Done: answered as soon as the read lands, so the long deadline is never reached.
+  // Done.
   await writeTurn(current, person, 'person-turn', 'completed', 'success')
   const handoff = await handoffOf(current, sent.chat.operationId)
   await current.settleAccepted(handoff, 'queued-turn')
   await writeTurn(current, handoff, 'queued-turn', 'completed', 'success')
-  expect((await agentWait(REQUEST_A, 60_000)).status).toBe('done')
+  expect((await agentWait(REQUEST_A, 30)).status).toBe('done')
   expect(live).toBe(0)
 
   // The server bounds the wait.
@@ -754,20 +728,19 @@ it('completes the orchestration receipt once, rejects non-UUID send IDs, and kee
   expect(submission?.source?.kind).toBe('user')
 
   // A receipt miss on a profile with no orchestration DB returns receipt_unavailable without opening one.
-  vi.spyOn(runtime, 'getExistingOrchestrationDbForReceipts').mockReturnValueOnce(null)
+  vi.spyOn(runtime, 'getExistingOrchestrationDb').mockReturnValueOnce(null)
   const getDbSpy = vi.spyOn(runtime, 'getOrchestrationDb')
-  const getReceiptDbSpy = vi.spyOn(runtime, 'getOrchestrationDbForReceipts')
   expect(
     resultOf<AgentWaitResult>(await dispatch('agent.wait', { requestId: REQUEST_B, timeoutMs: 50 }))
   ).toMatchObject({ status: 'unproven', reason: 'receipt_unavailable' })
   // A local replay-only retry miss also does not open/create an orchestration DB.
-  vi.spyOn(runtime, 'getExistingOrchestrationDbForReceipts').mockReturnValueOnce(null)
+  vi.spyOn(runtime, 'getExistingOrchestrationDb').mockReturnValueOnce(null)
   expect(await send(REQUEST_B, 'missing', { replayOnly: true })).toMatchObject({
     ok: false,
     error: { code: 'retry_not_replayable' }
   })
   // A fresh send to an unsupported terminal handle on a cold profile also opens no DB.
-  vi.spyOn(runtime, 'getExistingOrchestrationDbForReceipts').mockReturnValueOnce(null)
+  vi.spyOn(runtime, 'getExistingOrchestrationDb').mockReturnValueOnce(null)
   expect(
     await dispatch(
       'agent.send',
@@ -776,7 +749,6 @@ it('completes the orchestration receipt once, rejects non-UUID send IDs, and kee
     )
   ).toMatchObject({ ok: false, error: { code: 'agent_terminal_handle' } })
   expect(getDbSpy).not.toHaveBeenCalled()
-  expect(getReceiptDbSpy).not.toHaveBeenCalled()
 })
 
 it('preserves local short-RPC connection headroom and aborts queued receipt reads on disconnect or deadline', async () => {
@@ -825,10 +797,10 @@ it('returns within the deadline under reader contention and propagates abort int
   )
   await current.settleAccepted(sent.chat.operationId, 'contended-turn')
   await writeTurn(current, sent.chat.operationId, 'contended-turn', 'running')
-  // A cold receipt read spawns a reader worker and can outlast the 120ms deadline before any verdict is read.
-  await current.store.readCommandReceipt({ kind: 'global' }, sent.chat.operationId)
 
   // Case 1: Once the initial running verdict is read, block any subsequent read; deadline must still return promptly.
+  // fork-comment-ok: why the deadline needs headroom over the reads it pays for
+  // It also pays for the receipt, the fence and that first read, so a tighter one expires mid-read.
   const realReads = current.host.journalReads
   let readCalls = 0
   const readsSpy = vi.spyOn(current.host, 'journalReads').mockImplementation(async (id) => {
@@ -836,10 +808,10 @@ it('returns within the deadline under reader contention and propagates abort int
     if (readCalls === 1) {
       return realReads(id)
     }
-    return new Promise(() => {})
+    throw new Error('a wake read the journal again')
   })
   const timedOut = resultOf<AgentWaitResult>(
-    await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 120 })
+    await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 1_000 })
   )
   expect(timedOut).toMatchObject({ status: 'timed_out', stage: 'turn_running' })
   expect(readCalls).toBe(1)
@@ -872,4 +844,58 @@ it('returns within the deadline under reader contention and propagates abort int
     status: 'unproven',
     reason: 'unread'
   })
+})
+
+it('keeps a running turn timed out when the prompt read behind its verdict fails', async () => {
+  const { send, dispatch, rig: current } = await start()
+  const sent = receiptOf(await send(REQUEST_A, 'running turn with an unreadable prompt'))
+  await eventually(async () =>
+    expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
+  )
+  await current.settleAccepted(sent.chat.operationId, 'unreadable-prompt')
+  await writeTurn(current, sent.chat.operationId, 'unreadable-prompt', 'running')
+
+  // fork-comment-ok: why a failing prompt read must not cost the stage already read
+  // The prompt only decorates the verdict: a failing read may cost `blockedOn`, never the stage.
+  const workSpy = vi.spyOn(current.host, 'currentWork').mockImplementation(async () => {
+    throw new Error('journal SQL reader is closed')
+  })
+  expect(
+    resultOf<AgentWaitResult>(
+      await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 1_000 })
+    )
+  ).toMatchObject({ status: 'timed_out', stage: 'turn_running' })
+  expect(workSpy).toHaveBeenCalled()
+})
+
+it('keeps a running turn timed out when the deadline lands in the prompt read', async () => {
+  const { send, dispatch, rig: current } = await start()
+  const sent = receiptOf(await send(REQUEST_A, 'running turn with a slow prompt read'))
+  await eventually(async () =>
+    expect((await current.submission(sent.chat.operationId))?.handedOverAt).toBeDefined()
+  )
+  await current.settleAccepted(sent.chat.operationId, 'slow-prompt')
+  await writeTurn(current, sent.chat.operationId, 'slow-prompt', 'running')
+
+  // fork-comment-ok: this test exists to prove the deadline's own abort does not erase the stage
+  // The deadline withdraws the prompt read, not the turn's stage: that was read before it.
+  const workSpy = vi.spyOn(current.host, 'currentWork').mockImplementation(
+    (_id, options) =>
+      new Promise((_resolve, reject) => {
+        const signal = options?.signal
+        if (!signal) {
+          return
+        }
+        if (signal.aborted) {
+          return reject(signal.reason)
+        }
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      })
+  )
+  expect(
+    resultOf<AgentWaitResult>(
+      await dispatch('agent.wait', { requestId: REQUEST_A, timeoutMs: 1_000 })
+    )
+  ).toMatchObject({ status: 'timed_out', stage: 'turn_running' })
+  expect(workSpy).toHaveBeenCalled()
 })

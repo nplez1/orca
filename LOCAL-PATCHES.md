@@ -7912,3 +7912,41 @@ gate's isolated re-run, so a real break behind one of those titles gets no secon
 true" covers two assertions in that test — so a genuine kill-watcher break there is absorbed rather than
 flagged. Both are the price of those titles' own assertion text, and both are one hunk from being
 tightened if the assertions diverge.
+
+### `local(test)`: the merge union crosses a file's line budget, so it takes a ratchet row
+
+`agent-conversation-send-wait.test.ts` is 805 counted lines after merging `origin/main`, and neither side
+alone was over: the base sat at 760, this branch added 4, and main's #533 added 41. `config/max-lines-baseline.txt`
+forbids a row "to get CI green" and prefers a split, but its own header covers only growth from new prose —
+this is the case `LOCAL-PATCHES.md` already records, a file crossing its maximum with no new prose at all.
+The row is the honest record of a merge interaction; splitting upstream's largest single test out of its
+shared-fixture file during a release would risk new failures for a line count. It shrinks again on the next
+`check:max-lines-ratchet --prune`, and the file is `main`'s to split when it next touches it.
+
+### `local(lint)`: the 2026-12-11 PR gate — one upstream comment accepted, fifteen stale entries pruned
+
+The PR gatekeeper refused #537 on gate 3, which found two things at once, and neither was this
+branch's own red.
+
+- **`check-upstream-file-comments` grew by one line**, 4878 → 4879, from the backport of
+  `stablyai/orca#56684` (`9685c172912`): upstream's fix replaces `posixHolderGoneTest` with
+  `posixHolderMarkedTest` and rewrites the rationale above the steal gate, and a rewritten comment
+  line counts as an added one. Dropping or rewording it was the alternative and it is the worse one —
+  the line is upstream's own text, so a byte-identical hunk is what the next sync merges clean, while a
+  delete-vs-rewrite in the same place is a conflict at exactly the seam this ratchet exists to keep
+  quiet. Recorded with `--init --accept`, and the baseline's `accepted` field now says which line and
+  why. It also records that the allowance expires on its own: `9685c172912` is already an ancestor of
+  `upstream/main`, so once the next sync moves the merge base past it the line stops counting and the
+  total returns to 4878 — the +1 is a counter artifact (a rewritten comment is counted as an added
+  one, and upstream's removed JSDoc line is not subtracted), not a lasting allowance.
+- **Fifteen entries were stale** — thirteen `check-host-mesh-upstream-seams` and two
+  `check:code-quality:changed` — pruned with `node local/gate-lint.mjs --only
+  check-host-mesh-upstream-seams,check:code-quality:changed --prune`. Both steps diff
+  `merge-base(HEAD, origin/main)..HEAD`; on the sync branch that merge base was the whole 1,535-commit
+  import, which is what charged upstream's own rewrites to the fork's budgets, and on a PR branch it
+  is the branch's own diff. The trigger had already fired: #531 and #533 ran the same gate after the
+  sync landed and each ended `PASS (stale entries: run --prune)` with all fifteen named, and nothing
+  acted on it — so this is the first PR to prune them, not the first to see them. Three StarNag
+  `check:code-quality:changed` entries from the same sync went earlier, in `dc21876169c`.
+- The `check:agent-status-map-ratchet` whole-step entry stays, as its own note says: the ENOBUFS abort
+  it covers is a tree-size effect at this tree's file count, not a merge-base one.
