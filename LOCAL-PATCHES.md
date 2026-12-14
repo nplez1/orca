@@ -7906,6 +7906,12 @@ runs) and `antigravity-swarm-kill-reconciliation.test.ts` (a directory-watch kil
 three red only when 16 workers share the machine, which is the shape `unit-known-red.json` exists to
 absorb.
 
+A fourth joined them at the merge: `runtime-environments-removed-transports.test.ts` retires a teammate
+view once the server it reaches is removed, and it is **intermittently** red on an unchanged tree — three
+standalone runs gave one red and two green, and its in-gate isolation re-run landed red once. Its sibling
+case in the same file is recorded for the same reason. The evidence says one-in-three rather than "passes
+in isolation", because that is what was measured.
+
 **What that costs, stated rather than hidden:** an allowlisted entry is absorbed as known and skips the
 gate's isolated re-run, so a real break behind one of those titles gets no second look.
 `antigravity-swarm-kill-reconciliation`'s `match` is also coarser than the others — "expected false to be

@@ -36,8 +36,8 @@
     "kind": "full",
     "revision": "ef2897da2b",
     "subject": "the 2026-10-29 reconciliation: eight fork-local classes added after the base gate on this machine red 80 records; +1 on 2026-11-26 for the macOS-bound agent-cli-update-timeout case, which the release's Linux lane runs green (both counts move with the entry, per this file's note); +1 on 2026-12-01 for the macOS-bound native-chat StrictMode focus case, which passes in isolation (both counts move with the entry, per this file's note) +1 on 2026-12 for the origin/main probe case (v52-fork-upgrade), which cannot pass before the sync lands on main (both counts move with the entry, per the note recorded in this file); +3 on 2026-12-11 for the fs-watch and directory-watch cases that pass in isolation and red only under 16 workers (both counts move with the entry, per this file's note)",
-    "failingRecords": 171,
-    "allowlisted": 56,
+    "failingRecords": 172,
+    "allowlisted": 57,
     "upstreamQuarantined": 0,
     "fixed": 115,
     "repairedCases": [
@@ -689,6 +689,15 @@
       "owner": "upstream",
       "flaky": true,
       "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12-01 sync's one machine-bound red. The file is untouched by this sync's review repairs (empty `git diff c0b1c904407..HEAD -- src/renderer/src/components/native-chat/`) and passes 35/35 in isolation on this Mac; it fails only inside the full run, where the StrictMode replay's focus assertion lands before jsdom settles under parallel load. The `match` pins the assertion so a different failure under the same title is still a new red."
+    },
+    {
+      "file": "src/main/ipc/runtime-environments/runtime-environments-removed-transports.test.ts",
+      "test": "desktop: a server removed outside Settings stops redialing retires a teammate view once the server it reaches is removed",
+      "match": "expected true to be false",
+      "class": "foreign: upstream's own removal-scan test, load-bound on macOS",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Intermittent on an unchanged tree, measured the recorded way: three standalone runs gave one red and two green (8/8 each), and the full run reds it under 16 workers — its own in-gate isolation re-run also landed red once. Its sibling case in the same file (the transport that publishes after the removal scan) is already recorded as load-bound for the same reason. The match pins the assertion."
     },
     {
       "file": "src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts",
