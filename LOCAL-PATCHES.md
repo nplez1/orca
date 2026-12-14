@@ -7913,15 +7913,21 @@ true" covers two assertions in that test — so a genuine kill-watcher break the
 flagged. Both are the price of those titles' own assertion text, and both are one hunk from being
 tightened if the assertions diverge.
 
-### `local(test)`: the merge union crosses a file's line budget, so it takes a ratchet row
+### `local(test)`: the merge union crossed a file's line budget, and the hardening waits for a split
 
-`agent-conversation-send-wait.test.ts` is 805 counted lines after merging `origin/main`, and neither side
-alone was over: the base sat at 760, this branch added 4, and main's #533 added 41. `config/max-lines-baseline.txt`
-forbids a row "to get CI green" and prefers a split, but its own header covers only growth from new prose —
-this is the case `LOCAL-PATCHES.md` already records, a file crossing its maximum with no new prose at all.
-The row is the honest record of a merge interaction; splitting upstream's largest single test out of its
-shared-fixture file during a release would risk new failures for a line count. It shrinks again on the next
-`check:max-lines-ratchet --prune`, and the file is `main`'s to split when it next touches it.
+`agent-conversation-send-wait.test.ts` is 810 counted lines as a merge union — base 738, this branch +26,
+main's #533 +46 — while neither side alone was over (784 and 764). The cap is 800 and the ratchet file
+forbids adding a row "to get CI green", so the merge took **main's** version and this branch's race
+hardening in that file (each exit waits for the pending journal read to land, and the timeout case fakes
+the clock so the deadline cannot abort the read first) came out with it.
+
+That hardening was written for one test in a file that now carries two concerns — send/receipt and wait
+long-poll — and re-applying it to main's version lands at 805 again, five over. The fix is to split the
+wait tests into their own file, which needs the shared `start()` harness extracted rather than duplicated;
+that is a refactor of an upstream test file, not a line count to argue with at a release gate. Recorded as
+a named follow-up: **split `agent-conversation-send-wait.test.ts` and re-apply the mid-read hardening to
+the wait tests.** Nothing here is silently dropped — the merge commit says the same, and main's #533 does
+now distinguish a deadline withdrawal from a caller's (`AGENT_WAIT_DEADLINE`), which covers part of it.
 
 ### `local(lint)`: the 2026-12-11 PR gate — one upstream comment accepted, fifteen stale entries pruned
 
