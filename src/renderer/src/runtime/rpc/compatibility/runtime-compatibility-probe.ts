@@ -94,8 +94,6 @@ export async function getRuntimeEnvironmentStatus(
   const previous = runtimeCompatibilityChecks.get(trimmed)
   const carried =
     previous && previous.failedAt === null && previous.status !== null ? previous : null
-  // Why false: an in-flight probe is not a verdict, and recovery drops a doomed pending check by
-  // that flag; only the settled path below marks the entry proven.
   const entry = compatibilityEntry(carried?.status ?? null, false)
   // Keep the last observed status while refreshing so sync readers do not transiently blank to null.
   entry.statusCheckedAt = null

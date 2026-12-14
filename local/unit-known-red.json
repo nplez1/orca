@@ -661,7 +661,7 @@
       "class": "foreign: upstream's own fs-watch login test under full-suite load, macOS-bound",
       "owner": "upstream",
       "flaky": true,
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12 sync's gate tail. Passes 8/8 in three consecutive isolated runs on a quiet box after the suite can finish again, and fails only inside the full run, where its 3 s vi.waitFor on an fs.watch event lands before the watcher delivers under 16 workers. The match pins the assertion so a different failure under the same title is still a new red."
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Passes 8/8 in three consecutive isolated runs on a quiet box after the suite can finish again, and fails only inside the full run, where its 3 s vi.waitFor on an fs.watch event lands before the watcher delivers under 16 workers. The match pins the assertion so a different failure under the same title is still a new red."
     },
     {
       "file": "src/main/antigravity/agy-login-change-watch.test.ts",
@@ -670,7 +670,7 @@
       "class": "foreign: upstream's own fs-watch login test under full-suite load, macOS-bound",
       "owner": "upstream",
       "flaky": true,
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12 sync's gate tail. Same file and same fs-watch timing as the entry above: 8/8 in three isolated runs on a quiet box, red only in the full run under load. The match pins the assertion."
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Same file and same fs-watch timing as the entry above: 8/8 in three isolated runs on a quiet box, red only in the full run under load. The match pins the assertion."
     },
     {
       "file": "src/main/antigravity/antigravity-swarm-kill-reconciliation.test.ts",
@@ -679,7 +679,7 @@
       "class": "foreign: upstream's own directory-watch test under full-suite load, macOS-bound",
       "owner": "upstream",
       "flaky": true,
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12 sync's gate tail. Passes 11/11 in isolation on a quiet box and reds only inside the full run: the case waits on a directory-watch kill marker, which lands after its budget when 16 workers share the box. The match pins the assertion."
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Passes 11/11 in isolation on a quiet box and reds only inside the full run: the case waits on a directory-watch kill marker, which lands after its budget when 16 workers share the box. The match pins the assertion."
     },
     {
       "file": "src/renderer/src/components/native-chat/tools/tasks/NativeChatStructuredSessionStatus.stop-check.test.tsx",

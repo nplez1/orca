@@ -13,6 +13,10 @@ describe('humanizeTerminalError session absence', () => {
     }
   })
 
+  it('replaces a term_<hex> handle, which carries none of the separators', () => {
+    expect(humanizeTerminalError('Session term_9f2c1a7b not found')).not.toContain('term_9f2c1a7b')
+  })
+
   it('leaves a refusal whose word after Session is not a session handle alone', () => {
     expect(humanizeTerminalError('Session profile not found')).toBe('Session profile not found')
   })

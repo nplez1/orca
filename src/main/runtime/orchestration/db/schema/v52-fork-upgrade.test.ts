@@ -276,7 +276,6 @@ describe('opening a v51-v55 database from main or an earlier sharing build', () 
         stdio: 'pipe'
       })
     } catch (error) {
-      // Why line 1: the gate reads only a failure's first line, so the probe's cause has to lead it.
       const stderr = String((error as { stderr?: unknown }).stderr ?? '')
       const cause = stderr.split('\n').find((line) => line.includes('Error'))
       throw new Error(cause?.trim() || String(error))

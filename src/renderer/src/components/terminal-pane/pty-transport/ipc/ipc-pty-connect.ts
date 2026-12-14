@@ -25,7 +25,7 @@ import type { IpcPtyTransportOptions, PtyConnectResult, PtyTransport } from '../
 
 const SSH_PTY_CONNECTION_MISMATCH_MARKER = 'belongs to SSH connection'
 // Either word order: the daemon puts the id last, a host may put it in the middle.
-const LOCAL_SESSION_NOT_FOUND = /Session not found: \S|Session \S*[-:@]\S* not found/
+const LOCAL_SESSION_NOT_FOUND = /Session not found: \S|Session (?:\S*[-:@]\S*|term_\S+) not found/
 
 type PtyConnectOptions = Parameters<PtyTransport['connect']>[0]
 

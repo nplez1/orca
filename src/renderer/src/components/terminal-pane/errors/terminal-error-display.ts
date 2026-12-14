@@ -57,7 +57,7 @@ const UNREATTACHABLE_SESSIONS = [
   'SSH_SESSION_EXPIRED:[ \\t]*\\S*(?:[ \\t]+SSH_PTY_IDENTITY_MISMATCH)?',
   'PTY "[^"\\r\\n]*" not found(?: \\(identity mismatch\\))?',
   '(?:SessionNotFoundError: )?Session not found: \\S+',
-  '(?:SessionNotFoundError: )?Session \\S*[-:@]\\S* not found'
+  '(?:SessionNotFoundError: )?Session (?:\\S*[-:@]\\S*|term_\\S+) not found'
 ].map(tokenPattern)
 
 // Retired delivery proves the shell is alive; separate it from missing sessions so the copy cannot tell users to abandon a running agent.
