@@ -12,4 +12,8 @@ describe('humanizeTerminalError session absence', () => {
       expect(shown).not.toContain('abc-123')
     }
   })
+
+  it('leaves a refusal whose word after Session is not a session handle alone', () => {
+    expect(humanizeTerminalError('Session profile not found')).toBe('Session profile not found')
+  })
 })

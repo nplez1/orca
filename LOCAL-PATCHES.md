@@ -7676,11 +7676,10 @@ is recorded with its assertion pinned (`match: newer than this build's \d+`) so 
 under the same title is still a new red, and it is expected to go stale — and be pruned — on the first
 unit-gate run after the merge lands on `main`, which stamps 55.
 
-Two other reds the same gate run reported are **not** recorded, because the gate's own isolated re-run
-settles them: `agy-login-change-watch.test.ts` (a 3 s `vi.waitFor` on an `fs.watch` event) and
-`journal-checkpoint-pinned-reader.test.ts` (a 1 s budget on a 4×38 MiB WAL commit) are byte-identical to
-upstream `e7e41da89`, pass and fail interleaved on an unchanged tree, and fail only while the box carries
-other load (measured at load 8.5 during this release). Loosening either budget was ruled out.
+One red the same gate run reported is **not** recorded: `journal-checkpoint-pinned-reader.test.ts` (a 1 s
+budget on a 4×38 MiB WAL commit) is byte-identical to upstream `e7e41da89` and fails only while the box
+carries other load. The two watch-bound cases it was recorded beside are in a later entry: the suite can
+finish again, so they were measured rather than assumed. Loosening a budget was ruled out for all three.
 
 ### `local(unit-known-red)`: the 2026-12 sync's unit-suite hang is one upstream test
 
@@ -7854,7 +7853,9 @@ every reader that keys on the view's `runtimeId` (the teammate view's status, th
 preferences resource) re-keyed, re-acquired and re-probed — one microtask round each time, never yielding
 to a macrotask. It now **carries the previous observed status forward** while the refresh is in flight,
 keeps `statusCheckedAt = null` so the read still counts as stale, and notifies when a failed refresh drops
-a carried status.
+a carried status. `provenCompatible` stays **false** until the probe settles: the cache's own contract is
+that the flag is false while probing, so recovery can drop a doomed pending check when a host reconnects
+under the same `runtimeId`.
 
 `src/renderer/src/runtime/rpc/compatibility/runtime-compatibility-probe.test.ts` pins it: a sync read
 during an in-flight refresh still sees the last status, and a failed refresh clears the entry so the next
@@ -7886,9 +7887,28 @@ Closing the reds the release gate found once the suite could finish at all:
 - **The v52 allowlist entry named a title the run no longer reports.** The sync wrapped
   `lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch` in a
   describe, so the entry read as `unseen` while the same case failed as `UNEXPECTED`. Re-named to the
-  title the run prints; the case and its evidence are unchanged.
+  title the run prints. Its `match` also had to stop leaning on `Command failed`: the gate keeps only a
+  failure's first line, and a `execFileSync` throws that prefix for _any_ non-zero exit, so the case's own
+  probe now rethrows the stderr line that names the cause, and the entry pins
+  `OrchestrationSchemaNewerThanBuildError`. Case and evidence are otherwise unchanged.
 
 **Not a tree red at all:** `worker-entry-chunk-isolation` fails on a _stale_ `out/main` — five guarded
 entries the older build never emitted. That test's own contract is "when present on disk", so a tree
 without one passes it (measured 4/4 after moving the stale directory aside), and the release build
 regenerates `out/`. Any local gate red here means the build is old, not that the entries are wrong.
+
+### `local(unit-known-red)`: the 2026-12 sync's watch-bound flakes, recorded
+
+With the suite finishing again, three cases that only red under load could be measured instead of guessed.
+Each is `flaky: true` with its assertion pinned as `match`, and each passes in isolation on a quiet box:
+`agy-login-change-watch.test.ts` twice (a 3 s `vi.waitFor` on an `fs.watch` event — 8/8, three consecutive
+runs) and `antigravity-swarm-kill-reconciliation.test.ts` (a directory-watch kill marker — 11/11). All
+three red only when 16 workers share the machine, which is the shape `unit-known-red.json` exists to
+absorb.
+
+**What that costs, stated rather than hidden:** an allowlisted entry is absorbed as known and skips the
+gate's isolated re-run, so a real break behind one of those titles gets no second look.
+`antigravity-swarm-kill-reconciliation`'s `match` is also coarser than the others — "expected false to be
+true" covers two assertions in that test — so a genuine kill-watcher break there is absorbed rather than
+flagged. Both are the price of those titles' own assertion text, and both are one hunk from being
+tightened if the assertions diverge.
