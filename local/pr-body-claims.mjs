@@ -12,12 +12,12 @@
  * the gate exists to verify.
  */
 export const REVIEWER = {
-  /** The Antigravity CLI backend; `alias` reaches it as `agy/<alias>` and needs `"agy": true`. */
-  provider: 'agy',
-  alias: 'neon',
-  /** How the reviewer reads in a PR body; the model is Gemini 4 Neon at the level below. */
-  name: 'Neon',
-  /** Reasoning level, which the reviewer's own rung carries. The claim line has to name it. */
+  /** The `claude/*` Claude Code CLI backend; `alias` reaches the CLI as `--model <alias>`. */
+  provider: 'claude',
+  alias: 'opus',
+  /** How the reviewer reads in a PR body. The version is dotted: `Opus 5.4` is not this reviewer. */
+  name: 'Opus 5.5',
+  /** pi thinking level, which the CLI receives as `--effort`. The claim line has to name it. */
   thinking: 'high'
 }
 
