@@ -159,8 +159,10 @@ export function AccountDirectory({
           </span>
         )}
       </div>
-      {location}
-      <AccountSwitchingBehavior model={model} automaticSwitching={automaticSwitching} />
+      {location ? <div data-accounts-switchless-section="location">{location}</div> : null}
+      <div data-accounts-switchless-section="automatic-switching">
+        <AccountSwitchingBehavior model={model} automaticSwitching={automaticSwitching} />
+      </div>
       {model.isRemoteAccountScope ? (
         <>
           <HostAccountSignInPrompt
@@ -223,7 +225,10 @@ export function AccountDirectory({
           <SettingsGroup bodyRef={body} className="not-has-[[data-provider-result]]:hidden">
             {children}
             {!filter && !searchingSettings && (
-              <div className="-mx-5 hidden border-t border-border [[data-settings-group-body]:has(>[data-provider-setup])>&]:block">
+              <div
+                data-accounts-directory-control=""
+                className="-mx-5 hidden border-t border-border [[data-settings-group-body]:has(>[data-provider-setup])>&]:block"
+              >
                 <Button
                   variant="ghost-muted-inset"
                   size="inline"

@@ -22,6 +22,7 @@ vi.mock('../../runtime/client/web-runtime-session', () => ({
   requireActiveEnvironment: () => environment,
   requireActiveEnvironmentOrNull: () => environment,
   runtimeCallQueuePool: { enqueue: (_id: string, _method: string, run: () => unknown) => run() },
+  subscribeWebRuntimeStatus: () => () => {},
   updateEnvironmentFromResponse: () => {}
 }))
 

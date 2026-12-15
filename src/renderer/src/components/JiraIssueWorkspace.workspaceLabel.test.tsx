@@ -17,9 +17,15 @@ const state = vi.hoisted(() => {
 })
 const spies = vi.hoisted(() => ({ header: vi.fn(), content: vi.fn() }))
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: { settings: null }) => unknown) => selector({ settings: null })
-}))
+vi.mock('@/store', () => {
+  const getState = () => ({ settings: null })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: ReturnType<typeof getState>) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 // Why: the detail hook is what holds the stale issue for a render after the selection
 // changes, which is the case the label has to follow.

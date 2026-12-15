@@ -169,15 +169,6 @@ export function revealWorkspaceRowFilters(worktree: Worktree): void {
   ) {
     state.setHidePoppedOutWorkspaces(false)
   }
-  // The status filter is fork-only and not a shared filter key, so it reveals separately.
-  if (
-    worktree.workspaceStatus &&
-    state.hiddenWorkspaceStatusIds.includes(worktree.workspaceStatus)
-  ) {
-    state.setHiddenWorkspaceStatusIds(
-      state.hiddenWorkspaceStatusIds.filter((id) => id !== worktree.workspaceStatus)
-    )
-  }
 }
 
 export function useSidebarWorktreeFilters() {
@@ -186,10 +177,19 @@ export function useSidebarWorktreeFilters() {
   const ignorePoppedOut = !canHidePoppedOut()
   const filterState = useAppStore(selectSidebarFilterState)
 
-  const revealWorkspaceFilters = useCallback(
-    (worktree: Worktree) => revealWorkspaceRowFilters(worktree),
-    []
-  )
+  const revealWorkspaceFilters = useCallback((worktree: Worktree) => {
+    revealWorkspaceRowFilters(worktree)
+    // The status filter is fork-only and not a shared filter key, so it reveals separately.
+    const state = useAppStore.getState()
+    if (
+      worktree.workspaceStatus &&
+      state.hiddenWorkspaceStatusIds.includes(worktree.workspaceStatus)
+    ) {
+      state.setHiddenWorkspaceStatusIds(
+        state.hiddenWorkspaceStatusIds.filter((id) => id !== worktree.workspaceStatus)
+      )
+    }
+  }, [])
 
   return {
     filterState,

@@ -11,10 +11,19 @@ vi.mock('./file-explorer/tree/use-file-explorer-ignored-paths.ts', async (import
   return { ...actual, useFileExplorerIgnoredPaths: useFileExplorerIgnoredPathsMock }
 })
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) =>
-    selector({ settings: { showGitIgnoredFiles: true }, updateSettings: vi.fn() })
-}))
+vi.mock('@/store', () => {
+  const getState = () => ({ settings: { showGitIgnoredFiles: true }, updateSettings: vi.fn() })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: ReturnType<typeof getState>) => unknown) => selector(getState()),
+      {
+        getInitialState: getState,
+        getState,
+        subscribe: () => () => {}
+      }
+    )
+  }
+})
 
 import { useFileExplorerVisibleRowProjection } from './file-explorer/tree/useFileExplorerVisibleRowProjection'
 

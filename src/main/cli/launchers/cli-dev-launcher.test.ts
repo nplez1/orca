@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { DEV_COMMAND_NAME } from '../installation/cli-install-constants'
 import { buildUnixCliLauncher, ensureDevLauncher } from './cli-dev-launcher'
 
 describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', () => {
@@ -26,7 +27,7 @@ describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', ()
     }
   })
 
-  it('pins distinct absolute ORCA_CLI_COMMAND paths and ORCA_DEV_CLI_INVOCATION=1 in orca-dev and orca, keeping $ literal', async () => {
+  it(`pins distinct absolute ORCA_CLI_COMMAND paths and ORCA_DEV_CLI_INVOCATION=1 in ${DEV_COMMAND_NAME} and orca, keeping $ literal`, async () => {
     const marker = path.join(root, 'dev-launcher-injected')
     const userDataPath = path.join(root, `profile $EXPANDED $(touch ${marker}) it's`)
 
@@ -35,9 +36,9 @@ describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', ()
       userDataPath,
       execPath: process.execPath,
       cliEntryPath: cliEntry,
-      commandName: 'orca-dev'
+      commandName: DEV_COMMAND_NAME
     })
-    const expectedDevShim = path.join(userDataPath, 'cli', 'bin', 'orca-dev')
+    const expectedDevShim = path.join(userDataPath, 'cli', 'bin', DEV_COMMAND_NAME)
     const expectedAliasShim = path.join(userDataPath, 'cli', 'bin', 'orca')
     expect(devShimPath).toBe(expectedDevShim)
 

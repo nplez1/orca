@@ -56,8 +56,10 @@ vi.mock('@/store', () => {
     invalidateLinearIssueLists: vi.fn(),
     recordFeatureInteraction: vi.fn()
   })
-  const useAppStore = (selector: (s: ReturnType<typeof state>) => unknown) => selector(state())
-  useAppStore.getState = state
+  const useAppStore = Object.assign(
+    (selector: (s: ReturnType<typeof state>) => unknown) => selector(state()),
+    { getInitialState: state, getState: state, subscribe: () => () => {} }
+  )
   return { useAppStore }
 })
 

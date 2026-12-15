@@ -225,13 +225,16 @@ describe('with content off, paging walks the metadata ranking', () => {
   })
 })
 
-describe('with content on, the metadata table is never consulted', () => {
-  it('still misses a title-only query, and answers a body one with evidence', async () => {
+describe('with content on, the metadata tier is never consulted', () => {
+  it('answers a title-only query from the title index with no evidence, and a body one with evidence', async () => {
     const { db, engine } = await open('ss-meta-content-on', { contentEnabled: true })
     addMetadataSession(db, { id: 1, title: 'harbor pilot manifest', text: 'marmoset in the body' })
-    // The metadata row exists and names `harbor`, and the content path must not
-    // start reading it: this is the no-change guard for the tier split.
-    expect(engine.search({ query: 'harbor' }).hits).toEqual([])
+    // The title index serves every engine; the metadata tier's own fields (cwd,
+    // branch, agent) stay unread while content is on.
+    const titleOnly = engine.search({ query: 'harbor' })
+    expect(ids(titleOnly)).toEqual(['1'])
+    expect(titleOnly.hits[0]?.evidence).toBeNull()
+    expect(engine.search({ query: '/repo/app' }).hits).toEqual([])
     const body = engine.search({ query: 'marmoset' })
     expect(ids(body)).toEqual(['1'])
     expect(body.hits[0]?.evidence?.snippet).toContain('marmoset')

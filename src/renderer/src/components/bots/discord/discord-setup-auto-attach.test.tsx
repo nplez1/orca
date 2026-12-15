@@ -111,7 +111,7 @@ function setupRuntime(initialGuilds: ConnectorDiscordGuild[], bots: Bot[]) {
         copied.push(text)
       })
     },
-    shell: { openUrl: vi.fn(async () => {}) },
+    shell: { openUrl: vi.fn(async () => {}), openUrlInSystemBrowser: vi.fn(async () => {}) },
     runtime: {
       call: vi.fn(
         async ({ method, params }: { method: string; params?: Record<string, unknown> }) => {

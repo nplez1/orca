@@ -217,11 +217,6 @@ function scoreSettingsSearchEntry(
     )
   }
 
-  // A header owns no rows, so a cross-word header hit would list a section with an empty body.
-  if (entry.isSectionHeader) {
-    return wholeQueryScore
-  }
-
   // Title word-prefix / compact matches outrank description/keyword hits (e.g. "ai accounts" -> "AI Provider Accounts").
   if (cached.title && query.tokens) {
     const titleWords = getCachedTitleWords(cached)
@@ -242,7 +237,9 @@ function scoreSettingsSearchEntry(
   if (!query.tokens) {
     return SETTINGS_SEARCH_NO_MATCH_SCORE
   }
+  // A header owns no rows, so a cross-word header hit would list a section with an empty body.
   if (
+    !entry.isSectionHeader &&
     query.hasMultiWordTokens &&
     matchesCrossFieldWords(query.tokens, cached.fields, getCachedFieldWords(cached), false)
   ) {
@@ -258,6 +255,9 @@ function scoreSettingsSearchEntry(
     return titleTier === PANE_TITLE_SCORE
       ? SETTINGS_SEARCH_PANE_TITLE_TYPO_SCORE
       : SETTINGS_SEARCH_ENTRY_TITLE_TYPO_SCORE
+  }
+  if (entry.isSectionHeader) {
+    return SETTINGS_SEARCH_NO_MATCH_SCORE
   }
   return matchesCrossFieldWords(query.tokens, cached.fields, getCachedFieldWords(cached), true)
     ? SETTINGS_SEARCH_CROSS_FIELD_TYPO_SCORE

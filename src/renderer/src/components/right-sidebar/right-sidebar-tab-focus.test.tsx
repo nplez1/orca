@@ -4,13 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ActivityBarItem } from './activity-bar/activity-bar-buttons'
 
-const sidebarState = {
-  rightSidebarTab: 'checks',
-  rightSidebarRouteRequestId: 0,
-  setRightSidebarTab: vi.fn(),
-  showRightSidebarFiles: vi.fn(),
-  setRightSidebarEffectiveTab: vi.fn()
-}
 type AgentState = {
   activeView: string
   activeTabType: string
@@ -21,22 +14,38 @@ type AgentState = {
   terminalLayoutsByTabId: Record<string, { activeLeafId: string | null } | undefined>
 }
 
-const agentState: AgentState = {
+const storeState: AgentState & {
+  rightSidebarTab: string
+  rightSidebarRouteRequestId: number
+  setRightSidebarTab: ReturnType<typeof vi.fn>
+  showRightSidebarFiles: ReturnType<typeof vi.fn>
+  setRightSidebarEffectiveTab: ReturnType<typeof vi.fn>
+  activePendingCreationId: null
+  pendingWorktreeCreations: Record<string, never>
+} = {
+  rightSidebarTab: 'checks',
+  rightSidebarRouteRequestId: 0,
+  setRightSidebarTab: vi.fn(),
+  showRightSidebarFiles: vi.fn(),
+  setRightSidebarEffectiveTab: vi.fn(),
   activeView: 'terminal',
   activeTabType: 'terminal',
   activeWorktreeId: 'wt-1',
   activeWorkspaceExecutionHostId: null,
   activeTabId: 'tab-1',
   activeModal: 'none',
-  terminalLayoutsByTabId: {}
+  terminalLayoutsByTabId: {},
+  activePendingCreationId: null,
+  pendingWorktreeCreations: {}
 }
 const focusRuntime = vi.fn()
 
 vi.mock('@/store', () => ({
   useAppStore: Object.assign(
-    (selector: (state: typeof sidebarState) => unknown) => selector(sidebarState),
+    (selector: (state: typeof storeState) => unknown) => selector(storeState),
     {
-      getState: () => agentState,
+      getInitialState: () => storeState,
+      getState: () => storeState,
       subscribe: () => () => {}
     }
   )

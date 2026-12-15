@@ -25,10 +25,15 @@ vi.mock('@/components/ui/tooltip', () => ({
   TooltipProvider: ({ children }: { children?: React.ReactNode }) => <>{children}</>
 }))
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: { settings: Record<string, unknown> }) => unknown) =>
-    selector({ settings: {} })
-}))
+vi.mock('@/store', () => {
+  const getState = () => ({ settings: {} as Record<string, unknown> })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: ReturnType<typeof getState>) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 beforeEach(() => {
   // Why: the composer reads the submit modifier off the user agent; pin the

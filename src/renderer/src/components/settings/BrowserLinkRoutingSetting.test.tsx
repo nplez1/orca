@@ -2,18 +2,25 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
+import type * as I18nModule from '@/i18n/i18n'
 import { BrowserLinkRoutingSetting } from './browser/routing/BrowserLinkRoutingSetting'
 
 const fake = vi.hoisted(() => ({ query: '' }))
 
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof I18nModule>()),
   translate: (_key: string, fallback: string) => fallback
 }))
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: { settingsSearchQuery: string }) => unknown) =>
-    selector({ settingsSearchQuery: fake.query })
-}))
+vi.mock('@/store', () => {
+  const getState = () => ({ settingsSearchQuery: fake.query })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: { settingsSearchQuery: string }) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 function chooser(): HTMLElement {
   return screen.getByRole('radiogroup', { name: 'Default link destination' })

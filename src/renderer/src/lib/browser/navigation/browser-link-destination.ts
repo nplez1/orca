@@ -6,6 +6,7 @@ import { findVisibleBrowserLinkTarget } from './visible-browser-link-target'
 import { isLiveLinkOpenGroup, liveLinkOpenGroupIds } from '../../links/placement/link-open-intent'
 import type { LinkOpenIntent } from '../../links/placement/link-open-intent'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '../../workspace/ownership/worktree-runtime-owner'
+import { resolveLinkOpenSidePlacement } from '../../links/placement/adjacent-link-open-group'
 import { opensLinksAsTab } from '../../../../../shared/browser/navigation/browser-link-opening-settings'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { AppState } from '@/store/types'
@@ -15,6 +16,7 @@ import type {
   BrowserWorkspace
 } from '../../../../../shared/browser/workspaces/browser-workspace-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { TabSplitTarget } from '@/store/slices/tabs/tabs-slice-contract'
 
 export type BrowserLinkDestination = {
   worktreeId: string
@@ -185,7 +187,9 @@ export function selectBrowserLinkDestination(
   state: AppState,
   destination: BrowserLinkDestination,
   intent: LinkOpenIntent | null
-): { status: 'ready'; groupId?: string; match: BrowserOpenResult | null } | { status: 'refused' } {
+):
+  | { status: 'ready'; groupId?: string; split?: TabSplitTarget; match: BrowserOpenResult | null }
+  | { status: 'refused' } {
   const { worktreeId, executionHostId } = destination
   const groups = state.groupsByWorktree[worktreeId] ?? []
   const matchesHost = createBrowserLinkHostMatcher(state, worktreeId, executionHostId)
@@ -276,13 +280,20 @@ export function selectBrowserLinkDestination(
         ? tabsById.get(intent.sourceTabId)
         : undefined
     const sourceGroupId =
-      source && (source.executionHostId ?? null) === intent?.hostId ? source.groupId : undefined
-    groupId =
-      sourceGroupId && liveGroups.has(sourceGroupId)
-        ? sourceGroupId
+      source &&
+      (source.executionHostId ?? null) === intent?.hostId &&
+      liveGroups.has(source.groupId)
+        ? source.groupId
         : focusedGroupId && liveGroups.has(focusedGroupId)
           ? focusedGroupId
           : [...liveGroups][0]
+    const placement = resolveLinkOpenSidePlacement({
+      layout: state.layoutByWorktree[worktreeId],
+      groups,
+      sourceGroupId,
+      inSourceGroup
+    })
+    return { status: 'ready', ...placement, match: null }
   }
   const group = groups.find((item) => item.id === groupId)
   for (const id of group ? [group.activeTabId, ...group.tabOrder] : []) {

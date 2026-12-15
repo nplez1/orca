@@ -9,9 +9,15 @@ const mocks = vi.hoisted(() => ({
   appState: { repos: [], keybindings: {} }
 }))
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: typeof mocks.appState) => unknown) => selector(mocks.appState)
-}))
+vi.mock('@/store', () => {
+  const getState = () => mocks.appState
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: typeof mocks.appState) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 vi.mock('@/components/tab-bar/use-tab-bar-default-agent', () => ({
   useTabBarDefaultAgent: () => mocks.launchingDefaultAgent()

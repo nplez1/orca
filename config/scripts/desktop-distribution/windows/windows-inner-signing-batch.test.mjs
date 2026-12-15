@@ -343,7 +343,7 @@ describe('windows-inner-signing-batch', () => {
     writeStageFile('x64', 'uninstaller/orca-uninstaller.exe', uninstaller)
     writeFileSync(
       join(inputDir, 'x64', 'inner-signing-list.txt'),
-      'Orca.exe\nresources\\bin\\orca.exe\nresources\\small.node\nresources\\big.node\n'
+      'Orca.exe\nresources\\bin\\orca-np.exe\nresources\\small.node\nresources\\big.node\n'
     )
 
     const result = combineInnerSigningBatch({
@@ -359,7 +359,7 @@ describe('windows-inner-signing-batch', () => {
     expect(result.cachedFiles).toBe(3)
     expect(result.uniqueFiles).toBe(2)
     expect(existsSync(join(outputDir, 'x64', 'Orca.exe'))).toBe(false)
-    expect(existsSync(join(outputDir, 'x64', 'resources', 'bin', 'orca.exe'))).toBe(true)
+    expect(existsSync(join(outputDir, 'x64', 'resources', 'bin', 'orca-np.exe'))).toBe(true)
     expect(existsSync(join(outputDir, 'x64', 'resources', 'small.node'))).toBe(true)
     expect(existsSync(join(outputDir, 'x64', 'resources', 'big.node'))).toBe(false)
 
@@ -521,7 +521,7 @@ describe('windows-inner-signing-batch', () => {
       [
         'Orca.exe',
         'resources\\ripgrep\\win32-arm64\\rg.exe',
-        'resources\\orcad-template\\targets\\win32-arm64\\bin\\orca.exe',
+        'resources\\orcad-template\\targets\\win32-arm64\\bin\\orca-np.exe',
         'resources\\node_modules\\node-pty\\build\\Release\\conpty_console_list.node'
       ].join('\n')
     )
@@ -548,7 +548,7 @@ describe('windows-inner-signing-batch', () => {
           'targets',
           'win32-arm64',
           'bin',
-          'orca.exe'
+          'orca-np.exe'
         )
       )
     ).toBe(true)

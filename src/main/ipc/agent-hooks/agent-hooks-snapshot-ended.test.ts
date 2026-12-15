@@ -104,7 +104,7 @@ describe('agentStatus:getSnapshot after cold restart', () => {
     registerAgentHookHandlers(ipcMain)
     const snapshot = z
       .array(z.looseObject({ paneKey: z.string() }))
-      .parse(handlers.get('agentStatus:getSnapshot')?.())
+      .parse(await handlers.get('agentStatus:getSnapshot')?.())
 
     expect(snapshot.map((row) => row.paneKey)).toEqual([GOOD_PANE])
     expect(snapshot.find((row) => row.paneKey === PANE)).toBeUndefined()

@@ -40,7 +40,7 @@ describe('validateBotHostApprovalUrl', () => {
 
   it('accepts a configured staging Orca Cloud sign-in origin and rejects mismatched origins', async () => {
     const openUrl = vi.fn().mockResolvedValue(undefined)
-    vi.stubGlobal('api', { shell: { openUrl } })
+    vi.stubGlobal('api', { shell: { openUrl, openUrlInSystemBrowser: openUrl } })
     useAppStore.setState({
       orcaProfileAuthStatus: {
         activeProfileId: 'local-default',
@@ -141,7 +141,7 @@ describe('sign-in wait retry bounds', () => {
 describe('remote host Orca Cloud approval browser routing', () => {
   it('opens Orca Cloud approval links in the desktop browser for SSH and headless hosts and blocks hostile origins', async () => {
     const openUrl = vi.fn().mockResolvedValue(undefined)
-    vi.stubGlobal('api', { shell: { openUrl } })
+    vi.stubGlobal('api', { shell: { openUrl, openUrlInSystemBrowser: openUrl } })
     const approvalUrl = 'https://login.onorca.dev/device?code=ABCD-1234'
 
     for (const hostId of ['runtime:ubuntu-ssh', 'runtime:headless-linux'] as const) {
@@ -177,7 +177,7 @@ describe('remote host Orca Cloud approval browser routing', () => {
 
   it('fails the prompt instead of marking it opened when shell.openUrl rejects', async () => {
     const openUrl = vi.fn().mockRejectedValue(new Error('No browser'))
-    vi.stubGlobal('api', { shell: { openUrl } })
+    vi.stubGlobal('api', { shell: { openUrl, openUrlInSystemBrowser: openUrl } })
     const approvalUrl = 'https://login.onorca.dev/device?code=ABCD-1234'
 
     const openResult = await openBotHostApprovalPage(approvalUrl)
@@ -216,7 +216,10 @@ describe('remote host Orca Cloud approval browser routing', () => {
       state: 'local',
       persistence: 'none'
     })
-    vi.stubGlobal('api', { shell: { openUrl }, orcaProfiles: { authStatus } })
+    vi.stubGlobal('api', {
+      shell: { openUrl, openUrlInSystemBrowser: openUrl },
+      orcaProfiles: { authStatus }
+    })
     useAppStore.setState({ orcaProfileAuthStatus: null })
 
     const stagingUrl = 'https://auth-staging.onorca.dev/v1/server-sign-in/verify?request=req-boot'
@@ -297,7 +300,7 @@ describe('remote host Orca Cloud approval browser routing', () => {
         return { id: '4', ok: true, result: {} }
       })
     vi.stubGlobal('api', {
-      shell: { openUrl },
+      shell: { openUrl, openUrlInSystemBrowser: openUrl },
       runtimeEnvironments: {
         call,
         getStatus: vi

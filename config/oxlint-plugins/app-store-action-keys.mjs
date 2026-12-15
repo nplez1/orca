@@ -172,7 +172,7 @@ const ACTION_KEY_LIST = [
   'setActiveRuntimeEnvironmentPreference setActiveTab setActiveTabForWorktree setActiveTabType',
   'setActiveView setActiveWorktree setActivityBarBotOrder setActivityBarHidden',
   'setActivityBarOrder setActivityBarPosition setActivityInboxStatusFilter',
-  'setAgentActivityDisplayMode setAgentDashboardDrawerOpen setAgentProgramStatus',
+  'setAgentActivityDisplayMode setAgentProgramStatus',
   'setAgentSenderPublication setAgentStatus setAgentStatuses setAgentsCompactMode',
   'setAgentsFilterRepoIds setAgentsGroupBy setAgentsHideAutomationGeneratedWorkspaces',
   'setAgentsHideCliCreatedWorkspaces setAgentsHideWorkspacesFromOtherDevices',
@@ -254,7 +254,13 @@ const ACTION_KEY_LIST = [
   'updateSettingsOrThrow updateTabPtyId updateTabTitle updateTabTitles',
   'updateWorktreeBaseStatus updateWorktreeGitIdentity',
   'updateWorktreeLineage updateWorktreeMeta updateWorktreeRemoteBranchConflict',
-  'updateWorktreesMeta upsertTerminalQuickCommand'
+  'updateWorktreesMeta upsertTerminalQuickCommand',
+  // Fork-added store actions, kept aligned by src/renderer/src/store/actions.test.ts.
+  'clearProjectHostAddRequest closeAgentDashboardPage hydrateCachedWorktrees listJiraIssuePage',
+  'loadMoreJiraIssues openAgentDashboardPage publishPersistedTerminalHints requestProjectHostAdd',
+  'retractStalePRRefreshError searchJiraIssuePage selectWorkspaceReview setBranchGroupHost',
+  'setHiddenWorkspaceStatusIds setMergeSameBranchWorkspaces setPRCommentInlineDisplay',
+  'setWorktreeSetupRunning toggleCollapsedGroups'
 ]
   .join(' ')
   .split(' ')

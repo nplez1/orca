@@ -97,6 +97,10 @@ const NON_USAGE_CREDENTIAL_STORES: readonly { storeModule: string; reason: strin
     reason: 'Jenkins integration tokens; replicated through the `jenkins` port, one per server.'
   },
   {
+    storeModule: 'lark/lark-credential-store',
+    reason: 'Feishu/Lark connector bot app credentials, not a usage provider.'
+  },
+  {
     storeModule: 'linear/accounts/linear-token-store',
     reason: 'Linear integration token; carries a workspace list beside the secret, so no port yet.'
   },
@@ -115,6 +119,10 @@ const NON_USAGE_CREDENTIAL_STORES: readonly { storeModule: string; reason: strin
   {
     storeModule: 'speech/openai-api-key-store',
     reason: 'Speech-to-text key, not a usage provider.'
+  },
+  {
+    storeModule: 'telegram/telegram-credential-store',
+    reason: 'Local Telegram bot credentials, not a usage provider.'
   }
 ]
 

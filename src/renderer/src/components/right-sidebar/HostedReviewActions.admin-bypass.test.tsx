@@ -12,7 +12,15 @@ type RecordedHookArgs = { adminBypassRequired: boolean }
 /** Why not `vi.hoisted`: only the mocked hook's returned function reads this, at render time. */
 const recordedHookArgs: { current: RecordedHookArgs | null } = { current: null }
 
-vi.mock('@/store', () => ({ useAppStore: () => false }))
+vi.mock('@/store', () => {
+  const getState = () => ({ deleteStateByWorktreeId: {} })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: ReturnType<typeof getState>) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 vi.mock('./hosted-review/provider-actions/use-hosted-review-actions.ts', () => ({
   useHostedReviewActions: (args: RecordedHookArgs) => {
     recordedHookArgs.current = args

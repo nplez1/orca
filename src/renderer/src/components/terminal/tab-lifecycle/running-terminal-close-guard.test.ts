@@ -35,6 +35,7 @@ vi.mock('./terminal-close-sleep-eligibility', () => ({
 }))
 
 vi.mock('./terminal-close-copy-kind', () => ({
+  isProbeOfEmptyAgentSession: () => false,
   resolveBusyPtyCloseCopyKind: () => 'agent'
 }))
 

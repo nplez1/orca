@@ -34,7 +34,19 @@ describe('Settings search with the shipped Chinese catalog', () => {
       expect(targetIds(query).filter((id) => id === 'accounts-deepseek')).toHaveLength(1)
     }
     const noisy = rankSettingsSearchResults('on us', results)
-    expect(noisy.filter((result) => result.section.id === 'accounts')).toEqual([])
+    // Why: the fork's added provider rows ship English copy only (the catalogs are upstream's bytes),
+    // so their own words are real matches; every translated row must stay quiet.
+    const untranslatedForkRows = new Set([
+      'accounts-devin',
+      'accounts-opencode',
+      'settings-title:DeepInfra Usage',
+      'settings-title:Kimi'
+    ])
+    expect(
+      noisy.filter(
+        (result) => result.section.id === 'accounts' && !untranslatedForkRows.has(result.targetId)
+      )
+    ).toEqual([])
   })
 })
 

@@ -25,7 +25,9 @@ vi.mock('@/lib/work-items/github/github-work-item-source-lookup.ts', () => ({
 }))
 vi.mock('@/store', () => ({
   useAppStore: Object.assign((selector: (state: unknown) => unknown) => selector(mocks.repoState), {
-    getState: () => mocks.repoState
+    getInitialState: () => mocks.repoState,
+    getState: () => mocks.repoState,
+    subscribe: () => () => {}
   })
 }))
 vi.mock('@/components/github-item-dialog/load-item-details/use-github-work-item-details', () => ({

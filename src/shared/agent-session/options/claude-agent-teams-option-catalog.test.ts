@@ -23,6 +23,6 @@ it('passes a model picked for claude-agent-teams to its launch args', () => {
   })
   expect(resolved).toMatchObject({
     ok: true,
-    command: "orca claude-teams '--model' 'claude-opus-4-6' '--effort' 'high'"
+    command: "orca-np claude-teams '--model' 'claude-opus-4-6' '--effort' 'high'"
   })
 })
