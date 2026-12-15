@@ -84,6 +84,24 @@ vi.mock('../../minimax/minimax-cookie-store', () => ({
   hasMiniMaxSessionCookie: vi.fn(() => false)
 }))
 
+vi.mock('../service/credential-change-fingerprint', () => ({
+  CredentialChangeWatcher: class {
+    clear(): void {}
+    watchHost(): Promise<void> {
+      return Promise.resolve()
+    }
+    watchFullCycleHost(): Promise<boolean> {
+      return Promise.resolve(false)
+    }
+    refreshChanged(): Promise<string[]> {
+      return Promise.resolve([])
+    }
+    refreshAndDispatch(): Promise<void> {
+      return Promise.resolve()
+    }
+  }
+}))
+
 function cliReading(usedPercent: number): ProviderRateLimits {
   return {
     ...okProvider('claude', usedPercent),

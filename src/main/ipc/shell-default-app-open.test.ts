@@ -35,6 +35,10 @@ vi.mock('./shell/linked-file-inspection', () => ({
   inspectLinkedFile: inspectLinkedFileMock
 }))
 
+vi.mock('../system-default-open-path', () => ({
+  openPathWithSystemDefault: openPathMock
+}))
+
 vi.mock('../codex-cli/command', () => ({
   resolveCliCommand: (command: string) => command
 }))
