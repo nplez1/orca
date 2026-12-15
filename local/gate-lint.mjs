@@ -802,7 +802,7 @@ async function main(argv = process.argv.slice(2)) {
         ) {
           return null
         }
-        return writeLintVerdict({ ...verdict, gitCommonDir })
+        return writeLintVerdict({ ...verdict, gitCommonDir, tree: after.tree })
       },
       out: writeOut,
       err: writeErr

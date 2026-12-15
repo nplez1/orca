@@ -22,6 +22,33 @@ runbooks step by step.
   flip it back, so re-check it after every merge (Step 0.5).
 - Pushing works over `ssh://git@ssh.github.com:443/...` (port 22 is blocked on this network).
 
+## Running a release without stopping for the operator
+
+A release is a long autonomous run. On the 2026-12 release ten `ask_user_question` calls held 135 of
+its 145 hours — most had a recommended option already written — while the remaining ten hours went to
+one hanging unit test and the re-gating that followed. Two rules follow from that:
+
+- **Do not call `ask_user_question` (or end a turn waiting on it) for a reversible choice during a
+  release.** Take the documented default, record the assumption in the PR body and release notes, and
+  continue. Only stop for irreversible or outward-facing decisions: publishing, deleting a branch or
+  tag, force-pushing, or spending beyond the configured review budget.
+- **Standing defaults while a release runs:**
+  - a model or reviewer backend that is missing, signed out or refused (Neon/`agy`, Claude Code, a
+    subagent model) → use the role or `REVIEWER` the repository already names, credit the fallback in
+    the PR body, and keep going. An unavailable model never stops a hunt or a gate;
+  - a gate red is fixed if it is the branch's, or recorded in `local/unit-known-red.json` /
+    `local/lint-known-red.json` with the evidence `LOCAL-PATCHES.md` requires — never waived to dodge a
+    question;
+  - the release PR is merged with a merge commit when possible. If it is squashed, the unit, lint and
+    review gates reuse verdicts by tree, so the dispatch needs no waiver;
+  - if a merge is refused because the token lacks a ruleset bypass, hand the user the exact merge URL
+    in one message and end the turn — do not poll.
+
+Before starting the sync, check the things that stalled the 2026-12 release: `orca-queue --status` (no
+other heavy run in the tree), that the reviewer backend answers (`claude --version`, or `agy models`
+when `agy` is the reviewer), and `node local/check-actions-enablement.mjs` (drift fixed with `--fix`)
+before dispatching.
+
 ## Step 0 — validate the pipeline unsigned first (already done; skip unless the workflow changes)
 
 **Why:** if you set the certificate first and the run fails, you cannot tell a pipeline bug from a

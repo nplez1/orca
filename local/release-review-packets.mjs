@@ -537,21 +537,25 @@ function uncoveredPaths(end) {
 function print(options, write = false) {
   const state = reviewState(syncDirFor(options))
   const { end, gaps } = reviewCoverage(state)
-  const manifest = buildManifest(state, { revision: end })
-  const uncovered = uncoveredPaths(end)
-  let ancestor = true
+  let tree = null
   try {
-    git(repoRoot, ['merge-base', '--is-ancestor', end, 'HEAD'])
+    tree = git(repoRoot, ['rev-parse', `${end}^{tree}`]).trim()
   } catch {
-    ancestor = false
+    tree = null
   }
+  const manifest = buildManifest(state, { revision: end, tree })
+  let uncovered = []
+  let compareProblem = null
+  try {
+    uncovered = uncoveredPaths(end)
+  } catch (error) {
+    compareProblem = `the reviewed revision ${short(end)} could not be compared to HEAD: ${error.message}`
+  }
+  // Why content rather than ancestry: a squash merge lands the same code under a new SHA with no
+  // path back to the reviewed revision, and the gate now accepts that review by content too.
   const problems = [
     ...gaps,
-    ...(ancestor
-      ? []
-      : [
-          `the reviewed revision ${short(end)} is not an ancestor of HEAD, so the gate cannot find its manifest`
-        ]),
+    ...(compareProblem ? [compareProblem] : []),
     ...validateManifest(manifest, { revision: end }),
     ...(uncovered.length
       ? [

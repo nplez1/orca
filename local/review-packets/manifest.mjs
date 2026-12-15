@@ -192,7 +192,7 @@ const judgedShape = (state, entry) => ({
   by: entry.by
 })
 
-export function buildManifest(state, { revision }) {
+export function buildManifest(state, { revision, tree = null }) {
   const sync = state.rounds[0].packet
   const slices = state.slices.map((entry) => {
     const reported = entry.report.status === 'reported'
@@ -306,6 +306,7 @@ export function buildManifest(state, { revision }) {
     : ''
   return {
     revision,
+    ...(tree ? { tree } : {}),
     base: sync.base,
     upstream: sync.upstream,
     mergeCommit: sync.merge,

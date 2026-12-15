@@ -44,6 +44,16 @@ describe('which verdicts may be reused, and which may be recorded', () => {
     )
   })
 
+  it('reuses a verdict for the same tree after history is rewritten (a squash merge)', () => {
+    const squashed = { ...cached, revision: 'c'.repeat(40), tree: 'tree-1' }
+    expect(
+      cachedVerdictProblem(squashed, { ...context, revision: 'd'.repeat(40), tree: 'tree-1' })
+    ).toBeNull()
+    expect(
+      cachedVerdictProblem(squashed, { ...context, revision: 'd'.repeat(40), tree: 'tree-2' })
+    ).toMatch(/does not name this revision/)
+  })
+
   it('records a clean completed run even under --no-cache, so a stale FAIL can be replaced', () => {
     const fresh = { headNow: completed.revision, treeClean: true }
     expect(verdictRecordProblem(options, completed, fresh)).toBeNull()
@@ -204,6 +214,22 @@ describe('which cached verdict governs a revision', () => {
     expect(governingCachedVerdict({ cacheDir, revision: head, fingerprint: 'fp', git })).toBeNull()
   })
 
+  it('is governed by a verdict for the same tree when a squash rewrites the revision', () => {
+    const { repo, git, first } = repoWith({ 'src/a.ts': 'one\n' })
+    const tree = git(['rev-parse', `${first}^{tree}`])
+    const cacheDir = cacheFor(repo, first, { tree })
+    // Why commit-tree: a squash lands the same tree under a new SHA with no path back to the gated one.
+    const squash = repo.git('commit-tree', tree, '-m', 'squash')
+
+    expect(
+      governingCachedVerdict({ cacheDir, revision: squash, tree, fingerprint: 'fp', git })
+    ).toEqual({
+      verdict: expect.objectContaining({ revision: first }),
+      behind: [],
+      sameTree: true
+    })
+  })
+
   it('answers null for a revision this repository does not have', () => {
     const { repo, git, first } = repoWith({ 'src/a.ts': 'one\n' })
     const cacheDir = cacheFor(repo, first)
@@ -236,5 +262,20 @@ describe('which cached verdict governs a revision', () => {
       `${JSON.stringify({ revision: code, allPassed: false, failed: ['lint:types'] }, null, 2)}\n`
     )
     expect(at(code)).toContain('lint FAILED')
+  })
+
+  it('accepts a green lint marker for the same tree after a squash rewrites the revision', () => {
+    const { repo, git, first } = repoWith({ 'src/a.ts': 'one\n' })
+    const tree = git(['rev-parse', `${first}^{tree}`])
+    writeLintVerdict({
+      gitCommonDir: join(repo.dir, '.git'),
+      revision: first,
+      tree,
+      steps: [{ id: 'lint:types', exitCode: 0 }]
+    })
+    const squash = repo.git('commit-tree', tree, '-m', 'squash')
+    expect(
+      lintVerdictProblem({ commonDir: join(repo.dir, '.git'), revision: squash, git })
+    ).toBeNull()
   })
 })

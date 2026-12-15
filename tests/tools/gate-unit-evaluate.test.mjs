@@ -236,6 +236,18 @@ describe('the exit a verdict composes', () => {
     expect(result.exitCode).toBe(1)
   })
 
+  it('names the files a stalled or timed-out run never reported', () => {
+    const { result } = gateRun({
+      report: null,
+      log: ' ✓ src/main/a.test.ts (3 tests) 4ms\n',
+      run: { outcome: 'stalled', status: null, forkTestsPassed: true },
+      sources: { runnable: () => [SUITE_FILE, 'src/renderer/src/hangs.test.tsx'] }
+    })
+    expect(result.problems.join('\n')).toContain('the run reported 1 of 2 file(s) before stopping')
+    expect(result.problems.join('\n')).toContain('src/renderer/src/hangs.test.tsx')
+    expect(result.exitCode).toBe(1)
+  })
+
   it('lets the tolerated Vitest teardown race explain a non-zero exit', () => {
     // The one non-zero exit with no failing test behind it that the fork deliberately tolerates: the
     // check has to keep accepting it, or every run that hits the race reds the release gate.

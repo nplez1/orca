@@ -31,12 +31,22 @@ function scratch(t) {
   return { dir, reportPath: join(dir, 'report.json'), logPath: join(dir, 'run.log'), fixture }
 }
 
-function gateRun(t, { timeoutMs = 10_000, deps } = {}) {
+function gateRun(t, { timeoutMs = 10_000, stallMs, deps } = {}) {
   const { reportPath, logPath, fixture } = scratch(t)
   return {
     fixture,
     run: (files) =>
-      runSuite({ reportPath, logPath, timeoutMs, vitestArgs: [], forkTests: files }, deps)
+      runSuite(
+        {
+          reportPath,
+          logPath,
+          timeoutMs,
+          ...(stallMs ? { stallMs } : {}),
+          vitestArgs: [],
+          forkTests: files
+        },
+        deps
+      )
   }
 }
 
@@ -52,6 +62,13 @@ test('a fork step killed at its deadline reports a timeout, not a pass', (t) => 
   const { run, fixture } = gateRun(t, { timeoutMs: 250 })
   const result = run([fixture('hanging.test.mjs', HANGING)])
   assert.equal(result.outcome, 'timed-out')
+  assert.equal(result.forkTestsPassed, false)
+})
+
+test('a step with no output progress stalls instead of waiting out the hour', (t) => {
+  const { run, fixture } = gateRun(t, { timeoutMs: 10_000, stallMs: 250 })
+  const result = run([fixture('hanging.test.mjs', HANGING)])
+  assert.equal(result.outcome, 'stalled')
   assert.equal(result.forkTestsPassed, false)
 })
 

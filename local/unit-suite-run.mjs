@@ -1,8 +1,16 @@
 // Runs the unit suite and its isolation re-runs, and reports what each step did: every spawn the
 // gate makes, kept apart from `gate-unit.mjs`, which decides what the resulting report means. Why
 // apart: that file is at its line budget, and the exit composition is what a test has to reach.
-import { spawnSync } from 'node:child_process'
-import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { join, resolve } from 'node:path'
 import { NO_RERUN, rerunReportsFor } from './unit-gate-judgement.mjs'
 
@@ -39,6 +47,16 @@ const RUN_VITEST = join(
   'execution-policy',
   'run-vitest.mjs'
 )
+/** Why a stall deadline: one hanging test file made the 2026-12 suite never exit — 5,185 files
+ *  reported, one absent, no report written. Ten quiet minutes is far past any file's real gap and
+ *  far short of the hours the hang cost. */
+export const DEFAULT_STALL_MS = 10 * 60 * 1000
+const HEARTBEAT_MS = 15 * 1000
+const KILL_GRACE_MS = 10 * 1000
+const PREPARATION_STALL_MS = 30 * 60 * 1000
+const WATCHDOG_GRACE_MS = 30 * 1000
+const WATCHDOG_FLAG = '--watchdog'
+let stepCounter = 0
 
 function childEnv(env) {
   // Why the merge rather than a bare env: PATH and the Bun pin have to survive the overlay.
@@ -49,50 +67,269 @@ function childEnv(env) {
   return merged
 }
 
-function runStep(label, program, args, logFd, timeoutMs, env) {
+/**
+ * Run one step under a watchdog child that owns the deadline AND the process tree.
+ *
+ * Why not `spawnSync(..., { timeout })`: that kills only the direct child. Vitest's workers and
+ * their bun children outlive it, so a timed-out gate left a 57 GB worker spinning for 23 hours and
+ * poisoned every later measurement. The watchdog starts the step in its own process group and
+ * signals the group on deadline or stall, and it prints a heartbeat so the run can never look like
+ * a silent hang again.
+ */
+function runStep(label, program, args, logPath, timeoutMs, env, stallMs = DEFAULT_STALL_MS) {
   process.stderr.write(`gate-unit: ${label}\n`)
   const started = Date.now()
-  const result = spawnSync(program, args, {
-    cwd: ROOT,
-    env: childEnv(env),
-    stdio: ['ignore', logFd, logFd],
-    timeout: timeoutMs,
-    killSignal: 'SIGKILL'
-  })
-  const timedOut = result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGKILL'
+  stepCounter += 1
+  const outcomePath = `${logPath}.outcome-${String(stepCounter)}.json`
+  rmSync(outcomePath, { force: true })
+  const result = spawnSync(
+    process.execPath,
+    [
+      import.meta.filename,
+      WATCHDOG_FLAG,
+      '--label',
+      label,
+      '--log',
+      logPath,
+      '--outcome',
+      outcomePath,
+      '--timeout-ms',
+      String(timeoutMs),
+      '--stall-ms',
+      String(Math.min(stallMs, timeoutMs)),
+      '--',
+      program,
+      ...args
+    ],
+    {
+      cwd: ROOT,
+      env: childEnv(env),
+      stdio: ['ignore', 'inherit', 'inherit'],
+      timeout: timeoutMs + WATCHDOG_GRACE_MS,
+      killSignal: 'SIGKILL'
+    }
+  )
+  let outcome = null
+  if (existsSync(outcomePath)) {
+    try {
+      outcome = JSON.parse(readFileSync(outcomePath, 'utf8'))
+    } catch {
+      // A damaged outcome file falls back to the spawn result below.
+    }
+    rmSync(outcomePath, { force: true })
+  }
+  const timedOut = outcome
+    ? Boolean(outcome.timedOut)
+    : result.error?.code === 'ETIMEDOUT' || result.signal === 'SIGKILL'
+  const stalled = Boolean(outcome?.stalled)
+  const error = outcome
+    ? (outcome.error ?? null)
+    : timedOut
+      ? null
+      : (result.error?.message ?? null)
   // Why the error: a spawn that never started (ENOENT, EACCES) has a null status, which would
   // otherwise read as a clean exit of zero. `timedOut` is the one error that has its own outcome.
   return {
-    status: result.status,
+    status: outcome ? (outcome.status ?? null) : result.status,
     timedOut,
-    error: timedOut ? null : (result.error?.message ?? null),
+    stalled,
+    error,
     elapsedMs: Date.now() - started
   }
 }
 
+/** The watchdog entry point: spawn the step in its own group, watch its log, kill the tree. */
+async function watchdogMain() {
+  const options = {}
+  let index = 3
+  while (index < process.argv.length) {
+    const arg = process.argv[index]
+    if (arg === '--') {
+      index += 1
+      break
+    }
+    options[arg.replace(/^--/, '')] = process.argv[index + 1]
+    index += 2
+  }
+  const program = process.argv[index]
+  const programArgs = process.argv.slice(index + 1)
+  const timeoutMs = Number(options['timeout-ms'])
+  const stallMs = Number(options['stall-ms'])
+  const { label = 'step', log, outcome } = options
+  const started = Date.now()
+  const parentPid = process.ppid
+  let timedOut = false
+  let stalled = false
+  let settled = false
+  let size = -1
+  let lastChange = started
+  let lastBeat = started
+  let logFd = -1
+  let timer = null
+  const writeOutcome = (record) => {
+    try {
+      writeFileSync(outcome, JSON.stringify(record))
+    } catch {
+      // The parent falls back to its own spawn result when this file is absent.
+    }
+  }
+  const finish = (record) => {
+    if (settled) {
+      return
+    }
+    settled = true
+    if (timer) {
+      clearInterval(timer)
+    }
+    // Why an extra group kill: workers left behind by a step that exited cleanly still hold its group.
+    if (process.platform !== 'win32' && child?.pid) {
+      try {
+        process.kill(-child.pid, 'SIGKILL')
+      } catch {
+        // no group left to kill
+      }
+    }
+    if (logFd >= 0) {
+      closeSyncSafe(logFd)
+    }
+    writeOutcome({ ...record, timedOut, stalled, elapsedMs: Date.now() - started })
+    process.exit(0)
+  }
+  let child
+  try {
+    logFd = openSync(log, 'a')
+    child = spawn(program, programArgs, {
+      cwd: process.cwd(),
+      env: process.env,
+      detached: process.platform !== 'win32',
+      stdio: ['ignore', logFd, logFd]
+    })
+  } catch (error) {
+    finish({ status: null, signal: null, error: error.message })
+    return
+  }
+  child.on('error', (error) => finish({ status: null, signal: null, error: error.message }))
+  child.on('close', (status, signal) => finish({ status, signal, error: null }))
+  const killTree = () => {
+    if (!child.pid) {
+      return
+    }
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+      try {
+        child.kill('SIGKILL')
+      } catch {
+        // already gone
+      }
+    } else {
+      try {
+        process.kill(-child.pid, 'SIGKILL')
+      } catch {
+        try {
+          child.kill('SIGKILL')
+        } catch {
+          // already gone
+        }
+      }
+    }
+    // Why: a grandchild that escaped the group keeps the pipe open, so close may never arrive.
+    setTimeout(() => {
+      writeOutcome({
+        status: child.exitCode,
+        signal: null,
+        error: null,
+        timedOut,
+        stalled,
+        elapsedMs: Date.now() - started
+      })
+      if (logFd >= 0) {
+        closeSyncSafe(logFd)
+      }
+      process.exit(0)
+    }, KILL_GRACE_MS).unref()
+  }
+  // Why: the step is detached, so a terminal Ctrl-C no longer reaches it; the watchdog is the owner
+  // and must take the group with it.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(signal, () => {
+      killTree()
+      if (logFd >= 0) {
+        closeSyncSafe(logFd)
+      }
+      process.exit(0)
+    })
+  }
+  timer = setInterval(() => {
+    const now = Date.now()
+    // Why: a queue cancel kills gate-unit only, and spawnSync cannot run a handler while blocked.
+    if (process.ppid !== parentPid) {
+      killTree()
+      process.exit(0)
+    }
+    let current = size
+    try {
+      current = statSync(log).size
+    } catch {
+      // The log is created before the child starts; a missing one is just no progress.
+    }
+    if (current !== size) {
+      size = current
+      lastChange = now
+    }
+    if (!timedOut && !stalled && now - started > timeoutMs) {
+      timedOut = true
+      killTree()
+    } else if (!timedOut && !stalled && now - lastChange > stallMs) {
+      stalled = true
+      killTree()
+    }
+    if (now - lastBeat >= HEARTBEAT_MS) {
+      lastBeat = now
+      const elapsed = Math.round((now - started) / 1000)
+      const quiet = Math.round((now - lastChange) / 1000)
+      process.stderr.write(
+        `gate-unit: ${label}: running ${elapsed}s, log ${current} B, quiet ${quiet}s\n`
+      )
+    }
+  }, 1000)
+}
+
+if (
+  process.argv[1] &&
+  process.argv[2] === WATCHDOG_FLAG &&
+  resolve(process.argv[1]) === import.meta.filename
+) {
+  watchdogMain()
+}
+
 export function runSuite(
-  { reportPath, logPath, timeoutMs, vitestArgs, forkTests },
+  { reportPath, logPath, timeoutMs, stallMs = DEFAULT_STALL_MS, vitestArgs, forkTests },
   { forkProgram = process.execPath } = {}
 ) {
-  const logFd = openSync(logPath, 'w')
+  writeFileSync(logPath, '')
   let elapsedMs = 0
   let forkTestsPassed = true
-  try {
+  {
     // Why first: it costs a second and its failure would invalidate any verdict the suite produced.
     // Why its own deadline: a hung sync test must not cost the suite's whole hour before it starts.
     const forkStep =
       forkTests.length === 0
-        ? { status: 0, timedOut: false, elapsedMs: 0 }
+        ? { status: 0, timedOut: false, stalled: false, elapsedMs: 0 }
         : runStep(
             'fork-local tests',
             // Why a parameter: a spawn that never starts (ENOENT) is the one failure a test cannot reach
             // while the program is `process.execPath`.
             forkProgram,
             ['--test', ...forkTests],
-            logFd,
-            Math.min(timeoutMs, FORK_TEST_TIMEOUT_MS)
+            logPath,
+            Math.min(timeoutMs, FORK_TEST_TIMEOUT_MS),
+            undefined,
+            stallMs
           )
     elapsedMs += forkStep.elapsedMs
+    if (forkStep.stalled) {
+      return { outcome: 'stalled', elapsedMs, forkTestsPassed: false }
+    }
     if (forkStep.timedOut) {
       return { outcome: 'timed-out', elapsedMs, forkTestsPassed: false }
     }
@@ -130,10 +367,15 @@ export function runSuite(
         preparation.label,
         preparation.program,
         preparation.args,
-        logFd,
-        timeoutMs
+        logPath,
+        timeoutMs,
+        undefined,
+        Math.max(stallMs, PREPARATION_STALL_MS)
       )
       elapsedMs += step.elapsedMs
+      if (step.stalled) {
+        return { outcome: 'stalled', elapsedMs, forkTestsPassed }
+      }
       if (step.timedOut) {
         return { outcome: 'timed-out', elapsedMs, forkTestsPassed }
       }
@@ -168,11 +410,15 @@ export function runSuite(
         ...UNIT_LANE_ARGS,
         ...vitestArgs
       ],
-      logFd,
+      logPath,
       timeoutMs,
-      UNIT_LANE_ENV
+      UNIT_LANE_ENV,
+      stallMs
     )
     elapsedMs += suite.elapsedMs
+    if (suite.stalled) {
+      return { outcome: 'stalled', elapsedMs, forkTestsPassed }
+    }
     if (suite.timedOut) {
       return { outcome: 'timed-out', elapsedMs, forkTestsPassed }
     }
@@ -184,8 +430,6 @@ export function runSuite(
       }
     }
     return { outcome: 'complete', status: suite.status, elapsedMs, forkTestsPassed }
-  } finally {
-    closeSyncSafe(logFd)
   }
 }
 
@@ -212,35 +456,31 @@ export function rerunIsolation(files, dir, timeoutMs) {
     return new Map()
   }
   const reportPath = join(dir, 'isolation-report.json')
-  const logFd = openSync(join(dir, 'isolation.log'), 'a')
+  const logPath = join(dir, 'isolation.log')
+  const step = runStep(
+    `isolation re-run ${files.length} file(s)`,
+    'node',
+    [
+      RUN_VITEST,
+      'run',
+      '--config',
+      'config/vitest.config.ts',
+      '--reporter=json',
+      `--outputFile.json=${reportPath}`,
+      ...UNIT_LANE_ARGS,
+      ...files
+    ],
+    logPath,
+    timeoutMs,
+    UNIT_LANE_ENV
+  )
+  if (step.timedOut || step.stalled || !existsSync(reportPath)) {
+    return new Map(files.map((file) => [file, NO_RERUN]))
+  }
   try {
-    const step = runStep(
-      `isolation re-run ${files.length} file(s)`,
-      'node',
-      [
-        RUN_VITEST,
-        'run',
-        '--config',
-        'config/vitest.config.ts',
-        '--reporter=json',
-        `--outputFile.json=${reportPath}`,
-        ...UNIT_LANE_ARGS,
-        ...files
-      ],
-      logFd,
-      timeoutMs,
-      UNIT_LANE_ENV
-    )
-    if (step.timedOut || !existsSync(reportPath)) {
-      return new Map(files.map((file) => [file, NO_RERUN]))
-    }
-    try {
-      return rerunReportsFor(JSON.parse(readFileSync(reportPath, 'utf8')), files)
-    } catch {
-      // Why not readJsonFile: that exits the process, losing the summary this verdict is for.
-      return new Map(files.map((file) => [file, NO_RERUN]))
-    }
-  } finally {
-    closeSyncSafe(logFd)
+    return rerunReportsFor(JSON.parse(readFileSync(reportPath, 'utf8')), files)
+  } catch {
+    // Why not readJsonFile: that exits the process, losing the summary this verdict is for.
+    return new Map(files.map((file) => [file, NO_RERUN]))
   }
 }

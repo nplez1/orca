@@ -8,7 +8,7 @@
 // neutral — docs and the review's own record. The lint gate records its markers beside these.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, isAbsolute, resolve } from 'node:path'
 import { lintVerdictRevisions, readLintVerdict } from './gate-lint-verdict.mjs'
 import { reviewNeutralOnly } from './release-review-gate.mjs'
@@ -82,9 +82,12 @@ export function gateInputsFingerprint({ files, toolchain }) {
  * `behind` is the path list from `governingCachedVerdict`: a verdict on a docs-only ancestor is a
  * verdict on this revision, the same rule the review and lint gates apply to their own records.
  */
-export function cachedVerdictProblem(cached, { revision, gateInputs, behind = null }) {
+export function cachedVerdictProblem(cached, { revision, tree = null, gateInputs, behind = null }) {
+  // Why the tree: a squash or rebase rewrites history, so the reviewed SHA is no longer an ancestor
+  // even though the tree is byte-identical. A verdict is about the code, so the same tree governs.
   const governs =
     cached?.revision === revision ||
+    (typeof tree === 'string' && cached?.tree === tree) ||
     (Array.isArray(behind) && behind.length > 0 && reviewNeutralOnly(behind))
   if (!governs) {
     return 'it does not name this revision'
@@ -231,6 +234,7 @@ export function governingCachedVerdict({
   cacheDir,
   revision,
   fingerprint,
+  tree = null,
   git = gitText,
   depth = NEUTRAL_WALK_DEPTH
 }) {
@@ -249,11 +253,40 @@ export function governingCachedVerdict({
     candidates,
     pathsBetween: (ancestor, head) => pathsBetweenRevisions(git, ancestor, head)
   })
-  if (!reachable) {
+  if (reachable) {
+    const verdict = verdictNamed(cacheDir, reachable.revision, fingerprint)
+    return verdict ? { verdict, behind: reachable.behind } : null
+  }
+  // Why a tree scan: after a squash merge the gated revision is not an ancestor of HEAD, but the
+  // tree can be identical. Reusing a verdict for the same tree avoids re-gating the same code.
+  const sameTree = newestVerdictForTree({ cacheDir, fingerprint, tree })
+  return sameTree ? { verdict: sameTree, behind: [], sameTree: true } : null
+}
+
+/** The newest clean cached verdict recorded for `tree`, if any. */
+export function newestVerdictForTree({ cacheDir, fingerprint, tree }) {
+  if (!cacheDir || !tree || !existsSync(cacheDir)) {
     return null
   }
-  const verdict = verdictNamed(cacheDir, reachable.revision, fingerprint)
-  return verdict ? { verdict, behind: reachable.behind } : null
+  let newest = null
+  for (const name of readdirSync(cacheDir)) {
+    if (!name.endsWith(`-${fingerprint}.json`)) {
+      continue
+    }
+    let verdict
+    try {
+      verdict = JSON.parse(readFileSync(join(cacheDir, name), 'utf8'))
+    } catch {
+      continue
+    }
+    if (!verdict || verdict.tree !== tree || verdict.clean !== true) {
+      continue
+    }
+    if (!newest || String(verdict.recordedAt ?? '') > String(newest.recordedAt ?? '')) {
+      newest = verdict
+    }
+  }
+  return newest
 }
 
 /** Why one message for both boundaries: the review prepare and the dispatch refuse for these reasons. */
@@ -281,8 +314,14 @@ export function unitVerdictProblem({ cacheDir, revision, allowlistPath, git = gi
   } catch (error) {
     return `cannot read ${allowlistPath}, so no unit verdict can be checked: ${error.message}`
   }
+  let tree = null
+  try {
+    tree = String(git(['rev-parse', `${revision}^{tree}`]) ?? '').trim() || null
+  } catch {
+    tree = null
+  }
   const problem = unitGatePassProblem(
-    governingCachedVerdict({ cacheDir, revision, fingerprint, git })?.verdict
+    governingCachedVerdict({ cacheDir, revision, fingerprint, tree, git })?.verdict
   )
   return problem
     ? `${problem} for ${revision.slice(0, 12)} or a docs-only ancestor; run it first: orca-queue node local/gate-unit.mjs`
@@ -301,19 +340,34 @@ export function lintVerdictProblem({ commonDir, revision, git = gitText }) {
   if (own) {
     return `lint FAILED on ${revision.slice(0, 12)} (${(own.failed ?? []).join(', ') || 'no step ids recorded'}); fix it, then: orca-queue node local/gate-lint.mjs`
   }
+  const revisions = lintVerdictRevisions(commonDir)
   const passing = new Set(
-    lintVerdictRevisions(commonDir).filter(
-      (sha) => readLintVerdict(commonDir, sha)?.allPassed === true
-    )
+    revisions.filter((sha) => readLintVerdict(commonDir, sha)?.allPassed === true)
   )
   const reachable = neutralReachable({
     revision,
     candidates: recentRevisions(git, revision).filter((sha) => passing.has(sha)),
     pathsBetween: (ancestor, head) => pathsBetweenRevisions(git, ancestor, head)
   })
-  return reachable
-    ? null
-    : `no green lint verdict for ${revision.slice(0, 12)} or a docs-only ancestor; run it first: orca-queue node local/gate-lint.mjs`
+  if (reachable) {
+    return null
+  }
+  // Why the tree: a squash merge lands the same tree under a new SHA; the gate is about the tree.
+  let tree = null
+  try {
+    tree = String(git(['rev-parse', `${revision}^{tree}`]) ?? '').trim() || null
+  } catch {
+    tree = null
+  }
+  if (tree) {
+    for (const sha of revisions) {
+      const marker = readLintVerdict(commonDir, sha)
+      if (marker?.allPassed === true && marker.tree === tree) {
+        return null
+      }
+    }
+  }
+  return `no green lint verdict for ${revision.slice(0, 12)} or a docs-only ancestor; run it first: orca-queue node local/gate-lint.mjs`
 }
 
 /** One line, the shape a PR body quotes. */

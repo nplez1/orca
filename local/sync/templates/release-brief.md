@@ -26,6 +26,9 @@ Notes for this release: {{NOTES}}
   runbooks exactly; where this brief and a runbook disagree, the runbook wins.
 - `git status` must be clean; fetch `origin` and `upstream`, then fast-forward `main` to `origin/main`.
 - Record the upstream base you actually merge (`git rev-parse upstream/main`) and how far ahead it is.
+- Check the things that stalled the 2026-12 release before starting: `orca-queue --status` (no other
+  heavy run in this tree), that the reviewer backend answers (`claude --version`, or `agy models` when
+  `agy` is the reviewer), and `node local/check-actions-enablement.mjs` (fix drift with `--fix`).
 
 ## 2. Upstream sync — `UPSTREAM-SYNC-RUNBOOK.md`
 
@@ -66,6 +69,10 @@ Notes for this release: {{NOTES}}
 
 ## Rules
 
+- **Never stall on `ask_user_question`.** Take the documented default for any reversible choice
+  (including model/reviewer availability, gate interpretation and merge mechanics), record the
+  assumption, and continue — see `RELEASE-RUNBOOK.md` § "Running a release without stopping for the
+  operator". The 2026-12 release lost 135 of its 145 hours to ten such waits.
 - Do not hand-build release artifacts. Do not bypass the commit-msg hook or any gate.
 - Update the main workspace comment at meaningful checkpoints:
   `orca-np worktree set --worktree path:{{WORKTREE}} --comment "<checkpoint>" --workspace-status in-progress`.

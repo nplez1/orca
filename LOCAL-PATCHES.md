@@ -7981,3 +7981,26 @@ branch's own red.
   `check:code-quality:changed` entries from the same sync went earlier, in `dc21876169c`.
 - The `check:agent-status-map-ratchet` whole-step entry stays, as its own note says: the ENOBUFS abort
   it covers is a tree-size effect at this tree's file count, not a merge-base one.
+
+### `local(release)`: the 2026-12 suite hang and squash-voided verdicts, closed at the tool
+
+The 2026-12 release took Dec 8 → Dec 15. Two tooling failures account for most of it, and both are
+fixed here:
+
+- **The unit gate could hang forever and leave its workers alive.** `gate-unit` ran every step with
+  `spawnSync(..., { timeout, killSignal: 'SIGKILL' })`, which kills only the direct child: one
+  upstream test file (`workspace-agent-resolution.test.tsx`) hung the suite and a leftover vitest
+  worker reached 57 GB and spun for 23 h. `local/unit-suite-run.mjs` now runs each step under a
+  watchdog child that starts the step in its own process group, kills the whole group on the
+  deadline or after 10 minutes without log progress (`--stall-ms`), reports a heartbeat, and writes
+  the outcome. `gate-unit` names the lane files absent from the log when the run does not complete
+  (`local/unit-gate-judgement.mjs` `logFileSetProblem`), so the next hang names its culprit in
+  minutes instead of hours.
+- **A squash merge voided every revision-keyed verdict.** `local/gate-verdict-cache.mjs` records the
+  tree and reuses a verdict for the same tree; lint markers record the tree too;
+  `local/release-review-gate.mjs` accepts a manifest whose reviewed revision differs from HEAD only
+  by review-neutral paths (or whose tree matches), and manifests record `tree`. A squash-merged
+  release no longer needs `--waive-review --waive-verdicts`.
+- `RELEASE-RUNBOOK.md` and `local/sync/templates/release-brief.md` gain the autonomy rule: ten
+  `ask_user_question` waits cost 135 of the release's 145 hours; reversible choices take the
+  documented default, and the standing fallbacks (model backend, gate red, merge) are written down.

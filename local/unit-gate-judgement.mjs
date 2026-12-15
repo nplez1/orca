@@ -335,6 +335,32 @@ export function reportFileSetProblem(report, expected, limit = 12) {
   return `the report does not name ${missing.length} file(s) the lane should have run: ${missing.slice(0, limit).join(', ')}${more}`
 }
 
+/**
+ * Files the lane should have run that the log never mentions.
+ *
+ * Why: a timed-out or stalled run writes no Vitest report, so the report-based check cannot name
+ * the file that hung. The default reporter prints each file as it finishes; the paths absent from
+ * the log are the hung file and whatever never ran — the list that took 43 hours to derive by hand
+ * on the 2026-12 suite hang.
+ */
+export function missingFilesInLog(logText, expected) {
+  const mentions = (file) => {
+    const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`${escaped}(?=[\\s()]|$)`, 'm').test(logText)
+  }
+  return [...expected].filter((file) => !mentions(file)).sort()
+}
+
+export function logFileSetProblem(logText, expected, limit = 12) {
+  const all = [...expected]
+  const missing = missingFilesInLog(logText, all)
+  if (missing.length === 0) {
+    return null
+  }
+  const more = missing.length > limit ? ` …and ${missing.length - limit} more` : ''
+  return `the run reported ${all.length - missing.length} of ${all.length} file(s) before stopping; not reported: ${missing.slice(0, limit).join(', ')}${more}`
+}
+
 /** Vitest prints its own count; a mismatch means the log shape moved, so the verdict fails closed. */
 export function declaredUnhandledMismatch(declaredCount, readableCount) {
   if (declaredCount === null || declaredCount === readableCount) {

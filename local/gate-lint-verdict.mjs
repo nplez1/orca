@@ -39,6 +39,7 @@ export function lintVerdictTarget(git) {
   return {
     revision: git(['rev-parse', '--short', 'HEAD']) ?? 'unknown',
     fullRevision: git(['rev-parse', 'HEAD']),
+    tree: git(['rev-parse', 'HEAD^{tree}']),
     dirty: Boolean(git(['status', '--porcelain'])),
     gitCommonDir: git(['rev-parse', '--path-format=absolute', '--git-common-dir'])
   }
@@ -51,13 +52,21 @@ export function lintVerdictTarget(git) {
  * own PASS, which a known-red-only failure set still is. A step that exited non-zero for a recorded
  * reason is named in `failed` for the record and does not make the revision ungated.
  */
-export function writeLintVerdict({ gitCommonDir, revision, steps, dirty = false, only = null }) {
+export function writeLintVerdict({
+  gitCommonDir,
+  revision,
+  tree = null,
+  steps,
+  dirty = false,
+  only = null
+}) {
   if (dirty || (only && only.length > 0) || !revision) {
     return null
   }
   const failed = steps.filter((step) => step.exitCode !== 0).map((step) => step.id)
   const marker = {
     revision,
+    ...(tree ? { tree } : {}),
     allPassed: true,
     knownRedSteps: failed,
     failed,

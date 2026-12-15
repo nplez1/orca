@@ -36,7 +36,7 @@ import { pathToFileURL } from 'node:url'
 import { TOLERATED_UNHANDLED_ERROR, collectUnhandledErrors } from './check-unit-shard-verdict.mjs'
 import { flakeWaiver, packageJsonChangedForTests } from './gate-flake-coupling.mjs'
 import { quarantinedFiles, runnableFiles } from './unit-lane-files.mjs'
-import { rerunIsolation, runSuite } from './unit-suite-run.mjs'
+import { DEFAULT_STALL_MS, rerunIsolation, runSuite } from './unit-suite-run.mjs'
 import { FORK_TEST_INCLUDE, forkTestFiles } from './run-fork-tests.mjs'
 import {
   GATE_INPUT_PATHS,
@@ -59,6 +59,7 @@ import {
   declaredUnhandledMismatch,
   judge,
   judgeUnhandled,
+  logFileSetProblem,
   prunableEntries,
   reportFileSetProblem,
   quarantinedEntryProblems,
@@ -77,7 +78,7 @@ const MAX_SUMMARY_LIST = 12
 export { FORK_TEST_INCLUDE, forkTestFiles }
 
 function usage() {
-  return 'usage: node local/gate-unit.mjs [--allowlist PATH] [--no-cache] [--allow-dirty] [--timeout-ms N] [-- <vitest args>]'
+  return 'usage: node local/gate-unit.mjs [--allowlist PATH] [--no-cache] [--allow-dirty] [--timeout-ms N] [--stall-ms N] [-- <vitest args>]'
 }
 
 function parseArgs(argv) {
@@ -86,6 +87,7 @@ function parseArgs(argv) {
     cache: true,
     allowDirty: false,
     timeoutMs: DEFAULT_TIMEOUT_MS,
+    stallMs: DEFAULT_STALL_MS,
     vitestArgs: []
   }
   for (let index = 0; index < argv.length; index += 1) {
@@ -102,6 +104,8 @@ function parseArgs(argv) {
       options.allowDirty = true
     } else if (arg === '--timeout-ms') {
       options.timeoutMs = Number(argv[(index += 1)])
+    } else if (arg === '--stall-ms') {
+      options.stallMs = Number(argv[(index += 1)])
     } else if (arg === '--help' || arg === '-h') {
       console.log(usage())
       process.exit(0)
@@ -112,6 +116,10 @@ function parseArgs(argv) {
   }
   if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs <= 0) {
     console.error('--timeout-ms must be a positive integer')
+    process.exit(2)
+  }
+  if (!Number.isSafeInteger(options.stallMs) || options.stallMs <= 0) {
+    console.error('--stall-ms must be a positive integer')
     process.exit(2)
   }
   return options
@@ -319,6 +327,7 @@ export function evaluate(options, { reportPath, logPath, dir, sources = {} } = {
     reportPath,
     logPath,
     timeoutMs: options.timeoutMs,
+    stallMs: options.stallMs,
     vitestArgs: options.vitestArgs,
     forkTests
   })
@@ -398,6 +407,14 @@ export function evaluate(options, { reportPath, logPath, dir, sources = {} } = {
   }
 
   const logText = existsSync(logPath) ? readFileSync(logPath, 'utf8') : ''
+  // Why here: a hung or stalled run writes no report, so the report-based file check cannot name
+  // the culprit. The log names every file that finished; the absent ones are the suspect list.
+  if (run.outcome !== 'complete' && expected && logText) {
+    const logProblem = logFileSetProblem(logText, expected)
+    if (logProblem) {
+      problems.push(logProblem)
+    }
+  }
   const unhandled = collectUnhandledErrors(logText)
   const tolerated = unhandled.headlines.filter((headline) => headline === TOLERATED_UNHANDLED_ERROR)
   const judgedUnhandled = judgeUnhandled(
@@ -528,6 +545,7 @@ function main() {
   const allowlistHash = allowlistFingerprint(readFileSync(options.allowlist))
   const gateInputs = currentGateInputs()
   const revision = git(['rev-parse', 'HEAD'])
+  const tree = git(['rev-parse', 'HEAD^{tree}'])
   // Why the common dir and not the worktree's git dir: a linked worktree's `.git` is a file, and
   // `--absolute-git-dir` answers with `.git/worktrees/<name>`, so each worktree kept its own copy of a
   // cache keyed by revision. Gating the same SHA twice cost a full suite run.
@@ -548,10 +566,11 @@ function main() {
       cacheDir,
       revision,
       fingerprint: allowlistHash,
+      tree,
       git
     })
     const problem = found
-      ? cachedVerdictProblem(found.verdict, { revision, gateInputs, behind: found.behind })
+      ? cachedVerdictProblem(found.verdict, { revision, tree, gateInputs, behind: found.behind })
       : null
     if (found && problem) {
       console.log(`gate-unit: ignoring the cached verdict — ${problem}`)
@@ -562,7 +581,9 @@ function main() {
         )
       }
       console.log(
-        'gate-unit: cached verdict for this revision, allowlist and gate inputs (pass --no-cache to re-run)'
+        found.sameTree
+          ? `gate-unit: cached verdict for the same tree recorded at ${found.verdict.revision.slice(0, 12)} (history rewritten — squash/merge); pass --no-cache to re-run`
+          : 'gate-unit: cached verdict for this revision, allowlist and gate inputs (pass --no-cache to re-run)'
       )
       reportResult(found.verdict)
       process.exit(found.verdict.exitCode)
@@ -584,7 +605,7 @@ function main() {
     logPath: join(dir, 'run.log')
   })
 
-  const verdict = { ...result, gateInputs }
+  const verdict = { ...result, gateInputs, tree: git(['rev-parse', `${result.revision}^{tree}`]) }
   // Why re-read HEAD and the tree: the suite takes twenty minutes, and a commit or edit made in that
   // window would otherwise be recorded as a verdict on the revision it replaced. Why `--no-cache`
   // still records: a stale or environmental FAIL in the cache could otherwise never be replaced.

@@ -33,7 +33,7 @@
  * Exit: 0 complete, 1 refuse, 2 usage.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REVIEWER } from './pr-body-claims.mjs'
 import { BLOCKING, SEVERITIES } from './review-packets/verdict.mjs'
@@ -87,35 +87,98 @@ function gitOut(args) {
 }
 
 /**
- * The revision whose manifest governs `revision`: that revision itself, or the newest ancestor that
- * has one when every commit since touched only docs and review records. Null when none applies.
+ * A manifest whose reviewed revision differs from `revision` only by review-neutral paths, or by
+ * nothing at all. Why: a squash merge (or a review manifest committed after the reviewed code) has
+ * no ancestry to the reviewed SHA, but `git diff <reviewed> HEAD` still names exactly what changed.
+ */
+function manifestRevisionForHead(revision) {
+  let names = []
+  try {
+    names = readdirSync(join(repoRoot, MANIFEST_DIR)).filter((name) => name.endsWith('.json'))
+  } catch {
+    return null
+  }
+  let headTree = null
+  try {
+    headTree = gitOut(['rev-parse', `${revision}^{tree}`])
+  } catch {
+    headTree = null
+  }
+  for (const name of names) {
+    let manifest
+    try {
+      manifest = JSON.parse(readFileSync(join(repoRoot, MANIFEST_DIR, name), 'utf8'))
+    } catch {
+      continue
+    }
+    const sha = name.slice(0, -'.json'.length)
+    let touched = null
+    try {
+      touched = gitOut(['diff', '--name-only', manifest.revision, revision])
+        .split('\n')
+        .filter(Boolean)
+    } catch {
+      touched = null
+    }
+    if (touched !== null && touched.every((path) => reviewNeutralOnly([path]))) {
+      return sha
+    }
+    // Why the recorded tree: a fresh clone may not carry the reviewed object; tree ids still diff.
+    if (headTree && manifest.tree) {
+      try {
+        const treeDiff = gitOut(['diff', '--name-only', manifest.tree, headTree])
+          .split('\n')
+          .filter(Boolean)
+        if (treeDiff.every((path) => reviewNeutralOnly([path]))) {
+          return sha
+        }
+      } catch {
+        // an unknown tree is no evidence
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * The revision whose manifest governs `revision`: that revision itself, the newest ancestor whose
+ * later commits touched only docs and review records, or a manifest for the same content when
+ * history was rewritten. Null when none applies.
  */
 export function reviewedRevision(revision) {
   if (existsSync(join(repoRoot, manifestPath(revision)))) {
     return { revision, behind: [] }
   }
-  let shas
+  let shas = []
   try {
     shas = gitOut(['rev-list', '--max-count=25', revision]).split('\n').filter(Boolean)
   } catch {
-    return null
+    shas = []
   }
   for (const sha of shas.slice(1)) {
     if (!existsSync(join(repoRoot, manifestPath(sha)))) {
       continue
     }
-    let touched
+    let touched = null
     try {
       touched = gitOut(['diff', '--name-only', sha, revision]).split('\n').filter(Boolean)
     } catch {
-      return null
+      touched = null
     }
-    const blocking = touched.filter((path) => !reviewNeutralOnly([path]))
+    const blocking = touched === null ? [] : touched.filter((path) => !reviewNeutralOnly([path]))
     // Why stop at the first manifest-bearing ancestor: an earlier one would silently accept a range
-    // that carries code, and the nearest is the review this release is actually standing on.
-    return blocking.length ? null : { revision: sha, behind: touched }
+    // that carries code, and the nearest is the review this release is actually standing on. When
+    // that ancestor does not govern, fall through to the content check for a rewritten history.
+    if (touched !== null && blocking.length === 0) {
+      return { revision: sha, behind: touched }
+    }
+    break
   }
-  return null
+  // Why the content check: a squash merge lands the same content under a new SHA with no ancestry
+  // back to the reviewed revision. A manifest whose only difference from HEAD is review-neutral
+  // reviewed exactly this code.
+  const matched = manifestRevisionForHead(revision)
+  return matched ? { revision: matched, behind: [], sameTree: true } : null
 }
 
 function reviewerProblem(reviewer) {
@@ -359,7 +422,11 @@ function main(argv) {
   console.log(
     `release-review-gate: PASS — ${reported}/${slices.length} slices reported, ${sweepCount} swept, ${judgedCount} finding(s) adjudicated by ${REVIEWER.name} at ${REVIEWER.thinking}, revision ${reviewed.slice(0, 12)}`
   )
-  if (found.behind.length) {
+  if (found.sameTree) {
+    console.log(
+      `  reviewed ${reviewed.slice(0, 12)}; same tree (history rewritten — squash/merge), which does not void it`
+    )
+  } else if (found.behind.length) {
     console.log(
       `  reviewed ${reviewed.slice(0, 12)}; ${found.behind.length} doc/review-record commit(s) since, which do not void it: ${found.behind.join(', ')}`
     )
