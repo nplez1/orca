@@ -99,6 +99,7 @@
 1 src/main/host-sync/host-settings-credential-ports.ts
 7 src/main/host-sync/host-settings-jenkins-port.ts
 9 src/main/host-sync/host-settings-jira-port.ts
+13 src/main/index.ts # fork's own startup path (resolveOsOpenedDocuments -> filesystem-auth realpathSync) is the extra reference above upstream's base 12; all one-shot startup
 8 src/main/ipc/app.ts
 8 src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts
 3 src/main/ipc/ephemeral-vm/lazy-ephemeral-vm-handlers.ts # the fork's one-shot interrupted-provision flagging at startup (flagInterruptedEphemeralVmProvisioning reads shared/ephemeral-vm-provisioning-attempts.ts, which probes synchronously) joins upstream's one-shot reconcile and lazy group load; the session that never opens the VM UI is the one that must still flag them — LOCAL-PATCHES.md § local(vm)
@@ -146,8 +147,6 @@
 0 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
 1 src/main/rate-limits/service/service-window-lifecycle.ts # fork's hasZcodePlanApiKey reads the fork home-directory probe (local(identity)); upstream's merged lifecycle now calls it on the active-window path
 3 src/main/runtime/orca-runtime-get-status.ts
-19 src/main/runtime/orchestration/db/orchestration-db.ts # raised from 12 in the 2026-12 sync, 16 -> 19 on 2026-12-15: upstream added call sites that reach the fork's probes and #69623 added setAsideUnusableOrchestrationDb (existsSync) at open, all one-shot startup
-5 src/main/runtime/orchestration/db/schema/migrate.ts
 3 src/main/runtime/rpc/methods/host-settings.ts
 1 src/main/runtime/runtime-host-mode-capabilities.ts
 2 src/main/runtime/terminal/launch/agent-launch-scope-runtime.ts
@@ -186,4 +185,3 @@
 1 src/shared/managed-pi-extension-file.ts
 6 src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-doctor.ts
 1 src/shared/remote-runtime/host-store/runtime-environment-rename.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-13 src/main/index.ts # fork's own startup path (resolveOsOpenedDocuments -> filesystem-auth realpathSync) is the extra reference above upstream's base 12; all one-shot startup
