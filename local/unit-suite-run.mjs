@@ -248,23 +248,33 @@ async function watchdogMain() {
       process.exit(0)
     }, KILL_GRACE_MS).unref()
   }
-  // Why: the step is detached, so a terminal Ctrl-C no longer reaches it; the watchdog is the owner
-  // and must take the group with it.
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-    process.on(signal, () => {
-      killTree()
-      if (logFd >= 0) {
-        closeSyncSafe(logFd)
-      }
-      process.exit(0)
+  const abort = (signal) => {
+    settled = true
+    killTree()
+    writeOutcome({
+      status: null,
+      signal,
+      error: `interrupted by ${signal}`,
+      timedOut,
+      stalled,
+      elapsedMs: Date.now() - started
     })
+    if (logFd >= 0) {
+      closeSyncSafe(logFd)
+    }
+    process.exit(1)
+  }
+  // Why: the step is detached, so a terminal Ctrl-C no longer reaches it; the watchdog is the owner
+  // and must take the group with it. Why an outcome and a non-zero exit: an interrupted step must
+  // never read as a clean pass.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(signal, () => abort(signal))
   }
   timer = setInterval(() => {
     const now = Date.now()
     // Why: a queue cancel kills gate-unit only, and spawnSync cannot run a handler while blocked.
     if (process.ppid !== parentPid) {
-      killTree()
-      process.exit(0)
+      abort('parent-exit')
     }
     let current = size
     try {
@@ -451,7 +461,7 @@ function closeSyncSafe(fd) {
  * its siblings, so "the file exited non-zero" cannot tell a load flake from a real break once entries
  * are named. A missing report is not evidence of anything, so it reads as "every failure reproduced".
  */
-export function rerunIsolation(files, dir, timeoutMs) {
+export function rerunIsolation(files, dir, timeoutMs, stallMs = DEFAULT_STALL_MS) {
   if (files.length === 0) {
     return new Map()
   }
@@ -465,6 +475,9 @@ export function rerunIsolation(files, dir, timeoutMs) {
       'run',
       '--config',
       'config/vitest.config.ts',
+      // Why the default reporter too: json writes to the output file, leaving the log silent and
+      // tripping the watcher's stall deadline on a slow but healthy isolation run.
+      '--reporter=default',
       '--reporter=json',
       `--outputFile.json=${reportPath}`,
       ...UNIT_LANE_ARGS,
@@ -472,7 +485,8 @@ export function rerunIsolation(files, dir, timeoutMs) {
     ],
     logPath,
     timeoutMs,
-    UNIT_LANE_ENV
+    UNIT_LANE_ENV,
+    stallMs
   )
   if (step.timedOut || step.stalled || !existsSync(reportPath)) {
     return new Map(files.map((file) => [file, NO_RERUN]))

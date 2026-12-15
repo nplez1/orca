@@ -33,14 +33,20 @@ one hanging unit test and the re-gating that followed. Two rules follow from tha
   continue. Only stop for irreversible or outward-facing decisions: publishing, deleting a branch or
   tag, force-pushing, or spending beyond the configured review budget.
 - **Standing defaults while a release runs:**
-  - a model or reviewer backend that is missing, signed out or refused (Neon/`agy`, Claude Code, a
-    subagent model) → use the role or `REVIEWER` the repository already names, credit the fallback in
-    the PR body, and keep going. An unavailable model never stops a hunt or a gate;
+  - the release reviewer is fixed by `REVIEWER` in `local/pr-body-claims.mjs` and the review gate
+    enforces it: do not change it mid-release and do not claim another reviewer. Verify its backend
+    answers in preflight (below) — a signed-out reviewer backend is the one prerequisite that blocks
+    the review step;
+  - a model named for a subagent hunt or repair that is missing, signed out or refused (Neon/`agy`,
+    Claude Code) does not block the rest of the release: state the missing prerequisite in one
+    message, keep the independent work moving on the configured role, and never substitute the
+    reviewer;
   - a gate red is fixed if it is the branch's, or recorded in `local/unit-known-red.json` /
     `local/lint-known-red.json` with the evidence `LOCAL-PATCHES.md` requires — never waived to dodge a
     question;
   - the release PR is merged with a merge commit when possible. If it is squashed, the unit, lint and
-    review gates reuse verdicts by tree, so the dispatch needs no waiver;
+    review gates reuse verdicts for the same code (identical tree, or a diff of review-neutral paths),
+    so the dispatch needs no waiver;
   - if a merge is refused because the token lacks a ruleset bypass, hand the user the exact merge URL
     in one message and end the turn — do not poll.
 

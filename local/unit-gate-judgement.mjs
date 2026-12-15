@@ -345,6 +345,9 @@ export function reportFileSetProblem(report, expected, limit = 12) {
  */
 export function missingFilesInLog(logText, expected) {
   const mentions = (file) => {
+    if (!logText.includes(file)) {
+      return false
+    }
     const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     return new RegExp(`${escaped}(?=[\\s()]|$)`, 'm').test(logText)
   }

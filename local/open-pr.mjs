@@ -252,9 +252,11 @@ export function unitGateVerdict(
   // Why the neutral walk: the verdict names the revision the suite ran on, and a manifest or doc
   // committed afterwards does not make it a verdict on another revision. Why `runRaw`: a lookup that
   // misses must not print git's stderr, and a revision this clone lacks is a miss.
+  const tree = tryGit(['rev-parse', `${head}^{tree}`])
   const found = governingCachedVerdict({
     cacheDir,
     revision: head,
+    tree: tree ? tree.trim() : null,
     fingerprint,
     git: (args) => runRaw('git', args)
   })

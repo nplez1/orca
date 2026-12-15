@@ -82,12 +82,16 @@ export function gateInputsFingerprint({ files, toolchain }) {
  * `behind` is the path list from `governingCachedVerdict`: a verdict on a docs-only ancestor is a
  * verdict on this revision, the same rule the review and lint gates apply to their own records.
  */
-export function cachedVerdictProblem(cached, { revision, tree = null, gateInputs, behind = null }) {
-  // Why the tree: a squash or rebase rewrites history, so the reviewed SHA is no longer an ancestor
-  // even though the tree is byte-identical. A verdict is about the code, so the same tree governs.
+export function cachedVerdictProblem(
+  cached,
+  { revision, tree = null, gateInputs, behind = null, sameContent = false }
+) {
+  // Why the tree/content: a squash or rebase rewrites history, so the reviewed SHA is no longer an
+  // ancestor even though the tree (or the tree minus review records) is the same code.
   const governs =
     cached?.revision === revision ||
-    (typeof tree === 'string' && cached?.tree === tree) ||
+    sameContent === true ||
+    (typeof tree === 'string' && tree.length > 0 && cached?.tree === tree) ||
     (Array.isArray(behind) && behind.length > 0 && reviewNeutralOnly(behind))
   if (!governs) {
     return 'it does not name this revision'
@@ -257,18 +261,31 @@ export function governingCachedVerdict({
     const verdict = verdictNamed(cacheDir, reachable.revision, fingerprint)
     return verdict ? { verdict, behind: reachable.behind } : null
   }
-  // Why a tree scan: after a squash merge the gated revision is not an ancestor of HEAD, but the
-  // tree can be identical. Reusing a verdict for the same tree avoids re-gating the same code.
-  const sameTree = newestVerdictForTree({ cacheDir, fingerprint, tree })
-  return sameTree ? { verdict: sameTree, behind: [], sameTree: true } : null
+  // Why a content scan: after a squash merge the gated revision is not an ancestor of HEAD, but the
+  // code is the same — identical tree, or a diff containing only review-neutral paths (the manifest
+  // commit that follows a review). Reusing that verdict avoids re-gating the same code.
+  const found = newestVerdictForContent({ cacheDir, fingerprint, revision, tree, git })
+  return found
+    ? {
+        verdict: found.verdict,
+        behind: found.behind,
+        ...(found.sameTree ? { sameTree: true } : {})
+      }
+    : null
 }
 
-/** The newest clean cached verdict recorded for `tree`, if any. */
-export function newestVerdictForTree({ cacheDir, fingerprint, tree }) {
-  if (!cacheDir || !tree || !existsSync(cacheDir)) {
+/** The newest clean cached verdict whose content equals `revision` (neutral paths allowed). */
+export function newestVerdictForContent({
+  cacheDir,
+  fingerprint,
+  revision,
+  tree = null,
+  git = gitText
+}) {
+  if (!cacheDir || !revision || !existsSync(cacheDir)) {
     return null
   }
-  let newest = null
+  let best = null
   for (const name of readdirSync(cacheDir)) {
     if (!name.endsWith(`-${fingerprint}.json`)) {
       continue
@@ -279,14 +296,56 @@ export function newestVerdictForTree({ cacheDir, fingerprint, tree }) {
     } catch {
       continue
     }
-    if (!verdict || verdict.tree !== tree || verdict.clean !== true) {
+    if (!verdict || verdict.clean !== true) {
       continue
     }
-    if (!newest || String(verdict.recordedAt ?? '') > String(newest.recordedAt ?? '')) {
-      newest = verdict
+    let behind = null
+    let sameTree = false
+    if (tree && verdict.tree === tree) {
+      sameTree = true
+      behind = []
+    } else {
+      const touched = verdictMatchesContent({ git, verdict, revision, tree })
+      if (touched === null) {
+        continue
+      }
+      behind = touched
+      sameTree = touched.length === 0
+    }
+    const rank = String(verdict.recordedAt ?? '')
+    if (!best || rank > best.rank) {
+      best = { rank, verdict, behind, sameTree }
     }
   }
-  return newest
+  return best ? { verdict: best.verdict, behind: best.behind, sameTree: best.sameTree } : null
+}
+
+/** The neutral path list between a cached record's revision/tree and `revision`, or null. */
+function verdictMatchesContent({ git, verdict, revision, tree }) {
+  const attempts = []
+  if (typeof verdict.revision === 'string' && verdict.revision) {
+    attempts.push([verdict.revision, revision])
+  }
+  if (verdict.tree) {
+    let headTree = tree
+    if (!headTree) {
+      try {
+        headTree = String(git(['rev-parse', `${revision}^{tree}`]) ?? '').trim() || null
+      } catch {
+        headTree = null
+      }
+    }
+    if (headTree) {
+      attempts.push([verdict.tree, headTree])
+    }
+  }
+  for (const [from, to] of attempts) {
+    const touched = pathsBetweenRevisions(git, from, to)
+    if (touched !== null && touched.every((path) => reviewNeutralOnly([path]))) {
+      return touched
+    }
+  }
+  return null
 }
 
 /** Why one message for both boundaries: the review prepare and the dispatch refuse for these reasons. */
@@ -352,19 +411,16 @@ export function lintVerdictProblem({ commonDir, revision, git = gitText }) {
   if (reachable) {
     return null
   }
-  // Why the tree: a squash merge lands the same tree under a new SHA; the gate is about the tree.
-  let tree = null
-  try {
-    tree = String(git(['rev-parse', `${revision}^{tree}`]) ?? '').trim() || null
-  } catch {
-    tree = null
-  }
-  if (tree) {
-    for (const sha of revisions) {
-      const marker = readLintVerdict(commonDir, sha)
-      if (marker?.allPassed === true && marker.tree === tree) {
-        return null
-      }
+  // Why the content: a squash merge lands the same code under a new SHA, possibly with a review
+  // manifest committed after the lint run. A marker whose diff to HEAD is review-neutral governs it.
+  for (const sha of revisions) {
+    const marker = readLintVerdict(commonDir, sha)
+    if (marker?.allPassed !== true) {
+      continue
+    }
+    const touched = verdictMatchesContent({ git, verdict: marker, revision })
+    if (touched !== null) {
+      return null
     }
   }
   return `no green lint verdict for ${revision.slice(0, 12)} or a docs-only ancestor; run it first: orca-queue node local/gate-lint.mjs`

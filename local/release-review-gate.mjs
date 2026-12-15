@@ -33,7 +33,7 @@
  * Exit: 0 complete, 1 refuse, 2 usage.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { REVIEWER } from './pr-body-claims.mjs'
 import { BLOCKING, SEVERITIES } from './review-packets/verdict.mjs'
@@ -104,6 +104,7 @@ function manifestRevisionForHead(revision) {
   } catch {
     headTree = null
   }
+  let best = null
   for (const name of names) {
     let manifest
     try {
@@ -112,32 +113,45 @@ function manifestRevisionForHead(revision) {
       continue
     }
     const sha = name.slice(0, -'.json'.length)
-    let touched = null
+    // Why each candidate is checked: one complete, passing manifest must not be shadowed by an older
+    // or incomplete file that happens to sort first.
+    if (manifest?.revision !== sha || validateManifest(manifest, { revision: sha }).length) {
+      continue
+    }
+    let matches = false
     try {
-      touched = gitOut(['diff', '--name-only', manifest.revision, revision])
+      const touched = gitOut(['diff', '--name-only', manifest.revision, revision])
         .split('\n')
         .filter(Boolean)
+      matches = touched.every((path) => reviewNeutralOnly([path]))
     } catch {
-      touched = null
-    }
-    if (touched !== null && touched.every((path) => reviewNeutralOnly([path]))) {
-      return sha
+      matches = false
     }
     // Why the recorded tree: a fresh clone may not carry the reviewed object; tree ids still diff.
-    if (headTree && manifest.tree) {
+    if (!matches && headTree && manifest.tree) {
       try {
         const treeDiff = gitOut(['diff', '--name-only', manifest.tree, headTree])
           .split('\n')
           .filter(Boolean)
-        if (treeDiff.every((path) => reviewNeutralOnly([path]))) {
-          return sha
-        }
+        matches = treeDiff.every((path) => reviewNeutralOnly([path]))
       } catch {
-        // an unknown tree is no evidence
+        matches = false
       }
     }
+    if (!matches) {
+      continue
+    }
+    let mtimeMs = 0
+    try {
+      mtimeMs = statSync(join(repoRoot, MANIFEST_DIR, name)).mtimeMs
+    } catch {
+      mtimeMs = 0
+    }
+    if (!best || mtimeMs > best.mtimeMs) {
+      best = { revision: sha, mtimeMs }
+    }
   }
-  return null
+  return best?.revision ?? null
 }
 
 /**
@@ -424,7 +438,7 @@ function main(argv) {
   )
   if (found.sameTree) {
     console.log(
-      `  reviewed ${reviewed.slice(0, 12)}; same tree (history rewritten — squash/merge), which does not void it`
+      `  reviewed ${reviewed.slice(0, 12)}; same code as HEAD (history rewritten or review-neutral commits), which does not void it`
     )
   } else if (found.behind.length) {
     console.log(

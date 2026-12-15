@@ -409,7 +409,7 @@ export function evaluate(options, { reportPath, logPath, dir, sources = {} } = {
   const logText = existsSync(logPath) ? readFileSync(logPath, 'utf8') : ''
   // Why here: a hung or stalled run writes no report, so the report-based file check cannot name
   // the culprit. The log names every file that finished; the absent ones are the suspect list.
-  if (run.outcome !== 'complete' && expected && logText) {
+  if ((run.outcome === 'stalled' || run.outcome === 'timed-out') && expected && logText) {
     const logProblem = logFileSetProblem(logText, expected)
     if (logProblem) {
       problems.push(logProblem)
@@ -457,7 +457,12 @@ export function evaluate(options, { reportPath, logPath, dir, sources = {} } = {
     list.push(failure)
     unexpectedByFile.set(failure.file, list)
   }
-  const reruns = injected.isolation([...unexpectedByFile.keys()], dir, options.timeoutMs)
+  const reruns = injected.isolation(
+    [...unexpectedByFile.keys()],
+    dir,
+    options.timeoutMs,
+    options.stallMs
+  )
   // Why computed once: a diff that touched package.json only through build or lint scripts cannot change
   // what any test executes, so treating it as a harness change blocked every load flake in this branch.
   const packageJsonShared =
@@ -570,7 +575,13 @@ function main() {
       git
     })
     const problem = found
-      ? cachedVerdictProblem(found.verdict, { revision, tree, gateInputs, behind: found.behind })
+      ? cachedVerdictProblem(found.verdict, {
+          revision,
+          tree,
+          gateInputs,
+          behind: found.behind,
+          sameContent: found.sameTree === true
+        })
       : null
     if (found && problem) {
       console.log(`gate-unit: ignoring the cached verdict — ${problem}`)

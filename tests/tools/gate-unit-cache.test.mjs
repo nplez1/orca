@@ -230,6 +230,30 @@ describe('which cached verdict governs a revision', () => {
     })
   })
 
+  it('is governed by a prior verdict when only review records sit between them (squash flow)', () => {
+    const { repo, git, first } = repoWith({ 'src/a.ts': 'one\n' })
+    const tree = git(['rev-parse', `${first}^{tree}`])
+    const cacheDir = cacheFor(repo, first, { tree })
+    const manifest = repo.commit('review record', {
+      [`local/sync/release-review/${first}.json`]: '{"revision":"x"}\n'
+    })
+    const treeWithManifest = git(['rev-parse', `${manifest}^{tree}`])
+    const squash = repo.git('commit-tree', treeWithManifest, '-m', 'squash')
+
+    expect(
+      governingCachedVerdict({
+        cacheDir,
+        revision: squash,
+        tree: treeWithManifest,
+        fingerprint: 'fp',
+        git
+      })
+    ).toEqual({
+      verdict: expect.objectContaining({ revision: first }),
+      behind: [`local/sync/release-review/${first}.json`]
+    })
+  })
+
   it('answers null for a revision this repository does not have', () => {
     const { repo, git, first } = repoWith({ 'src/a.ts': 'one\n' })
     const cacheDir = cacheFor(repo, first)
@@ -274,6 +298,25 @@ describe('which cached verdict governs a revision', () => {
       steps: [{ id: 'lint:types', exitCode: 0 }]
     })
     const squash = repo.git('commit-tree', tree, '-m', 'squash')
+    expect(
+      lintVerdictProblem({ commonDir: join(repo.dir, '.git'), revision: squash, git })
+    ).toBeNull()
+  })
+
+  it('accepts a green lint marker when only a review record was committed after it', () => {
+    const { repo, git, first } = repoWith({ 'src/a.ts': 'one\n' })
+    const tree = git(['rev-parse', `${first}^{tree}`])
+    writeLintVerdict({
+      gitCommonDir: join(repo.dir, '.git'),
+      revision: first,
+      tree,
+      steps: [{ id: 'lint:types', exitCode: 0 }]
+    })
+    const manifest = repo.commit('review record', {
+      [`local/sync/release-review/${first}.json`]: '{"revision":"x"}\n'
+    })
+    const treeWithManifest = git(['rev-parse', `${manifest}^{tree}`])
+    const squash = repo.git('commit-tree', treeWithManifest, '-m', 'squash')
     expect(
       lintVerdictProblem({ commonDir: join(repo.dir, '.git'), revision: squash, git })
     ).toBeNull()

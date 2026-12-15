@@ -70,9 +70,11 @@ Notes for this release: {{NOTES}}
 ## Rules
 
 - **Never stall on `ask_user_question`.** Take the documented default for any reversible choice
-  (including model/reviewer availability, gate interpretation and merge mechanics), record the
+  (including hunt/repair model availability, gate interpretation and merge mechanics), record the
   assumption, and continue — see `RELEASE-RUNBOOK.md` § "Running a release without stopping for the
-  operator". The 2026-12 release lost 135 of its 145 hours to ten such waits.
+  operator". The 2026-12 release lost 135 of its 145 hours to ten such waits. The reviewer is the one
+  choice you do not make: `REVIEWER` in `local/pr-body-claims.mjs` is enforced by the review gate, so
+  verify its backend answers in preflight and never swap it mid-release.
 - Do not hand-build release artifacts. Do not bypass the commit-msg hook or any gate.
 - Update the main workspace comment at meaningful checkpoints:
   `orca-np worktree set --worktree path:{{WORKTREE}} --comment "<checkpoint>" --workspace-status in-progress`.
