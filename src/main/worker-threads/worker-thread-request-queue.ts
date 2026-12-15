@@ -1,52 +1,28 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget (265/300); the fork's +43-line delta rides inside it, and splitting costs a permanent sync hunk. */
 import type { TransferListItem } from 'node:worker_threads'
-import { WorkerThreadConcurrentRequestRegistry } from '../worker-thread-concurrent-request-registry'
 import { LazyWorkerThreadHost } from './lazy-worker-thread-host'
-import type { WorkerRequestTransport, WorkerThreadFactory } from './worker-thread-transport'
+import { WorkerThreadConcurrentRequestRegistry } from '../worker-thread-concurrent-request-registry'
+import type {
+  WorkerQueueOwnerFailures as OwnerFailures,
+  WorkerQueuePendingCall as PendingCall,
+  WorkerThreadRequestOwner,
+  WorkerThreadRequestQueueOptions
+} from './worker-thread-transport'
 import { UTILITY_WORKER_HOST_PAUSED } from '../utility-worker-host/utility-worker-host-protocol'
 
+export type { WorkerThreadRequestOwner, WorkerThreadRequestQueueOptions }
+
+/**
+ * Why the fork adds two options here: its concurrent-call lane needs `keepAlive` and its own
+ * `transferList`, and the options type upstream moved into worker-thread-transport.ts has neither.
+ */
+export type WorkerThreadRequestQueueForkOptions<TRequest> =
+  WorkerThreadRequestQueueOptions<TRequest> & {
+    keepAlive?: () => boolean
+    transferList?: (request: TRequest) => readonly TransferListItem[]
+  }
+
 /** Serialize worker calls; failures must never move their work onto the main thread. */
-
-export type WorkerThreadRequestQueueOptions<TRequest> = {
-  factory: WorkerThreadFactory
-  idleTeardownMs: number
-  /** Consecutive deaths after which the remaining queue is failed rather than respawned. */
-  maxConsecutiveDeaths: number
-  /** Omit for an unbounded queue. */
-  queueCap?: { maxQueuedCalls: number; describeFull: (request: TRequest) => string }
-  /** Progress messages restart the active call deadline without settling it. */
-  isProgress?: (message: { id: number }) => boolean
-  keepAlive?: () => boolean
-  transferList?: (request: TRequest) => readonly TransferListItem[]
-  /** The client's own error subclass, so callers can tell "no worker" from a fault. */
-  createUnavailableError: (message: string) => Error
-  describeTimeout: (timeoutMs: number) => string
-  describeExit: (code: number) => string
-  describeCrashLoop: (lastError: string) => string
-  /** Called only on the first spawn failure. */
-  onUnavailable: (error: unknown) => void
-  /** Refuse new work until the terminated worker exits; native calls can delay its exit. */
-  awaitRetirement?: boolean
-}
-
-export type WorkerThreadRequestOwner = { readonly signal: AbortSignal }
-
-type OwnerFailures = { consecutiveDeaths: number; refused: Error | null }
-
-type PendingCall<TRequest, TResponse> = {
-  request: TRequest
-  timeoutMs: number
-  resolve: (value: TResponse) => void
-  reject: (error: Error) => void
-  timer: NodeJS.Timeout | null
-  signal?: AbortSignal
-  owner?: WorkerThreadRequestOwner
-  /** An abort only withdraws the call while it waits; a running one finishes, so no thread retires. */
-  abortWhileQueuedOnly?: boolean
-  /** Send only if this exact worker instance is still live; never spawn a replacement. */
-  targetWorker?: WorkerRequestTransport
-  cleanupAbort: () => void
-}
 
 export class WorkerThreadRequestQueue<
   TRequest extends { id: number },
@@ -54,14 +30,14 @@ export class WorkerThreadRequestQueue<
 > {
   private active: PendingCall<TRequest, TResponse> | null = null
   private queue: PendingCall<TRequest, TResponse>[] = []
-  private readonly concurrentCalls: WorkerThreadConcurrentRequestRegistry<TRequest, TResponse>
   private consecutiveDeaths = 0
+  private readonly concurrentCalls: WorkerThreadConcurrentRequestRegistry<TRequest, TResponse>
   private readonly ownerFailures = new WeakMap<WorkerThreadRequestOwner, OwnerFailures>()
   private nextId = 1
   private disposed = false
   private readonly host: LazyWorkerThreadHost<TResponse>
 
-  constructor(private readonly options: WorkerThreadRequestQueueOptions<TRequest>) {
+  constructor(private readonly options: WorkerThreadRequestQueueForkOptions<TRequest>) {
     this.host = new LazyWorkerThreadHost<TResponse>({
       factory: options.factory,
       idleTeardownMs: options.idleTeardownMs,
@@ -127,6 +103,7 @@ export class WorkerThreadRequestQueue<
       const call: PendingCall<TRequest, TResponse> = {
         request,
         timeoutMs,
+        deadlineAt: this.options.deadlineIncludesQueue ? Date.now() + timeoutMs : undefined,
         resolve,
         reject,
         timer: null,
@@ -154,6 +131,17 @@ export class WorkerThreadRequestQueue<
         this.afterSettle()
       }
       signal?.addEventListener('abort', abort, { once: true })
+      if (call.deadlineAt !== undefined) {
+        call.timer = setTimeout(() => {
+          if (this.active === call || !this.queue.includes(call)) {
+            return
+          }
+          this.queue = this.queue.filter((queued) => queued !== call)
+          this.settle(call, () => reject(new Error(this.options.describeTimeout(call.timeoutMs))))
+          this.afterSettle()
+        }, timeoutMs)
+        call.timer.unref?.()
+      }
       this.queue.push(call)
       this.pump()
     })
@@ -205,6 +193,13 @@ export class WorkerThreadRequestQueue<
         )
         continue
       }
+      if (head.deadlineAt !== undefined && head.deadlineAt <= Date.now()) {
+        this.queue.shift()
+        this.settle(head, () =>
+          head.reject(new Error(this.options.describeTimeout(head.timeoutMs)))
+        )
+        continue
+      }
       if (head.targetWorker && this.host.current !== head.targetWorker) {
         this.queue.shift()
         this.settle(head, () => head.reject(new Error('Worker is not running')))
@@ -229,7 +224,13 @@ export class WorkerThreadRequestQueue<
     this.host.clearIdleTimer()
     this.armDeadline(call)
     try {
-      worker.postMessage(call.request, this.options.transferList?.(call.request))
+      const transfer =
+        this.options.getTransferList?.(call.request) ?? this.options.transferList?.(call.request)
+      if (transfer && transfer.length > 0) {
+        worker.postMessage(call.request, transfer)
+      } else {
+        worker.postMessage(call.request)
+      }
     } catch (error) {
       this.onWorkerFault(error instanceof Error ? error : new Error(String(error)))
     }
@@ -245,15 +246,13 @@ export class WorkerThreadRequestQueue<
     return true
   }
 
-  /**
-   * Clock starts at dispatch, not enqueue: a queue-inclusive deadline would fire
-   * falsely on the calls waiting behind a long one. Re-armed on every progress.
-   */
   private armDeadline(call: PendingCall<TRequest, TResponse>): void {
     if (call.timer) {
       clearTimeout(call.timer)
     }
-    call.timer = setTimeout(() => this.onTimeout(call), call.timeoutMs)
+    const delayMs =
+      call.deadlineAt !== undefined ? Math.max(1, call.deadlineAt - Date.now()) : call.timeoutMs
+    call.timer = setTimeout(() => this.onTimeout(call), delayMs)
     call.timer.unref?.()
   }
 
@@ -266,7 +265,11 @@ export class WorkerThreadRequestQueue<
       return
     }
     if (this.options.isProgress?.(response)) {
-      this.armDeadline(call)
+      if (call.deadlineAt === undefined) {
+        this.armDeadline(call)
+      } else if (call.deadlineAt <= Date.now()) {
+        this.onTimeout(call)
+      }
       return
     }
     if (call.owner) {
@@ -286,8 +289,7 @@ export class WorkerThreadRequestQueue<
   }
 
   private onWorkerExit(code: number): void {
-    // A clean self-exit is not a death, but the stale handle must be dropped or
-    // the next dispatch would post into the dead worker and stall to timeout.
+    // Drop cleanly exited handles so the next call cannot post to a dead worker.
     if (code === 0 && !this.active && this.queue.length === 0 && this.concurrentCalls.size === 0) {
       this.host.destroy()
       return

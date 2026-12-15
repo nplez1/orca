@@ -18,6 +18,7 @@ import {
   listEnvironments,
   resolveEnvironment
 } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
+import { pairingEnvironmentId } from '../../../shared/remote-runtime/relay/relayed-wsl-host-id'
 import { callRuntimeEnvironment } from '../../ipc/runtime-environments/requests/runtime-environment-transport-routing'
 import type {
   AiVaultPrepareSessionResumeRequest,
@@ -183,7 +184,11 @@ function callHostListPage(
       ...(options.signal ? { signal: options.signal } : {}),
       ...(options.responseTimeoutMs !== undefined
         ? { responseTimeoutMs: options.responseTimeoutMs }
-        : {})
+        : {}),
+      // An automatic refresh is a poll: an idle host is never woken or kept awake by it.
+      ...(options.background === true ? { background: true } : {}),
+      // A person's own list (Refresh, a host pick) may start a host Orca stopped idle.
+      ...(options.background !== true && options.wake === true ? { wake: true } : {})
     }
   )
 }
@@ -226,7 +231,12 @@ export async function resolveRuntimeAiVaultSessionTitles(
     userDataPath,
     environmentId,
     'aiVault.resolveSessionTitles',
-    { requests: args.requests }
+    { requests: args.requests },
+    undefined,
+    undefined,
+    undefined,
+    // Tab titles sync on their own: a poll, never a use or wake of an idle host.
+    { background: true }
   )
   if (response.ok !== true) {
     return { titles: [] }
@@ -247,7 +257,12 @@ export async function prepareRuntimeAiVaultSessionResume(
     userDataPath,
     environmentId,
     'aiVault.prepareSessionResume',
-    args
+    args,
+    undefined,
+    undefined,
+    undefined,
+    // Only a person resumes a session: it may start a host Orca stopped idle.
+    { wake: true }
   )
   if (response.ok !== true) {
     if (
@@ -280,7 +295,10 @@ export async function deleteRuntimeAiVaultSession(
     'aiVault.deleteSession',
     runtimeAiVaultDeleteSessionParams(args),
     undefined,
-    args.expectedEnvironmentPairingRevision
+    args.expectedEnvironmentPairingRevision,
+    undefined,
+    // Only a person deletes a session, after confirming: it may start a host Orca stopped idle.
+    { wake: true }
   )
   return readRuntimeAiVaultDeleteSessionResponse(response, args.agent)
 }
@@ -290,7 +308,7 @@ async function savedPairingRevision(
   environmentId: string
 ): Promise<number | undefined> {
   try {
-    const environment = await resolveEnvironment(userDataPath, environmentId)
+    const environment = await resolveEnvironment(userDataPath, pairingEnvironmentId(environmentId))
     return environment.pairingRevision ?? environment.createdAt
   } catch {
     return undefined

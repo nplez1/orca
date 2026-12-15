@@ -3,7 +3,7 @@ import { LinearIssueTextEditor } from '@/components/task-page/linear/issue-works
 import { LinearIssueCommentFooter } from '@/components/task-page/linear/item-drawer/linear-item-drawer-comment-footer'
 import { LinearIssueEditRows } from '@/components/linear-issue-edit-rows'
 import { useLinearIssueWorkspaceDetail } from '@/components/task-page/linear/issue-workspace/linear-issue-workspace-detail-state'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import type { LinearComment, LinearIssue } from '../../../../shared/linear/issue-types'
 import type { TaskSourceContext } from '../../../../shared/work-items/task-source-context'
 import type { RuntimeLinearSettings } from '../../runtime/linear/runtime-linear-client'
@@ -44,7 +44,7 @@ export function LinearLinkedIssuePane({
   sourceContext: TaskSourceContext
   issueSwitcher?: IssuePaneIssueSwitcherProps
 }): React.JSX.Element {
-  const fetchLinearIssue = useAppStore((s) => s.fetchLinearIssue)
+  const fetchLinearIssue = appStoreActions.fetchLinearIssue
   const [issue, setIssue] = useState<LinearIssue | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)

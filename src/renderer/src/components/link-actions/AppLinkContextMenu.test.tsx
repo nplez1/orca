@@ -13,8 +13,15 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: { activeWorktreeId: string | null }) => unknown) =>
-    selector(mocks.storeState)
+  useAppStore: Object.assign(
+    (selector: (state: { activeWorktreeId: string | null }) => unknown) =>
+      selector(mocks.storeState),
+    {
+      getInitialState: () => mocks.storeState,
+      getState: () => mocks.storeState,
+      subscribe: () => () => {}
+    }
+  )
 }))
 
 vi.mock('@/lib/contextual-http-link', () => ({

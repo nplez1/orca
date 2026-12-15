@@ -194,7 +194,7 @@ export async function linkedSkillListing(
  * drops an unlinked one's, without a restart.
  */
 export async function linkedSkillProjects(
-  bot: Pick<Bot, 'folder' | 'skillProjects'>,
+  bot: Pick<Bot, 'skillProjects'> & { folder?: Bot['folder'] },
   repos: readonly Repo[],
   folder: string,
   disabledSkills?: ReadonlySet<string>,
@@ -204,7 +204,7 @@ export async function linkedSkillProjects(
   // Rejects when the folder can't be brought up to date, so no caller takes a partial list.
   const scanned = await serialized(folder, async () => {
     const scanned = [
-      ...(await scanOwnSkills(bot, botsRoot)),
+      ...(bot.folder ? await scanOwnSkills({ folder: bot.folder }, botsRoot) : []),
       ...(await scanLinkedProjects(bot.skillProjects ?? [], repos, disabledSkills)).map(
         ({ repo, skills }) => ({
           name: repo.displayName,

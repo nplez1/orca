@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStateValue } from '@/store/retained-views/app-state-view'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 
 // Match repository-hook script drafts’ debounce.
 const SETTINGS_TEXT_COMMIT_DEBOUNCE_MS = 700
@@ -20,7 +20,7 @@ export function useDebouncedSettingsTextDraft(args: {
   const draftRef = useRef(draft)
   const commitRef = useRef(commit)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const writeFailureRevision = useAppStateValue((state) => state.settingsWriteFailureRevision)
+  const writeFailureRevision = useAppStoreKey('settingsWriteFailureRevision')
   const appliedWriteFailureRevisionRef = useRef(writeFailureRevision)
 
   // Publish after commit because React may replay renders.

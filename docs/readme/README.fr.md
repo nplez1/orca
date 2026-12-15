@@ -314,7 +314,7 @@ Associez l'app mobile Orca à Orca NP pour surveiller et piloter vos agents depu
 - **Communauté upstream :** les canaux d'Orca upstream couvrent tout ce dont ce fork hérite — [Discord](https://discord.gg/fzjDKHxv8Q), [@orca_build sur X](https://x.com/orca_build) et les [issues upstream](https://github.com/stablyai/orca/issues) pour les bugs qui se reproduisent aussi dans Orca officiel.
 - **Groupe WeChat upstream :** Scannez pour rejoindre un groupe WeChat de la communauté Orca.
 
-  <img src="../assets/wechat-qr.jpg" alt="QR code du groupe WeChat de la communauté Orca" width="160" />
+  <img src="../assets/wechat-qr.png" alt="QR code du groupe WeChat de la communauté Orca" width="160" />
 
 - **Docs :** [orca.dev/docs](https://orca.dev/docs) documente Orca upstream.
 - **Soutenez-nous :** [Mettez une star](https://github.com/nplez1/orca) sur ce repo pour suivre le fork, ou sur [upstream](https://github.com/stablyai/orca).

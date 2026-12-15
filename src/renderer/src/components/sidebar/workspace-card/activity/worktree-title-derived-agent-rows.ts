@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork s delta rides inside it (+7 code lines), and splitting costs a permanent sync hunk. */
+/* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's delta rides inside it (+7 code lines), and splitting costs a permanent sync hunk. */
 import type { DashboardAgentRow } from '@/components/dashboard/rows/dashboard-agent-row'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
 import {
@@ -87,9 +87,10 @@ export function buildTitleDerivedAgentRows(args: {
           })
         : []
 
+    const leafIds = collectRuntimePaneLeafIds(layout?.root ?? null)
+    const titlesByLeafId = new Map<string, { title: string; runtimePaneId?: number }>()
+
     if (paneTitleEntries.length > 0) {
-      // Why: hoisted per tab — the leaf lists are layout-derived, not pane-derived.
-      const leafIds = collectRuntimePaneLeafIds(layout?.root ?? null)
       const liveSlotIds = paneTitleEntries
         .map(([paneId]) => Number(paneId))
         .filter((paneId) => paneId >= FIRST_PANE_ID)
@@ -105,48 +106,47 @@ export function buildTitleDerivedAgentRows(args: {
           paneId: slot,
           title
         })
-        if (!leafId) {
-          continue
+        // Live titles precede parked titles, including when the live title identifies a shell.
+        if (leafId && !titlesByLeafId.has(leafId)) {
+          titlesByLeafId.set(leafId, {
+            title,
+            runtimePaneId: slot >= FIRST_PANE_ID ? slot : undefined
+          })
         }
-        const row = buildTitleDerivedAgentRow({
-          tab,
-          leafId,
-          title,
-          runtimePaneId: slot >= FIRST_PANE_ID ? slot : undefined,
-          ownerAgentType: resolveTitleDerivedPaneOwner(tab, layout, leafId),
-          paneForegroundAgentByPaneKey,
-          now: args.now,
-          runtimeAgentOrchestrationByPaneKey: args.runtimeAgentOrchestrationByPaneKey,
-          permissionYieldingAgentTypes: args.permissionYieldingAgentTypes
-        })
-        if (!row || args.seenPaneKeys.has(row.paneKey)) {
-          continue
-        }
+      }
+    } else {
+      const leafId = layout?.activeLeafId ?? leafIds[0]
+      if (leafId) {
+        titlesByLeafId.set(leafId, { title: tab.title })
+      }
+    }
+
+    for (const leafId of leafIds) {
+      if (!isTerminalLeafId(leafId) || titlesByLeafId.has(leafId)) {
+        continue
+      }
+      const paneKey = makePaneKey(tab.id, leafId)
+      if (paneForegroundAgentByPaneKey[paneKey]) {
+        titlesByLeafId.set(leafId, { title: '' })
+      }
+    }
+
+    for (const [leafId, paneTitle] of titlesByLeafId) {
+      const row = buildTitleDerivedAgentRow({
+        tab,
+        leafId,
+        ...paneTitle,
+        ownerAgentType: resolveTitleDerivedPaneOwner(tab, layout, leafId),
+        paneForegroundAgentByPaneKey,
+        now: args.now,
+        runtimeAgentOrchestrationByPaneKey: args.runtimeAgentOrchestrationByPaneKey,
+        permissionYieldingAgentTypes: args.permissionYieldingAgentTypes
+      })
+      if (row && !args.seenPaneKeys.has(row.paneKey)) {
         rows.push(row)
         args.seenPaneKeys.add(row.paneKey)
       }
-      continue
     }
-
-    const leafId = layout?.activeLeafId ?? collectRuntimePaneLeafIds(layout?.root ?? null)[0]
-    if (!leafId) {
-      continue
-    }
-    const row = buildTitleDerivedAgentRow({
-      tab,
-      leafId,
-      title: tab.title,
-      ownerAgentType: resolveTitleDerivedPaneOwner(tab, layout, leafId),
-      paneForegroundAgentByPaneKey,
-      now: args.now,
-      runtimeAgentOrchestrationByPaneKey: args.runtimeAgentOrchestrationByPaneKey,
-      permissionYieldingAgentTypes: args.permissionYieldingAgentTypes
-    })
-    if (!row || args.seenPaneKeys.has(row.paneKey)) {
-      continue
-    }
-    rows.push(row)
-    args.seenPaneKeys.add(row.paneKey)
   }
 
   return rows
@@ -188,7 +188,6 @@ function buildTitleDerivedAgentRow(args: {
         : resolveTitleDerivedAgentType(title, label, args.ownerAgentType)
   const agentType = resolveTitleDerivedPaneAgent({
     title,
-    defaultTitle: args.tab.defaultTitle,
     titleShowsActivity: Boolean(titleStatus && label),
     titleAgentType,
     launchAgentType: args.ownerAgentType,

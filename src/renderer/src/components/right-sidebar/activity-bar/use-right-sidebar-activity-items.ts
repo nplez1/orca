@@ -1,6 +1,8 @@
+import { useOriginalFolderProject } from '../folder-workspaces/use-original-folder-project'
 import { useMemo } from 'react'
 import { CircleDot, StickyNote } from 'lucide-react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useRepoById } from '@/store/repos/use-repository-catalog'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
@@ -24,7 +26,10 @@ import {
   type PluginPanelsFetchStatus
 } from '@/store/plugins/catalog/plugin-contribution-catalog'
 import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
-import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
+import {
+  selectRightSidebarOwnerWorktreeId,
+  selectWorktreeCreationSurfaceShown
+} from '@/lib/workspace/creation/worktree-creation-surface'
 import { getActiveChecksStatus } from '../checks-panel/status/active-checks-status'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
@@ -60,7 +65,10 @@ export function useRightSidebarActivityItems({
   const sourceControlShortcut = useShortcutLabel('sidebar.sourceControl.toggle')
   const checksShortcut = useShortcutLabel('sidebar.checks.toggle')
   const portsShortcut = useShortcutLabel('sidebar.ports.toggle')
-  const activeWorktreeId = useAppStore((s) => (rightSidebarOpen ? s.activeWorktreeId : null))
+  const creatingWorktree = useAppStore(selectWorktreeCreationSurfaceShown)
+  const activeWorktreeId = useAppStore((s) =>
+    rightSidebarOpen ? selectRightSidebarOwnerWorktreeId(s) : null
+  )
   // Hide Git-only tabs for folder workspaces.
   const activeWorktree = useAppStore((s) =>
     activeWorktreeId
@@ -83,6 +91,7 @@ export function useRightSidebarActivityItems({
     (activeWorktree?.taskFolderMembers?.some((member) => member.kind === 'git') ?? false)
   const isFolder =
     isFolderWorkspace || (activeRepo ? isFolderRepo(activeRepo) && !hasMultiRepoGitMembers : false)
+  const hasProjectOverview = !!useOriginalFolderProject(activeRepo, activeWorktree)
   const bot = useBotForWorkspace(isFolderWorkspace ? physicalActiveWorktreeId : null)
   const isBot = bot !== null
   const group = useBotGroupForWorkspace(isFolderWorkspace ? physicalActiveWorktreeId : null)
@@ -99,14 +108,20 @@ export function useRightSidebarActivityItems({
   const showsPeopleTab = useCanViewTeammates(bot)
   // The same read as Activity's count, so connector reads aren't repeated for the tab.
   const connectorsNeedingOwner = needs.filter((need) => need.kind === 'connector').length
-  const hasChatWorkers = useFocusedChatWorkers(rightSidebarOpen && !isBot).workers.length > 0
+  // Creation shows neither the prior chat's workers nor polls for them.
+  const hasChatWorkers =
+    useFocusedChatWorkers(rightSidebarOpen && !isBot && !creatingWorktree).workers.length > 0 &&
+    !creatingWorktree
   // Why the owner: a managed server's workspace names its server, not an SSH connection.
   const hasRemoteHost = useAppStore((s) =>
     portsPanelReachesRemoteHost(
       portsPanelHostForOwnerKey(getPortsPanelOwnerKey(s, activeWorktreeId))
     )
   )
-  const pluginSystemEnabled = useAppStore((s) => s.settings?.pluginSystemEnabled === true)
+  const pluginSystemEnabled = useAppStoreKey(
+    'settings',
+    (settings) => settings?.pluginSystemEnabled === true
+  )
   const pluginPanels = usePluginPanels()
   const visiblePluginPanels = useMemo(
     () => (pluginSystemEnabled ? pluginPanels : []),
@@ -120,7 +135,6 @@ export function useRightSidebarActivityItems({
     [installedPlugins]
   )
   // Why here: the checks tab announces this status, so a plugin tab's name is judged against it.
-  const creatingWorktree = useAppStore(selectWorktreeCreationSurfaceShown)
   const checksStatus = useAppStore((s) =>
     s.rightSidebarOpen && !creatingWorktree ? getActiveChecksStatus(s) : null
   )
@@ -205,6 +219,7 @@ export function useRightSidebarActivityItems({
     () =>
       withDistinctPluginPanelNames(
         getVisibleRightSidebarActivityItems(activityItems, {
+          hasProjectOverview,
           isFolder,
           isFolderWorkspace,
           hasRemoteHost,
@@ -217,6 +232,7 @@ export function useRightSidebarActivityItems({
       ),
     [
       activityItems,
+      hasProjectOverview,
       isFolder,
       isFolderWorkspace,
       hasRemoteHost,

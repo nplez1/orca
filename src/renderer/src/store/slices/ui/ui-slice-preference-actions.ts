@@ -1,8 +1,10 @@
+/* eslint-disable max-lines -- Why: upstream-owned file the 2026-12 sync pushed over the budget through merged lines; splitting costs a permanent sync hunk. */
 import {
   DEFAULT_STATUS_BAR_USAGE_FORMAT,
   normalizeStatusBarUsageFormat
 } from '../../../../../shared/status-bar/status-bar-usage-format'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
+import { normalizeUsageMachine } from '../../../../../shared/agent-usage/display/usage-machine'
 import { workspaceHostScopeForVisibleHosts } from '../../../../../shared/workspace-view/workspace-host-visibility'
 import { createAgentsViewPreferenceActions } from './ui-slice-agents-view-preference-actions'
 import {
@@ -114,6 +116,8 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     setHiddenWorkspaceStatusIds: (ids) => set({ hiddenWorkspaceStatusIds: ids }),
     hideWorkspacesFromOtherDevices: false,
     setHideWorkspacesFromOtherDevices: (v) => set({ hideWorkspacesFromOtherDevices: v }),
+    hidePoppedOutWorkspaces: false,
+    setHidePoppedOutWorkspaces: (v) => set({ hidePoppedOutWorkspaces: v }),
     mergeSameBranchWorkspaces: true,
     setMergeSameBranchWorkspaces: (v) => set({ mergeSameBranchWorkspaces: v }),
     alwaysShowDefaultBranchWorkspace: true,
@@ -309,6 +313,12 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
       const normalized = normalizeStatusBarUsageFormat(format)
       window.api.ui.set({ statusBarUsageFormat: normalized }).catch(console.error)
       set({ statusBarUsageFormat: normalized })
+    },
+    usageMachine: null,
+    setUsageMachine: (machine) => {
+      const usageMachine = normalizeUsageMachine(machine)
+      window.api.ui.set({ usageMachine }).catch(console.error)
+      set({ usageMachine })
     },
     statusBarUsageMode: DEFAULT_STATUS_BAR_USAGE_MODE,
     setStatusBarUsageMode: (mode) => {

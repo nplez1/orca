@@ -16,7 +16,7 @@ import {
   automationCreateHostStableKey,
   resolveAutomationCreateDestination
 } from './automation-create-destination'
-import { buildDraftSchedule } from './automation-draft-model'
+import { buildDraftSchedule, draftEdits } from './automation-draft-model'
 import { buildDraftCommandFields, isCommandDraft } from './automation-draft-action'
 import { isCommandAutomation } from '../../../../../shared/automations/launch/automation-command'
 import {
@@ -86,7 +86,7 @@ export async function saveBotAutomation(
   time: { hour: number; minute: number; now: number }
 ): Promise<void> {
   const { local, destination } = context
-  const { draft, editingAutomationId, editingRowKey } = local
+  const { draft, draftAtOpen, editingAutomationId, editingRowKey } = local
   const bot = trimmedBotTarget(target)
   const { timezone, rrule, missedRunGraceMinutes } = buildDraftSchedule(draft, time)
   const command = isCommandDraft(draft) ? buildDraftCommandFields(draft) : null
@@ -116,21 +116,26 @@ export async function saveBotAutomation(
       (reread.ok ? reread.value : null) ??
       local.automations.find((automation) => automation.id === editingAutomationId) ??
       null
-    // The bot supplies the agent, folder and session, so only what the bot form shows is sent.
+    // Use the opened draft for edit intent, not a row that could have changed while editing.
+    const { edited, scheduleEdited: scheduleFieldsEdited } = draftEdits(draft, draftAtOpen)
+    const scheduleEdited = edited('eventsOnly') || (!draft.eventsOnly && scheduleFieldsEdited)
+    const botEdited = !draftAtOpen?.bot || !isSameBotTarget(trimmedBotTarget(draftAtOpen.bot), bot)
     const updates: AutomationUpdateInput = {
-      name: draft.name,
+      ...(edited('name') ? { name: draft.name } : {}),
       ...(command ?? {
-        prompt: draft.prompt,
+        ...(edited('prompt') ? { prompt: draft.prompt } : {}),
         ...(current && isCommandAutomation(current) ? agentFields : {})
       }),
       // Unchanged, it is left out, so an automation whose bot was deleted can still be renamed.
-      ...(isSameBotTarget(current?.bot, bot) ? {} : { bot }),
-      missedRunGraceMinutes,
-      ...botSchedulePatch(draft.eventsOnly === true, current, {
-        rrule,
-        dtstart: time.now,
-        timezone
-      })
+      ...(botEdited && !isSameBotTarget(current?.bot, bot) ? { bot } : {}),
+      ...(edited('missedRunGraceMinutes') ? { missedRunGraceMinutes } : {}),
+      ...(scheduleEdited
+        ? botSchedulePatch(draft.eventsOnly === true, current, {
+            rrule,
+            dtstart: time.now,
+            timezone
+          })
+        : {})
     }
     const saved = await saveExistingAutomation(
       context,

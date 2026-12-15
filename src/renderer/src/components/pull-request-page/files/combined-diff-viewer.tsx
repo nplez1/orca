@@ -30,6 +30,7 @@ import {
   PR_DIFF_OVERSCAN,
   getPRFileSectionKey,
   gitHubPRFileToBranchEntry,
+  indexPRFiles,
   type PRFilesCombinedDiffViewerProps
 } from '@/components/github/pr-file-diff-mapping'
 import { githubRepoIdentityKey } from '../../../../../shared/github/repositories/repository-identity-key'
@@ -82,7 +83,7 @@ export function PRFilesCombinedDiffViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [diffEntrySignature]
   )
-  const fileByPath = useMemo(() => new Map(files.map((file) => [file.path, file])), [files])
+  const { fileByPath, viewedSectionKeys } = useMemo(() => indexPRFiles(files), [files])
   // Why: an inline arrow here re-keys every mounted row's comment decorator on every render.
   const getCommentableLineNumbers = useCallback(
     (section: DiffSection): readonly number[] | undefined =>
@@ -224,10 +225,6 @@ export function PRFilesCombinedDiffViewer({
     activeTreeSectionKey && sectionIndexByKey.has(activeTreeSectionKey)
       ? activeTreeSectionKey
       : null
-  const viewedSectionKeys = useMemo(
-    () => new Set(files.filter(isPRFileViewed).map((file) => getPRFileSectionKey(file.path))),
-    [files]
-  )
 
   const virtualizer = useVirtualizer({
     count: sections.length,
@@ -323,6 +320,20 @@ export function PRFilesCombinedDiffViewer({
     [headSha, onCommentAdded, prNumber, prRepo, repoId, repoPath, sourceContext]
   )
 
+  const openOnGitHubTitle = t(
+    'auto.components.PullRequestPage.openFileOnGitHub',
+    'Open file on GitHub'
+  )
+  const addCommentLabel = t('auto.components.GitHubItemDialog.bf43425540', 'Comment')
+  const addCommentPlaceholder = t(
+    'auto.components.GitHubItemDialog.86d84a17ca',
+    'Add a review comment'
+  )
+  const imageUploadAddress = useCallback(
+    () => githubCommentImageUploadAddress({ repoPath, repoId, sourceContext, type: 'pr', prRepo }),
+    [prRepo, repoId, repoPath, sourceContext]
+  )
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <PRFilesDiffToolbar
@@ -384,29 +395,12 @@ export function PRFilesCombinedDiffViewer({
                     toggleSection={toggleSection}
                     openSection={openFileOnGitHub}
                     openSectionUrl={`${prUrl.replace(/\/$/, '')}/files`}
-                    openSectionTitle={t(
-                      'auto.components.PullRequestPage.openFileOnGitHub',
-                      'Open file on GitHub'
-                    )}
+                    openSectionTitle={openOnGitHubTitle}
                     renderHeaderTrailingContent={renderViewedCheckbox}
-                    imageUploadAddress={() =>
-                      githubCommentImageUploadAddress({
-                        repoPath,
-                        repoId,
-                        sourceContext,
-                        type: 'pr',
-                        prRepo
-                      })
-                    }
+                    imageUploadAddress={imageUploadAddress}
                     onAddLineComment={handleAddLineComment}
-                    addLineCommentLabel={t(
-                      'auto.components.GitHubItemDialog.bf43425540',
-                      'Comment'
-                    )}
-                    addLineCommentPlaceholder={t(
-                      'auto.components.GitHubItemDialog.86d84a17ca',
-                      'Add a review comment'
-                    )}
+                    addLineCommentLabel={addCommentLabel}
+                    addLineCommentPlaceholder={addCommentPlaceholder}
                     getCommentableLineNumbers={getCommentableLineNumbers}
                     setSectionHeights={setSectionHeights}
                     setSections={setSections}

@@ -27,9 +27,15 @@ const storeFixture = vi.hoisted(() => {
   }
 })
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: typeof storeFixture) => unknown) => selector(storeFixture)
-}))
+vi.mock('@/store', () => {
+  const getState = () => storeFixture
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: typeof storeFixture) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 import { usePRCommentInlineDecorator } from './usePRCommentInlineDecorator'
 import { useDiffCommentDecorator } from '../diff-comments/useDiffCommentDecorator'

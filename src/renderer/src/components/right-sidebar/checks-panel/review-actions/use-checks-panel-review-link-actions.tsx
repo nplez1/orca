@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { getWorkspaceAttachments } from '../../../../../../shared/workspace-attachments/workspace-attachments'
 import { getWorkspaceAttachmentKey } from '../../../../../../shared/workspace-attachments/workspace-attachment-normalization'
 import { buildWorkspaceAttachmentEdits } from '../../../sidebar/workspace-card/metadata/worktree-attachment-editing'
@@ -47,7 +48,7 @@ export function useChecksPanelReviewLinkActions(
     runtimeEnvironmentId,
     localExecutionScope
   ])
-  const selectWorkspaceReview = useAppStore((s) => s.selectWorkspaceReview)
+  const selectWorkspaceReview = appStoreActions.selectWorkspaceReview
   const reviewLinkScopeKeyRef = useRef(reviewLinkScopeKey)
   const reviewLinkActionGenerationRef = useRef(0)
   useLayoutEffect(() => {

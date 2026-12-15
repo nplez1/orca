@@ -28,6 +28,8 @@ import { migrateV52 } from './migrate-v52'
 import { migrateV53 } from './migrate-v53'
 import { migrateV54 } from './migrate-v54'
 import { migrateV55 } from './migrate-v55'
+import { migrateV56 } from './migrate-v56'
+import { migrateV58 } from './migrate-v58'
 import { DROP_REMOVED_WORK_TRIGGERS_SQL } from '../reset/removed-orchestration-work-store'
 
 // CREATE TABLE IF NOT EXISTS won't alter existing tables; migrate atomically before bumping user_version.
@@ -58,7 +60,6 @@ export function assertOrchestrationSchemaNotNewer(db: Database.Database): void {
 }
 
 export function migrate(this: OrchestrationDb): void {
-  assertOrchestrationSchemaNotNewer(this.db)
   const storedVersion = this.db.pragma('user_version', { simple: true }) as number
   const current = resolveOrchestrationMigrationStartVersion(this.db, storedVersion, SCHEMA_VERSION)
   if (current >= SCHEMA_VERSION) {
@@ -99,6 +100,8 @@ export function migrate(this: OrchestrationDb): void {
     migrateV53.call(this, current)
     migrateV54.call(this, current)
     migrateV55.call(this, current)
+    migrateV56.call(this, current)
+    migrateV58.call(this, current)
     this.createMailboxDeliveryIndexesIfPossible()
     // Recreate derived objects after table rebuilds; existing views would prevent RENAME.
     this.db.exec(DERIVED_DELIVERY_SCHEMA_SQL)

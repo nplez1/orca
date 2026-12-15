@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { AppState } from '@/store/types'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../shared/github/repositories/repository-identity'
 import type { PRComment } from '../../../../shared/github/comments/comment-types'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import type { Worktree } from '../../../../shared/worktree/types'
 import {
@@ -212,11 +212,14 @@ export function useWorktreePRCommentInline(
   // Why: settings and the worktree catalog hydrate asynchronously, and a partial hydration is a
   // real state, not just a test fixture — the module-level fallbacks keep the selector identity
   // stable so an absent slice cannot turn into a re-render loop.
-  const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s) ?? EMPTY_WORKTREES_BY_REPO)
-  const repos = useAppStore((s) => s.repos ?? EMPTY_REPOS)
-  const settings = useAppStore((s) => s.settings)
-  const prCache = useAppStore((s) => s.prCache ?? EMPTY_PR_CACHE)
-  const commentsCache = useAppStore((s) => s.commentsCache ?? EMPTY_COMMENTS_CACHE)
+  const worktreesByRepo = useAppStoreKey(
+    'worktreesByRepo',
+    (value) => value ?? EMPTY_WORKTREES_BY_REPO
+  )
+  const repos = useAppStoreKey('repos', (value) => value ?? EMPTY_REPOS)
+  const settings = useAppStoreKey('settings')
+  const prCache = useAppStoreKey('prCache', (value) => value ?? EMPTY_PR_CACHE)
+  const commentsCache = useAppStoreKey('commentsCache', (value) => value ?? EMPTY_COMMENTS_CACHE)
   return useMemo(
     () =>
       deriveWorktreePRCommentInline(

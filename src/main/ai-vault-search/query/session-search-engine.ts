@@ -6,7 +6,9 @@ import {
   splitAiVaultSearchQuery,
   type AiVaultSearchQuerySplit
 } from '../../../shared/ai-vault/search/ai-vault-search-query-operators'
+import { sessionsMatchedByTitle } from './session-search-title-retrieval'
 import { matchesAiVaultQueryOperators } from '../../../shared/ai-vault/session-display/ai-vault-session-filters'
+import { toComposedSearchQuery } from '../../../shared/quick-open/quick-open-path-search'
 import {
   SESSION_SEARCH_QUERY_MAX_LENGTH,
   type SessionSearchRequest,
@@ -19,12 +21,7 @@ import {
   readIndexGeneration,
   readIndexIncarnation
 } from '../storage/session-search-index-generation'
-import {
-  rankSessionHits,
-  type MessageRow,
-  type RankedSession,
-  type SessionRow
-} from './session-search-hit-ranking'
+import { rankSessionHits, type MessageRow, type RankedSession } from './session-search-hit-ranking'
 import {
   decodeSessionSearchCursor,
   encodeSessionSearchCursor,
@@ -150,7 +147,7 @@ export class SessionSearchEngine {
     if (plan.terms.length === 0) {
       rankedPage = this.operatorOnly(split, retrievalScope)
     } else if (this.contentEnabled) {
-      rankedPage = this.text(plan, retrievalScope, sort)
+      rankedPage = this.text(plan, retrievalScope, sort, request)
     } else {
       rankedPage = buildMetadataRankedPage(this.metadataRetrieval, plan, retrievalScope)
     }
@@ -240,9 +237,11 @@ export class SessionSearchEngine {
   private text(
     plan: ReturnType<typeof planSessionSearchQuery>,
     scope: RetrievalScope,
-    sort: 'relevance' | 'newest'
+    sort: 'relevance' | 'newest',
+    request: SessionSearchRequest
   ): RankedPage {
     const retrieved = this.retrieval.run(plan, scope)
+    const titled = sessionsMatchedByTitle(this.db, request, scope, retrieved.sessions)
     const best = new Map<number, MessageRow>()
     for (const row of retrieved.rows) {
       const previous = best.get(row.session_row_id)
@@ -254,23 +253,22 @@ export class SessionSearchEngine {
         best.set(row.session_row_id, row)
       }
     }
-    const ranked = rankSessionHits(retrieved.sessions, best, sort)
+    const ranked = rankSessionHits(retrieved.sessions, best, sort, titled)
     return {
       ranked: ranked.slice(0, this.candidateLimit),
       retrieved,
-      incomplete: retrieved.incomplete || ranked.length >= this.candidateLimit
+      incomplete: retrieved.incomplete || titled.incomplete || ranked.length >= this.candidateLimit
     }
   }
 }
 
 /** Reuse panel operator matching; repo labels fall back to folder labels without a project map. */
-function operatorPredicate(split: AiVaultSearchQuerySplit): (session: SessionRow) => boolean {
+function operatorPredicate(split: AiVaultSearchQuerySplit): RetrievalScope['matchesOperators'] {
   if (!hasAiVaultSearchQueryOperators(split)) {
     return () => true
   }
-  return (session) =>
-    matchesAiVaultQueryOperators(
-      { cwd: session.cwd, filePath: session.file_path },
-      { repoTerms: split.repoTerms, pathTerms: split.pathTerms }
-    )
+  const repoTerms = split.repoTerms.map(toComposedSearchQuery)
+  const pathTerms = split.pathTerms.map(toComposedSearchQuery)
+  return ({ cwd, file_path: filePath }) =>
+    matchesAiVaultQueryOperators({ cwd, filePath }, { repoTerms, pathTerms })
 }

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstat, realpath } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { readKeychainPassword } from '../../macos-keychain/generic-password'
+import { execSecurityCommand, readKeychainPassword } from '../../macos-keychain/generic-password'
 
 const ACTIVE_CLAUDE_SERVICE = 'Claude Code-credentials'
 
@@ -14,7 +14,8 @@ export type ClaudeKeychainCredentialsRead = {
 }
 
 export async function readActiveClaudeKeychainCredentialsStrict(
-  configDir?: string
+  configDir?: string,
+  batchAliases = false
 ): Promise<ClaudeKeychainCredentialsRead | null> {
   const account = getKeychainUser()
   if (!configDir) {
@@ -23,14 +24,61 @@ export async function readActiveClaudeKeychainCredentialsStrict(
     return contents ? { contents, service, account } : null
   }
   // Profile aliases must never fall back to System default credentials.
-  for (const dir of await claudeConfigDirKeychainAliases(configDir)) {
-    const service = claudeKeychainService(dir)
+  const services = (await claudeConfigDirKeychainAliases(configDir)).map(claudeKeychainService)
+  if (batchAliases && services.length === 2) {
+    return readKeychainAliasInOneProcess(services[0], services[1], account)
+  }
+  for (const service of services) {
     const contents = await readKeychainPassword(service, account)
     if (contents) {
       return { contents, service, account }
     }
   }
   return null
+}
+
+async function readKeychainAliasInOneProcess(
+  service: string,
+  alias: string,
+  account: string
+): Promise<ClaudeKeychainCredentialsRead | null> {
+  // Services are constants with hashed suffixes and account is allowlisted for the command input.
+  const lookup = (name: string) => `find-generic-password -s "${name}" -a "${account}" -w\n`
+  const marker = 'orca-keychain-lookup-complete'
+  let matched = service
+  try {
+    const { stdout } = await execSecurityCommand(['-i'], ({ stdin, stderr }) => {
+      if (!stdin || !stderr) {
+        throw new Error('Could not open macOS Keychain command streams.')
+      }
+      let status = ''
+      const onStatus = (chunk: Buffer) => {
+        status += chunk.toString()
+        if (status.includes(`unknown command "${marker}"\n`)) {
+          stderr.off('data', onStatus)
+          // The marker follows the first result on stderr. Only a miss may try the alias.
+          const missing = status.includes('find-generic-password: returned -25300\n')
+          if (missing) {
+            matched = alias
+          }
+          stdin.end(missing ? lookup(alias) : '\n')
+        }
+      }
+      stdin.on('error', () => stderr.off('data', onStatus))
+      stderr.on('data', onStatus)
+      stdin.write(`${lookup(service)}${marker}\n`)
+    })
+    const contents = stdout.trim()
+    if (contents) {
+      return { contents, service: matched, account }
+    }
+  } catch (error) {
+    // The exit status belongs to the alias. Earlier diagnostics describe the first lookup.
+    if (error instanceof Error && 'code' in error && error.code === 44) {
+      return null
+    }
+  }
+  throw new Error('Could not read the macOS Keychain item for the Claude login.')
 }
 
 const KEYCHAIN_ACCOUNT_PATTERN = /^[a-zA-Z0-9._-]+$/

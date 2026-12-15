@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import { cn } from '@/lib/class-names'
 import { JENKINS_INTEGRATION_SETTINGS_TARGET_ID } from '@/components/settings/navigation/settings-navigation-types'
-import { useAppStore } from '@/store/index'
 import type { GitLabProjectRef } from '../../../../../../shared/gitlab/gitlab-types'
 import type { PRCheckDetail, PRCheckJob } from '../../../../../../shared/github/checks/check-types'
 import { paneCheckSteps } from '../../../../../../shared/check-step-visibility'
@@ -29,6 +28,7 @@ import {
 import { CheckBuildMetadata, formatBuildDuration } from '@/components/check-build-metadata'
 import { JenkinsRebuildButton } from '@/components/jenkins-rebuild-button'
 import { getCheckConclusion } from '../../../../../../shared/source-control/checks/pr-check-status-label'
+import { appStoreActions } from '@/store/actions'
 
 function ViewFullCheckDetailsButton({
   onClick,
@@ -104,8 +104,8 @@ export function CheckRunDetails({
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  const openCheckRunDetails = useAppStore((s) => s.openCheckRunDetails)
-  const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
+  const openCheckRunDetails = appStoreActions.openCheckRunDetails
+  const openSettingsTarget = appStoreActions.openSettingsTarget
   const details = state?.details
   const startedAt = formatCheckTimestamp(details?.startedAt, intlLocale)
   const completedAt = formatCheckTimestamp(details?.completedAt, intlLocale)

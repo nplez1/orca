@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 
@@ -13,7 +13,7 @@ function isEditableElement(target: EventTarget | null): target is HTMLElement {
 }
 
 export function useAgentDashboardPageEscape(onClose: () => void): void {
-  const activeModal = useAppStore((s) => s.activeModal)
+  const activeModal = useAppStoreKey('activeModal')
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key !== 'Escape' || event.defaultPrevented) {

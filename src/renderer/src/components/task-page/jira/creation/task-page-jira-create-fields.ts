@@ -85,6 +85,10 @@ export function buildJiraCreateFieldValue(field: JiraCreateField, draftValue: st
   if (isJiraScalarUserCreateField(field)) {
     return trimmed
   }
+  // Why: Jira rejects a bare issue key, which blocks creating a sub-task.
+  if (field.schema?.type === 'issuelink') {
+    return { key: trimmed }
+  }
   if (field.schema?.type === 'array') {
     const parts = splitJiraFieldDraft(trimmed)
     // Why references for these: components and versions say `items: string` but Jira

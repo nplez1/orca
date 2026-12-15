@@ -1,6 +1,6 @@
 /* oxlint-disable react-doctor/no-adjust-state-on-prop-change -- Why: Jira issue hydration, comments, transitions, priorities, and user options are loaded from provider IPC for the selected issue. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { jiraGetIssue } from '../runtime/jira/runtime-jira-client'
 import type { jiraUpdateIssue } from '../runtime/jira/runtime-jira-client'
 import type { RuntimeJiraSettings } from '@/runtime/jira/runtime-jira-target'
@@ -44,7 +44,7 @@ export function useJiraIssueWorkspaceDetail({
   /** Called once a sprint move is committed, so the surfaces listing this issue reload. */
   onSprintChange?: () => void
 }): JiraIssueWorkspaceDetailState {
-  const settings = useAppStore((s) => s.settings)
+  const settings = useAppStoreKey('settings')
   const [fullIssue, setFullIssue] = useState<JiraIssue | null>(null)
   const [issueLoading, setIssueLoading] = useState(false)
   const [pendingField, setPendingField] = useState<string | null>(null)

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store'
 import { useRepoLabels, useRepoAssignees } from '@/lib/work-items/github/useGitHubRepoMetadata'
 import { useImmediateMutation } from '@/hooks/useImmediateMutation'
@@ -36,6 +36,7 @@ import { GHEditSectionHorizontal } from './gh-edit-section-horizontal'
 import { GHEditSectionPills } from './gh-edit-section-pills'
 import { GHEditSectionRows } from './gh-edit-section-rows'
 import { useGitHubDuplicateIssueCandidates } from '@/components/github/github-duplicate-issue-candidates'
+import { appStoreActions } from '@/store/actions'
 
 function sameLogins(a: string[] | undefined, b: string[]): boolean {
   const key = (list: string[]) =>
@@ -91,7 +92,7 @@ function GHEditSectionItem({
     acceptedRefresh: number
   } | null>(null)
   const mountedRef = useMountedRef()
-  const patchProjectRowContent = useAppStore((s) => s.patchProjectRowContent)
+  const patchProjectRowContent = appStoreActions.patchProjectRowContent
   const duplicateIssueCandidates = useGitHubDuplicateIssueCandidates(item, duplicatePickerOpen)
   const ownerTarget = useAppStore(
     useShallow((s) => getGitHubRepoRoutingTarget(s, item.repoId ?? null, sourceContext))

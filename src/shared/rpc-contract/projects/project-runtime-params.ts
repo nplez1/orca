@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { MAX_CATALOG_ICONS_PER_READ } from '../../repository/appearance/deferred-catalog-icons'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { WORKTREE_LAYOUT_MODES } from '../../worktree/paths/orca-workspace-layout'
-import { OptionalString, requiredString } from '../rpc-param-primitives'
+import { OptionalPlainString, OptionalString, requiredString } from '../rpc-param-primitives'
 import { OptionalExecutionHostId } from '../workspaces/worktree-params'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -189,13 +190,13 @@ export const ProjectHostSetupUpdate = lazyZodSchema(() =>
     updates: z.object({
       displayName: OptionalString,
       path: OptionalString,
-      worktreeBasePath: OptionalString,
+      worktreeBasePath: OptionalPlainString,
       worktreeLayoutMode: z.enum(WORKTREE_LAYOUT_MODES).optional(),
       setupState: z.enum(['ready', 'not-set-up', 'setting-up', 'error', 'unsupported']).optional(),
       setupMethod: z
         .enum(['legacy-repo', 'imported-existing-folder', 'cloned', 'provisioned'])
         .optional(),
-      gitUsername: OptionalString,
+      gitUsername: OptionalPlainString,
       kind: z.enum(['git', 'folder']).optional()
     })
   })
@@ -268,4 +269,12 @@ export const ProjectSecretsReadinessCheck = lazyZodSchema(() =>
     ),
     fresh: z.boolean().optional()
   })
+)
+
+export const ProjectList = lazyZodSchema(() =>
+  z.object({ deferInlineIcons: z.literal(true).optional() })
+)
+
+export const ProjectReadInlineIcons = lazyZodSchema(() =>
+  z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(MAX_CATALOG_ICONS_PER_READ) })
 )

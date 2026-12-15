@@ -1,7 +1,7 @@
 import { runAsyncTaskOrRecover } from '../lib/async-task-with-cleanup'
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 import { toast } from 'sonner'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { jiraGetIssue, jiraUpdateIssue } from '../runtime/jira/runtime-jira-client'
 import type { RuntimeJiraSettings } from '@/runtime/jira/runtime-jira-target'
 import type { JiraIssue, JiraMutationResult } from '../../../shared/jira/jira-types'
@@ -56,7 +56,7 @@ export function useJiraIssueWorkspaceMutation({
   optimistic?: Partial<JiraIssue>,
   options?: { reportsInline?: boolean }
 ) => Promise<JiraMutationResult> {
-  const patchJiraIssue = useAppStore((s) => s.patchJiraIssue)
+  const patchJiraIssue = appStoreActions.patchJiraIssue
   const {
     selectSprint,
     reloadSprintAssignment,

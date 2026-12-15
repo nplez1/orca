@@ -39,6 +39,7 @@ import {
   retirePaneLaunchNote,
   retiresLaunch
 } from '../../../store/slices/agent-status/launch-config/agent-status-launch-config'
+import { withoutRetiredResumeRecords } from './retired-resume-records'
 import {
   agentStatusEntryEqual,
   isAgentStatusFresh,
@@ -214,7 +215,7 @@ export function buildMirroredAgentStatusPatch(
                 : entry.lastAssistantMessageIsToolOutput
           }
         : entry
-    // The host owns the launch fact whichever writer wins presentation.
+    // The host owns the launch fact and the user-end mark whichever writer wins presentation.
     const accepted =
       nextEntry === entry
         ? entry
@@ -223,7 +224,8 @@ export function buildMirroredAgentStatusPatch(
               ...withHostProgramStatus(nextEntry, entry.programStatus),
               ...(entry.launchAttested !== undefined
                 ? { launchAttested: entry.launchAttested }
-                : {})
+                : {}),
+              resumeRetired: entry.resumeRetired
             },
             entry
           )
@@ -333,7 +335,12 @@ export function buildMirroredAgentStatusPatch(
   }
 
   nextConversations = conversationDraft.finish()
-  if (!changed && nextConversations === originalConversations) {
+  // From retirement's copy: a launch note retired in this frame must not come back.
+  const sleepingAgentSessionsByPaneKey = withoutRetiredResumeRecords(
+    retirement.sleepingAgentSessionsByPaneKey ?? state.sleepingAgentSessionsByPaneKey,
+    nextByPaneKey
+  )
+  if (!changed && nextConversations === originalConversations && !sleepingAgentSessionsByPaneKey) {
     return null
   }
 
@@ -344,7 +351,8 @@ export function buildMirroredAgentStatusPatch(
     ...(nextConversations !== originalConversations
       ? { agentConversationsByPaneKey: nextConversations }
       : {}),
-    ...retirement
+    ...retirement,
+    ...(sleepingAgentSessionsByPaneKey ? { sleepingAgentSessionsByPaneKey } : {})
   }
 }
 

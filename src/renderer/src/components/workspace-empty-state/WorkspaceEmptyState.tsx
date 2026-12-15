@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { TerminalSquare } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
@@ -35,7 +35,7 @@ export function WorkspaceEmptyState({
   onNewAgent
 }: WorkspaceEmptyStateProps): React.JSX.Element {
   const t = useTranslate()
-  const repos = useAppStore((s) => s.repos)
+  const repos = useAppStoreKey('repos')
   const { agent: defaultAgent, isAgentLaunchPending } = useTabBarDefaultAgent(worktreeId)
   const [starState, setStarState] = useOrcaStarState()
 

@@ -52,6 +52,7 @@ import { PLUGIN_INSTALL_COMMAND_SPECS } from './plugin-install'
 import { WORKSPACE_CLEANUP_COMMAND_SPECS } from './workspace-cleanup'
 import { GIT_CREDENTIAL_COMMAND_SPECS } from './git-credential'
 import { MCP_COMMAND_SPECS } from './mcp'
+import { WINDOW_COMMAND_SPECS } from './window'
 
 export const COMMAND_SPECS: CommandSpec[] = [
   ...CORE_COMMAND_SPECS,
@@ -106,5 +107,6 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...PLUGIN_INSTALL_COMMAND_SPECS,
   ...PAIR_COMMAND_SPECS,
   ...HOST_MESH_COMMAND_SPECS,
-  ...GIT_CREDENTIAL_COMMAND_SPECS
+  ...GIT_CREDENTIAL_COMMAND_SPECS,
+  ...WINDOW_COMMAND_SPECS
 ]

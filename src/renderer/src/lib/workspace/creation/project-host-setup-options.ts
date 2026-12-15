@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file the 2026-12 sync pushed over the budget through merged lines; splitting costs a permanent sync hunk. */
 import {
   getExecutionHostLabel,
   isRuntimeOwnedSshTargetId,
@@ -229,7 +230,8 @@ function buildNeedsSetupOptions({
       const pendingSetup = pendingSetupByHost.get(host.id)
       // Disconnected hosts cannot confirm setup/capabilities; connection state takes precedence.
       const unavailableDetail =
-        getHostHealthUnavailableDetail(host.health) ?? getHostSetupUnavailableDetail(host)
+        getHostHealthUnavailableDetail(host.health, host.vmState) ??
+        getHostSetupUnavailableDetail(host)
       const isAvailable = unavailableDetail === null
       // fork-comment-ok: a host-local project has a kind-specific line, and the generic "add a remote"
       // would tell a folder project to add a remote it can never have.

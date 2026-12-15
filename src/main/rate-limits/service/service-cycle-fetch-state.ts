@@ -120,6 +120,7 @@ export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceAn
     opencodeSkipped: boolean
     opencodeMissingCredential: boolean
     opencodeConfigChanged: boolean
+    kimiDisabled: boolean
     miniMaxDisabled: boolean
     miniMaxConfigChanged: boolean
     grokDisabled: boolean
@@ -149,6 +150,7 @@ export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceAn
         opencodeSkipped: args.opencodeSkipped,
         opencodeMissingCredential: args.opencodeMissingCredential,
         opencodeConfigChanged: args.opencodeConfigChanged,
+        kimiDisabled: args.kimiDisabled,
         miniMaxDisabled: args.miniMaxDisabled,
         miniMaxConfigChanged: args.miniMaxConfigChanged,
         grokDisabled: args.grokDisabled,

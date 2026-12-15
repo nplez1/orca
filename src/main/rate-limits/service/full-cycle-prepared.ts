@@ -22,6 +22,7 @@ export type FetchAllCyclePrepared = {
   opencodeConfigChanged: boolean
   opencodeGeneration: number
   opencodeSkipped: boolean
+  kimiDisabled: boolean
   miniMaxConfigChanged: boolean
   miniMaxGeneration: number
   miniMaxDisabled: boolean

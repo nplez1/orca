@@ -94,7 +94,7 @@ describe('Jira issue bodies on a self-hosted site', () => {
       }
     })
 
-    const { getIssue } = await import('./issues')
+    const { getIssue } = await import('./jira-issue-read')
     const issue = await getIssue('ALP-77', 'server-1')
 
     expect(issue?.description).toContain('<h3>Steps</h3>')

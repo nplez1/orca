@@ -12,9 +12,6 @@ vi.mock('../git/command-runner/hosted-cli/gh-exec-file', async (importOriginal) 
   ...(await importOriginal<typeof GhExecFileModule>()),
   ...moduleMocks.githubHostedCliModuleMock(clientMocks)
 }))
-vi.mock('./execution/github-legacy-command', () =>
-  moduleMocks.githubLegacyCommandModuleMock(clientMocks)
-)
 vi.mock('./execution/github-operation-slots', () =>
   moduleMocks.githubOperationSlotsModuleMock(clientMocks)
 )

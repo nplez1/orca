@@ -27,7 +27,10 @@ const badgeVariants = cva(
         link: 'text-primary underline-offset-4 [a&]:hover:underline',
         /** Workspace execution-host context, quieter and squarer than status chips. */
         hostContext:
-          'h-4 rounded border-border bg-[var(--host-badge,var(--accent))] px-1.5 py-0 text-[10px] leading-3.5 text-[var(--host-badge-foreground,var(--muted-foreground))] dark:border-border/50 dark:bg-[var(--host-badge,color-mix(in_oklab,var(--accent)_80%,transparent))] [button&]:cursor-pointer [button&]:hover:bg-worktree-sidebar-accent [button&]:hover:text-foreground [button&]:data-[state=open]:bg-worktree-sidebar-accent [button&]:data-[state=open]:text-foreground focus-visible:ring-1 focus-visible:ring-worktree-sidebar-ring focus-visible:ring-inset focus-visible:outline-none',
+          'min-h-4 overflow-visible overflow-x-clip rounded border-border outline-none bg-[var(--host-badge,var(--accent))] px-1.5 py-0 text-[10px] leading-3.5 text-[var(--host-badge-foreground,var(--muted-foreground))] dark:border-border/50 dark:bg-[var(--host-badge,color-mix(in_oklab,var(--accent)_80%,transparent))] [button&]:cursor-pointer [button&]:hover:bg-worktree-sidebar-accent [button&]:hover:text-foreground [button&]:data-[state=open]:bg-worktree-sidebar-accent [button&]:data-[state=open]:text-foreground focus-visible:ring-1 focus-visible:ring-worktree-sidebar-ring focus-visible:ring-inset focus-visible:outline-none',
+        /** Project name badge on line 2 of Minimal and PR focused sidebar cards. */
+        projectName:
+          'h-4 min-w-[calc-size(max-content,min(size,34px))] shrink justify-start rounded border-transparent bg-foreground/8 px-1.5 py-0 text-3xs font-medium text-foreground/75',
         /** Status tones for the compact meta pill shown beside a workspace's review details.
          *  Sizing lives in the variant (like `hostContext`) because a state pill may not be
          *  repainted by hand — its colour is the one signal a reader trusts without reading
@@ -43,6 +46,9 @@ const badgeVariants = cva(
         /** An uppercase kind label set before a banner title; takes its color from the parent. */
         paneLabel:
           'h-4 border-current/30 px-1.5 py-0 align-[1px] text-3xs font-semibold tracking-wider uppercase',
+        /** Solid inverted square-rounded label set before a quiet pane banner title. */
+        paneQuietLabel:
+          'h-4 cursor-default rounded border-transparent bg-foreground px-1.5 py-0 text-2xs font-semibold leading-none text-background outline-none focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-quiet-banner-surface @max-[22rem]:px-1',
         /** High-contrast solid pill for the active account in Settings account cards. */
         accountTag:
           'h-4 gap-1 rounded border-transparent bg-foreground px-1.5 py-0 text-3xs font-semibold leading-none text-background',

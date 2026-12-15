@@ -19,7 +19,7 @@ import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-contain
 import type { RuntimeStore } from '../construction/runtime-store-contract'
 import { runtimePathsEqual } from '../workspaces/catalog/runtime-worktree-path-identity'
 import { runtimeRepoIsRegistrationCandidate } from '../workspaces/catalog/runtime-worktree-selection'
-import { refuseWslHostWindowsDrivePath } from '../terminal/launch/wsl-host-windows-drive-guard'
+import { refuseWindowsDriveProject } from './windows-drive-folder-exemption'
 import {
   WslHostWindowsDriveRefusalError,
   type WslHostWindowsDriveRefusal
@@ -43,13 +43,13 @@ export class RuntimeRepositoryRegistrationController {
     kind: 'git' | 'folder' = 'git',
     executionHostId?: ExecutionHostId | null,
     displayName?: string,
-    options?: { preserveExistingKind?: boolean }
-  ): Promise<Repo> {
+    options?: { preserveExistingKind?: boolean; allowWindowsDrive?: boolean }
+  ): Promise<{ repo: Repo; created: boolean }> {
     const store = this.requireStore()
     if (!isAbsolute(path)) {
       throw new Error('Project path must be an absolute path')
     }
-    await refuseWslHostWindowsDrivePath(path)
+    await refuseWindowsDriveProject(path, { kind, allowWindowsDrive: options?.allowWindowsDrive })
     if (kind === 'folder') {
       const [{ getResolvedFolderWorkspacePathStatus }, { describeWslUncAccessDenied }] =
         await Promise.all([
@@ -143,7 +143,7 @@ export class RuntimeRepositoryRegistrationController {
       await import('../../workspaces/creation/worktree-root-preparation')
     await prepareLocalWorktreeRootForRepo(store, repo)
     this.invalidate(repo.id)
-    return store.getRepo(repo.id) ?? repo
+    return { repo: store.getRepo(repo.id) ?? repo, created: true }
   }
 
   private async reuseExisting(
@@ -151,7 +151,7 @@ export class RuntimeRepositoryRegistrationController {
     existing: Repo,
     reopen: boolean,
     executionHostId: ExecutionHostId | null | undefined
-  ): Promise<Repo> {
+  ): Promise<{ repo: Repo; created: boolean }> {
     const previousKind = existing.kind
     let repo = existing
     if (reopen && !isFolderRepo(existing)) {
@@ -170,12 +170,12 @@ export class RuntimeRepositoryRegistrationController {
         executionHostId: host.id
       }
       this.invalidate(repo.id)
-      return adopted
+      return { repo: adopted, created: false }
     }
     if (kindChanged) {
       this.deps.notifyReposChanged()
     }
-    return repo
+    return { repo, created: false }
   }
 
   async create(
@@ -205,7 +205,7 @@ export class RuntimeRepositoryRegistrationController {
       return repoCreateFailure('parentNotAbsolute')
     }
     try {
-      await refuseWslHostWindowsDrivePath(trimmedParentPath)
+      await refuseWindowsDriveProject(trimmedParentPath)
     } catch (error) {
       // An optional field: older clients read only `error`.
       return error instanceof WslHostWindowsDriveRefusalError

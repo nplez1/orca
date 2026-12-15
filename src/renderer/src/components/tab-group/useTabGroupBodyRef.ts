@@ -5,7 +5,7 @@ import { registerTabGroupBody } from './retained-pane/tab-group-body-geometry'
 /** Body ref: registers the drop target and the geometry observers that read the same node. */
 export function useTabGroupBodyRef(
   groupId: string,
-  setBodyDropRef: (node: HTMLElement | null) => void
+  setBodyDropRef: (node: HTMLDivElement | null) => void
 ) {
   return useCallback(
     (node: HTMLDivElement | null) => {

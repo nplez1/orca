@@ -1,4 +1,5 @@
 /* oxlint-disable react-doctor/no-adjust-state-on-prop-change -- Why: quick-open file lists are fetched over local or SSH runtime IPC, so loading/error/results track the request lifecycle. */
+import { workspaceFileRoot } from '@/lib/files/search/workspace-file-root'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   isQuickOpenQueryTooLarge,
@@ -24,7 +25,8 @@ export type {
   RuntimeFileListTarget
 } from './quick-open-file-list-target'
 
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { unwrapIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { useFileListWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { useWorktreesForRepo } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import type { FileExplorerOperationOwner } from '@/components/right-sidebar/file-explorer/tree/file-explorer-types'
@@ -35,6 +37,12 @@ import {
 } from '@/components/right-sidebar/file-explorer/navigation/file-explorer-operation-owner'
 
 export type { RuntimeFileListState }
+
+export function cleanRuntimeFileListError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error)
+  // Main's typed refusals (WslDistroStoppedError: …) arrive with their class name; drop it too.
+  return unwrapIpcErrorMessage(raw) ?? raw
+}
 
 export function useRuntimeFileListForWorktree({
   enabled,
@@ -72,7 +80,7 @@ export function useRuntimeFileListForWorktree({
 }): RuntimeFileListState {
   // Why: folder workspaces live in the known-worktree catalog, not worktreesByRepo.
   const worktree = useFileListWorktree(worktreeId)
-  const worktreePath = worktree?.path ?? null
+  const worktreePath = workspaceFileRoot(worktree)
   const repoWorktrees = useWorktreesForRepo(worktree?.repoId ?? null)
   const [listing, setListing] = useState(NO_LISTING)
   const [visibleLoadingRequestKey, setVisibleLoadingRequestKey] = useState('')
@@ -105,8 +113,8 @@ export function useRuntimeFileListForWorktree({
   const connectionId = operationRoute?.connectionId
   const runtimeEnvironmentId =
     operationOwner.kind === 'runtime' ? operationOwner.environmentId : null
-  const activeTargetStatus = useAppStore((state) =>
-    connectionId ? state.sshConnectionStates.get(connectionId)?.status : undefined
+  const activeTargetStatus = useAppStoreKey('sshConnectionStates', (sshConnectionStates) =>
+    connectionId ? sshConnectionStates.get(connectionId)?.status : undefined
   )
   const connectionPending = ['connecting', 'deploying-relay', 'reconnecting'].includes(
     activeTargetStatus ?? ''

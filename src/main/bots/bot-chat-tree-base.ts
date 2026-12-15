@@ -237,9 +237,10 @@ export function buildBotChatBase(
     }
   }
   for (const link of inputs.links) {
-    // Discord has no mark of its own; its threads show as side chats.
     const origin: BotChatOrigin =
-      link.source === 'discord' || link.source === 'photon' ? 'side' : link.source
+      link.source === 'slack' || link.source === 'github' || link.source === 'linear'
+        ? link.source
+        : 'side'
     originBySessionId.set(rootOf(link.sessionId), {
       origin,
       ...(link.place ? { label: link.place } : {}),

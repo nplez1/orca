@@ -8,6 +8,12 @@ const { netFetchMock, netRequestMock } = vi.hoisted(() => ({
   netRequestMock: vi.fn()
 }))
 vi.mock('electron', () => ({ net: { fetch: netFetchMock, request: netRequestMock } }))
+vi.mock('./network/http-client', () => ({
+  getMainHttpClient: () => ({
+    fetch: (url: string, init?: RequestInit) => netFetchMock(url, init),
+    proxySession: () => null
+  })
+}))
 
 // LOCAL(nplez1): the fork re-points the whole stable-fallback probe at its own repo (see
 // local(updater)); upstream's file said stablyai/orca for every URL here.
@@ -42,7 +48,7 @@ describe('latest stable release fallback', () => {
 
   it.each([
     { platform: 'darwin', arch: 'arm64', manifest: 'latest-mac.yml' },
-    { platform: 'win32', arch: 'x64', manifest: 'latest.yml' },
+    { platform: 'win32', arch: 'x64', manifest: 'stable.yml' },
     { platform: 'linux', arch: 'x64', manifest: 'latest-linux.yml' },
     { platform: 'linux', arch: 'arm64', manifest: 'latest-linux-arm64.yml' }
   ])(

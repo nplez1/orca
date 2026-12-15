@@ -125,6 +125,8 @@ export type ActingSender = {
   triggeredBy?: AutomationTriggeredBy | null
   /** A bot's worker's Dispatch: it acts for its conversation's record, not another asker's newer turn. */
   worker?: string
+  /** The sending worker's own Dispatch, whoever started it. */
+  dispatchId?: string
 }
 
 const OWNER_TURN: BotActingTurn = {
@@ -257,7 +259,8 @@ async function readOwnActingSender(
         turn: { ...OWNER_TURN, askers: read.actsFor, askedBy: read.actsFor },
         conversation: read.conversation,
         triggeredBy: read.triggeredBy,
-        worker: creator.dispatchId
+        worker: creator.dispatchId,
+        dispatchId: creator.dispatchId
       }
     }
     // The owner's own orchestration; a worker whose starter Orca can't name is no one's.
@@ -268,7 +271,8 @@ async function readOwnActingSender(
       turn: known
         ? OWNER_TURN
         : { ...OWNER_TURN, askers: [{ kind: 'unknown' }], askedBy: [{ kind: 'unknown' }] },
-      conversation: null
+      conversation: null,
+      dispatchId: creator.dispatchId
     }
   }
   if (!callerSessionId) {

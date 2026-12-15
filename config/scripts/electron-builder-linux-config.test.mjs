@@ -16,7 +16,10 @@ describe('electron-builder Linux packaging', () => {
   })
 
   it('matches the Linux desktop entry to Electron window class', () => {
-    expect(electronBuilderConfig.linux.desktop.entry.StartupWMClass).toBe('orca')
+    // Why: the desktop file name follows executableName and electron-builder writes its StartupWMClass.
+    expect(electronBuilderConfig.linux.syncDesktopName).toBe(true)
+    expect(electronBuilderConfig.linux.executableName).toBe('orca-ide')
+    expect(electronBuilderConfig.linux.desktop.entry).not.toHaveProperty('StartupWMClass')
   })
 
   it('keeps the in-bundle Linux launcher name the CLI path resolution expects', () => {
@@ -53,12 +56,12 @@ describe('electron-builder Linux packaging', () => {
       await writeFile(appImage, 'not an ELF')
       await chmod(appImage, 0o755)
 
-      expect(() =>
+      await expect(
         electronBuilderConfig.artifactBuildCompleted({ file: appImage, arch: 1 })
-      ).toThrow(/ELF header is outside/)
-      expect(() =>
+      ).rejects.toThrow(/ELF header is outside/)
+      await expect(
         electronBuilderConfig.artifactBuildCompleted({ file: join(root, 'orca-ide.deb') })
-      ).not.toThrow()
+      ).resolves.toBeUndefined()
     } finally {
       await rm(root, { recursive: true, force: true })
     }

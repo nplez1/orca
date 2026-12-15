@@ -12,9 +12,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted((): { state: Record<string, unknown> } => ({ state: {} }))
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: Record<string, unknown>) => unknown) => selector(mocks.state)
-}))
+vi.mock('@/store', () => {
+  const getState = () => mocks.state
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: Record<string, unknown>) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 import {
   DropdownMenu,

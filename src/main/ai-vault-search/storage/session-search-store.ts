@@ -183,7 +183,8 @@ export class SessionSearchStore {
   /** A current cursor within the file and the hash a replacement read must reproduce to append there; at EOF an unchanged reread appends nothing. */
   resumableCursor(candidate: SessionFileCandidate): SessionSearchResumableCursor | null {
     const file = candidate.file
-    if (this.closed || typeof file.sizeBytes !== 'number') {
+    const stamp = fileVersionStamp(file)
+    if (this.closed || typeof stamp !== 'number') {
       return null
     }
     const identity = fileIdentity(file)
@@ -197,7 +198,7 @@ export class SessionSearchStore {
       const row = asRecord(
         this.resumableCursorStmt.get(
           file.path,
-          file.sizeBytes,
+          stamp,
           identity?.dev ?? null,
           identity?.dev ?? null,
           identity?.ino ?? null

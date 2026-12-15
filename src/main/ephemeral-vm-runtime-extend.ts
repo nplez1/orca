@@ -76,7 +76,7 @@ export async function extendEphemeralVmRuntimeLease(
 async function extendLocked(
   args: ExtendEphemeralVmRuntimeLeaseArgs
 ): Promise<EphemeralVmRuntimeRecord> {
-  const resolved = getRuntimeRecipeContext(args.store, args.userDataPath, args.runtimeId)
+  const resolved = await getRuntimeRecipeContext(args.store, args.userDataPath, args.runtimeId)
   const existing = resolved.runtime
   // Why a throw: the extend hook is handed the create's result to address the same machine, so a
   // write-ahead record with no result yet is not something that can be extended.

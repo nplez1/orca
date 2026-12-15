@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { CreateWorktreeResult } from '../../../../shared/worktree/create-types'
 import { shouldSeedWorktreePrimaryTerminal } from '../../../../shared/worktree/creation/worktree-first-surface'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import type { DefaultTerminalTab } from '../../../../shared/workspace-layout/workspace-layout-command-types'
 import type { TerminalCreateOptions } from '../../terminal/launch/terminal-create-options'
 import { resolveObservedSetupLaunch } from './host-setup-runner-launch'
@@ -80,7 +79,7 @@ export async function createWorktreeDefaultTabTerminals(
   if (startupHandle && first) {
     await dressAsDefaultTab(host, worktreeId, startupHandle, first)
   }
-  if (ORCA_LAYOUT_OWNER_IS_MAIN && host.applyDefaultTabs && !besideExisting) {
+  if (host.applyDefaultTabs && !besideExisting) {
     return startDefaultTabsInLayout(
       host,
       host.applyDefaultTabs,
@@ -248,7 +247,7 @@ export async function provisionWorktreeTerminals(
         command: launch.command,
         env,
         // Keep failed setup in its pane to show the failure.
-        ...(ORCA_LAYOUT_OWNER_IS_MAIN ? { keepPaneOnStartFailure: true as const } : {}),
+        keepPaneOnStartFailure: true as const,
         ...surfacing
       })
       setupTerminalHandle = setupTerminal.handle

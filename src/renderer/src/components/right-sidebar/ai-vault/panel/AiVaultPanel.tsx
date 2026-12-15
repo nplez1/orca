@@ -1,5 +1,6 @@
+/* eslint-disable max-lines -- Why: upstream-owned file the 2026-12 sync pushed over the budget through merged lines; splitting costs a permanent sync hunk. */
 import { useMemo, useRef } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store/index'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { useProjectHostSetupProjection } from '@/store/projects/use-project-host-setup-projection'
@@ -15,7 +16,7 @@ import {
 } from '../scope/ai-vault-view-defaults'
 import {
   buildAiVaultProjectContext,
-  buildAiVaultSessionProjectById
+  createAiVaultSessionProjectResolver
 } from '../scope/ai-vault-session-projects'
 import { useAiVaultSessionLaunchActions } from '../session-actions/ai-vault-session-launch-actions'
 import { useAiVaultOriginalPaneActions } from '../session-actions/ai-vault-original-pane-actions'
@@ -88,8 +89,7 @@ export default function AiVaultPanel({
       worktreesByRepo: selectWorktreesByRepo(state)
     }))
   )
-  const settings = useAppStore((s) => s.settings)
-  const agentCmdOverrides = settings?.agentCmdOverrides
+  const agentCmdOverrides = resumeTargetState.settings?.agentCmdOverrides
   const paneActions = useAiVaultOriginalPaneActions()
   const searchInputRef = useRef<HTMLInputElement>(null)
   const listKeyboardRef = useRef<AiVaultSessionListKeyboard>(null)
@@ -113,7 +113,7 @@ export default function AiVaultPanel({
     setAgentEnabled,
     setAllAgentsEnabled,
     resetViewOptions
-  } = usePersistedAiVaultViewOptions(initialAgents, settings?.disabledTuiAgents)
+  } = usePersistedAiVaultViewOptions(initialAgents, resumeTargetState.settings?.disabledTuiAgents)
   const { executionHostScope, onExecutionHostScopeChange, hostScopeOptions } =
     useAiVaultPanelHostScope(activeWorktreeId ?? null, resumeTargetState)
   useAiVaultResumeCatalogs(executionHostScope)
@@ -182,10 +182,8 @@ export default function AiVaultPanel({
     submitted: querySubmitted
   })
   const { searching, searchHits } = search
-  const { listMode, stale, sessions, resolverSessions } = useAiVaultPanelSearchSessions(
-    search,
-    history
-  )
+  const { listMode, stale, sessions, titleFallback, resolverSessions } =
+    useAiVaultPanelSearchSessions(search, history)
   const requestedScanKey = aiVaultLocalScanKey({
     scopePaths,
     scopeOnly: scope !== 'all',
@@ -195,16 +193,19 @@ export default function AiVaultPanel({
   })
   const scanProgress = useAiVaultScanProgress(executionHostScope, requestedScanKey)
   const stripProgress = searching ? null : scanProgress
-  // Keep session maps independent of active workspace switches to avoid rebuilding them during navigation (#10841).
-  const sessionProjectById = useMemo(
+  // Keep session maps independent of active workspace switches and reuse cached attributions across streaming batches.
+  const sessionProjectResolver = useMemo(
     () =>
-      buildAiVaultSessionProjectById({
+      createAiVaultSessionProjectResolver({
         repos,
         worktrees: allWorktrees,
-        projectHostSetupProjection,
-        sessions: resolverSessions
+        projectHostSetupProjection
       }),
-    [allWorktrees, projectHostSetupProjection, repos, resolverSessions]
+    [allWorktrees, projectHostSetupProjection, repos]
+  )
+  const sessionProjectById = useMemo(
+    () => sessionProjectResolver.buildMap(resolverSessions),
+    [resolverSessions, sessionProjectResolver]
   )
   const effectiveActiveWorktreeId = activeWorktreeId ?? activeWorktree?.id ?? null
   const {
@@ -254,6 +255,7 @@ export default function AiVaultPanel({
       alwaysHideEmptySessions,
       showSubagentSessions,
       searchHits,
+      titleFallback,
       // A group room's member rows list once, in the group's home.
       roomRows: useAiVaultGroupRoomRows()
     }
@@ -325,7 +327,7 @@ export default function AiVaultPanel({
       {stripProgress ? <AiVaultScanProgressStrip {...stripProgress} /> : null}
 
       {!searching && error ? (
-        <div className="border-b border-sidebar-border px-3 py-2 text-xs text-destructive">
+        <div className="border-b border-sidebar-border px-3 py-2 text-xs text-destructive wrap-anywhere">
           {error}
         </div>
       ) : null}

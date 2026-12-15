@@ -1,11 +1,7 @@
-import { ipcMain } from 'electron'
+import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import type { JiraBoardIssuePageRequest, JiraSiteSelection } from '../../shared/jira/jira-types'
-import {
-  getBoardOverview,
-  getIssueSprintAssignment,
-  listBoardIssues,
-  listBoards
-} from '../jira/issues'
+import { getBoardOverview, listBoardIssues, listBoards } from '../jira/jira-board-queries'
+import { getIssueSprintAssignment } from '../jira/jira-sprint-queries'
 
 function normalizeBoardSiteSelection(value: unknown): JiraSiteSelection | undefined {
   if (typeof value !== 'string') {
@@ -24,30 +20,27 @@ function normalizeBoardName(value: unknown): string | undefined {
 }
 
 /** Registers the Jira board and custom-field IPC handlers. */
-export function registerJiraBoardHandlers(): void {
-  ipcMain.handle(
+export function registerJiraBoardHandlers(ipc: IpcHandleRegistrar): void {
+  ipc.handle(
     'jira:listBoards',
     async (_event, args?: { siteId?: JiraSiteSelection; name?: string }) => {
       return listBoards(normalizeBoardSiteSelection(args?.siteId), normalizeBoardName(args?.name))
     }
   )
 
-  ipcMain.handle(
-    'jira:getBoardOverview',
-    async (_event, args: { boardId: string; siteId: string }) => {
-      if (
-        typeof args?.boardId !== 'string' ||
-        !args.boardId.trim() ||
-        typeof args?.siteId !== 'string' ||
-        !args.siteId.trim()
-      ) {
-        throw new Error('Board ID and Jira site are required.')
-      }
-      return getBoardOverview(args.boardId.trim(), args.siteId.trim())
+  ipc.handle('jira:getBoardOverview', async (_event, args: { boardId: string; siteId: string }) => {
+    if (
+      typeof args?.boardId !== 'string' ||
+      !args.boardId.trim() ||
+      typeof args?.siteId !== 'string' ||
+      !args.siteId.trim()
+    ) {
+      throw new Error('Board ID and Jira site are required.')
     }
-  )
+    return getBoardOverview(args.boardId.trim(), args.siteId.trim())
+  })
 
-  ipcMain.handle('jira:listBoardIssues', async (_event, args: JiraBoardIssuePageRequest) => {
+  ipc.handle('jira:listBoardIssues', async (_event, args: JiraBoardIssuePageRequest) => {
     if (
       typeof args?.boardId !== 'string' ||
       !args.boardId.trim() ||
@@ -65,7 +58,7 @@ export function registerJiraBoardHandlers(): void {
     })
   })
 
-  ipcMain.handle(
+  ipc.handle(
     'jira:getIssueSprintAssignment',
     async (_event, args: { key: string; siteId?: string; boardId?: string }) => {
       if (typeof args?.key !== 'string' || !args.key.trim()) {

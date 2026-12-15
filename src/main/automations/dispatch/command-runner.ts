@@ -66,8 +66,10 @@ function appendTail(buffer: TailBuffer, chunk: string): TailBuffer {
 /** Four bytes per character keeps enough raw output to fill the character cap after decoding. */
 const MAX_COMMAND_OUTPUT_BYTES = MAX_AUTOMATION_PRECHECK_OUTPUT_CHARS * 4
 
-/** Decode once at the end so cmd.exe messages can be decoded in its own code page. */
-function decodeByteTail(sink: ReturnType<typeof createOutputSink>): TailBuffer {
+type CommandOutputSink = ReturnType<typeof createOutputSink>
+
+/** Decode once at the end so characters split across chunks survive and cmd.exe messages can use its code page. */
+function decodeByteTail(sink: CommandOutputSink, decode: (bytes: Buffer) => string): TailBuffer {
   const bytes = sink.buffer()
   const truncated = sink.truncated()
   let start = 0
@@ -75,8 +77,10 @@ function decodeByteTail(sink: ReturnType<typeof createOutputSink>): TailBuffer {
   while (truncated && start < 3 && (bytes[start] & 0xc0) === 0x80) {
     start++
   }
-  return appendTail({ content: '', truncated }, decodeWindowsShellOutput(bytes.subarray(start)))
+  return appendTail({ content: '', truncated }, decode(bytes.subarray(start)))
 }
+
+const decodeUtf8 = (bytes: Buffer): string => bytes.toString('utf8')
 
 function timeoutMessage(run: HostCommandRun): string {
   return `${run.label} timed out after ${run.command.timeoutSeconds}s.`
@@ -203,8 +207,8 @@ function runLocalCommand(
       resolve(
         createCommandResult(run, {
           startedAt,
-          stdout: decodeByteTail(stdoutSink),
-          stderr: decodeByteTail(stderrSink),
+          stdout: decodeByteTail(stdoutSink, decodeWindowsShellOutput),
+          stderr: decodeByteTail(stderrSink, decodeWindowsShellOutput),
           exitCode,
           timedOut,
           error
@@ -256,8 +260,8 @@ function runSshChannelCommand(
   const { channel, startedAt } = args
   const timeoutMs = run.command.timeoutSeconds * 1000
   return new Promise((resolve) => {
-    let stdout: TailBuffer = { content: '', truncated: false }
-    let stderr: TailBuffer = { content: '', truncated: false }
+    const stdout = createOutputSink(MAX_COMMAND_OUTPUT_BYTES, 'tail')
+    const stderr = createOutputSink(MAX_COMMAND_OUTPUT_BYTES, 'tail')
     let exitCode: number | null = null
     let timedOut = false
     let stopped = false
@@ -279,7 +283,10 @@ function runSshChannelCommand(
         clearTimeout(timeout)
         timeout = null
       }
-      resolve(createCommandResult(run, { startedAt, stdout, stderr, exitCode, timedOut, error }))
+      const [out, err] = [decodeByteTail(stdout, decodeUtf8), decodeByteTail(stderr, decodeUtf8)]
+      resolve(
+        createCommandResult(run, { startedAt, stdout: out, stderr: err, exitCode, timedOut, error })
+      )
     }
 
     timeout = setTimeout(() => {
@@ -293,12 +300,8 @@ function runSshChannelCommand(
     }
     channel.on('error', fail)
     channel.stderr.on('error', fail)
-    channel.on('data', (data: Buffer | string) => {
-      stdout = appendTail(stdout, data.toString())
-    })
-    channel.stderr.on('data', (data: Buffer | string) => {
-      stderr = appendTail(stderr, data.toString())
-    })
+    channel.on('data', stdout.write)
+    channel.stderr.on('data', stderr.write)
     channel.on('exit', (code: number | null) => {
       exitCode = typeof code === 'number' ? code : null
     })

@@ -15,13 +15,14 @@ import {
 } from '@/lib/keyboard/screen-submit-shortcut'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { linearAddIssueComment } from '@/runtime/linear/runtime-linear-issue-client'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import type { TaskSourceContext } from '../../../../../../shared/work-items/task-source-context'
 import { isUnassignedShortcutLabel } from '@/i18n/unassigned-label'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import type { LinearLocalComment } from '@/components/task-page/linear/item-drawer/linear-item-drawer-types'
+import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 
 export function LinearIssueCommentFooter({
   issueId,
@@ -37,7 +38,7 @@ export function LinearIssueCommentFooter({
   sourceContext?: TaskSourceContext | null
 }): React.JSX.Element {
   const t = useTranslate()
-  const settings = useAppStore((s) => s.settings)
+  const settings = useAppStoreKey('settings')
   const providerSettings = sourceContext ?? defaultScopeHost(settings)
   const submitShortcutLabel = getScreenSubmitShortcutLabel()
   const [body, setBody] = useState('')

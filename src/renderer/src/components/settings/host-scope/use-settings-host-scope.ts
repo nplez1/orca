@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   getSettingsFocusedExecutionHostId,
   type ExecutionHostId
@@ -20,11 +20,11 @@ export function useSettingsHostScope(args: {
   const { hostOptions } = useSidebarHostScopeOptions()
   // The resolver needs merged-away ids too, or a seeded server id cannot find the row that stands for it.
   const hosts = useMemo(() => pickerExecutionHosts(hostOptions), [hostOptions])
-  const settings = useAppStore((state) => state.settings)
-  const catalogHydrated = useAppStore((state) => state.runtimeEnvironmentCatalogHydrated)
+  const settings = useAppStoreKey('settings')
+  const catalogHydrated = useAppStoreKey('runtimeEnvironmentCatalogHydrated')
   // Key by IDs so status-only catalog changes cannot restart host-scoped loads.
-  const savedEnvironmentIdsKey = useAppStore((state) =>
-    state.runtimeEnvironments.map((environment) => environment.id).join('\n')
+  const savedEnvironmentIdsKey = useAppStoreKey('runtimeEnvironments', (runtimeEnvironments) =>
+    runtimeEnvironments.map((environment) => environment.id).join('\n')
   )
   const scope = useMemo(
     () =>

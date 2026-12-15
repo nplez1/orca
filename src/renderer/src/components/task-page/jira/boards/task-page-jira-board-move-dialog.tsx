@@ -95,7 +95,7 @@ export function JiraBoardMoveDialog({
           </p>
         ) : null}
         {prompt?.error ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-destructive wrap-anywhere">
             {prompt.error}
           </p>
         ) : null}

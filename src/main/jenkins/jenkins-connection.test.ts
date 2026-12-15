@@ -56,7 +56,7 @@ describe('Jenkins server profiles', () => {
       }
     })
     const id = saved.ok ? saved.server.id : ''
-    expect(store.readJenkinsServerToken(id)).toBe('s3cret')
+    await expect(store.readJenkinsServerToken(id)).resolves.toBe('s3cret')
     await expect(connection.listJenkinsServerSummaries()).resolves.toEqual([
       saved.ok ? saved.server : null
     ])
@@ -85,7 +85,7 @@ describe('Jenkins server profiles', () => {
     })
 
     expect(updated.ok && updated.server.label).toBe('CI (renamed)')
-    expect(store.readJenkinsServerToken(saved.server.id)).toBe('first')
+    await expect(store.readJenkinsServerToken(saved.server.id)).resolves.toBe('first')
     await expect(connection.listJenkinsServerSummaries()).resolves.toHaveLength(1)
   })
 
@@ -146,7 +146,7 @@ describe('Jenkins server profiles', () => {
     expect(connection.removeJenkinsServerById(saved.server.id)).toBe(true)
     await expect(connection.listJenkinsServerSummaries()).resolves.toEqual([])
     expect(existsSync(tokenPath)).toBe(false)
-    expect(store.readJenkinsServerToken(saved.server.id)).toBeNull()
+    await expect(store.readJenkinsServerToken(saved.server.id)).resolves.toBeNull()
   })
 
   // The bug this names: a corrupt file read as "no servers", and the next save persisted that emptiness

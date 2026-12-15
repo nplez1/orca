@@ -1,5 +1,5 @@
 import { Settings } from 'lucide-react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -11,16 +11,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { SettingsSegmentedControl } from '../../settings/form-controls/SettingsFormControls'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
+import { appStoreActions } from '@/store/actions'
 
 /** Board-header settings for the Agent Dashboard, mirroring the workspace
  *  board's settings menu. */
 export function AgentDashboardSettingsMenu(): React.JSX.Element {
   const t = useTranslate()
-  const showIdle = useAppStore((s) => s.settings?.experimentalAgentDashboardShowIdle === true)
-  const cardClickAction = useAppStore(
-    (s) => s.settings?.experimentalAgentDashboardCardClickAction ?? 'workspace'
+  const showIdle = useAppStoreKey(
+    'settings',
+    (settings) => settings?.experimentalAgentDashboardShowIdle === true
   )
-  const updateSettings = useAppStore((s) => s.updateSettings)
+  const cardClickAction = useAppStoreKey(
+    'settings',
+    (settings) => settings?.experimentalAgentDashboardCardClickAction ?? 'workspace'
+  )
+  const updateSettings = appStoreActions.updateSettings
 
   return (
     <DropdownMenu modal={false}>

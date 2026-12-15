@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { TaskPageJiraPriorityBadge } from '@/components/task-page-jira-priority-badge'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { JiraComment, JiraIssue, JiraUser } from '../../../../shared/jira/jira-types'
 import type { TaskSourceContext } from '../../../../shared/work-items/task-source-context'
 import { translate } from '@/i18n/i18n'
@@ -71,7 +71,10 @@ export function JiraLinkedIssuePane({
   issueSwitcher?: IssuePaneIssueSwitcherProps
 }): React.JSX.Element {
   const t = useTranslate()
-  const viewerAccountId = useAppStore((s) => s.jiraStatus.viewer?.accountId ?? null)
+  const viewerAccountId = useAppStoreKey(
+    'jiraStatus',
+    (jiraStatus) => jiraStatus.viewer?.accountId ?? null
+  )
   const linkActions = useLinkedIssuePaneActions(linkedIssue)
   const providerSettings: RuntimeJiraSettings = sourceContext
   const detail = useJiraIssueWorkspaceDetail({

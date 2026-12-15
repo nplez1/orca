@@ -4,6 +4,7 @@ import { UpdaterWindowBinding } from '../updater-window-binding'
 import { statusesEqual } from '../releases/updater-fallback'
 import type { UpdateCheckOptions, UpdateStatus } from '../../../shared/updater/update-status-types'
 import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
+import type { UpdaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import { isTeamUpdatesDisabled, requiredMinimumVersion } from '../releases/updater-release-policy'
 import { isMacInstallerReady } from '../mac-install/updater-mac-install'
 
@@ -120,15 +121,19 @@ export abstract class UpdaterStatus extends UpdaterWindowBinding {
     }
   }
 
-  protected sendLocalBuildErrorAndRestore(message: string, userInitiated?: boolean): void {
+  protected sendLocalBuildErrorAndRestore(
+    failure: string | UpdaterCodedMessage,
+    userInitiated?: boolean
+  ): void {
+    const coded = typeof failure === 'string' ? { message: failure } : failure
     this.clearAvailableUpdateContext()
     if (
       this.currentStatus.state !== 'error' ||
-      this.currentStatus.message !== message ||
+      this.currentStatus.message !== coded.message ||
       this.currentStatus.userInitiated !== userInitiated ||
       this.currentStatus.source !== 'local'
     ) {
-      this.sendStatus({ state: 'error', message, userInitiated, source: 'local' })
+      this.sendStatus({ state: 'error', ...coded, userInitiated, source: 'local' })
     }
     this.restoreReleaseUpdateSource()
   }

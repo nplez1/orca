@@ -135,7 +135,6 @@
       },
       "TaskPage": {
         "16d73d88ad": "Backlog",
-        "eec0c5c079": "Search Linear issues...",
         "jiraAllFilter": "All",
         "jiraBacklogCount": "Backlog · {{value0}} issues",
         "jiraBacklogEmpty": "No backlog issues match this filter.",
@@ -480,8 +479,8 @@
       },
       "settings": {
         "AccountsPane": {
-          "340d6f7a85": null,
-          "remoteScopeAuthContext": null
+          "72b36ea174": "Optional. Orca can use your normal Claude login; add accounts only if you want quick switching without moving chat sessions.",
+          "cedfab35ab": "Optional. Orca can use your normal Codex login; add accounts only if you want quick switching in Orca."
         },
         "AdvancedPane": {
           "9b1f52e764": "Extra logging for troubleshooting Orca itself.",
@@ -557,7 +556,6 @@
           "b266f3f40e": "One folder per project",
           "f9b2070017": "Workspace Layout",
           "ba3480642f": "Nest Workspaces",
-          "a8ce626e4b": null,
           "deleteRemoteBranchOnWorkspaceDelete": "Delete Remote Branch By Default",
           "deleteRemoteBranchOnWorkspaceDeleteRowDescription": "Pre-check the remote-branch option when deleting a workspace. Deletion runs git push --delete on the branch upstream and cannot be undone."
         },
@@ -884,7 +882,12 @@
           "appUnavailable": "The GitHub App is not connected, or not installed on this project’s owner."
         },
         "CliSection": {
-          "9fd4023db0": "Show in File Manager"
+          "9fd4023db0": "Show in File Manager",
+          "installDescription": {
+            "darwin": "Register `orca-np` in /usr/local/bin.",
+            "linux": "Register `orca-np` in ~/.local/bin.",
+            "win32": "Register `orca-np` in your user PATH."
+          }
         },
         "SettingsHostScopePicker": {
           "thisComputer": "This computer",

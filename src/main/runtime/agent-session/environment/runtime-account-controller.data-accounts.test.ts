@@ -30,7 +30,12 @@ function servicesWithAccounts(
   const noRename = (): (() => void) => () => {}
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the members readRuntimeAccountsSnapshot and the change subscription touch are exercised here.
   return {
-    claudeAccounts: { listAccounts: () => emptyClaudeState, onAccountRenamed: noRename },
+    claudeAccounts: {
+      listAccounts: () => emptyClaudeState,
+      listAccountsAsync: async () => emptyClaudeState,
+      withSystemDefaultSignInStatus: async (state: typeof emptyClaudeState) => state,
+      onAccountRenamed: noRename
+    },
     codexAccounts: { listAccounts: async () => emptyClaudeState, onAccountRenamed: noRename },
     rateLimits: {
       getAccountRefreshGenerations: () => [],

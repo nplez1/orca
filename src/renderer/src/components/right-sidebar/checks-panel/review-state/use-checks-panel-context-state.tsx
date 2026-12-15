@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useNow } from '@/lib/window-activity/use-now'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 import { getGitHubPRCacheKey } from '../../../../../../shared/github/cache/github-cache-key'
@@ -198,7 +199,9 @@ export function useChecksPanelContextState(model: ChecksPanelContextStateInput) 
     refreshRequestKeyRef.current = null
   }
   // Background refresh replaces the whole cache map; subscribe only to this repo/branch entry.
-  const prCacheEntry = useAppStore((s) => selectReviewCacheEntry(s.prCache, prCacheKey || null))
+  const prCacheEntry = useAppStoreKey('prCache', (prCache) =>
+    selectReviewCacheEntry(prCache, prCacheKey || null)
+  )
   const branchPR: PRInfo | null = isStaleMergedGitHubReviewForHead(
     prCacheEntry,
     activeWorktree?.head
@@ -206,8 +209,8 @@ export function useChecksPanelContextState(model: ChecksPanelContextStateInput) 
     ? null
     : (prCacheEntry?.data ?? null)
   const prCachedHasPR = prCacheEntry ? branchPR !== null : null
-  const hostedReviewEntry = useAppStore((s) =>
-    hostedReviewCacheKey ? s.hostedReviewCache[hostedReviewCacheKey] : undefined
+  const hostedReviewEntry = useAppStoreKey('hostedReviewCache', (hostedReviewCache) =>
+    hostedReviewCacheKey ? hostedReviewCache[hostedReviewCacheKey] : undefined
   )
   const hostedReview = isStaleMergedGitHubReviewForHead(hostedReviewEntry, activeWorktree?.head)
     ? null
@@ -257,8 +260,8 @@ export function useChecksPanelContextState(model: ChecksPanelContextStateInput) 
       ? s.getEffectiveGitHubPRRefreshState(prCacheKey, Math.max(prRefreshStateNow, panelClockNow))
       : undefined
   )
-  const rawPRRefreshState = useAppStore((s) =>
-    prCacheKey ? s.prRefreshStates[prCacheKey] : undefined
+  const rawPRRefreshState = useAppStoreKey('prRefreshStates', (prRefreshStates) =>
+    prCacheKey ? prRefreshStates[prCacheKey] : undefined
   )
   const prNumber = pr?.number ?? null
   const shownReviewKey = showsPickedReview

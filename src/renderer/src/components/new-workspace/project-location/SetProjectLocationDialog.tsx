@@ -7,7 +7,6 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import { CreateProjectParentBrowser } from '@/components/sidebar/project-admission/create/CreateProjectLocationField'
 import {
   getProjectHostSetupSelectionKey,
@@ -18,6 +17,7 @@ import type { RepoKind } from '../../../../../shared/repository/repo-types'
 import { pickLocalProjectLocationFolder } from './pick-local-project-folder'
 import { ExistingFolderForm } from './SetProjectLocationForms'
 import type { ProjectHostSetupProvisioning } from '../use-workspace-copy-target'
+import { appStoreActions } from '@/store/actions'
 
 type SetProjectLocationDialogProps = {
   option: NeedsSetupProjectHostOption | null
@@ -100,7 +100,7 @@ function SetProjectLocationDialogBody({
   onReady: (setupId: string, provisioning: ProjectHostSetupProvisioning) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const setupProjectExistingFolder = useAppStore((state) => state.setupProjectExistingFolder)
+  const setupProjectExistingFolder = appStoreActions.setupProjectExistingFolder
   const [browsing, setBrowsing] = useState(false)
   const [setupPath, setSetupPath] = useState(initialPath ?? '')
   const [setupKind, setSetupKind] = useState<RepoKind>(projectKind)

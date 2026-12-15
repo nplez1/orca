@@ -15,9 +15,14 @@ import {
 import { callRuntimeRpc, RuntimeRpcCallError } from './runtime-rpc-client'
 import { searchRuntimeNameFilterPaths } from './runtime-workspace-path-search-client'
 import { toRuntimeWorktreeSelector } from './rpc/targets/runtime-worktree-selector'
+import { translate } from '@/i18n/i18n'
 
-const QUICK_OPEN_REMOTE_UPDATE_REQUIRED_MESSAGE =
-  'Quick Open search requires a newer paired Orca host. Update the remote host and reconnect.'
+function quickOpenRemoteUpdateRequiredMessage(): string {
+  return translate(
+    'auto.runtime.errors.quickOpenUpdateRequired',
+    'Quick Open search requires a newer paired Orca host. Update the remote host and reconnect.'
+  )
+}
 
 /**
  * The Quick Open entry point: a local workspace and a remote host both answer the same
@@ -123,7 +128,7 @@ export async function searchRuntimeFilePaths(
       return await searchLegacy()
     } catch (error) {
       if (error instanceof RuntimeRpcCallError && error.code === 'method_not_found') {
-        throw new Error(QUICK_OPEN_REMOTE_UPDATE_REQUIRED_MESSAGE)
+        throw new Error(quickOpenRemoteUpdateRequiredMessage())
       }
       throw error
     }

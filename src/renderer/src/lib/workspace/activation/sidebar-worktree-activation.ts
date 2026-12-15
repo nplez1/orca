@@ -46,6 +46,9 @@ export function activateWorktreeFromSidebar(
     revealInSidebar: false,
     ...(executionHostId ? { executionHostId } : {})
   })
+  if (activation === false) {
+    return activation
+  }
   void resumeEphemeralVmWorkspace(worktreeId)
   return activation
 }

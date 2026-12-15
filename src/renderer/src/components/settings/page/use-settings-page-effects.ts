@@ -2,29 +2,22 @@
 import { cancelSettingsListReveal } from '../section-layout/settings-list-scroll'
 import { resolveProjectSubPage } from '../repository/project/ProjectSettingsHub'
 import { resolveGeneralSubPage } from '../general/general-sub-pages'
+import { mcpServerSubPageFromNavigation } from '../mcp-servers/mcp-server-sub-page'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useEffect } from 'react'
+import { useSettingsKeyboardNavigation } from '../navigation/use-settings-keyboard-navigation'
 import { ORCA_AUTOMATIC_UPDATE_PREPARE_EVENT } from '../../../../../shared/updater/updater-renderer-events'
-import { toast } from 'sonner'
 import { useAppStore } from '../../../store/index'
-import { keybindingMatchesAction } from '../../../../../shared/keybindings/matching'
 import { resolveAppearanceAccordionDeepLink } from '../appearance/appearance-usage-percentage-search'
 import { registerWindowCloseGuard } from '../../../app-shell/shutdown/window-close-request-coordinator'
 import { isIntentionalAppRestartInProgress } from '@/app-shell/updates/updater-beforeunload'
-import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
-import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
-import { translate } from '@/i18n/i18n'
 import {
   getSettingsTargetHostSelection,
   resolveSettingsTargetRepoId
 } from '../navigation/settings-project-list'
 import type { SettingsStoreModel } from './use-settings-store-model'
 import type { SettingsInteractionController } from './use-settings-interaction-controller'
-import {
-  getSettingsSectionId,
-  SHORTCUTS_ESCAPE_CONFIRM_TOAST_ID,
-  SHORTCUTS_ESCAPE_CONFIRM_WINDOW_MS
-} from '../navigation/settings-navigation-foundations'
+import { getSettingsSectionId } from '../navigation/settings-navigation-foundations'
 import {
   cancelPendingSettingsTargetFocus,
   holdSettingsTargetFocusRequest
@@ -43,7 +36,6 @@ export function useSettingsPageEffects(
     clearSettingsTarget,
     fetchKeybindings,
     fetchSettings,
-    keybindings,
     refreshModelStates,
     repoIdToHostSelection,
     repoIdToRepresentative,
@@ -68,9 +60,7 @@ export function useSettingsPageEffects(
     pendingScrollTargetRef,
     pendingFocusTargetRef,
     pendingFocusWatchRef,
-    promptDiscardSourceControlAiPromptChanges,
-    searchInputRef,
-    shortcutsEscapeConfirmUntilRef
+    promptDiscardSourceControlAiPromptChanges
   } = interactions
 
   useEffect(() => {
@@ -112,48 +102,7 @@ export function useSettingsPageEffects(
     }
   }, [refreshModelStates, setVoiceModelStatesLoading, showDesktopOnlySettings])
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented) {
-        return
-      }
-      // Nested overlays own Escape before page navigation.
-      if (hasVisibleOverlay()) {
-        return
-      }
-      // IME composition owns Escape; ordinary controls may close Settings.
-      if (event.isComposing) {
-        return
-      }
-      if (activeSectionId === 'shortcuts') {
-        event.preventDefault()
-        const now = Date.now()
-        if (now <= shortcutsEscapeConfirmUntilRef.current) {
-          shortcutsEscapeConfirmUntilRef.current = 0
-          toast.dismiss(SHORTCUTS_ESCAPE_CONFIRM_TOAST_ID)
-          void closeSettingsPageWithPromptGuard()
-          return
-        }
-        shortcutsEscapeConfirmUntilRef.current = now + SHORTCUTS_ESCAPE_CONFIRM_WINDOW_MS
-        toast.info(
-          translate(
-            'auto.components.settings.Settings.acc7bbdefd',
-            'Press ESC again to exit settings'
-          ),
-          {
-            id: SHORTCUTS_ESCAPE_CONFIRM_TOAST_ID,
-            duration: SHORTCUTS_ESCAPE_CONFIRM_WINDOW_MS,
-            className: 'whitespace-nowrap'
-          }
-        )
-        return
-      }
-      void closeSettingsPageWithPromptGuard()
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [activeSectionId, closeSettingsPageWithPromptGuard, shortcutsEscapeConfirmUntilRef])
+  useSettingsKeyboardNavigation(model, interactions)
 
   // Use the discard dialog for close/quit; a bare unload veto offers no way to resolve dirty state.
   useEffect(() => {
@@ -189,27 +138,6 @@ export function useSettingsPageEffects(
       }
     }
   }, [])
-
-  useEffect(() => {
-    const handleFindShortcut = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented) {
-        return
-      }
-      if (!keybindingMatchesAction('settings.search', event, getShortcutPlatform(), keybindings)) {
-        return
-      }
-      const input = searchInputRef.current
-      if (!input) {
-        return
-      }
-      event.preventDefault()
-      input.focus()
-      input.select()
-    }
-
-    document.addEventListener('keydown', handleFindShortcut)
-    return () => document.removeEventListener('keydown', handleFindShortcut)
-  }, [keybindings, searchInputRef])
 
   useEffect(() => {
     if (!settings || !settingsNavigationTarget) {
@@ -253,12 +181,9 @@ export function useSettingsPageEffects(
     } else if (settingsNavigationTarget.pane === 'general') {
       setGeneralSubPage(resolveGeneralSubPage(settingsNavigationTarget.sectionId))
     } else if (settingsNavigationTarget.pane === 'mcp-servers') {
-      const id = settingsNavigationTarget.sectionId
-      const target = settingsNavigationTarget.hostScope ?? settingsHostScope.target
-      const host = target ? runtimeTargetEnvironmentId(target) : null
       setMcpServerSubPage(
-        id && host
-          ? { id, title: translate('settings.mcpServers.serverFallbackTitle', 'MCP server'), host }
+        settingsHostScope.target
+          ? mcpServerSubPageFromNavigation(settingsNavigationTarget, settingsHostScope.target)
           : null
       )
     }

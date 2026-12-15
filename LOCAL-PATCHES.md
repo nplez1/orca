@@ -8004,3 +8004,13 @@ fixed here:
 - `RELEASE-RUNBOOK.md` and `local/sync/templates/release-brief.md` gain the autonomy rule: ten
   `ask_user_question` waits cost 135 of the release's 145 hours; reversible choices take the
   documented default, and the standing fallbacks (model backend, gate red, merge) are written down.
+
+### `local(nightly-linux-known-red)`: the 2026-12 sync's headless-electron frame flake
+
+`src/main/browser/element-grab/grab-capture-clean.electron.test.ts` failed on GitHub's
+ubuntu-24.04-arm runner in sync-candidate lane run 49600648734 (`@289d5993762`, shard 16/32): the
+grab fixture's recovery diagnostics recorded `paint: no frame in 2000ms` for both navigations under a
+loaded Xvfb with DBus errors, ending in `Error: Loaded page produced no frames` from
+`verifyGrabExecutionRecovery`. Both the fixture and its helpers are upstream-owned with no fork hunk,
+and the same revision passed the local macOS unit gate. Recorded in
+`local/nightly-linux-known-red.json` as `flaky: true` with the exact error pinned by `match`.

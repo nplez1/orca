@@ -5,6 +5,7 @@ import {
 } from '../../../../../../shared/sidebar-list/worktree-lineage-range'
 import type {
   BranchGroupMember,
+  LineageChildRef,
   WorktreeRow
 } from '../../../../../../shared/sidebar-list/row-types'
 
@@ -15,14 +16,14 @@ export type BranchGroupMerge = {
   memberRows: readonly WorktreeRow[]
 }
 
-function unionChildWorktreeIds(memberRows: readonly WorktreeRow[]): readonly string[] {
-  const ids = new Set<string>()
+function unionChildRefs(memberRows: readonly WorktreeRow[]): readonly LineageChildRef[] {
+  const refs = new Map<string, LineageChildRef>()
   for (const row of memberRows) {
-    for (const id of row.lineageChildWorktreeIds ?? []) {
-      ids.add(id)
+    for (const ref of row.lineageChildRefs ?? []) {
+      refs.set(`${ref.hostId}::${ref.id}`, ref)
     }
   }
-  return [...ids]
+  return [...refs.values()]
 }
 
 function unionDescendantIdentities(
@@ -48,7 +49,7 @@ export function buildMergedRow(
   branchGroupKey: string,
   collapsedGroups: ReadonlySet<string>
 ): WorktreeRow {
-  const childWorktreeIds = unionChildWorktreeIds(merge.memberRows)
+  const childRefs = unionChildRefs(merge.memberRows)
   // Why the sum, not the id count: ids can repeat across hosts, and the card counts rows.
   const childCount = merge.memberRows.reduce((sum, row) => sum + row.lineageChildCount, 0)
   const descendants = unionDescendantIdentities(merge.memberRows)
@@ -64,7 +65,7 @@ export function buildMergedRow(
     branchGroupKey,
     branchGroup: merge.members,
     lineageChildCount: childCount,
-    ...(childWorktreeIds.length > 0 ? { lineageChildWorktreeIds: childWorktreeIds } : {}),
+    ...(childRefs.length > 0 ? { lineageChildRefs: childRefs } : {}),
     ...(descendants ? { lineageDescendantIdentities: descendants } : {}),
     ...(lineageCollapseKeys.length > 0
       ? {

@@ -40,7 +40,11 @@ function installWindowApi(): void {
     configurable: true,
     value: {
       claudeAccounts: { list: () => Promise.resolve(emptyAccountsState) },
-      codexAccounts: { list: () => Promise.resolve(emptyAccountsState) },
+      codexAccounts: {
+        list: () => Promise.resolve(emptyAccountsState),
+        getPendingLoginUrl: () => Promise.resolve(null),
+        onPendingLoginUrlChanged: () => () => {}
+      },
       codexConfigSync: {
         status: () =>
           Promise.resolve({ state: 'synced', reason: null, systemConfigPath: '/tmp/config.toml' })
@@ -181,6 +185,10 @@ describe('AccountsPane sections', () => {
     const sections = Array.from(document.querySelectorAll('section'))
     expect(sections.length).toBeGreaterThan(0)
     for (const section of sections) {
+      // The directory's own wrapper group holds the provider stack; it is layout, not a pane section.
+      if (section.querySelector('section[id^="accounts-"]')) {
+        continue
+      }
       const switchedProviderWrapper = section
         .closest('section[id^="accounts-"]')
         ?.querySelector('[id^="usage-provider-enabled-"]')
@@ -214,6 +222,9 @@ describe('AccountsPane sections', () => {
     const children = Array.from(stack?.children ?? [])
     expect(children.length).toBeGreaterThan(0)
     for (const child of children) {
+      if (child.hasAttribute('data-accounts-directory-control')) {
+        continue
+      }
       const switchlessId = child.getAttribute('data-accounts-switchless-section')
       const declared = Object.keys(ACCOUNTS_PANE_SWITCHLESS_SECTIONS).includes(switchlessId ?? '')
       expect(child.querySelector('[id^="usage-provider-enabled-"]') !== null || declared).toBe(true)

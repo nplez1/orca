@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { editor as monacoEditor } from 'monaco-editor'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { resolvePRCommentInlineDisplay } from '@/lib/pr-comment-inline-display'
 import { getCommentBodyLayoutLineCount } from '@/lib/source-control/review/comments/comment-body-line-count'
 import type { DecoratedDiffComment } from '../diff-comments/decorated-diff-comment'
@@ -68,8 +69,8 @@ export function usePRCommentInlineDecorator({
   pendingRevealCommentId,
   onPendingRevealConsumed
 }: PRCommentInlineDecoratorArgs): PRCommentInlineDecoratorHandle {
-  const displayOverrides = useAppStore((s) => s.prCommentInlineDisplayById)
-  const setPRCommentInlineDisplay = useAppStore((s) => s.setPRCommentInlineDisplay)
+  const displayOverrides = useAppStoreKey('prCommentInlineDisplayById')
+  const setPRCommentInlineDisplay = appStoreActions.setPRCommentInlineDisplay
 
   // Why the model's own line count: a thread is drawn for whatever revision the workspace is
   // reviewing, so one past the last line has nowhere honest to go. Read the model itself so the first

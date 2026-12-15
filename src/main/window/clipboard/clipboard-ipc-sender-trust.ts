@@ -1,14 +1,8 @@
-import type { IpcMainInvokeEvent, WebContents } from 'electron'
-import { isTrustedMainRendererSender } from '../../ipc/renderer-requests/main-renderer-sender-trust'
-
-let trustedClipboardRendererWebContentsId: number | null = null
-
-export function setTrustedClipboardRendererWebContentsId(webContentsId: number | null): void {
-  trustedClipboardRendererWebContentsId = webContentsId
-}
+import type { IpcMainInvokeEvent } from 'electron'
+import { isFullTrustRendererSender } from '../../ipc/renderer-requests/main-renderer-sender-trust'
 
 export function isTrustedClipboardSender(event: IpcMainInvokeEvent): boolean {
-  return isTrustedClipboardRenderer(event.sender)
+  return isFullTrustRendererSender(event.sender)
 }
 
 export function assertTrustedClipboardSender(event: IpcMainInvokeEvent): void {
@@ -20,11 +14,7 @@ export function assertTrustedClipboardSender(event: IpcMainInvokeEvent): void {
 export function assertTrustedClipboardTextSender(event: IpcMainInvokeEvent): void {
   // Why no pop-out admission: the fork deleted that surface, and dead code has no business adding
   // an admission to a clipboard trust check (local/sync/expected-deletions.json, dashboard-delivery).
-  if (!isTrustedClipboardRenderer(event.sender)) {
+  if (!isTrustedClipboardSender(event)) {
     throw new Error('Unauthorized clipboard IPC sender')
   }
-}
-
-function isTrustedClipboardRenderer(sender: WebContents): boolean {
-  return isTrustedMainRendererSender(sender, trustedClipboardRendererWebContentsId)
 }

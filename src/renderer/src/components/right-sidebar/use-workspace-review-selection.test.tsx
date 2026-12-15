@@ -16,15 +16,20 @@ const store = vi.hoisted(() => {
   }
 })
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) =>
-    selector({
-      workspaceReviewSelectionByWorktree: store.selections,
-      selectWorkspaceReview: store.selectWorkspaceReview,
-      fetchHostedReviewForBranch: store.fetchHostedReviewForBranch,
-      hostedReviewCache: {}
-    })
-}))
+vi.mock('@/store', () => {
+  const getState = () => ({
+    workspaceReviewSelectionByWorktree: store.selections,
+    selectWorkspaceReview: store.selectWorkspaceReview,
+    fetchHostedReviewForBranch: store.fetchHostedReviewForBranch,
+    hostedReviewCache: {}
+  })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: ReturnType<typeof getState>) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 vi.mock('@/runtime/hosts/observations/provider-runtime-context', () => ({
   getProviderRuntimeContextKey: () => 'runtime'

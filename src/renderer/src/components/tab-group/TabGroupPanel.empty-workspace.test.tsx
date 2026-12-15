@@ -28,8 +28,10 @@ const mocks = vi.hoisted(() => {
     repos: [],
     keybindings: {}
   }
-  const useAppStore = (selector: (current: typeof state) => unknown): unknown => selector(state)
-  useAppStore.getState = () => state
+  const useAppStore = Object.assign(
+    (selector: (current: typeof state) => unknown): unknown => selector(state),
+    { getInitialState: () => state, getState: () => state, subscribe: () => () => {} }
+  )
   return { useAppStore, state, openNewTerminalTabInWorkspace: vi.fn() }
 })
 

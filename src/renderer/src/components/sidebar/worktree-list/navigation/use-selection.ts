@@ -14,8 +14,8 @@ import {
 } from './worktree-sidebar-row-preference'
 import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
+  buildShortcutTargetsFromRenderedRows,
   setVisibleLineageFoldKeys,
-  setVisibleWorktreeIds,
   setVisibleWorktreeShortcutTargets
 } from '../listing/visible-worktrees'
 import { indexLineageFoldKeys } from '../grouping/same-branch-row-merge'
@@ -131,21 +131,16 @@ export function useSidebarWorktreeSelection(args: {
 
   // Why layout effect: the Cmd/Ctrl+1–9 handler can fire right after commit; publishing after paint would leave the shortcut cache stale.
   useLayoutEffect(() => {
-    setVisibleWorktreeIds(renderedWorktreeIds)
     setVisibleWorktreeShortcutTargets(
-      renderedWorktrees.map((worktree) => ({
-        id: worktree.id,
-        ...(worktree.hostId ? { executionHostId: worktree.hostId } : {})
-      }))
+      buildShortcutTargetsFromRenderedRows(sectionRows, pinnedDisplayPolicy)
     )
     setVisibleLineageFoldKeys(indexLineageFoldKeys(sectionRows))
     // Why null, not []: [] is a real rendered order (all collapsed/filtered); null tells shortcuts the list is unmounted.
     return () => {
-      setVisibleWorktreeIds(null)
       setVisibleWorktreeShortcutTargets(null)
       setVisibleLineageFoldKeys(null)
     }
-  }, [renderedWorktreeIds, renderedWorktrees, sectionRows])
+  }, [pinnedDisplayPolicy, sectionRows])
 
   return {
     renderedWorktreeIds,

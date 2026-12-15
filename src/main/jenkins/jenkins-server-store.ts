@@ -193,7 +193,7 @@ export async function getJenkinsServerTokenProtection(
  * denied the keychain prompt after a re-sign); callers classify that as an auth failure rather
  * than pretending the server is unreachable.
  */
-export function readJenkinsServerToken(serverId: string): string | null {
+export async function readJenkinsServerToken(serverId: string): Promise<string | null> {
   const path = getTokenPath(serverId)
   if (!existsSync(path)) {
     return null

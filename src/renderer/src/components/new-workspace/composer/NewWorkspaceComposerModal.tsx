@@ -18,6 +18,7 @@ import {
   useManageProjectsSettingsAction
 } from '@/components/new-workspace/type-ahead/manage-settings-navigation'
 import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   AgentSettingsDialog,
   DirectWorkItemSetupDialog,
@@ -67,12 +68,12 @@ import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-r
 import { getFolderWorkspacePrimaryActionLabel } from '@/components/sidebar/workspace-creation/folder/folder-workspace-source-selection'
 import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
+import { appStoreActions } from '@/store/actions'
 export type { ComposerModalData }
 
 export default function NewWorkspaceComposerModal(): React.JSX.Element | null {
-  const visible = useAppStore((s) => s.activeModal === 'new-workspace-composer')
-  const modalData = useAppStore((s) => s.modalData as ComposerModalData | undefined)
-  const closeModal = useAppStore((s) => s.closeModal)
+  const visible = useAppStoreKey('activeModal', (s) => s === 'new-workspace-composer')
+  const modalData: ComposerModalData | undefined = useAppStoreKey('modalData')
 
   if (!visible) {
     return null
@@ -85,7 +86,7 @@ export default function NewWorkspaceComposerModal(): React.JSX.Element | null {
     )
   }
 
-  return <ComposerModalBody modalData={modalData ?? {}} onClose={closeModal} />
+  return <ComposerModalBody modalData={modalData ?? {}} onClose={appStoreActions.closeModal} />
 }
 
 function ComposerModalBody({
@@ -124,7 +125,6 @@ function ComposerModalBody({
           modalData={modalData}
           onClose={onClose}
           isSubmissionCancelled={isSubmissionCancelled}
-          active
         />
       </DialogContent>
     </Dialog>
@@ -134,18 +134,16 @@ function ComposerModalBody({
 function QuickTabBody({
   modalData,
   onClose,
-  isSubmissionCancelled,
-  active
+  isSubmissionCancelled
 }: {
   modalData: ComposerModalData
   onClose: () => void
   isSubmissionCancelled: () => boolean
-  active: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const settings = useAppStore((s) => s.settings)
-  const projects = useAppStore((s) => s.projects)
-  const repos = useAppStore((s) => s.repos)
+  const settings = useAppStoreKey('settings')
+  const projects = useAppStoreKey('projects')
+  const repos = useAppStoreKey('repos')
   // Why: copying an existing workspace fixes the branch; the base ref follows it so the checkout
   // starts from that branch instead of whatever the target host defaults to.
   const lockedWorkspaceBranch = modalData.lockedWorkspaceBranch
@@ -264,34 +262,33 @@ function QuickTabBody({
     agentChoicePending(useAppStore.getState(), agent, launchWorkspace, detected)
   const observation = useAgentMenuObservation(
     cardProps.agentRows?.target ?? null,
-    active && Boolean(cardProps.agentRows),
-    cardProps.agentRows?.detectionTarget,
-    { wakeOnOpen: true }
+    Boolean(cardProps.agentRows),
+    cardProps.agentRows?.detectionTarget
   )
   // The rows' host list governs picks; until a paired server states it, preselect by this client's list.
-  const disabledTuiAgents = observation.preferences.disabledTuiAgents
+  const { disabledTuiAgents: hostDisabled } = observation.preferences
+  const disabled = observation.preferencesInherited ? settings?.disabledTuiAgents : hostDisabled
   // Pending discovery preserves the existing catalog fallback; current facts settle the default.
   const preferredQuickAgent = pickQuickWorkspaceAgent(
     settings?.defaultTuiAgent,
     cardProps.detectedAgentIds,
-    observation.preferencesInherited ? settings?.disabledTuiAgents : disabledTuiAgents,
+    disabled,
     offeredAgentIds,
     choicePending
   )
   // An explicit pick stays valid where it opens as a chat without its CLI.
-  const resolvedQuickAgentSelection = resolveQuickWorkspaceAgentSelection({
+  const { quickAgent, quickAgentOverride: override } = resolveQuickWorkspaceAgentSelection({
     quickAgentOverride,
     preferredQuickAgent,
     detectedAgentIds: cardProps.detectedAgentIds,
     offeredAgentIds,
     selectedChoiceUnresolved: Boolean(quickAgentOverride && choicePending(quickAgentOverride)),
-    disabledTuiAgents
+    disabledTuiAgents: hostDisabled
   })
-  if (resolvedQuickAgentSelection.quickAgentOverride !== quickAgentOverride) {
+  if (override !== quickAgentOverride) {
     // Repair invalid picks before children render an unavailable option.
-    setQuickAgentOverride(resolvedQuickAgentSelection.quickAgentOverride)
+    setQuickAgentOverride(override)
   }
-  const quickAgent = resolvedQuickAgentSelection.quickAgent
   const chipAgentIds =
     offeredAgentIds &&
     new Set([...offeredAgentIds, ...(quickAgent && choicePending(quickAgent) ? [quickAgent] : [])])
@@ -423,20 +420,20 @@ function QuickTabBody({
   const isFolderWorkspaceTarget =
     cardProps.projectOptions.find((option) => option.id === cardProps.selectedProjectId)?.kind ===
     'project-group'
-  // Why: a composer opened from a task already carries that task as the link, so
-  // its source is settled before the dialog renders — the user only names it.
-  const impliedTaskSourceUrl = modalData.linkedWorkItem?.url ?? null
   const primaryActionLabel = isFolderWorkspaceTarget
     ? getFolderWorkspacePrimaryActionLabel(t)
     : cardProps.selectedRepoIsGit
       ? t('auto.components.NewWorkspaceComposerModal.createWorktree', 'Create worktree')
       : t('auto.components.NewWorkspaceComposerModal.createWorkspace', 'Create workspace')
+  // Why: a composer opened from a task already carries that task as the link, so
+  // its source is settled before the dialog renders — the user only names it.
+  const impliedTaskSourceUrl = modalData.linkedWorkItem?.url ?? null
 
   // Let Radix own Escape for the topmost layer. This dialog auto-focuses input, so page-style blur-first handling swallowed its first Escape.
   const nestedDialogOpen =
     agentSettingsOpen || addProject.addProjectOpen || addProject.nestedDialogCount > 0
   useEffect(() => {
-    if (!active || nestedDialogOpen) {
+    if (nestedDialogOpen) {
       // Nested dialogs own input; never submit the underlying composer through this capture handler.
       return
     }
@@ -456,7 +453,7 @@ function QuickTabBody({
     }
     addAppKeyListener('keydown', onKeyDown)
     return () => removeAppKeyListener('keydown', onKeyDown)
-  }, [active, composerRef, effectiveCreateDisabled, handleCreate, nestedDialogOpen])
+  }, [composerRef, effectiveCreateDisabled, handleCreate, nestedDialogOpen])
 
   const hasUnsavedDraft = hasComposerModalUnsavedDraft(cardProps, modalData, pickerDraft)
   const handleManageProjects = useManageProjectsSettingsAction(hasUnsavedDraft)
@@ -493,6 +490,7 @@ function QuickTabBody({
         nameInputRef={nameInputRef}
         quickAgent={quickAgent}
         agentPickerDraft={pickerDraft}
+        disabledTuiAgents={disabled}
         agentSetupDisabled={
           observation.model.state !== 'settled' ||
           !composerAgentSetupAvailable({
@@ -504,6 +502,7 @@ function QuickTabBody({
         }
         onQuickAgentChange={handleQuickAgentChange}
         {...cardProps}
+        projectLocked={modalData.lockProject === true}
         identityLocked={Boolean(lockedWorkspaceBranch)}
         lockedTargetIsSourceHost={lockedTargetIsSourceHost}
         onlySourceHostAvailable={onlySourceHostAvailable}

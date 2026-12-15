@@ -3,8 +3,7 @@
     "components": {
       "settings": {
         "AccountsPane": {
-          "340d6f7a85": null,
-          "remoteScopeAuthContext": null
+          "340d6f7a85": null
         },
         "OpenAiTranscriptionKeyDialog": {
           "d246b2bdb3": "Ключи локальной среды выполнения хранятся в ~/.orca-np с использованием зашифрованного хранилища Electron, если оно доступно."
@@ -29,9 +28,7 @@
             }
           }
         },
-        "GeneralWorkspaceSettingsSection": {
-          "a8ce626e4b": null
-        },
+        "GeneralWorkspaceSettingsSection": {},
         "appearance": {
           "search": {
             "931c53cd16": null,

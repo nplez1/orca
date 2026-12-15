@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { AutomationWorkspaceMode } from '../../../../../shared/automations/automation-definition'
 import type { Repo } from '../../../../../shared/repository/repo-types'
+import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { AUTOMATION_EDITOR_SECTION_LABEL_CLASS, Field } from '../automation-page-parts'
 import { WorkspaceCombobox } from './WorkspaceCombobox'
@@ -28,12 +29,18 @@ export function AutomationWorkspaceField({
   onDraftChange
 }: AutomationWorkspaceFieldProps): React.JSX.Element {
   const t = useTranslate()
+  const workspaceLabel = t(
+    'auto.components.automations.AutomationEditorDialog.b28b140eaf',
+    'Workspace'
+  )
+  const repo = repoMap.get(draft.projectId)
+  const showCreateFromPicker = !repo || !isFolderRepo(repo) || draft.baseBranch.trim() !== ''
   return (
     <Field
       labelClassName={AUTOMATION_EDITOR_SECTION_LABEL_CLASS}
       label={
         <span className="inline-flex items-center gap-1">
-          {t('auto.components.automations.AutomationEditorDialog.b28b140eaf', 'Workspace')}
+          {workspaceLabel}
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -61,6 +68,7 @@ export function AutomationWorkspaceField({
         <ToggleGroup
           className={cn(isCommandDraft(draft) && draft.workspaceMode === 'existing' && 'hidden')}
           type="single"
+          aria-label={workspaceLabel}
           spacing={1}
           value={draft.workspaceMode}
           onValueChange={(workspaceMode) =>
@@ -90,7 +98,7 @@ export function AutomationWorkspaceField({
               onDraftChange((current) => ({ ...current, workspaceId }))
             }
           />
-        ) : (
+        ) : showCreateFromPicker ? (
           <CreateFromPicker
             // Reset project-specific branch search before paint when the project changes.
             key={draft.projectId}
@@ -101,7 +109,7 @@ export function AutomationWorkspaceField({
             triggerClassName={`min-w-0 ${pickerTriggerClassName}`}
             onValueChange={(baseBranch) => onDraftChange((current) => ({ ...current, baseBranch }))}
           />
-        )}
+        ) : null}
       </div>
     </Field>
   )

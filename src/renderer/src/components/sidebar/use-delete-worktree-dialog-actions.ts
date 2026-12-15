@@ -21,6 +21,9 @@ export function useDeleteWorktreeDialogActions(args: {
   worktreeDeleteIdentities: readonly WorktreeDeleteIdentity[]
   lineageDeleteIdentities: readonly WorktreeDeleteIdentity[]
   lineageDeleteTargetCount: number
+  lineageParentIdentityByIdentity: Parameters<
+    typeof runLineageDeleteAll
+  >[0]['lineageParentIdentityByIdentity']
   dontAskAgain: boolean
   allowSkipConfirm: boolean
   forceOnConfirm: boolean
@@ -41,6 +44,7 @@ export function useDeleteWorktreeDialogActions(args: {
     worktreeDeleteIdentities,
     lineageDeleteIdentities,
     lineageDeleteTargetCount,
+    lineageParentIdentityByIdentity,
     dontAskAgain,
     allowSkipConfirm,
     forceOnConfirm,
@@ -128,6 +132,7 @@ export function useDeleteWorktreeDialogActions(args: {
     runLineageDeleteAll({
       deleteAllTargetCount: lineageDeleteTargetCount,
       lineageDeleteIdentities,
+      lineageParentIdentityByIdentity,
       resolveConfirmedTargets,
       forceOnConfirm,
       ...remoteBranchOptions,
@@ -141,6 +146,7 @@ export function useDeleteWorktreeDialogActions(args: {
     forceOnConfirm,
     lineageDeleteIdentities,
     lineageDeleteTargetCount,
+    lineageParentIdentityByIdentity,
     onDeleted,
     onForceDeletedFromToast,
     remoteBranchOptions,

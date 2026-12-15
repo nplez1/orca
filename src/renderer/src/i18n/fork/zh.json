@@ -12,15 +12,13 @@
       },
       "settings": {
         "AccountsPane": {
-          "340d6f7a85": null,
-          "remoteScopeAuthContext": null
+          "340d6f7a85": null
         },
         "GeneralWorkspaceSettingsSection": {
           "0cda18153c": "Where each project's main checkout and its workspaces are created.",
           "9285cedcf2": "Flat",
           "b266f3f40e": "One folder per project",
-          "f9b2070017": "Workspace Layout",
-          "a8ce626e4b": null
+          "f9b2070017": "Workspace Layout"
         },
         "OpenAiTranscriptionKeyDialog": {
           "d246b2bdb3": "本地运行时密钥使用 Electron 加密存储（如果可用）存储在 ~/.orca-np 中。"

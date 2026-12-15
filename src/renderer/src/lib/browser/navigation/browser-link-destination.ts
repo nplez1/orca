@@ -1,14 +1,13 @@
 import { createBrowserLinkHostMatcher } from './browser-link-owner'
 import { createBrowserLinkSessionMatcher } from './browser-link-session'
-import {
-  normalizeBrowserNavigationUrl,
-  redactKagiSessionToken
-} from '../../../../../shared/browser/navigation/browser-url'
+import { browserLinkUrlIdentity } from './browser-link-url-identity'
 import { browserPageDocLocationsEqual } from '../../../../../shared/browser/workspaces/browser-page-doc-location'
 import { findVisibleBrowserLinkTarget } from './visible-browser-link-target'
 import { isLiveLinkOpenGroup, liveLinkOpenGroupIds } from '../../links/placement/link-open-intent'
 import type { LinkOpenIntent } from '../../links/placement/link-open-intent'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '../../workspace/ownership/worktree-runtime-owner'
+import { resolveLinkOpenSidePlacement } from '../../links/placement/adjacent-link-open-group'
+import { opensLinksAsTab } from '../../../../../shared/browser/navigation/browser-link-opening-settings'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { AppState } from '@/store/types'
 import type {
@@ -17,6 +16,7 @@ import type {
   BrowserWorkspace
 } from '../../../../../shared/browser/workspaces/browser-workspace-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { TabSplitTarget } from '@/store/slices/tabs/tabs-slice-contract'
 
 export type BrowserLinkDestination = {
   worktreeId: string
@@ -58,16 +58,6 @@ export type BrowserLinkOpenContext = {
   reuseWebsite?: boolean
   /** Wait for the initial remote navigation while the caller still owns the open. */
   initialNavigationSignal?: AbortSignal
-}
-
-/** Credential-bearing requests cannot use their redacted stored URL as an identity. */
-export function browserLinkUrlIdentity(url: string): string | null {
-  const normalized = /^https?:\/\//i.test(url.trim()) ? normalizeBrowserNavigationUrl(url) : null
-  if (!normalized || redactKagiSessionToken(normalized) !== normalized) {
-    return null
-  }
-  const parsed = new URL(normalized)
-  return parsed.username || parsed.password ? null : normalized
 }
 
 export function createBrowserLinkPageMatcher(
@@ -197,7 +187,9 @@ export function selectBrowserLinkDestination(
   state: AppState,
   destination: BrowserLinkDestination,
   intent: LinkOpenIntent | null
-): { status: 'ready'; groupId?: string; match: BrowserOpenResult | null } | { status: 'refused' } {
+):
+  | { status: 'ready'; groupId?: string; split?: TabSplitTarget; match: BrowserOpenResult | null }
+  | { status: 'refused' } {
   const { worktreeId, executionHostId } = destination
   const groups = state.groupsByWorktree[worktreeId] ?? []
   const matchesHost = createBrowserLinkHostMatcher(state, worktreeId, executionHostId)
@@ -266,14 +258,15 @@ export function selectBrowserLinkDestination(
   }
   let groupId = intent?.targetGroupId
   const focusedGroupId = state.activeGroupIdByWorktree[worktreeId]
-  if (!groupId && matchesByTab.size > 0) {
+  const inSourceGroup = !groupId && opensLinksAsTab(state.settings)
+  if (!groupId && matchesByTab.size > 0 && (reusePage || !inSourceGroup)) {
     groupId =
       findVisibleBrowserLinkTarget(state, worktreeId, (tab) => matchesByTab.has(tab.id))
         ?.targetGroupId ??
       (focusedGroupId && matchingGroups.has(focusedGroupId) ? focusedGroupId : undefined) ??
       [...liveGroups].find((id) => matchingGroups.has(id))
   }
-  if (!groupId) {
+  if (!groupId && !inSourceGroup) {
     groupId = findVisibleBrowserLinkTarget(
       state,
       worktreeId,
@@ -287,13 +280,20 @@ export function selectBrowserLinkDestination(
         ? tabsById.get(intent.sourceTabId)
         : undefined
     const sourceGroupId =
-      source && (source.executionHostId ?? null) === intent?.hostId ? source.groupId : undefined
-    groupId =
-      sourceGroupId && liveGroups.has(sourceGroupId)
-        ? sourceGroupId
+      source &&
+      (source.executionHostId ?? null) === intent?.hostId &&
+      liveGroups.has(source.groupId)
+        ? source.groupId
         : focusedGroupId && liveGroups.has(focusedGroupId)
           ? focusedGroupId
           : [...liveGroups][0]
+    const placement = resolveLinkOpenSidePlacement({
+      layout: state.layoutByWorktree[worktreeId],
+      groups,
+      sourceGroupId,
+      inSourceGroup
+    })
+    return { status: 'ready', ...placement, match: null }
   }
   const group = groups.find((item) => item.id === groupId)
   for (const id of group ? [group.activeTabId, ...group.tabOrder] : []) {

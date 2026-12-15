@@ -9,6 +9,7 @@ export const ClientUiWorkspaceFilterFields = {
   hiddenWorkspaceStatusIds: lazyZodSchema(() => z.array(z.string()).optional()),
   hideWorkspacesFromOtherDevices: lazyZodSchema(() => z.boolean().optional()),
   mergeSameBranchWorkspaces: lazyZodSchema(() => z.boolean().optional()),
+  hidePoppedOutWorkspaces: lazyZodSchema(() => z.boolean().optional()),
   alwaysShowDefaultBranchWorkspace: lazyZodSchema(() => z.boolean().optional()),
   filterRepoIds: lazyZodSchema(() => z.array(z.string()).optional())
 }

@@ -10,9 +10,15 @@ const mocks = vi.hoisted(() => ({
   openAgentDashboardPage: vi.fn()
 }))
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: Record<string, unknown>) => unknown) => selector(mocks.state)
-}))
+vi.mock('@/store', () => {
+  const getState = () => mocks.state
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: Record<string, unknown>) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 vi.mock('@/components/dashboard/bucket-counts/useAgentBucketCounts', () => ({
   useAgentBucketCounts: () => ({ attention: 0, working: 0, done: 0, idle: 0 })

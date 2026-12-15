@@ -25,6 +25,7 @@ import { isFolderProjectRoot } from '../../folder-project-root'
 import { getLocalGitOptionsForRegisteredWorktree } from '../../worktrees/local-worktree-runtime-options'
 import { scanRipgrepPaths } from '../../quick-open-rg-path-scan'
 import { bundledRipgrepUnavailableError } from '../../../ripgrep/bundled-ripgrep-path'
+import { assertBundledRipgrepRootDistroRunning } from '../../../ripgrep/bundled-ripgrep-wsl-distro-gate'
 
 export type QuickOpenFilePathSearchResult = {
   paths: string[]
@@ -61,6 +62,9 @@ export async function searchQuickOpenFilePaths(
   if (args.limit <= 0 || !args.query.trim() || isQuickOpenQueryTooLarge(args.query)) {
     return { paths: [], totalCount: 0, truncated: false }
   }
+  await assertBundledRipgrepRootDistroRunning(rootPath, store, {
+    followSymlinks: args.followSymlinks
+  })
   const authorizedRootPath = await resolveAuthorizedPath(rootPath, store)
   const localGitOptions = getLocalGitOptionsForRegisteredWorktree(
     store,

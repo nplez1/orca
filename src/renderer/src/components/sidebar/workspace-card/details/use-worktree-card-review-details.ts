@@ -3,7 +3,7 @@ import { getDetachedWorkspaceReviewRequest } from '../review/workspace-detached-
 import { getWorkspaceAttachmentSourceContext } from '../review/workspace-attachment-source-result'
 import { getWorkspaceReferenceLinearWorkspaceId } from '../review/workspace-reference-details'
 import { getWorktreeGitIdentityDisplay } from '../../../../../../shared/worktree/row-display/git-identity-display'
-import { useAppStore } from '@/store'
+import { useAppStoreKey, useAppStoreKeyWhen } from '@/store/use-app-store-keys'
 import { findLinkedIssueRepo, linkedIssueRepoIsOffDevice } from '@/lib/linked-issue-repo'
 import { selectWorkspaceReviewState } from '../../../right-sidebar/checks-panel/review-state/checks-panel-review'
 import { isStaleMergedGitHubReviewForHead } from '../../../../store/slices/hosted-review/hosted-review-cache-state'
@@ -66,15 +66,13 @@ export function useWorktreeCardReviewDetails({
   // and the refresh sweeps all resolve it through one helper so the card cannot show a state
   // the pane contradicts. `repo` stays the workspace row: the PR/checks surfaces below are
   // about this workspace's own git repo, not about its issue.
-  const issueRepo = useAppStore((s) =>
-    worktree.linkedIssue ? findLinkedIssueRepo(s.repos, worktree, worktree.linkedIssue) : null
+  const issueRepo = useAppStoreKey('repos', (repos) =>
+    worktree.linkedIssue ? findLinkedIssueRepo(repos, worktree, worktree.linkedIssue) : null
   )
   // Why: with no row there is no cache key, so the entry stays `undefined` — which the
   // presentation reads as "still loading". The link cannot load here, so it must settle.
-  const issueRepoIsOffDevice = useAppStore((s) =>
-    worktree.linkedIssue
-      ? linkedIssueRepoIsOffDevice(s.repos, worktree, worktree.linkedIssue)
-      : false
+  const issueRepoIsOffDevice = useAppStoreKey('repos', (repos) =>
+    worktree.linkedIssue ? linkedIssueRepoIsOffDevice(repos, worktree, worktree.linkedIssue) : false
   )
   const hostedReviewCacheKey =
     hostedReviewExactKey ??
@@ -136,19 +134,37 @@ export function useWorktreeCardReviewDetails({
       : `${linearWorkspaceId}::${worktree.linkedLinearIssue}`
     : ''
 
-  // Subscribe to ONLY the specific cache entry, not entire review/issue caches.
-  const hostedReviewEntry = useAppStore((s) =>
-    hostedReviewCacheKey ? s.hostedReviewCache[hostedReviewCacheKey] : undefined
+  // Subscribe to ONLY the specific cache key when linked, avoiding subscriptions on unlinked cards.
+  const hostedReviewEntry = useAppStoreKeyWhen(
+    Boolean(hostedReviewCacheKey),
+    'hostedReviewCache',
+    (cache) => cache[hostedReviewCacheKey],
+    undefined
   )
-  const prCacheEntry = useAppStore((s) => (prCacheKey ? s.prCache?.[prCacheKey] : undefined))
-  const issueEntry = useAppStore((s) => (issueCacheKey ? s.issueCache[issueCacheKey] : undefined))
-  const linearIssueEntry = useAppStore((s) =>
-    linearIssueCacheKey ? s.linearIssueCache[linearIssueCacheKey] : undefined
+  const prCacheEntry = useAppStoreKeyWhen(
+    Boolean(prCacheKey),
+    'prCache',
+    (cache) => cache?.[prCacheKey],
+    undefined
   )
-  const linearIssueFallbackEntry = useAppStore((s) =>
-    !linearSourceContext && worktree.linkedLinearIssue
-      ? s.linearIssueCache[worktree.linkedLinearIssue]
-      : undefined
+  const issueEntry = useAppStoreKeyWhen(
+    Boolean(issueCacheKey),
+    'issueCache',
+    (cache) => cache[issueCacheKey],
+    undefined
+  )
+  const linearIssueEntry = useAppStoreKeyWhen(
+    Boolean(linearIssueCacheKey),
+    'linearIssueCache',
+    (cache) => cache[linearIssueCacheKey],
+    undefined
+  )
+  const linkedLinearIssue = worktree.linkedLinearIssue
+  const linearIssueFallbackEntry = useAppStoreKeyWhen(
+    !linearSourceContext && Boolean(linkedLinearIssue),
+    'linearIssueCache',
+    (cache) => (linkedLinearIssue ? cache[linkedLinearIssue] : undefined),
+    undefined
   )
 
   const linkedGitHubPR = worktree.linkedPR ?? null

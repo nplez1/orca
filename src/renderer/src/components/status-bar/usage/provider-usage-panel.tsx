@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: upstream's panel plus the fork's credit and allowance readouts exceed the 400-line limit; splitting upstream's panel is conflict adjacency. */
+import { antigravityChatBillingSource } from '@/components/provider-accounts/antigravity-chat-billing-words'
 import type {
   ProviderRateLimits,
   RateLimitWindow
@@ -8,6 +9,7 @@ import {
   isGroupedUsagePool,
   type PoolGroupLabelIndex
 } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
+import { formatCursorUsageBucketLabel } from '../../../../../shared/agent-usage/rate-limits/cursor-usage-buckets'
 import { validResetAt } from '../../../../../shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { FORK_USAGE_PROVIDERS, isForkUsageProvider } from '../fork-usage-providers'
@@ -44,6 +46,10 @@ import { formatCompactResetDuration, formatWindowLabel } from './rate-limit-wind
 import { formatPoolCardLabel } from './usage-pool-label'
 import { formatResetsInCaption } from './usage-reset-caption'
 import { UsageBar, UsageValue } from './usage-meter'
+import { formatBlockedUsageReason } from './usage-blocked-reason'
+import { getBlockedUsageWindows } from '../../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
+
+export { formatCursorUsageBucketLabel }
 
 export function formatTimeAgo(ts: number, t: Translate = translate): string {
   const diff = Date.now() - ts
@@ -174,7 +180,8 @@ function ProviderRateLimitWindowSection({
   mutedClass,
   emptyBarClass,
   usagePercentageDisplay,
-  now
+  now,
+  blockedReason
 }: {
   window: RateLimitWindow | null
   label: string
@@ -183,6 +190,8 @@ function ProviderRateLimitWindowSection({
   emptyBarClass: string
   usagePercentageDisplay: UsagePercentageDisplay
   now: number
+  /** Set while a spent window blocks this one; null once that window's known reset has passed. */
+  blockedReason?: string | null
 }): React.JSX.Element | null {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -192,10 +201,16 @@ function ProviderRateLimitWindowSection({
   const caption = formatResetsInCaption(window.resetsAt, now, intlLocale, t)
 
   return (
-    <div className="space-y-1.5" data-usage-window={label}>
+    <div
+      className={`space-y-1.5 ${blockedReason !== undefined ? 'opacity-50' : ''}`}
+      data-usage-window={label}
+      title={blockedReason ?? undefined}
+    >
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate">
-          <span className={`font-semibold ${textClass}`}>{label}</span>
+          <span className={`font-semibold ${textClass}`}>
+            {formatCursorUsageBucketLabel(label, t)}
+          </span>
           {caption ? <span className={mutedClass}>{` · ${caption}`}</span> : null}
         </span>
         <UsageValue
@@ -208,7 +223,7 @@ function ProviderRateLimitWindowSection({
       <UsageBar
         usedPercent={window.usedPercent}
         display={usagePercentageDisplay}
-        tone="health"
+        tone={blockedReason !== undefined ? 'plain' : 'health'}
         className="h-[6px] w-full"
         trackClassName={emptyBarClass}
       />
@@ -242,6 +257,7 @@ export function ProviderPanel({
   const t = useTranslate()
   const signInRequired = p?.status === 'error' && isCodexUsageSignInRequired(p)
   const windowSections = p && !signInRequired ? getWindowSections(p, t) : []
+  const blocked = p ? getBlockedUsageWindows(p) : null
   const now = useResetCountdownClock(windowSections.map((section) => section.window?.resetsAt))
   const textClass = inverted ? 'text-background' : 'text-foreground'
   const mutedClass = inverted ? 'text-background/60' : 'text-muted-foreground'
@@ -271,7 +287,8 @@ export function ProviderPanel({
           </div>
         )}
         <div className={mutedClass}>
-          {formatRateLimitUserFacingError(p.error, t) ||
+          {antigravityChatBillingSource(p.usageMetadata?.chatBilledMethod, t)?.detail ||
+            formatRateLimitUserFacingError(p.error, t) ||
             t('auto.components.status.bar.tooltip.1292d4f2ee', 'Unavailable')}
         </div>
       </div>
@@ -414,6 +431,11 @@ export function ProviderPanel({
           emptyBarClass={emptyBarClass}
           usagePercentageDisplay={usagePercentageDisplay}
           now={now}
+          blockedReason={
+            s.window && blocked?.has(s.window)
+              ? formatBlockedUsageReason(p, blocked.get(s.window), now, t)
+              : undefined
+          }
         />
       ))}
 

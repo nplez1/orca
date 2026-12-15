@@ -2,6 +2,7 @@ import type { GlobalSettings } from '../../../../../../shared/settings/global-se
 import { Label } from '../../../ui/label'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { SettingsSegmentedControl } from '../../form-controls/SettingsFormControls'
+import { getBrowserPaneSettingKeywords } from '../browser-pane-search'
 import { useTranslate } from '@/i18n/use-translate'
 
 export type LinkDefaultDestination = 'in-app' | 'system'
@@ -26,21 +27,7 @@ export function BrowserLinkRoutingSetting({
     <SearchableSetting
       title={title}
       description={linkRoutingDescription}
-      keywords={[
-        'browser',
-        'preview',
-        'links',
-        'localhost',
-        'webview',
-        'markdown',
-        isMac ? 'cmd' : 'ctrl',
-        'file',
-        'editor',
-        'default',
-        'destination',
-        'system',
-        'in-app'
-      ]}
+      keywords={getBrowserPaneSettingKeywords('linkRouting', { isMac })}
       className="flex items-center justify-between gap-4 py-3"
     >
       <div className="space-y-0.5">

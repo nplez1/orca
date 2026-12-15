@@ -12,6 +12,12 @@ const { netFetchMock, netRequestMock } = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   net: { fetch: netFetchMock, request: netRequestMock }
 }))
+vi.mock('../../network/http-client', () => ({
+  getMainHttpClient: () => ({
+    fetch: (url: string, init?: RequestInit) => netFetchMock(url, init),
+    proxySession: () => null
+  })
+}))
 
 // LOCAL(nplez1): the feed is this fork's repo, pinned in the one reader the merge left behind —
 // `updater-release-feed-fetch.ts`, upstream's atom reader re-pointed at `nplez1/orca`. The fork's
@@ -230,7 +236,7 @@ describe('fetchNewerReleaseTag', () => {
   })
 
   // LOCAL(nplez1): the fork's repo is pinned in the reader's own URL, so the feed it reads and the
-  // manifests it probes are this repo's — a `stablyai/orca` literal here would offer the wrong build.
+  // manifests it probes are this repo's — an upstream-repository literal here would offer the wrong build.
   it("reads this fork's atom feed, and only that feed", async () => {
     respondWithAtom(['v1.4.214-np.41'])
     const urls: string[] = []

@@ -2,13 +2,12 @@
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { withManagedAccountDisplayNames } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import { useObservedAccountUsage } from './use-observed-account-usage'
-import { useAppStore } from '../../../store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { getAccountsLocationSearchEntries } from './accounts-search'
-import { getRemoteAccountsPaneScope } from '../../provider-accounts/provider-account-scope'
-import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostScopeControl'
+import { AccountDirectory } from './account-directory'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { providerAccountMatchesView } from '../../provider-accounts/provider-account-visibility'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
@@ -34,18 +33,17 @@ import {
   getAccountProviderSections,
   type AccountProviderSectionContext
 } from '../account-provider-sections'
-import { AccountsPaneSections } from './AccountsPaneSections'
+import { buildAccountsPaneSections } from './AccountsPaneSections'
 import { useAccountsPaneCredentialSections } from '../accounts-pane-credential-sections'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 import { useAccountsPaneOrder } from './accounts-pane-order'
+import { useProviderSummaryUsage } from './use-provider-summary-usage'
 import { useAccountsPaneRoster } from './use-accounts-pane-roster'
 import { useAccountsPaneUsageActions } from './use-accounts-pane-usage-actions'
 import { useAccountsPaneCodexStatus } from './use-accounts-pane-codex-status'
 import { CodexResetConfirmation } from '../../status-bar/accounts/CodexResetCredits'
-import {
-  AutomaticAccountSwitchingSetting,
-  useAutomaticAccountSwitching
-} from './providers/AutomaticAccountSwitchingSetting'
+import { useAutomaticAccountSwitching } from './providers/AutomaticAccountSwitchingSetting'
+import { appStoreActions } from '@/store/actions'
 
 export function AccountsPane({
   settings,
@@ -62,14 +60,13 @@ export function AccountsPane({
   wslHostDistro = null
 }: AccountsPaneProps): React.JSX.Element {
   const t = useTranslate()
-  const searchQuery = useAppStore((s) => s.settingsSearchQuery)
-  const codexRateLimits = useAppStore((s) => s.rateLimits.codex)
-  const codexRateLimitTarget = useAppStore((s) => s.rateLimits.codexTarget)
-  const miniMaxRateLimits = useAppStore((s) => s.rateLimits.minimax)
-  const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
+  const searchQuery = useAppStoreKey('settingsSearchQuery')
+  const codexRateLimits = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.codex)
+  const codexRateLimitTarget = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.codexTarget)
+  const miniMaxRateLimits = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.minimax)
+  const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
   const credentialSections = useAccountsPaneCredentialSections(recordFeatureInteraction)
-  const fetchSettings = useAppStore((s) => s.fetchSettings)
-  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const recordedOpenCodeSettingEditsRef = useRef<Set<'cookie' | 'workspaceId' | 'apiKey'>>(
     new Set()
   )
@@ -108,21 +105,12 @@ export function AccountsPane({
     ? accountRuntime.label
     : getRuntimeSentenceLabel(accountRuntime)
   const localAccountRuntimeSentenceLabel = getRuntimeSentenceLabel(localAccountRuntime)
-  // Reassure desktop users that remote scope did not delete local accounts (#8186); web clients cannot switch back to local accounts.
-  const remoteAccountScopeNotice =
-    isRemoteAccountScope && !isWebClientLocation() ? (
-      <ProviderHostScopeControl
-        labelPrefix={t('auto.components.settings.AccountsPane.accountScopePrefix', 'Account scope')}
-        scope={getRemoteAccountsPaneScope(remoteServerName, t)}
-        className="text-xs"
-      />
-    ) : null
-
   const roster = useAccountsPaneRoster(scopeEnvironmentId)
   const remoteRateLimits =
     scopeEnvironmentId && roster.ownerUsage?.environmentId === scopeEnvironmentId
       ? roster.ownerUsage.rateLimits
       : null
+  const usage = useProviderSummaryUsage(accountRuntime, isRemoteAccountScope, remoteRateLimits)
   const [codexAction, setCodexAction] = useState<ProviderAccountAction>('idle')
   const [claudeAction, setClaudeAction] = useState<ProviderAccountAction>('idle')
   const accountOrder = useAccountsPaneOrder(
@@ -208,9 +196,11 @@ export function AccountsPane({
   }
   // Usage credentials belong beside the selected host’s poller.
   const usageCredentialHost = { owner: accountOwner, label: remoteServerLabel }
+  const usageCredentialHostNamed = Boolean(remoteServerName?.trim())
   const usageHostSettings = useUsageHostSettings(
     accountOwner,
     remoteServerLabel,
+    usageCredentialHostNamed,
     settings,
     updateSettings
   )
@@ -220,7 +210,7 @@ export function AccountsPane({
     createAccountsPaneRunners({
       settings,
       accountOwner,
-      hostLabel: accountRuntimeSentenceLabel,
+      hostLabel: usageCredentialHostNamed ? remoteServerLabel : null,
       isCurrentAccountOwner,
       accountRuntime,
       isRemoteAccountScope,
@@ -229,10 +219,13 @@ export function AccountsPane({
       setCodexAccountsLoaded: roster.setCodexAccountsLoaded,
       setCodexAction,
       claudeAccounts,
-      setClaudeAccounts: roster.setClaudeAccounts,
+      setClaudeAccounts: (next) => {
+        roster.setClaudeAccounts(next)
+        roster.setClaudeAccountsLoaded(true)
+      },
       setClaudeAction,
       setRenamingAccountKeys,
-      fetchSettings,
+      fetchSettings: appStoreActions.fetchSettings,
       recordFeatureInteraction
     })
   const baseModel: AccountsPaneSectionModel = {
@@ -256,7 +249,6 @@ export function AccountsPane({
     localAccountRuntimeSentenceLabel,
     isRemoteAccountScope,
     remoteServerName,
-    remoteAccountScopeNotice,
     accountRuntime,
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
@@ -264,12 +256,14 @@ export function AccountsPane({
     claudeAccounts,
     claudeAction,
     visibleClaudeAccounts,
-    systemClaudeActive: isSystemDefaultActive(
-      claudeAccounts,
-      visibleClaudeAccounts,
-      accountRuntime,
-      accountVisibilityOptions
-    ),
+    systemClaudeActive:
+      roster.claudeAccountsLoaded &&
+      isSystemDefaultActive(
+        claudeAccounts,
+        visibleClaudeAccounts,
+        accountRuntime,
+        accountVisibilityOptions
+      ),
     setRemoveClaudeTarget,
     renameTarget,
     setRenameTarget,
@@ -279,13 +273,20 @@ export function AccountsPane({
     codexAccounts,
     codexAction,
     visibleCodexAccounts,
-    systemCodexActive: isSystemDefaultActive(
-      codexAccounts,
-      visibleCodexAccounts,
-      accountRuntime,
-      accountVisibilityOptions
-    ),
+    systemCodexActive:
+      roster.codexAccountsLoaded &&
+      isSystemDefaultActive(
+        codexAccounts,
+        visibleCodexAccounts,
+        accountRuntime,
+        accountVisibilityOptions
+      ),
     ...codexStatus,
+    codexAccountsLoaded: roster.codexAccountsLoaded,
+    claudeAccountsLoaded: roster.claudeAccountsLoaded,
+    rosterFailed: roster.rosterFailed,
+    reloadRoster: roster.reloadRoster,
+    ...usage.credentials,
     codexRateLimits,
     codexRateLimitTarget,
     claudeAccountUsage,
@@ -316,6 +317,7 @@ export function AccountsPane({
     accountOwnerKey,
     accountOwnerPlatform,
     usageCredentialHost,
+    usageCredentialHostNamed,
     usageHostSettings
   }
   // Why its own context: these providers have no usage meter, so their sections read account state only.
@@ -334,38 +336,37 @@ export function AccountsPane({
   const shownAccountSections = getAccountProviderSections().filter((provider) =>
     matchesSettingsSearch(searchQuery, provider.searchEntries())
   )
-  const automaticSwitchLabel = t('accounts.automaticSwitch.title', 'Switch accounts automatically')
-  // Not a provider, so no registry entry owns a switch; the builder names why it has none.
-  const automaticSwitchSection =
-    automaticSwitching && matchesSettingsSearch(searchQuery, { title: automaticSwitchLabel }) ? (
-      <AutomaticAccountSwitchingSetting
-        key={`automatic-switch:${accountOwnerKey}`}
-        label={automaticSwitchLabel}
-        switching={automaticSwitching}
-      />
-    ) : null
-  const locationSection =
+  const location =
     wslSupportedPlatform &&
     !isRemoteAccountScope &&
     !wslHostDistro &&
     matchesSettingsSearch(searchQuery, getAccountsLocationSearchEntries())
       ? renderAccountsLocationSection(model, t)
       : null
+  // Why the builder: every provider reaches the pane through its registry entry and switch.
+  const providerSections = buildAccountsPaneSections({
+    accountSections: shownAccountSections,
+    meteredSections: shownProviderSections,
+    accountContext,
+    providerContext,
+    disabledProviders: disabledUsageProviders,
+    onProviderEnabledChange: setUsageProviderEnabled,
+    locationSection: null,
+    automaticSwitchingSection: null
+  }).map((descriptor) => descriptor.node)
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {renderAccountsRemovalDialogs(model, removeCodexTarget, removeClaudeTarget, t)}
       <CodexResetConfirmation {...resetDialogProps} />
-      <AccountsPaneSections
-        accountSections={shownAccountSections}
-        meteredSections={shownProviderSections}
-        accountContext={accountContext}
-        providerContext={providerContext}
-        disabledProviders={disabledUsageProviders}
-        onProviderEnabledChange={setUsageProviderEnabled}
-        locationSection={locationSection}
-        automaticSwitchingSection={automaticSwitchSection}
-      />
+      <AccountDirectory
+        key={`${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
+        model={model}
+        location={location}
+        automaticSwitching={automaticSwitching}
+      >
+        {providerSections}
+      </AccountDirectory>
     </div>
   )
 }

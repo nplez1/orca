@@ -4,6 +4,7 @@ import type {
 } from '../../../../../../shared/worktree/creation/launch-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { shouldAutoCreateInitialTerminal } from '@/lib/workspace/activation/initial-surface/initial-terminal'
+import { awaitsWorktreeDeleteRetry } from '@/lib/workspace/activation/initial-surface/automatic-default-surface'
 import { hasSplitLandingGroup } from '@/store/slices/tabs/split-landing-groups'
 import { isWorkspaceEmptiedForSeeding } from '@/lib/workspace-emptied-on-purpose'
 import { shouldSeedWorktreePrimaryTerminal } from '../../../../../../shared/worktree/creation/worktree-first-surface'
@@ -196,7 +197,8 @@ export function ensureWorktreeHasInitialTerminal(
   // survivor keeps renderableTabCount non-zero, so no terminal is added; and closeTabPreservingPty
   // (use-terminal-pane-lifecycle.ts) skips both close hooks for pane moves and retirement, where
   // re-seeding is the wanted outcome.
-  const shouldHonourClosedTerminalTombstone = isWorkspaceEmptiedForSeeding(store, worktreeId)
+  const shouldHonourClosedTerminalTombstone =
+    isWorkspaceEmptiedForSeeding(store, worktreeId) && opts?.reseedEmptiedWorkspace !== true
   // Why: an execution host that has not answered is not a host with no terminals; seeding into that
   // gap is what adds a tab per launch (STA-4658). Explicit launch work below is a request to create
   // a terminal now, so it stays ungated.
@@ -204,7 +206,9 @@ export function ensureWorktreeHasInitialTerminal(
     hostAuthority === 'none' &&
     shouldAutoCreateInitialTerminal(renderableTabCount, shouldHonourClosedTerminalTombstone) &&
     // Requested default tabs are explicit content; only the bare default yields to a waiting split chooser.
-    (Boolean(defaultTabs?.tabs.length) || !hasSplitLandingGroup(useAppStore.getState(), worktreeId))
+    (Boolean(defaultTabs?.tabs.length) ||
+      !hasSplitLandingGroup(useAppStore.getState(), worktreeId)) &&
+    !awaitsWorktreeDeleteRetry(worktreeId, opts?.executionHostId)
   const shouldCreateForExplicitWork = renderableTabCount === 0 && hasExplicitLaunchWork
   const shouldCreateNewStartupTerminal =
     opts?.createNewTerminalForStartup === true && sequencedStartup !== undefined

@@ -7,13 +7,6 @@
   },
   "deletions": [
     {
-      "path": "src/renderer/src/components/right-sidebar/FileExplorerSearchOverlay.tsx",
-      "commit": "a0e7ea01b03",
-      "class": "fork-refactor",
-      "status": "expected-deletion",
-      "reason": "Superseded by upstream's `FileExplorerSearchPane`. This fork's overlay imported `SearchResultsPane` and `useFileSearchPanel`, both retired upstream in the 2026-12 sync (e7e41da89, merge a0e7ea01b03), so it could not compile and nothing at HEAD referenced it. Deleting it follows upstream's shape rather than restoring a dead fork copy; convergence-ledger.md § Explorer name filter and the path index is the surrounding decision."
-    },
-    {
       "path": "src/main/pi/managed-extensions/agent-status/agent-status-extension-held-turn-repost.test.ts",
       "commit": "ff2c90c5211",
       "upstreamBlob": "e1bb6e39464415e2be451dcf666ac7e2b0d5a2cf",
@@ -184,10 +177,10 @@
     {
       "path": "src/preload/api/window-ui/dashboard-bridge.ts",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "21306d1c7321c851499bb2ea419d3b78e0cf9864",
+      "upstreamBlob": "f0c86d948d6f1661150a08d047d450a9402baf82",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "Deleted: the fork’s board removed the relay these bridges served, so window.api.dashboard has no caller. Keeping them needs a `dashboard` member on PreloadApi for a runtime API nothing registers, and dashboard-bridge.ts type-checks itself against that member — the lie would be load-bearing. Re-bound at the 2026-11-24 sync, where upstream moved the pair from src/preload/api/ into src/preload/api/window-ui/."
+      "reason": "Deleted: the fork’s board removed the relay these bridges served, so window.api.dashboard has no caller. Keeping them needs a `dashboard` member on PreloadApi for a runtime API nothing registers, and dashboard-bridge.ts type-checks itself against that member — the lie would be load-bearing. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/popout.html",
@@ -224,10 +217,10 @@
     {
       "path": "src/renderer/src/components/dashboard/AgentDashboardDrawer.tsx",
       "commit": "ab57bb7bbb",
-      "upstreamBlob": "cf59f9e65457ea0c5d2114d91dbf36df5cc85b50",
+      "upstreamBlob": "22c00d00a037dcac6e286f1308b3450be0cbe71f",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-11-26 sync: upstream edited the drawer again and the fork still ships the dashboard as a content-area view only, so the deletion stands and the binding names the blob it was re-confirmed against."
+      "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/src/components/dashboard/popout-bridge/DashboardPopoutBridge.tsx",
@@ -248,10 +241,10 @@
     {
       "path": "src/renderer/src/components/dashboard/sidebar/AgentDashboardSidebarHost.tsx",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "041fac4b9c9b449b0eeed58fb2c03fb141a1ae64",
+      "upstreamBlob": "a250af2d846e7958b0686b22e6817295bca60bb5",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-11-24 sync, where upstream moved it from src/renderer/src/components/sidebar/ into dashboard/sidebar/."
+      "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/src/components/diff-comments/diff-comment-editor-test-fixture.ts",
@@ -263,10 +256,10 @@
     },
     {
       "path": "src/renderer/src/components/feature-wall/commit-pr-settings/AiCommitPrSettingsFields.tsx",
-      "upstreamBlob": "f25333651430a60e99f9d204e96795e85b44d72b",
+      "upstreamBlob": "57b3f3e6ac3a522098d9a4afa817173d1736377f",
       "class": "fork-refactor",
       "status": "expected-deletion",
-      "reason": "The fork retired the feature-wall commit/PR settings fields; nothing in the merged tree references the module, and it has been absent since an earlier merge resolution deleted it without a commit of its own. Restoring it re-adds a settings surface with no caller."
+      "reason": "The fork retired the feature-wall commit/PR settings fields; nothing in the merged tree references the module, and it has been absent since an earlier merge resolution deleted it without a commit of its own. Restoring it re-adds a settings surface with no caller. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/src/components/onboarding/landing/landing-github-star-state.ts",
@@ -276,19 +269,12 @@
       "reason": "The fork removed the onboarding landing star-state helper; no module at HEAD references it. Deleted in an earlier merge resolution with no commit of its own, so it was never asserted here."
     },
     {
-      "path": "src/renderer/src/components/settings/workspaces/directory/host-scoped-setting-scope.ts",
-      "upstreamBlob": "1684941176ee48c059ee19603650c82b6351998c",
-      "class": "fork-refactor",
-      "status": "expected-deletion",
-      "reason": "The fork replaced the directory host-scope helper with the shared settings host-scope module; no module at HEAD references this path. Deleted in an earlier merge resolution with no commit of its own, so it was never asserted here."
-    },
-    {
       "path": "src/renderer/src/popout.tsx",
       "commit": "ab57bb7bbb",
-      "upstreamBlob": "7cb14de5dfc79a3a283e18d1b242cb0f8a7a176c",
+      "upstreamBlob": "7e504a6782a509f689ae205dc4ea85a2e416be07",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "The popout window is never opened, and popout.tsx mounts DashboardPopoutRoot, which requires the onAckAgent/onRevealAgent props upstream added to AgentKanbanBoard. The fork's live page view is built on that same board, so restoring this means either two live dashboard implementations or changing the shipped view. Re-bound at the 2026-11-27 sync: upstream's only change was 5 insertions, and nothing outside the deleted set imports it."
+      "reason": "The popout window is never opened, and popout.tsx mounts DashboardPopoutRoot, which requires the onAckAgent/onRevealAgent props upstream added to AgentKanbanBoard. The fork's live page view is built on that same board, so restoring this means either two live dashboard implementations or changing the shipped view. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/src/store/slices/worktrees/worktrees-slice-test-harness.ts",
@@ -3089,6 +3075,97 @@
       "status": "expected-deletion",
       "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
       "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
+    },
+    {
+      "path": "src/main/host/electron-manual-redirect-fetch.ts",
+      "symbol": "channel:login",
+      "status": "expected-deletion",
+      "supersededBy": "answerProxyLoginOnce in src/main/network/electron-proxy-credentials.ts, called by electron-client-request-fetch.ts",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/renderer/src/app-shell/chrome/use-window-visibility-effects.ts",
+      "symbol": "VisibilityActions",
+      "status": "expected-deletion",
+      "supersededBy": "appStoreActions in @/store/actions (upstream replaced the selector snapshot)",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-session-refresh.ts",
+      "symbol": "ConditionalSnapshot",
+      "status": "expected-deletion",
+      "supersededBy": "the inline `AiVaultConditionalSnapshot & { scopeKey: string }` type in the same file",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "scoreSettingsSearchPhrase.allWordsTokens",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's fuzzy-search rewrite (settings-search-fuzzy.ts) in this file",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "listEditFields",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-issue-edit-metadata.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "getBoardOverview",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-board-queries.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "listBoardIssues",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-board-queries.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "listBoards",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-board-queries.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "getIssueSprintAssignment",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-sprint-queries.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-account-refresh.ts",
+      "symbol": "RateLimitServiceAccountRefresh.invalidateDeepSeekCredentialState",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServicePolling.invalidateDeepSeekCredentialState in service-polling.ts",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-polling.ts",
+      "symbol": "RateLimitServicePolling.refreshActiveWindow",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServicePolling.refreshActiveWindowWhen in the same file",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/grouping/same-branch-merged-row.ts",
+      "symbol": "unionChildWorktreeIds",
+      "status": "expected-deletion",
+      "supersededBy": "unionChildRefs in the same file, which unions upstream's new LineageChildRef by hostId::id",
+      "reason": "upstream replaced the lineage child id list with host-scoped refs; the merge applied the fork's union to the new shape."
+    },
+    {
+      "path": "src/renderer/src/runtime/runtime-file-path-search-client.ts",
+      "symbol": "QUICK_OPEN_REMOTE_UPDATE_REQUIRED_MESSAGE",
+      "status": "expected-deletion",
+      "supersededBy": "quickOpenRemoteUpdateRequiredMessage() in the same file (translated via auto.runtime.errors.quickOpenUpdateRequired)",
+      "reason": "upstream ported this constant to a translated message in its copy of the search client; the fork's split file took the same change."
     }
   ]
 }

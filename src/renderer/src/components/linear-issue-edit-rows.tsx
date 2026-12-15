@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/class-names'
 import { getLinearStateMarkerStyle } from '@/components/task-page/linear/issues/linear-state-pill-style'
 import { LinearPriorityIcon } from '@/components/task-page/linear/issues/linear-priority-icon'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   useLinearIssueEditController,
   type LinearIssueEditController
@@ -118,7 +118,7 @@ function LinearAssigneeRow({
 }): React.JSX.Element {
   const t = useTranslate()
   const { members, localAssignee, handleAssigneeChange, assigneePending } = controller
-  const viewerEmail = useAppStore((state) => state.linearStatus.viewer?.email ?? null)
+  const viewerEmail = useAppStoreKey('linearStatus', (state) => state.viewer?.email ?? null)
   const roster: IssueAssigneeOption[] = members.data.map((member) => ({
     id: member.id,
     label: member.displayName,

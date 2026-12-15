@@ -1,5 +1,9 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKeyWhen } from '@/store/use-app-store-keys'
+import {
+  SEAM_TAB_MAP_FIELDS,
+  SEAM_SCOPED_TAB_RECORD_FIELDS
+} from '@/store/workspace-layout/seam-record-fields'
 import { getAgentStatusEpochNow } from '@/lib/agent-status/evidence/agent-status-epoch-clock'
 import {
   getWorktreeIdsWithLiveAgent,
@@ -147,8 +151,18 @@ function selectWorktreeIdsWithClosedTab(state: SleepStateInput): ReadonlySet<str
   return worktreeIds
 }
 
+const SEAM_BROWSER_TAB_FIELDS = ['browserTabsByWorktree'] as const
+const SLEEP_INPUTS = [
+  'agentStatusByPaneKey',
+  'agentStatusEpoch',
+  ...SEAM_TAB_MAP_FIELDS,
+  SEAM_SCOPED_TAB_RECORD_FIELDS[0],
+  ...SEAM_BROWSER_TAB_FIELDS,
+  'structuredChatSleptAtByPaneKey'
+] as const satisfies readonly (keyof SleepStateInput)[]
+
 export function useIsSleepingWorktree(worktreeId: string): boolean {
-  return useAppStore((state) => selectIsSleepingWorktree(state, worktreeId))
+  return useAppStoreFields(SLEEP_INPUTS, (state) => selectIsSleepingWorktree(state, worktreeId))
 }
 
 /**
@@ -158,19 +172,33 @@ export function useIsSleepingWorktree(worktreeId: string): boolean {
  * sleeping rows shown there is no sweep to exempt them from.
  */
 export function useWorktreeIdsWithEmptySurface(enabled = true): ReadonlySet<string> | undefined {
-  const activeWorktreeId = useAppStore((state) => (enabled ? state.activeWorktreeId : null))
-  const tabsByWorktree = useAppStore((state) => (enabled ? state.tabsByWorktree : null))
-  const unifiedTabsByWorktree = useAppStore((state) =>
-    enabled ? state.unifiedTabsByWorktree : null
+  const activeWorktreeId = useAppStoreKeyWhen(enabled, 'activeWorktreeId', (value) => value, null)
+  const tabsByWorktree = useAppStoreKeyWhen(enabled, 'tabsByWorktree', (value) => value, null)
+  const unifiedTabsByWorktree = useAppStoreKeyWhen(
+    enabled,
+    'unifiedTabsByWorktree',
+    (value) => value,
+    null
   )
-  const browserTabsByWorktree = useAppStore((state) =>
-    enabled ? state.browserTabsByWorktree : null
+  const browserTabsByWorktree = useAppStoreKeyWhen(
+    enabled,
+    'browserTabsByWorktree',
+    (value) => value,
+    null
   )
-  const openFiles = useAppStore((state) => (enabled ? state.openFiles : null))
-  const tombstoneByTabId = useAppStore((state) =>
-    enabled ? state.closedTerminalTabTombstonesByTabId : undefined
+  const openFiles = useAppStoreKeyWhen(enabled, 'openFiles', (value) => value, null)
+  const tombstoneByTabId = useAppStoreKeyWhen(
+    enabled,
+    'closedTerminalTabTombstonesByTabId',
+    (value) => value,
+    undefined
   )
-  const agentStatusEpoch = useAppStore((state) => (enabled ? state.agentStatusEpoch : undefined))
+  const agentStatusEpoch = useAppStoreKeyWhen(
+    enabled,
+    'agentStatusEpoch',
+    (value) => value,
+    undefined
+  )
   return useMemo(() => {
     if (!enabled) {
       return undefined

@@ -21,17 +21,16 @@ export async function findKnownHugeFolderPathsToIgnore(
   worktreePath: string,
   options: GitRuntimeOptions = {}
 ): Promise<string[]> {
-  const candidates = KNOWN_HUGE_FOLDER_NAMES
-  // Fixed six-name allowlist, so the independent stats can all run at once.
+  // Fixed allowlist; stat directly without blocking the main thread on sync existsSync checks.
   const isDirectory = await Promise.all(
-    candidates.map((name) =>
+    KNOWN_HUGE_FOLDER_NAMES.map((name) =>
       stat(path.join(worktreePath, name)).then(
         (stats) => stats.isDirectory(),
         () => false
       )
     )
   )
-  const existing = candidates.filter((_, index) => isDirectory[index])
+  const existing = KNOWN_HUGE_FOLDER_NAMES.filter((_, index) => isDirectory[index])
   if (existing.length === 0) {
     return []
   }

@@ -5,10 +5,10 @@ import type {
 } from './scan-service/session-scanner-service-protocol'
 import { AI_VAULT_SERVICE_PROTOCOL_VERSION } from './scan-service/session-scanner-service-protocol'
 
-const scanAiVaultSessions = vi.hoisted(() => vi.fn())
+const scanAiVaultSessionsPaged = vi.hoisted(() => vi.fn())
 const listSessions = vi.hoisted(() => vi.fn())
 
-vi.mock('./session-scanner', () => ({ scanAiVaultSessions }))
+vi.mock('./session-scanner', () => ({ scanAiVaultSessionsPaged }))
 vi.mock('./parse-cache/session-scanner-parse-cache.ts', () => ({
   invalidateSessionParseCacheEntry: vi.fn()
 }))
@@ -102,7 +102,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   sent.length = 0
   listSessions.mockResolvedValue(indexedResult)
-  scanAiVaultSessions.mockResolvedValue(scannedResult)
+  scanAiVaultSessionsPaged.mockResolvedValue({ result: scannedResult })
   const sendDescriptor = Object.getOwnPropertyDescriptor(process, 'send')
   const disconnectDescriptor = Object.getOwnPropertyDescriptor(process, 'disconnect')
   const messageListeners = new Set(process.listeners('message'))
@@ -160,7 +160,7 @@ describe('AI Vault service scan answered from the session index', () => {
     await settle()
 
     // The fork's index-first rule: the scanner is the fallback, never a second pass.
-    expect(scanAiVaultSessions).not.toHaveBeenCalled()
+    expect(scanAiVaultSessionsPaged).not.toHaveBeenCalled()
     expect(listSessions).toHaveBeenCalledWith({}, false, undefined)
     // `work: null` is what tells the window no scan ran, so its progress strip stays away
     // rather than publishing a finished row that would read "Scanned 0 files".
@@ -179,7 +179,7 @@ describe('AI Vault service scan answered from the session index', () => {
     scan(3)
     await settle()
 
-    expect(scanAiVaultSessions).toHaveBeenCalledTimes(1)
+    expect(scanAiVaultSessionsPaged).toHaveBeenCalledTimes(1)
     const value = scanValue(3)
     expect(value?.result).toEqual(scannedResult)
     // A scan that ran always tallies, even when it finds nothing — the distinction the

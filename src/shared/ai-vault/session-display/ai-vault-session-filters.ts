@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file the 2026-12 sync pushed over the budget through merged lines; splitting costs a permanent sync hunk. */
 // Keep filters in shared for mobile: Metro watches mobile and src/shared, never renderer. This shared leaf must not import renderer modules.
 import {
   normalizeRuntimePathForComparison,
@@ -8,6 +9,11 @@ import {
   splitAiVaultSearchQuery
 } from '../search/ai-vault-search-query-operators'
 import { isClipboardTextByteLengthOverLimit } from '../../clipboard/clipboard-text'
+import {
+  type ComposedSearchQuery,
+  includesComposedSearchText,
+  toComposedSearchQuery
+} from '../../quick-open/quick-open-path-search'
 import {
   aiVaultSessionInScope,
   createAiVaultScopeCwdMatcher
@@ -60,9 +66,9 @@ export type AiVaultSessionGroup = {
 }
 
 type ParsedQuery = {
-  terms: string[]
-  repoTerms: string[]
-  pathTerms: string[]
+  terms: ComposedSearchQuery[]
+  repoTerms: ComposedSearchQuery[]
+  pathTerms: ComposedSearchQuery[]
 }
 
 export const AI_VAULT_SESSION_FILTER_QUERY_MAX_BYTES = 2 * 1024
@@ -205,7 +211,8 @@ export function agentLabel(agent: AiVaultAgent): string {
 /** Delegate operators to the index's shared parser; fold values here for panel matching while the index retains original case. */
 export function parseVaultQuery(query: string): ParsedQuery {
   const split = splitAiVaultSearchQuery(query)
-  const fold = (values: readonly string[]): string[] => values.map((value) => value.toLowerCase())
+  const fold = (values: readonly string[]): ComposedSearchQuery[] =>
+    values.map(toComposedSearchQuery)
   return {
     terms: fold(split.terms),
     repoTerms: fold(split.repoTerms),
@@ -224,17 +231,20 @@ export type AiVaultQueryOperatorTarget = {
 /** Apply conjunctive repo/path matching after indexed retrieval: SQL LIKE folds only ASCII and path also covers transcript paths, so SQL cannot express the shared semantics. */
 export function matchesAiVaultQueryOperators(
   target: AiVaultQueryOperatorTarget,
-  operators: { repoTerms: readonly string[]; pathTerms: readonly string[] }
+  operators: {
+    repoTerms: readonly ComposedSearchQuery[]
+    pathTerms: readonly ComposedSearchQuery[]
+  }
 ): boolean {
   if (operators.repoTerms.length > 0) {
     const repoLabel = (target.repoLabel ?? folderLabel(target.cwd)).toLowerCase()
-    if (operators.repoTerms.some((term) => !repoLabel.includes(term.toLowerCase()))) {
+    if (operators.repoTerms.some((term) => !includesComposedSearchText(repoLabel, term))) {
       return false
     }
   }
   if (operators.pathTerms.length > 0) {
     const pathSearch = `${target.cwd ?? ''} ${target.filePath}`.toLowerCase()
-    if (operators.pathTerms.some((term) => !pathSearch.includes(term.toLowerCase()))) {
+    if (operators.pathTerms.some((term) => !includesComposedSearchText(pathSearch, term))) {
       return false
     }
   }
@@ -251,7 +261,7 @@ export function matchesAiVaultQueryOperators(
  */
 function termsMatch(
   session: AiVaultSession,
-  terms: readonly string[],
+  terms: readonly ComposedSearchQuery[],
   includePreviews: boolean
 ): boolean {
   if (terms.length === 0) {
@@ -270,7 +280,7 @@ function termsMatch(
     .filter(Boolean)
     .join(' ')
     .toLowerCase()
-  return terms.every((term) => searchable.includes(term))
+  return terms.every((term) => includesComposedSearchText(searchable, term))
 }
 
 function matchesQuery(
@@ -280,7 +290,7 @@ function matchesQuery(
 ): boolean {
   if (parsed.terms.length > 0) {
     const searchable = sessionSearchableText(session)
-    if (parsed.terms.some((term) => !searchable.includes(term))) {
+    if (parsed.terms.some((term) => !searchableMatchesTerm(searchable, term))) {
       return false
     }
   }
@@ -298,14 +308,16 @@ function matchesQuery(
   )
 }
 
+type SearchableSessionText = { readonly lower: string; composed?: string }
+
 // Session objects are replaced, never mutated, so the folded text can live as long as the object.
 // Building it costs a few KB per session; rebuilding it per keystroke over thousands of sessions janks typing.
-const searchableTextBySession = new WeakMap<AiVaultSession, string>()
+const searchableTextBySession = new WeakMap<AiVaultSession, SearchableSessionText>()
 
-function sessionSearchableText(session: AiVaultSession): string {
+function sessionSearchableText(session: AiVaultSession): SearchableSessionText {
   let searchable = searchableTextBySession.get(session)
   if (searchable === undefined) {
-    searchable = [
+    const lower = [
       session.title,
       session.sessionId,
       session.agent,
@@ -318,9 +330,25 @@ function sessionSearchableText(session: AiVaultSession): string {
       .filter(Boolean)
       .join(' ')
       .toLowerCase()
+    searchable = { lower }
     searchableTextBySession.set(session, searchable)
   }
   return searchable
+}
+
+// Composes lazily so ASCII queries and plain hits never pay for NFC; the result is cached with the folded text.
+function searchableMatchesTerm(text: SearchableSessionText, term: ComposedSearchQuery): boolean {
+  if (text.lower.includes(term.lower)) {
+    return true
+  }
+  if (term.composed === null) {
+    return false
+  }
+  text.composed ??= text.lower.normalize('NFC')
+  if (text.composed === text.lower && term.composed === term.lower) {
+    return false
+  }
+  return text.composed.includes(term.composed)
 }
 
 function sessionSortTime(session: AiVaultSession, sort: AiVaultSort): number {

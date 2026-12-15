@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SettingsSubsectionHeader } from '@/components/settings/form-controls/SettingsFormControls'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 
 /** Whether a folder here is one main can resolve: absolute on any platform, or `~`-rooted, which it
  *  expands. A bare home or root is refused there too, because it would load everything below it. */
@@ -26,8 +27,8 @@ export function isSkillFolderPath(value: string): boolean {
 export function BotSkillFoldersSection(): React.JSX.Element {
   const t = useTranslate()
   const inputId = useId()
-  const settings = useAppStore((state) => state.settings)
-  const updateSettings = useAppStore((state) => state.updateSettings)
+  const settings = useAppStoreKey('settings')
+  const updateSettings = appStoreActions.updateSettings
   const folders = Array.isArray(settings?.botSkillFolders) ? settings.botSkillFolders : []
   const [draft, setDraft] = useState('')
   const folder = draft.trim()

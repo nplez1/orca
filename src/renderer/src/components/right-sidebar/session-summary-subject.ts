@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { isSessionSummaryHostSupported } from '../../../../shared/session-summary-host'
 import type { SessionSummarySessionRef } from '../../../../shared/session-summary-types'
 import { getFocusedAgentPaneKeyForWorktree } from '../sidebar/workspace-card/activity/focused-agent-row-highlight'
 import { getExecutionHostIdForWorktree } from '../../lib/workspace/ownership/worktree-runtime-owner'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
+import { selectActiveTabForWorktree } from '@/store/slices/tabs/active-tab-selection'
 import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
 import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { AgentPaneConversationIdentity } from '@/store/slices/agent-status/conversation/agent-pane-conversation'
@@ -45,8 +47,29 @@ export function selectSessionSummaryPaneKey(
 }
 
 export function useSessionSummaryPaneKey(): string | null {
-  const worktreeId = useAppStore((state) => state.activeWorktreeId)
-  return useAppStore((state) => selectSessionSummaryPaneKey(state, worktreeId))
+  const worktreeId = useAppStoreKey('activeWorktreeId')
+  return useAppStoreFields(
+    [
+      'activeWorktreeId',
+      'activeTabType',
+      'activeTabId',
+      'tabsByWorktree',
+      'terminalLayoutsByTabId',
+      'agentStatusByPaneKey',
+      'agentConversationsByPaneKey',
+      'migrationUnsupportedByPtyId',
+      'activeGroupIdByWorktree',
+      'groupsByWorktree',
+      'unifiedTabsByWorktree'
+    ],
+    (state) =>
+      worktreeId
+        ? getFocusedAgentPaneKeyForWorktree(
+            { ...state, getActiveTab: (id) => selectActiveTabForWorktree(state, id) },
+            worktreeId
+          )
+        : null
+  )
 }
 
 /**
@@ -57,8 +80,8 @@ export function useSessionSummaryPaneKey(): string | null {
  * connection, so the request is the only thing that says the session is not local.
  */
 export function useSessionSummaryExecutionHostId(): ExecutionHostId | null {
-  const worktreeId = useAppStore((state) => state.activeWorktreeId)
-  return useAppStore((state) =>
+  const worktreeId = useAppStoreKey('activeWorktreeId')
+  return useAppStoreFields(workspaceOwnerKeys, (state) =>
     worktreeId ? getExecutionHostIdForWorktree(state, worktreeId) : null
   )
 }
@@ -148,14 +171,14 @@ function resolveParkedSessionRef(
 export function useSessionSummarySessionRef(
   paneKey: string | null
 ): SessionSummarySessionRef | null {
-  const live = useAppStore((state) =>
-    paneKey ? state.agentStatusByPaneKey.get(paneKey) : undefined
+  const live = useAppStoreKey('agentStatusByPaneKey', (agentStatusByPaneKey) =>
+    paneKey ? agentStatusByPaneKey.get(paneKey) : undefined
   )
-  const sleeping = useAppStore((state) =>
-    paneKey ? state.sleepingAgentSessionsByPaneKey[paneKey] : undefined
+  const sleeping = useAppStoreKey('sleepingAgentSessionsByPaneKey', (byPaneKey) =>
+    paneKey ? byPaneKey[paneKey] : undefined
   )
-  const retained = useAppStore((state) =>
-    paneKey ? state.agentConversationsByPaneKey[paneKey] : undefined
+  const retained = useAppStoreKey('agentConversationsByPaneKey', (byPaneKey) =>
+    paneKey ? byPaneKey[paneKey] : undefined
   )
   return useMemo(
     () => resolveSessionSummarySessionRef({ live, sleeping, retained }),

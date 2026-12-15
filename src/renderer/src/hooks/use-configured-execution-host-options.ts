@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { buildExecutionHostRegistry } from '../../../shared/execution-host/execution-host-registry'
 import type { ExecutionHostRegistryEntry } from '../../../shared/execution-host/execution-host-registry-entry'
 import { getHostDisplayLabelOverrides } from '../../../shared/execution-host/host-setting-overrides'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 
 /**
  * The `configured-only` host registry behind every "where can this project go" surface.
@@ -10,12 +10,12 @@ import { useAppStore } from '@/store'
  * different destination lists.
  */
 export function useConfiguredExecutionHostOptions(): ExecutionHostRegistryEntry[] {
-  const repos = useAppStore((state) => state.repos)
-  const sshTargetLabels = useAppStore((state) => state.sshTargetLabels)
-  const sshConnectionStates = useAppStore((state) => state.sshConnectionStates)
-  const settings = useAppStore((state) => state.settings)
-  const runtimeEnvironments = useAppStore((state) => state.runtimeEnvironments)
-  const runtimeStatusByEnvironmentId = useAppStore((state) => state.runtimeStatusByEnvironmentId)
+  const repos = useAppStoreKey('repos')
+  const sshTargetLabels = useAppStoreKey('sshTargetLabels')
+  const sshConnectionStates = useAppStoreKey('sshConnectionStates')
+  const settings = useAppStoreKey('settings')
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
+  const runtimeStatusByEnvironmentId = useAppStoreKey('runtimeStatusByEnvironmentId')
   const hostLabelOverrides = useMemo(() => getHostDisplayLabelOverrides(settings), [settings])
 
   return useMemo(

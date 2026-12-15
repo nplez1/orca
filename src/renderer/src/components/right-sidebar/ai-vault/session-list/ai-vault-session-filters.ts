@@ -71,6 +71,7 @@ export function useAiVaultPanelSessions(
     alwaysHideEmptySessions = false,
     showSubagentSessions,
     searchHits,
+    titleFallback = null,
     roomRows = KEEP_ROWS
   }: AiVaultSessionFilterState & {
     /** Hide empty rows whatever the sidebar's setting. A hit with a text match stays: the index may
@@ -78,24 +79,16 @@ export function useAiVaultPanelSessions(
     alwaysHideEmptySessions?: boolean
     showSubagentSessions: boolean
     searchHits?: ReadonlyMap<string, Pick<AiVaultSearchHit, 'evidence'>>
+    /** History to title-filter and list after the hits, when no hit matched message text. */
+    titleFallback?: readonly AiVaultSession[] | null
     roomRows?: AiVaultRoomRows
   }
 ) {
   // Only the picker's hit filter reads hits; other lists don't recompute on a new hit map.
   const hitEvidence = alwaysHideEmptySessions && mode === 'search-hits' ? searchHits : undefined
   const filteredSessions = useMemo(() => {
-    const placed = roomRows.place(sessions)
-    if (mode === 'search-hits') {
-      const listedHits = hitEvidence
-        ? placed.filter(
-            (session) =>
-              hitEvidence.get(session.id)?.evidence != null || !isAiVaultSessionEmpty(session)
-          )
-        : placed
-      return roomRows.fold(listedHits)
-    }
-    return roomRows.fold(
-      filterAiVaultSessions(placed, {
+    const titleMatches = (rows: readonly AiVaultSession[]) =>
+      filterAiVaultSessions(roomRows.place(rows), {
         query,
         agents,
         scope,
@@ -106,7 +99,27 @@ export function useAiVaultPanelSessions(
         projectLabelByKey,
         hideEmptySessions: alwaysHideEmptySessions || hideEmptySessions
       })
-    )
+    if (mode !== 'search-hits') {
+      return roomRows.fold(titleMatches(sessions))
+    }
+    const placed = roomRows.place(sessions)
+    const listedHits = hitEvidence
+      ? placed.filter(
+          (session) =>
+            hitEvidence.get(session.id)?.evidence != null || !isAiVaultSessionEmpty(session)
+        )
+      : placed
+    if (!titleFallback) {
+      return roomRows.fold(listedHits)
+    }
+    const listed = new Set(listedHits.flatMap(sessionIdentities))
+    // Folded together, so a room with a member on each side still lists once.
+    return roomRows.fold([
+      ...listedHits,
+      ...titleMatches(titleFallback).filter(
+        (session) => !sessionIdentities(session).some((identity) => listed.has(identity))
+      )
+    ])
   }, [
     mode,
     sessions,
@@ -121,6 +134,7 @@ export function useAiVaultPanelSessions(
     hideEmptySessions,
     alwaysHideEmptySessions,
     hitEvidence,
+    titleFallback,
     roomRows
   ])
   // Why: a sub-agent row belongs under its parent, so it is not a top-level
@@ -156,4 +170,14 @@ export function useAiVaultPanelSessions(
     childrenByParentId: nesting.childrenByParentId,
     hiddenSubagentCount: nesting.hiddenChildCount
   }
+}
+
+// A hit and its history row share host, agent and session id; a redacted hit has no path.
+// A chat also answers to its chat id, whichever of its conversations each side holds, and a
+// transcript adopted into a chat since history loaded still answers to its own id.
+function sessionIdentities(session: AiVaultSession): string[] {
+  const transcript = JSON.stringify([session.executionHostId, session.agent, session.sessionId])
+  return session.structuredSession
+    ? [transcript, JSON.stringify([session.executionHostId, session.structuredSession.sessionId])]
+    : [transcript]
 }

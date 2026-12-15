@@ -9,6 +9,7 @@ import {
 import { LOCAL_COMMIT_MESSAGE_HOST_KEY } from '../../../../../shared/source-control/ai/generation/commit-message-host-key'
 import { getDefaultSourceControlAiSettings } from '../../../../../shared/source-control/ai/settings/source-control-ai-settings'
 import { getTextGenerationModels } from '../../../../../shared/source-control/ai/settings/source-control-ai-model-selection'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type {
   AgentPickerDraft,
   AgentPickerEntry
@@ -29,6 +30,7 @@ import {
   resolveCommitMessageSelectedModel,
   seedCommitMessageAiEnablePatch
 } from './commit-message-settings-selection'
+import { appStoreActions } from '@/store/actions'
 
 export type AiCommitPrSettingsViewModel = AiGenerationSelection & {
   config: CommitMessageAiSettings
@@ -46,8 +48,8 @@ export type AiCommitPrSettingsViewModel = AiGenerationSelection & {
 const EMPTY_SOURCE_CONTROL_AI = getDefaultSourceControlAiSettings()
 
 export function useAiCommitPrSettings(): AiCommitPrSettingsViewModel {
-  const settings = useAppStore((s) => s.settings)
-  const updateSettings = useAppStore((s) => s.updateSettings)
+  const settings = useAppStoreKey('settings')
+  const updateSettings = appStoreActions.updateSettings
   const [selectPortalRoot, setSelectPortalRoot] = useState<HTMLElement | null>(null)
   const setSelectPortalHost = useCallback((node: HTMLDivElement | null) => {
     setSelectPortalRoot(

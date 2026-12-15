@@ -48,7 +48,7 @@ export async function searchRuntimeFiles(
       signal?.removeEventListener('abort', cancel)
     }
   }
-  const { rootPath: _rootPath, ...runtimeOptions } = options
+  const { rootPath: _rootPath, searchLane: _searchLane, ...runtimeOptions } = options
   return callRuntimeRpc<SearchResult>(
     target,
     'files.search',
@@ -117,16 +117,14 @@ export async function listRuntimeFiles(
     ) {
       includeIgnored = undefined
     }
-    if (
-      !(
-        typeof capability?.quickOpenSearchVersion === 'number' &&
-        capability.quickOpenSearchVersion >= (args.candidatePaths === undefined ? 2 : 3)
-      )
-    ) {
+    if (!(
+      typeof capability?.quickOpenSearchVersion === 'number' &&
+      capability.quickOpenSearchVersion >= (args.candidatePaths === undefined ? 2 : 3)
+    )) {
       if (args.candidatePaths !== undefined && includeIgnored !== false && !args.followSymlinks) {
         return validateLegacyQuickOpenRecentCandidates({
           target,
-          worktreeSelector: toRuntimeWorktreeSelector(context.worktreeId),
+          worktreeId: context.worktreeId,
           worktreePath: context.worktreePath,
           excludePaths: args.excludePaths,
           candidatePaths: args.candidatePaths,

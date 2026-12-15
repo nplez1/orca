@@ -15,18 +15,6 @@
           }
         }
       },
-      "settings": {
-        "browser": {
-          "search": {
-            "linkRoutingModifier": {
-              "invert": "invert",
-              "modifier": "modifier",
-              "opposite": "opposite",
-              "routing": "routing"
-            }
-          }
-        }
-      },
       "sidebar": {
         "WorkspaceKanbanDrawer": {
           "foreignColumnRefusedDescription_one": "This workspace lives on {{host}}.",

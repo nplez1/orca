@@ -22,15 +22,19 @@ vi.mock('@/runtime/jenkins-rebuild-client', () => ({
   rerunJenkinsCheck
 }))
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: Record<string, unknown>) => unknown) =>
-    selector({
-      openCheckRunDetails: vi.fn(),
-      patchOpenCheckRunDetails: vi.fn(),
-      openSettingsTarget
-    })
-}))
-
+vi.mock('@/store', () => {
+  const getState = () => ({
+    openCheckRunDetails: vi.fn(),
+    patchOpenCheckRunDetails: vi.fn(),
+    openSettingsTarget
+  })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: ReturnType<typeof getState>) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 /**
  * The Jenkins case this pane exists for: the check's own state says only "failed", and the pane has

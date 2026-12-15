@@ -1,6 +1,6 @@
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import type { DisableableProviderId } from '../../../../shared/usage-provider-enablement'
-import { useAppStore } from '../../store'
+import { useAppStoreKey } from '../../store/use-app-store-keys'
 import { AccountsPane } from './accounts/AccountsPane'
 import { LOCAL_SETTINGS_HOST_SCOPE } from './host-scope/settings-host-scope'
 
@@ -11,7 +11,7 @@ function FixtureAccountsPane({
 }: {
   disabled: DisableableProviderId[]
 }): React.JSX.Element | null {
-  const settings = useAppStore((state) => state.settings)
+  const settings = useAppStoreKey('settings')
   if (!settings) {
     return null
   }

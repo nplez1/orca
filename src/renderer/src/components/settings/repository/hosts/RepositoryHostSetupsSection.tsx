@@ -7,7 +7,8 @@ import {
 } from '../../../../../../shared/execution-host/execution-host'
 import type { ProjectHostSetup } from '../../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
-import { useAppStore } from '../../../../store/index'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { getProjectHostSetupProjectionFromState } from '../../../../store/projects/project-host-setup-selector'
 import { cn } from '../../../../lib/class-names'
 import { Button } from '../../../ui/button'
@@ -69,24 +70,22 @@ export function RepositoryHostSetupsSection({
   searchEntries
 }: RepositoryHostSetupsSectionProps): React.JSX.Element | null {
   const t = useTranslate()
-  const setSettingsProjectHostSelection = useAppStore(
-    (state) => state.setSettingsProjectHostSelection
-  )
-  const setupProjectExistingFolder = useAppStore((state) => state.setupProjectExistingFolder)
-  const setupProjectClone = useAppStore((state) => state.setupProjectClone)
-  const createProjectHostSetup = useAppStore((state) => state.createProjectHostSetup)
-  const deleteProjectHostSetup = useAppStore((state) => state.deleteProjectHostSetup)
-  const sshTargetLabels = useAppStore((state) => state.sshTargetLabels)
-  const sshConnectionStates = useAppStore((state) => state.sshConnectionStates)
+  const setSettingsProjectHostSelection = appStoreActions.setSettingsProjectHostSelection
+  const setupProjectExistingFolder = appStoreActions.setupProjectExistingFolder
+  const setupProjectClone = appStoreActions.setupProjectClone
+  const createProjectHostSetup = appStoreActions.createProjectHostSetup
+  const deleteProjectHostSetup = appStoreActions.deleteProjectHostSetup
+  const sshTargetLabels = useAppStoreKey('sshTargetLabels')
+  const sshConnectionStates = useAppStoreKey('sshConnectionStates')
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
-  const sshStateByEnvironment = useAppStore((state) => state.sshStateByEnvironment)
-  const removedSshTargetLabels = useAppStore((state) => state.removedSshTargetLabels)
-  const sshTargetsHydrated = useAppStore((state) => state.sshTargetsHydrated)
-  const addHostRequest = useAppStore((state) => state.settingsProjectAddHostRequest)
-  const clearProjectHostAddRequest = useAppStore((state) => state.clearProjectHostAddRequest)
+  const sshStateByEnvironment = useAppStoreKey('sshStateByEnvironment')
+  const removedSshTargetLabels = useAppStoreKey('removedSshTargetLabels')
+  const addHostRequest = useAppStoreKey('settingsProjectAddHostRequest')
+  const clearProjectHostAddRequest = appStoreActions.clearProjectHostAddRequest
   const hostOptions = useConfiguredExecutionHostOptions()
-  const projectHostSetupProjection = useAppStore((state) =>
-    getProjectHostSetupProjectionFromState(state)
+  const projectHostSetupProjection = useAppStoreFields(
+    ['repos', 'projects', 'projectHostSetups'],
+    (state) => getProjectHostSetupProjectionFromState(state)
   )
   const repoProjectHostSetup = projectHostSetupProjection.setups.find(
     (setup) => setup.repoId === repo.id
@@ -282,10 +281,8 @@ export function RepositoryHostSetupsSection({
                   {
                     value0: selectRuntimeAwareSshTargetLabel(
                       {
-                        sshConnectionStates,
                         sshTargetLabels,
                         removedSshTargetLabels,
-                        sshTargetsHydrated,
                         sshStateByEnvironment
                       },
                       runtimeOwnerEnvironmentId,

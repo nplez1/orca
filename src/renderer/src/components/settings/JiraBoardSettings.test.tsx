@@ -25,9 +25,11 @@ const sites: JiraSite[] = [
   }
 ]
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) =>
-    selector({
+vi.mock('@/store', () => {
+  let state: Record<string, unknown> | undefined
+  // Built on first read so the module-level sites fixture is initialized.
+  const getState = (): Record<string, unknown> =>
+    (state ??= {
       jiraStatus: {
         connected: true,
         viewer: { accountId: 'viewer-1', displayName: 'Ada', email: null },
@@ -38,7 +40,13 @@ vi.mock('@/store', () => ({
       checkJiraConnection: mocks.checkJiraConnection,
       settingsSearchQuery: ''
     })
-}))
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: Record<string, unknown>) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 vi.mock('@/runtime/jira/runtime-jira-client.ts', () => ({
   jiraListBoards: (...args: unknown[]) => mocks.jiraListBoards(...args)

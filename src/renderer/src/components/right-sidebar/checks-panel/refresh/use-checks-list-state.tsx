@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStore } from '@/store/index'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import type { GitLabProjectRef } from '../../../../../../shared/gitlab/gitlab-types'
 import type {
@@ -25,6 +24,7 @@ import {
   readCachedCheckDetails,
   rememberCheckDetails
 } from '@/components/github/check-details-cache'
+import { appStoreActions } from '@/store/actions'
 
 export type ChecksListProps = {
   checks: PRCheckDetail[]
@@ -51,7 +51,7 @@ export function useChecksListState({
 }: ChecksListProps) {
   const activeWorktree = useActiveWorktree()
   const resolvedWorktreeId = worktreeIdOverride ?? activeWorktree?.id ?? null
-  const patchOpenCheckRunDetails = useAppStore((s) => s.patchOpenCheckRunDetails)
+  const patchOpenCheckRunDetails = appStoreActions.patchOpenCheckRunDetails
   const [checksExpanded, setChecksExpanded] = useState(true)
   const [expandedCheckKeys, setExpandedCheckKeys] = useState<Set<string>>(new Set())
   const [detailsByCheckKey, setDetailsByCheckKey] = useState<Record<string, CheckDetailsLoadState>>(

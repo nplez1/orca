@@ -28,10 +28,15 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn()
 }))
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) =>
-    selector({ settings: null, patchJiraIssue: mocks.patchJiraIssue })
-}))
+vi.mock('@/store', () => {
+  const getState = () => ({ settings: null, patchJiraIssue: mocks.patchJiraIssue })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: ReturnType<typeof getState>) => unknown) => selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 vi.mock('@/runtime/jira/runtime-jira-client.ts', () => ({
   jiraGetIssue: (...args: unknown[]) => mocks.jiraGetIssue(...args),

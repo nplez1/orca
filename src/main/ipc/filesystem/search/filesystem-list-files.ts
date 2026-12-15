@@ -4,26 +4,26 @@ import {
   FileInventoryCapacityError
 } from '../../../../shared/file-listing/file-inventory-budget'
 import { quickOpenListingPathFilter } from '../../../../shared/quick-open/quick-open-listing-path-filter'
-import {
-  RipgrepFilenameDecoder,
-  RipgrepFilenameError
-} from '../../../../shared/ripgrep/ripgrep-filename-decoder'
+import { RipgrepFilenameDecoder } from '../../../../shared/ripgrep/ripgrep-filename-decoder'
 import { sep } from 'node:path'
 import { isFolderProjectRoot } from '../../folder-project-root'
 import type { RuntimeStore as Store } from '../../../runtime/construction/runtime-store-contract'
 import { resolveAuthorizedPath } from '../access/filesystem-auth'
 import { resolveBundledRipgrepWslRouting } from '../../../ripgrep/bundled-ripgrep-wsl-routing'
 import { getLocalGitOptionsForRegisteredWorktree } from '../../worktrees/local-worktree-runtime-options'
-import {
-  buildExcludePathPrefixes,
-  buildRgArgsForQuickOpen
-} from '../../../../shared/quick-open/quick-open-filter'
+import { buildRgArgsForQuickOpen } from '../../../../shared/quick-open/quick-open-filter'
 import {
   limitQuickOpenFilesBySerializedBytes,
   serializedQuickOpenPathBytes
 } from '../../../../shared/quick-open/quick-open-transport-budget'
 import { bundledRipgrepUnavailableError } from '../../../ripgrep/bundled-ripgrep-path'
 import { spawnBundledRipgrep } from '../../../ripgrep/bundled-ripgrep-spawn'
+import {
+  isDroppableIgnoredPassFailure,
+  quickOpenListingExcludePrefixes,
+  runQuickOpenListingPasses
+} from './quick-open-listing-plan'
+import { assertBundledRipgrepRootDistroRunning } from '../../../ripgrep/bundled-ripgrep-wsl-distro-gate'
 import {
   absorbPendingRipgrepSpawnError,
   isRipgrepUnavailableExit,
@@ -58,6 +58,7 @@ export async function listQuickOpenFiles(
   options: { includeIgnored?: boolean; followSymlinks?: boolean; candidatePaths?: string[] } = {}
 ): Promise<string[]> {
   listingCancellation.throwIfFileListingCancelled(signal)
+  await assertBundledRipgrepRootDistroRunning(rootPath, store, options)
   const authorizedRootPath = await resolveAuthorizedPath(rootPath, store)
   const { wslDistro, wslDistroForOutput } = resolveBundledRipgrepWslRouting(
     authorizedRootPath,
@@ -66,12 +67,11 @@ export async function listQuickOpenFiles(
   )
 
   // Exclude nested linked worktrees so listing the main repo root cannot traverse every checkout.
-  const excludePathPrefixes = [
-    ...new Set([
-      ...buildExcludePathPrefixes(rootPath, excludePaths),
-      ...buildExcludePathPrefixes(authorizedRootPath, excludePaths)
-    ])
-  ]
+  const excludePathPrefixes = quickOpenListingExcludePrefixes(
+    rootPath,
+    authorizedRootPath,
+    excludePaths
+  )
   const includePath = quickOpenListingPathFilter(excludePathPrefixes, options.candidatePaths)
   const nameMatcher = createListingNameMatcher(nameFilterTokens)
 
@@ -274,35 +274,21 @@ export async function listQuickOpenFiles(
     })
 
   try {
-    if (options.includeIgnored === false) {
-      await runRg(primary)
-    } else if (
-      options.candidatePaths !== undefined ||
-      (maxResults === undefined && maxSerializedBytes === undefined)
-    ) {
-      // Candidate membership has no primary-first ordering, so one broader pass is enough.
-      await runRg(ignoredPass)
-    } else {
-      // Give source files first claim on bounded result/transport budgets before large ignored-file output.
-      await runRg(primary)
-      if (
+    await runQuickOpenListingPasses({
+      runRg,
+      primary,
+      ignoredPass,
+      includeIgnored: options.includeIgnored,
+      singleBroadPass:
+        options.candidatePaths !== undefined ||
+        (maxResults === undefined && maxSerializedBytes === undefined),
+      hasRoom: () =>
         (maxResults === undefined || files.size < maxResults) &&
-        (maxSerializedBytes === undefined || serializedBytes < maxSerializedBytes)
-      ) {
-        // Keep primary matches if the full-tree ignored pass times out.
-        await runRg(ignoredPass).catch((err: unknown) => {
-          if (
-            !nameMatcher ||
-            signal?.aborted ||
-            err instanceof RipgrepUnavailableError ||
-            err instanceof RipgrepFilenameError ||
-            err instanceof FileInventoryCapacityError
-          ) {
-            throw err
-          }
-        })
-      }
-    }
+        (maxSerializedBytes === undefined || serializedBytes < maxSerializedBytes),
+      // A name-filtered listing keeps primary matches if the full-tree ignored pass times out.
+      keepPrimaryOnIgnoredFailure: (err) =>
+        Boolean(nameMatcher) && !signal?.aborted && isDroppableIgnoredPassFailure(err)
+    })
   } catch (err) {
     finishFilesystemListingProcesses(children)
     throw err instanceof RipgrepUnavailableError ? bundledRipgrepUnavailableError() : err

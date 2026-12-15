@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { useProjectHostSetupProjection } from '../../store/projects/use-project-host-setup-projection'
 import {
   getRepoExecutionHostId,
@@ -29,9 +29,9 @@ export type ProjectAddToHostActions = {
 export function useProjectAddToHost(): ProjectAddToHostActions {
   const hostOptions = useConfiguredExecutionHostOptions()
   const projection = useProjectHostSetupProjection()
-  const requestProjectHostAdd = useAppStore((state) => state.requestProjectHostAdd)
-  const openSettingsTarget = useAppStore((state) => state.openSettingsTarget)
-  const openSettingsPage = useAppStore((state) => state.openSettingsPage)
+  const requestProjectHostAdd = appStoreActions.requestProjectHostAdd
+  const openSettingsTarget = appStoreActions.openSettingsTarget
+  const openSettingsPage = appStoreActions.openSettingsPage
 
   // Why: one list per project, so a menu opened on any of its checkouts shows the same hosts.
   const optionsByProjectId = useMemo(() => {

@@ -1,6 +1,10 @@
-import { ipcMain, type BrowserWindow } from 'electron'
 import { recordMainUiHangSample } from '../../diagnostics/ui-hang-log-sink'
+import { ipcMain, nativeTheme, type BrowserWindow } from 'electron'
 import { isMacosTahoeOrNewer } from '../desktop-integration/macos-tahoe-release'
+import {
+  titleBarOverlayOptions,
+  type TitleBarOverlayColors
+} from '../presentation/window-title-bar-overlay'
 
 const activeRepaintJiggles = new WeakSet<BrowserWindow>()
 const MIN_FOCUS_INVALIDATION_LOG_INTERVAL_MS = 1_000
@@ -148,10 +152,48 @@ export const TRAFFIC_LIGHT_X = 16
 export const MIN_WIDTH = 600
 export const MIN_HEIGHT = 400
 
-export function syncTrafficLightPosition(win: BrowserWindow, zoomFactor: number): void {
-  if (process.platform !== 'darwin' || win.isDestroyed()) {
+const windowChromeZoomFactors = new WeakMap<BrowserWindow, number>()
+const windowChromeOverlayColors = new WeakMap<BrowserWindow, TitleBarOverlayColors>()
+const titleBarOverlayWindows = new WeakSet<BrowserWindow>()
+
+/** Native window controls do not scale with webFrame zoom; keep them aligned with the zoomed CSS titlebar. */
+export function syncWindowChrome(
+  win: BrowserWindow,
+  zoomFactor: number,
+  colors?: TitleBarOverlayColors
+): void {
+  if (win.isDestroyed() || !Number.isFinite(zoomFactor) || zoomFactor <= 0) {
     return
   }
-  const y = Math.round(TITLEBAR_CSS_CENTER * zoomFactor - TRAFFIC_LIGHT_RADIUS)
-  win.setWindowButtonPosition({ x: TRAFFIC_LIGHT_X, y })
+  windowChromeZoomFactors.set(win, zoomFactor)
+  if (colors !== undefined) {
+    windowChromeOverlayColors.set(win, {
+      color: colors.color,
+      symbolColor: colors.symbolColor
+    })
+  }
+  if (process.platform === 'darwin') {
+    const y = Math.round(TITLEBAR_CSS_CENTER * zoomFactor - TRAFFIC_LIGHT_RADIUS)
+    win.setWindowButtonPosition({ x: TRAFFIC_LIGHT_X, y })
+  } else if (titleBarOverlayWindows.has(win)) {
+    win.setTitleBarOverlay(
+      titleBarOverlayOptions(
+        nativeTheme.shouldUseDarkColors,
+        zoomFactor,
+        windowChromeOverlayColors.get(win)
+      )
+    )
+  }
+}
+
+/** Repaint the overlay buttons when the app theme flips, keeping the current zoom height. */
+export function installTitleBarOverlaySync(win: BrowserWindow): void {
+  titleBarOverlayWindows.add(win)
+  const onThemeUpdated = (): void => {
+    syncWindowChrome(win, windowChromeZoomFactors.get(win) ?? 1)
+  }
+  nativeTheme.on('updated', onThemeUpdated)
+  win.on('closed', () => {
+    nativeTheme.removeListener('updated', onThemeUpdated)
+  })
 }

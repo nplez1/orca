@@ -1,11 +1,15 @@
 import { selectSidebarLineageParentIdentities } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
-import { indexHiddenProjects } from '../../../../../../shared/project/catalog/hidden-projects'
+import {
+  indexHiddenProjects,
+  NO_HIDDEN_PROJECTS
+} from '../../../../../../shared/project/catalog/hidden-projects'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { shallow } from 'zustand/shallow'
+import { shallow } from '@/store/shallow'
 import type { AppState } from '@/store/types'
 import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStore } from '@/store/index'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { getAgentStatusEpochNow } from '@/lib/agent-status/evidence/agent-status-epoch-clock'
 import { useWorktreeIdsWithEmptySurface } from '../../workspace-actions/sleep/use-worktree-sleep-state'
 import { createLiveAgentWorktreeIdsSelector } from '@/lib/workspace/activity/worktree-activity-state'
@@ -21,7 +25,8 @@ import {
 import {
   getVisibleWorktreeBrowserActivityTabs,
   getVisibleWorktreeTerminalActivityTabs,
-  getStructuredChatWorktreeIds
+  getStructuredChatWorktreeIds,
+  getWorktreeIdsWithLivePty
 } from './visible-worktree-activity-inputs'
 import type { WorkspaceSortBy as SortBy } from '../../../../../../shared/workspace-view/workspace-row-sort'
 import type { SidebarWorktreeFilters } from './use-filters'
@@ -30,11 +35,17 @@ import { useSleepingSweepRetention } from './use-sleeping-sweep-retention'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useBotListedWorktreeIdentities } from '@/components/bots/use-bot-listed-worktree-identities'
 import {
+  canHidePoppedOut,
+  currentWindowKey
+} from '@/lib/workspace/ownership/window-ownership-client'
+import { useWindowOwnershipIndex } from '@/lib/workspace/ownership/window-ownership-index'
+import {
   readHiddenVmCheckouts,
   subscribeHiddenVmCheckouts
 } from '@/runtime/ephemeral-vm/vm-create-hidden-checkouts'
 
 const EMPTY_WORKTREE_ID_SET: ReadonlySet<string> = new Set()
+const EMPTY_WORKTREE_IDS: readonly string[] = []
 
 function createSidebarPairedDeviceIdsSelector(enabled: boolean) {
   let inputs: readonly unknown[] = []
@@ -66,8 +77,19 @@ export function useVisibleSidebarWorktrees(args: {
   /** Pass only focused host so unrelated settings writes cannot invalidate the full workspace scan. */
   defaultHostId: ExecutionHostId
   agentSendTargetWorktreeId: string | null
+  ignoreBotListed?: boolean
+  ignoreHiddenProjects?: boolean
 }) {
-  const { filterState, sortBy, sortedIds, repoMap, worktreeLineageById, defaultHostId } = args
+  const {
+    filterState,
+    sortBy,
+    sortedIds,
+    repoMap,
+    worktreeLineageById,
+    defaultHostId,
+    ignoreBotListed = false,
+    ignoreHiddenProjects = false
+  } = args
   const {
     showSleepingWorkspaces,
     filterRepoIds,
@@ -77,14 +99,18 @@ export function useVisibleSidebarWorktrees(args: {
     hideDetachedHeadWorkspaces,
     hiddenWorkspaceStatusIds,
     hideWorkspacesFromOtherDevices,
+    hidePoppedOutWorkspaces: rawHidePoppedOutWorkspaces,
     alwaysShowDefaultBranchWorkspace,
     visibleWorkspaceHostIds,
     workspaceHostScope
   } = filterState
+  const hidePoppedOutWorkspaces = rawHidePoppedOutWorkspaces === true && canHidePoppedOut()
   const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
   const botListedWorktreeIdentities = useBotListedWorktreeIdentities()
-  const repos = useAppStore((s) => s.repos)
-  const agentStatusEpoch = useAppStore((s) => (!showSleepingWorkspaces ? s.agentStatusEpoch : 0))
+  const repos = useAppStoreKey('repos')
+  const agentStatusEpoch = useAppStoreKey('agentStatusEpoch', (agentStatusEpoch) =>
+    !showSleepingWorkspaces ? agentStatusEpoch : 0
+  )
   // Opt-out lists must skip the clock so they cannot evict the sample shared by live lists.
   const agentStatusNow = showSleepingWorkspaces ? 0 : getAgentStatusEpochNow(agentStatusEpoch)
   const selectPairedDevices = useMemo(
@@ -96,19 +122,30 @@ export function useVisibleSidebarWorktrees(args: {
 
   // With sleeping workspaces shown, visibility filtering short-circuits isSleeping and never reads activity maps.
   const needsActivityMaps = !showSleepingWorkspaces
-  const tabsByWorktree = useAppStore((s) =>
-    needsActivityMaps ? getVisibleWorktreeTerminalActivityTabs(s.tabsByWorktree) : null
+  const ownershipIndex = useWindowOwnershipIndex()
+  const thisWindowKey = currentWindowKey()
+  const needsWindowOwnership = needsActivityMaps || hidePoppedOutWorkspaces
+  const windowOwnershipForList = needsWindowOwnership ? ownershipIndex : undefined
+  const thisWindowKeyForList = needsWindowOwnership ? thisWindowKey : undefined
+  const tabsByWorktree = useAppStoreKey('tabsByWorktree', (tabsByWorktree) =>
+    needsActivityMaps ? getVisibleWorktreeTerminalActivityTabs(tabsByWorktree) : null
   )
-  const ptyIdsByTabId = useAppStore((s) => (needsActivityMaps ? s.ptyIdsByTabId : null))
-  const browserTabsByWorktree = useAppStore((s) =>
-    !showSleepingWorkspaces ? getVisibleWorktreeBrowserActivityTabs(s.browserTabsByWorktree) : null
+  const worktreeIdsWithLivePty = useAppStoreFields(['tabsByWorktree', 'ptyIdsByTabId'], (s) =>
+    needsActivityMaps
+      ? getWorktreeIdsWithLivePty(s.tabsByWorktree, s.ptyIdsByTabId)
+      : EMPTY_WORKTREE_ID_SET
   )
-  const worktreeIdsWithStructuredChat = useAppStore((s) =>
-    getStructuredChatWorktreeIds(
-      showSleepingWorkspaces,
-      s.unifiedTabsByWorktree,
-      s.structuredChatSleptAtByPaneKey
-    )
+  const browserTabsByWorktree = useAppStoreKey('browserTabsByWorktree', (browserTabsByWorktree) =>
+    !showSleepingWorkspaces ? getVisibleWorktreeBrowserActivityTabs(browserTabsByWorktree) : null
+  )
+  const worktreeIdsWithStructuredChat = useAppStoreFields(
+    ['unifiedTabsByWorktree', 'structuredChatSleptAtByPaneKey'],
+    (s) =>
+      getStructuredChatWorktreeIds(
+        showSleepingWorkspaces,
+        s.unifiedTabsByWorktree,
+        s.structuredChatSleptAtByPaneKey
+      )
   )
 
   // Recompute on epoch, not every hook ping; key on the epoch too since ticks can share a millisecond sample.
@@ -118,11 +155,19 @@ export function useVisibleSidebarWorktrees(args: {
       ? EMPTY_WORKTREE_ID_SET
       : selectLiveAgentWorktreeIds(s, tabsByWorktree, agentStatusNow)
   )
+  const restoringWorktreeIds = useAppStoreFields(
+    ['workspaceSessionReady', 'pendingReconnectWorktreeIds'],
+    (s) =>
+      !showSleepingWorkspaces && !s.workspaceSessionReady
+        ? s.pendingReconnectWorktreeIds
+        : EMPTY_WORKTREE_IDS
+  )
   const retainedSweepWorktreeIds = useSleepingSweepRetention({
     enabled: !showSleepingWorkspaces,
     worktreesByRepo,
+    restoringWorktreeIds,
     tabsByWorktree,
-    ptyIdsByTabId,
+    worktreeIdsWithLivePty,
     browserTabsByWorktree,
     worktreeIdsWithLiveAgent,
     worktreeIdsWithStructuredChat
@@ -142,8 +187,8 @@ export function useVisibleSidebarWorktrees(args: {
   }, [emptySurfaceWorktreeIds, retainedSweepWorktreeIds])
 
   const hiddenProjects = useMemo(
-    () => indexHiddenProjects(repos, defaultHostId),
-    [repos, defaultHostId]
+    () => (ignoreHiddenProjects ? NO_HIDDEN_PROJECTS : indexHiddenProjects(repos, defaultHostId)),
+    [ignoreHiddenProjects, repos, defaultHostId]
   )
   const preserveLineageParentOrder = sortBy === 'manual'
   const hiddenVmCheckouts = useSyncExternalStore(subscribeHiddenVmCheckouts, readHiddenVmCheckouts)
@@ -157,12 +202,15 @@ export function useVisibleSidebarWorktrees(args: {
           filterRepoIds,
           showSleepingWorkspaces,
           tabsByWorktree,
-          ptyIdsByTabId,
+          worktreeIdsWithLivePty,
           browserTabsByWorktree,
           worktreeIdsWithStructuredChat,
           worktreeIdsWithLiveAgent,
           sleepingSweepExemptWorktreeIds: sweepExemptWorktreeIds,
-          botListedWorktreeIdentities,
+          windowOwnership: windowOwnershipForList,
+          thisWindowKey: thisWindowKeyForList,
+          hidePoppedOutWorkspaces,
+          botListedWorktreeIdentities: ignoreBotListed ? undefined : botListedWorktreeIdentities,
           hideDefaultBranchWorkspace,
           hideAutomationGeneratedWorkspaces,
           hideCliCreatedWorkspaces,
@@ -193,6 +241,10 @@ export function useVisibleSidebarWorktrees(args: {
       args.agentSendTargetWorktreeId,
       worktreeIdsWithLiveAgent,
       sweepExemptWorktreeIds,
+      windowOwnershipForList,
+      thisWindowKeyForList,
+      hidePoppedOutWorkspaces,
+      ignoreBotListed,
       botListedWorktreeIdentities,
       filterRepoIds,
       showSleepingWorkspaces,
@@ -209,7 +261,7 @@ export function useVisibleSidebarWorktrees(args: {
       repoMap,
       hiddenProjects,
       tabsByWorktree,
-      ptyIdsByTabId,
+      worktreeIdsWithLivePty,
       browserTabsByWorktree,
       sortedIds,
       preserveLineageParentOrder,

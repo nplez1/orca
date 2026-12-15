@@ -5,6 +5,7 @@ import { isTerminalImeInputContextRefreshing } from '@/components/terminal-pane/
 import { keepKeyboardFocusOptOut } from '@/lib/agent-tab-focus-policy'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import { FloatingTerminalEmptyState } from './FloatingTerminalEmptyState'
+import { FloatingTerminalEmptyTabBar } from './FloatingTerminalEmptyTabBar'
 import { renderFloatingTerminalOrchestrationCard } from './orchestration/FloatingTerminalOrchestrationCard'
 import { FloatingTerminalOrchestrationDialog } from './orchestration/FloatingTerminalOrchestrationDialog'
 import { FloatingTerminalResizeHandles } from './geometry/FloatingTerminalResizeHandles'
@@ -110,9 +111,13 @@ export function renderFloatingTerminalPanelSurface(
           >
             {surface.kind === 'empty' && (
               <div
-                className="h-(--app-header-height) shrink-0 cursor-grab bg-app-canvas active:cursor-grabbing"
+                className="flex h-(--app-header-height) shrink-0 cursor-grab items-stretch bg-app-canvas active:cursor-grabbing"
+                style={{ paddingRight: WINDOW_CONTROLS_WIDTH }}
                 data-floating-terminal-drag-handle
-              />
+              >
+                {/* Like the group strips, mount the strip only while the panel shows. */}
+                {open ? <FloatingTerminalEmptyTabBar /> : null}
+              </div>
             )}
             <div
               className={`absolute top-0 z-10 flex h-(--app-header-height) items-center ${maximized ? 'right-0' : 'right-1'}`}

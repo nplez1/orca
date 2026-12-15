@@ -107,7 +107,7 @@ describe('Jira issue edit metadata', () => {
         }
       }
     })
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     const fields = await listEditFields('ALP-1', 'site-1')
 
@@ -145,7 +145,7 @@ describe('Jira issue edit metadata', () => {
         }
       }
     })
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     const [field] = await listEditFields('ALP-1', 'site-1')
 
@@ -181,7 +181,7 @@ describe('Jira issue edit metadata', () => {
         }
       }
     })
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     const [field] = await listEditFields('ALP-1', 'site-1')
 
@@ -211,7 +211,7 @@ describe('Jira issue edit metadata', () => {
         }
       }
     })
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     const [field] = await listEditFields('ALP-1', 'site-1')
 
@@ -232,7 +232,7 @@ describe('Jira issue edit metadata', () => {
         }
       }
     })
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     const [field] = await listEditFields('ALP-1', 'site-1')
 
@@ -274,7 +274,7 @@ describe('Jira issue edit metadata', () => {
         }
       }
     })
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     const fields = await listEditFields('ALP-1', 'site-1')
 
@@ -309,7 +309,7 @@ describe('Jira issue edit metadata', () => {
         }
       }
     })
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     const fields = await listEditFields('ALP-1', 'site-1')
 
@@ -335,7 +335,7 @@ describe('Jira issue edit metadata', () => {
         }
       }
     })
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     const [field] = await listEditFields('ALP-1', 'site-1')
 
@@ -346,7 +346,7 @@ describe('Jira issue edit metadata', () => {
 
   it('returns nothing when no site is connected', async () => {
     getClientsMock.mockReturnValue([])
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     expect(await listEditFields('ALP-1')).toEqual([])
     expect(jiraRequestMock).not.toHaveBeenCalled()
@@ -354,7 +354,7 @@ describe('Jira issue edit metadata', () => {
 
   it('reports the failure to a caller that asked for it instead of an empty form', async () => {
     jiraRequestMock.mockRejectedValue(new Error('Jira returned 502'))
-    const { listEditFields } = await import('./issues')
+    const { listEditFields } = await import('./jira-issue-edit-metadata')
 
     await expect(listEditFields('ALP-1', 'site-1', true)).rejects.toThrow('Jira returned 502')
     // The default stays the resilient read the other surfaces rely on.

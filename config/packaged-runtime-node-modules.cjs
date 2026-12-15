@@ -41,21 +41,18 @@ const requireFromProject = createRequire(join(projectDir, 'package.json'))
 
 const PACKAGED_RUNTIME_PACKAGE_ROOTS = [
   '@anthropic-ai/claude-agent-sdk',
-  '@linear/sdk',
   '@orca/process-host',
   '@parcel/watcher',
   'i18next',
-  'iconv-lite',
-  'jschardet',
   'jsonc-parser',
   'node-pty',
-  'proper-lockfile',
   'smol-toml',
   // Why: the photon runtime imports it statically, and packaging rejects an uncopied bare import.
   'socket.io-client',
   'spectrum-ts',
   'ssh2',
   'tweetnacl',
+  'undici',
   'ws',
   'yaml',
   'zod'
@@ -99,12 +96,13 @@ const PACKAGED_MAIN_REQUIRED_FILES = [
   'out/main/agent-hooks/installation/managed-agent-hook-controls.js'
 ]
 const PACKAGED_MAIN_SOURCE_RE = /^out\/main\/.+\.js$/
-const NATIVE_DEBUG_AND_LINK_ARTIFACT_RE = /\.(?:pdb|lib|exp|iobj|ipdb)$/i
+const NATIVE_DEBUG_AND_LINK_ARTIFACT_RE = /\.(?:pdb|lib|exp|iobj|ipdb|obj)$/i
 const CLAUDE_AGENT_SDK_UNUSED_ENTRIES = [
   join('@anthropic-ai', 'claude-agent-sdk', 'browser-sdk.js'),
   join('@anthropic-ai', 'claude-agent-sdk', 'bridge.mjs'),
   join('@anthropic-ai', 'claude-agent-sdk', 'core.mjs'),
-  join('@anthropic-ai', 'claude-agent-sdk', 'extractFromBunfs.js')
+  join('@anthropic-ai', 'claude-agent-sdk', 'extractFromBunfs.js'),
+  join('@anthropic-ai', 'claude-agent-sdk', 'testing.mjs')
 ]
 // Package entry points prunePackagedBuildOnlyArtifacts deletes on purpose; the import guard skips them.
 const PRUNED_UNUSED_RUNTIME_ENTRIES = [...CLAUDE_AGENT_SDK_UNUSED_ENTRIES]
@@ -701,7 +699,7 @@ function prunePackagedParcelWatcher(resourcesDir, electronPlatformName, electron
   }
 }
 
-// Declarations, maps, and Windows MSVC debug/link files (.pdb/.lib/.exp) are never loaded at runtime.
+// Declarations, maps, and Windows MSVC debug/link/object files (.pdb/.lib/.exp/.obj) are never loaded at runtime.
 function isPrunableTypeOrSourceMapArtifact(filename) {
   return (
     RUNTIME_UNLOADABLE_ARTIFACT_RE.test(filename) ||

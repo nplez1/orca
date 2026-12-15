@@ -13,7 +13,8 @@ import {
   writeAiVaultViewOptions,
   type AiVaultViewOptions
 } from './ai-vault-view-options-persistence'
-import { filterEnabledTuiAgents } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
+import { listedAgentIds } from '../../../../../../shared/agent-launch/picker/agent-launch-picker-listing'
+import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AiVaultSessionLimit } from '../session-list/ai-vault-session-limit'
 
 type AiVaultViewOptionsUpdate = (current: AiVaultViewOptions) => AiVaultViewOptions
@@ -189,7 +190,15 @@ export function usePersistedAiVaultViewOptions(
   const disabledAgents = localDisabledAgents ?? options.disabledAgents
   const agents = useMemo(() => enabledAiVaultAgents(disabledAgents), [disabledAgents])
   const availableAgents = useMemo(
-    () => filterEnabledTuiAgents(AI_VAULT_AGENTS, disabledTuiAgents),
+    () =>
+      listedAgentIds({
+        detected: AI_VAULT_AGENTS,
+        disabled:
+          disabledTuiAgents == null
+            ? undefined
+            : Array.from(disabledTuiAgents as Iterable<unknown>),
+        order: AI_VAULT_AGENTS as readonly TuiAgent[]
+      }) as unknown as AiVaultAgent[],
     [disabledTuiAgents]
   )
   return {

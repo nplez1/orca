@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { recomputeOn } from '@/lib/recompute-on'
 import { readLiveRuntimePaneTitlesRecord } from '@/store/keyed-subscriptions/live-tab-title-store'
 import { useLiveTabTitlesVersion } from '@/store/keyed-subscriptions/use-keyed-store-hooks'
@@ -19,21 +20,24 @@ import {
  * Agent Dashboard view.
  */
 export function useLiveDashboardSnapshot(): DashboardSnapshot {
-  const repos = useAppStore((s) => s.repos)
+  const repos = useAppStoreKey('repos')
   const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
-  const tabsByWorktree = useAppStore((s) => s.tabsByWorktree)
-  const unifiedTabsByWorktree = useAppStore((s) => s.unifiedTabsByWorktree)
-  const statusProjection = useAppStore((s) => s.agentStatusByPaneKey.projection)
-  const statusCursor = useAppStore((s) => s.agentStatusByPaneKey.projection.changeCursor())
-  const migrationUnsupportedByPtyId = useAppStore((s) => s.migrationUnsupportedByPtyId)
-  const runtimeAgentOrchestrationByPaneKey = useAppStore(
-    (s) => s.runtimeAgentOrchestrationByPaneKey
+  const tabsByWorktree = useAppStoreKey('tabsByWorktree')
+  const unifiedTabsByWorktree = useAppStoreKey('unifiedTabsByWorktree')
+  const statusProjection = useAppStoreKey(
+    'agentStatusByPaneKey',
+    (agentStatusByPaneKey) => agentStatusByPaneKey.projection
   )
-  const remoteAgentOrchestrationByHost = useAppStore((s) => s.remoteAgentOrchestrationByHost)
-  const terminalLayoutsByTabId = useAppStore((s) => s.terminalLayoutsByTabId)
-  const ptyIdsByTabId = useAppStore((s) => s.ptyIdsByTabId)
+  const statusCursor = useAppStoreKey('agentStatusByPaneKey', (agentStatusByPaneKey) =>
+    agentStatusByPaneKey.projection.changeCursor()
+  )
+  const migrationUnsupportedByPtyId = useAppStoreKey('migrationUnsupportedByPtyId')
+  const runtimeAgentOrchestrationByPaneKey = useAppStoreKey('runtimeAgentOrchestrationByPaneKey')
+  const remoteAgentOrchestrationByHost = useAppStoreKey('remoteAgentOrchestrationByHost')
+  const terminalLayoutsByTabId = useAppStoreKey('terminalLayoutsByTabId')
+  const ptyIdsByTabId = useAppStoreKey('ptyIdsByTabId')
   const liveTitlesVersion = useLiveTabTitlesVersion()
-  const baselineRuntimePaneTitlesByTabId = useAppStore((s) => s.runtimePaneTitlesByTabId)
+  const baselineRuntimePaneTitlesByTabId = useAppStoreKey('runtimePaneTitlesByTabId')
   const runtimePaneTitlesByTabId = useMemo(
     () =>
       recomputeOn([liveTitlesVersion], () =>
@@ -41,39 +45,33 @@ export function useLiveDashboardSnapshot(): DashboardSnapshot {
       ),
     [baselineRuntimePaneTitlesByTabId, liveTitlesVersion]
   )
-  const acknowledgedAgentsByPaneKey = useAppStore((s) => s.acknowledgedAgentsByPaneKey)
-  const hostedReviewCache = useAppStore((s) => s.hostedReviewCache)
-  const prCache = useAppStore((s) => s.prCache)
+  const acknowledgedAgentsByPaneKey = useAppStoreKey('acknowledgedAgentsByPaneKey')
+  const hostedReviewCache = useAppStoreKey('hostedReviewCache')
+  const prCache = useAppStoreKey('prCache')
   // Why: controls idle visibility and gates generated conversation names.
-  const settings = useAppStore((s) => s.settings)
-  const workspaceStatuses = useAppStore((s) => s.workspaceStatuses)
-  // Why: each card carries the host-input profile its preview terminal keys
-  // against, so the dashboard must watch every slice that resolves an execution
-  // host. Agent activity alone cannot heal these: a board whose agents are idle
-  // never rebuilds, so an SSH handshake or host swap would leave the preview
-  // encoding bytes for the host the pty used to run on. All are low-frequency
-  // (each writer bails out when nothing changed) next to agentStatusByPaneKey,
-  // which already rebuilds this memo on every status ping.
+  const settings = useAppStoreKey('settings')
+  const workspaceStatuses = useAppStoreKey('workspaceStatuses')
+  // Watch every host-profile input like the pop-out bridge; an idle board has no later status event to repair stale byte routing.
   const detectedWorktreesByRepo = useAppStore((s) => selectDetectedWorktreesByRepo(s))
   // Folder workspace host resolution uses these slices instead of git-worktree rows.
   const folderWorkspaces = useAppStore((s) => selectFolderWorkspaces(s))
-  const projectGroups = useAppStore((s) => s.projectGroups)
-  const sshTargetLabels = useAppStore((s) => s.sshTargetLabels)
-  const sshConnectionStates = useAppStore((s) => s.sshConnectionStates)
-  const sshStateByEnvironment = useAppStore((s) => s.sshStateByEnvironment)
+  const projectGroups = useAppStoreKey('projectGroups')
+  const sshTargetLabels = useAppStoreKey('sshTargetLabels')
+  const sshConnectionStates = useAppStoreKey('sshConnectionStates')
+  const sshStateByEnvironment = useAppStoreKey('sshStateByEnvironment')
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
-  const restoredRuntimeHostIdByWorkspaceSessionKey = useAppStore(
-    (s) => s.restoredRuntimeHostIdByWorkspaceSessionKey
+  const restoredRuntimeHostIdByWorkspaceSessionKey = useAppStoreKey(
+    'restoredRuntimeHostIdByWorkspaceSessionKey'
   )
-  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
-  const runtimeEnvironmentCatalogHydrated = useAppStore((s) => s.runtimeEnvironmentCatalogHydrated)
-  const removedRuntimeEnvironmentIds = useAppStore((s) => s.removedRuntimeEnvironmentIds)
-  const paneForegroundAgentByPaneKey = useAppStore((s) => s.paneForegroundAgentByPaneKey)
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
+  const runtimeEnvironmentCatalogHydrated = useAppStoreKey('runtimeEnvironmentCatalogHydrated')
+  const removedRuntimeEnvironmentIds = useAppStoreKey('removedRuntimeEnvironmentIds')
+  const paneForegroundAgentByPaneKey = useAppStoreKey('paneForegroundAgentByPaneKey')
   // Freshness can change buckets without map writes; the epoch invalidates stale-decay memos.
-  const agentStatusEpoch = useAppStore((s) => s.agentStatusEpoch)
+  const agentStatusEpoch = useAppStoreKey('agentStatusEpoch')
   const chatNames = useStructuredChatTabNames()
-  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const activeWorkspaceExecutionHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
+  const activeWorktreeId = useAppStoreKey('activeWorktreeId')
+  const activeWorkspaceExecutionHostId = useAppStoreKey('activeWorkspaceExecutionHostId')
 
   const reuse = useRef<ReturnType<typeof createDashboardSnapshotReuse>>(undefined!)
   reuse.current ??= createDashboardSnapshotReuse()
@@ -117,6 +115,7 @@ export function useLiveDashboardSnapshot(): DashboardSnapshot {
           // Read launch identity non-reactively because Shift+Enter routing does not depend on it; match the bridge gate.
           agentLaunchConfigByPaneKey: useAppStore.getState().agentLaunchConfigByPaneKey
         },
+        // oxlint-disable-next-line react/purity -- dashboard snapshot intentionally captures wall time on recompute.
         Date.now(),
         { reuse: reuse.current }
       ),

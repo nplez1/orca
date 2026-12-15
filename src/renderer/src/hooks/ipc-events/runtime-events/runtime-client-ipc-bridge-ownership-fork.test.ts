@@ -266,7 +266,7 @@ it('re-reads the host catalog when the client-event subscription goes live', asy
     await vi.advanceTimersByTimeAsync(30_000)
 
     expect(h.fetchRuntimeEnvironmentRepos.mock.calls.length).toBeGreaterThan(before)
-    expect(h.fetchRuntimeEnvironmentRepos).toHaveBeenLastCalledWith('host-a')
+    expect(h.fetchRuntimeEnvironmentRepos).toHaveBeenLastCalledWith('host-a', expect.any(Function))
   } finally {
     await h.finish()
   }

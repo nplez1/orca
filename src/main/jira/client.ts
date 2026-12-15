@@ -17,7 +17,6 @@ import {
   getSiteFile,
   getSiteFileProblem,
   inSiteRegistryOrder,
-  hasStoredToken,
   readToken,
   saveToken,
   writeSiteFile,
@@ -87,16 +86,18 @@ export async function getSingleClient(
 
 export async function getStatus(): Promise<JiraConnectionStatus> {
   const file = await getSiteFile()
-  const presence = await Promise.all(file.sites.map((site) => hasStoredToken(site.id)))
-  const sites = file.sites.filter((_, index) => presence[index])
+  // getSiteFile already filters out sites without a stored token.
+  const sites = file.sites
   const activeSite = sites.find((site) => site.id === file.activeSiteId) ?? sites[0] ?? null
   // Why the site-file problem joins this field: an unreadable or un-imported
   // `jira-sites.json` shows as configured-nothing, which is the same silent dead end a credential
   // this build cannot decrypt produces, and this is the channel that already carries that.
   const credentialError =
-    (await Promise.all(sites.map((site) => getCredentialError(site.id)))).find(
-      (message) => message !== undefined
-    ) ??
+    (sites.length
+      ? (await Promise.all(sites.map((site) => getCredentialError(site.id)))).find(
+          (message) => message !== undefined
+        )
+      : undefined) ??
     (await getSiteFileProblem()) ??
     undefined
   let credentialProtection: 'plaintext' | null = null

@@ -31,10 +31,16 @@ const harness = vi.hoisted((): ButtonTestHarness => ({
   onOpenMenu: vi.fn<() => void>()
 }))
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: { settings: ButtonTestHarness['settings'] }) => unknown) =>
-    selector({ settings: harness.settings })
-}))
+vi.mock('@/store', () => {
+  const getState = () => ({ settings: harness.settings })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: { settings: ButtonTestHarness['settings'] }) => unknown) =>
+        selector(getState()),
+      { getInitialState: getState, getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 vi.mock('@/lib/agent-session/launch/inventory/useAgentDetectionTarget', () => ({
   useAgentDetectionTargetForWorktree: vi.fn(() => ({ kind: 'local' }))

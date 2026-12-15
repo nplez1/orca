@@ -52,6 +52,9 @@ function needPage(entry: PhoneConnectorEntry): ConnectorPage | null {
     // fork-comment-ok: Photon has no phone page (a phone cannot serve iMessage), so its row fixes nothing.
     case 'photon':
     case 'discord':
+    case 'telegram':
+    case 'imessage':
+    case 'lark':
     case 'webhooks':
       return null
   }
