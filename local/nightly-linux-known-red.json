@@ -12,6 +12,19 @@
       "exit": "Remove when the fixture produces frames on the headless ubuntu runner in three consecutive dispatches, or when the fixture stops depending on an Electron renderer frame under load.",
       "commit": "289d5993762",
       "reason": "classified against the 2026-12-15 sync candidate; the exact failure text was captured in run 49600648734"
+    },
+    {
+      "file": "src/main/wsl/filesystem/wsl-guest-shell-exit-refusals.node-pty.test.ts",
+      "test": "bash as sh with a user INT trap that exits exits with the trap status, 130, as without the wrapper",
+      "class": "linux-pty-signal-race",
+      "owner": "upstream",
+      "flaky": true,
+      "firstSeen": "2026-12-15",
+      "evidence": "Failed on GitHub's ubuntu-24.04-arm runner in sync-candidate lane run 49646419158 (@99722852be4, shard 32/32): the plain `bash --posix -i` without the wrapper returned exit code 0 where the test expects 130 after SIGINT, racing the probe line written right after process.kill. The same test passed earlier candidate lanes 49630430161 / 49633839716 / 49641236400; all files are upstream-owned (3a88db565e7).",
+      "exit": "Remove when the INT trap case passes three consecutive dispatches or the probe waits for the trap before writing input.",
+      "match": "expected \\+?0 to be 130",
+      "commit": "99722852be4",
+      "reason": "classified against the 2026-12-15 sync candidate; captured in run 49646419158"
     }
   ],
   "prunedSince": [

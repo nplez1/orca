@@ -179,13 +179,14 @@ describe('RateLimitService fork provider sibling cycle', () => {
 
     it('is not asked again by the next poll', async () => {
       vi.useFakeTimers()
+      let service: RateLimitService | null = null
       try {
         mockFreshBackgroundProviderFetches()
         vi.mocked(fetchActiveClaudeRateLimits).mockImplementation(async () =>
           okProvider('claude', 3)
         )
         vi.mocked(fetchDeepSeekRateLimits).mockImplementation(async () => rateLimitedDeepSeek())
-        const service = new RateLimitService()
+        service = new RateLimitService()
         service.setDeepSeekConfigResolver(() => ({
           apiKey: 'sk-rate-limited',
           source: 'saved'
@@ -200,19 +201,21 @@ describe('RateLimitService fork provider sibling cycle', () => {
         expect(fetchDeepSeekRateLimits).toHaveBeenCalledTimes(1)
         expect((await service.getState()).deepseek?.usageMetadata?.failureKind).toBe('rate-limited')
       } finally {
+        service?.stop()
         vi.useRealTimers()
       }
     })
 
     it('expires, so a later poll asks again', async () => {
       vi.useFakeTimers()
+      let service: RateLimitService | null = null
       try {
         mockFreshBackgroundProviderFetches()
         vi.mocked(fetchActiveClaudeRateLimits).mockImplementation(async () =>
           okProvider('claude', 3)
         )
         vi.mocked(fetchDeepSeekRateLimits).mockImplementation(async () => rateLimitedDeepSeek())
-        const service = new RateLimitService()
+        service = new RateLimitService()
         service.setDeepSeekConfigResolver(() => ({
           apiKey: 'sk-rate-limited',
           source: 'saved'
@@ -225,6 +228,7 @@ describe('RateLimitService fork provider sibling cycle', () => {
 
         expect(fetchDeepSeekRateLimits).toHaveBeenCalledTimes(2)
       } finally {
+        service?.stop()
         vi.useRealTimers()
       }
     })
