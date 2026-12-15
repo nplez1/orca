@@ -3,7 +3,7 @@
   "base": "e7e41da896a183f35aa6740c18b528d4d91b2834",
   "perFileThreshold": 5,
   "accepted": "origin/main's #533 (agent-conversation-wait) carries three fork-authored fork-comment-ok lines that this branch's baseline never counted, because the merge is the first time they meet; the per-file maxima still hold, so this re-freezes only the total it moved.",
-  "total": 4824,
+  "total": 4823,
   "files": {
     ".github/workflows/e2e.yml": 11,
     ".github/workflows/pr.yml": 7,
