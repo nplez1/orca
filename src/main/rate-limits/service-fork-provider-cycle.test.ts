@@ -158,7 +158,8 @@ describe('RateLimitService fork provider sibling cycle', () => {
   })
 
   describe('an open Retry-After', () => {
-    const RETRY_AFTER_MS = 60 * 60 * 1000
+    // Not a multiple of the 15-minute poll cadence, so expiry never coincides with a poll tick.
+    const RETRY_AFTER_MS = 40 * 60 * 1000
 
     function rateLimitedDeepSeek(): ProviderRateLimits {
       return {
@@ -219,8 +220,8 @@ describe('RateLimitService fork provider sibling cycle', () => {
         service.attach(asRateLimitWindow(new FakeRateLimitWindow()))
         service.start()
 
-        // One minute past the wait: the next poll must not stay held forever.
-        await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS + 60_000)
+        // Polls at 15 and 30m are gated; the 45m poll falls after the 40m wait and asks again.
+        await vi.advanceTimersByTimeAsync(46 * 60_000)
 
         expect(fetchDeepSeekRateLimits).toHaveBeenCalledTimes(2)
       } finally {
