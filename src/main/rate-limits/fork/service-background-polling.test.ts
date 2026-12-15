@@ -116,8 +116,9 @@ describe('usage polling without a focused window', () => {
 
   it('polls on the timer while the window is unfocused, hidden and minimized', async () => {
     vi.useFakeTimers()
+    let service: RateLimitService | null = null
     try {
-      const service = new RateLimitService()
+      service = new RateLimitService()
       const window = new FakeRateLimitWindow()
       window.focused = false
       window.visible = false
@@ -138,20 +139,23 @@ describe('usage polling without a focused window', () => {
       }
       expect(vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length).toBeGreaterThan(afterStartup)
     } finally {
+      service?.stop()
       vi.useRealTimers()
     }
   })
 
   it('stops polling once the window is gone', async () => {
     vi.useFakeTimers()
+    let service: RateLimitService | null = null
     try {
-      const service = new RateLimitService()
+      service = new RateLimitService()
       service.start({ fetchImmediately: false })
       const before = vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length
 
       await vi.advanceTimersByTimeAsync(45 * 60 * 1000)
       expect(vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length).toBe(before)
     } finally {
+      service?.stop()
       vi.useRealTimers()
     }
   })

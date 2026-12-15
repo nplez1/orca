@@ -185,3 +185,5 @@
 1 src/shared/managed-pi-extension-file.ts
 6 src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-doctor.ts
 1 src/shared/remote-runtime/host-store/runtime-environment-rename.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+19 src/main/runtime/orchestration/db/orchestration-db.ts # fork schema-newer guard restored after review; one-shot startup
+5 src/main/runtime/orchestration/db/schema/migrate.ts

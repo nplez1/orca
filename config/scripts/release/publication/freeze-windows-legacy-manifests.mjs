@@ -117,10 +117,13 @@ export function assertBridgeClientRef(sourceDir) {
     )
   }
   const releaseChannel = readFileSync(releaseChannelPath, 'utf8')
-  if (
-    !releaseChannel.includes("WINDOWS_X64_UPDATE_CHANNEL = 'stable'") ||
-    !releaseChannel.includes("WINDOWS_ARM64_UPDATE_CHANNEL = 'stable-arm64'")
-  ) {
+  const readsBridgeChannels =
+    releaseChannel.includes("WINDOWS_X64_UPDATE_CHANNEL = 'stable'") &&
+    releaseChannel.includes("WINDOWS_ARM64_UPDATE_CHANNEL = 'stable-arm64'")
+  const readsForkChannels =
+    releaseChannel.includes("WINDOWS_X64_UPDATE_CHANNEL = 'latest'") &&
+    releaseChannel.includes("WINDOWS_ARM64_UPDATE_CHANNEL = 'latest-arm64'")
+  if (!readsBridgeChannels && !readsForkChannels) {
     throw new Error(
       `Switch release ref at ${root} does not read stable.yml / stable-arm64.yml in src/shared/updater/release-channel.ts; cut from a ref containing the bridge PR.`
     )

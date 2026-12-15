@@ -1,9 +1,7 @@
-/* eslint-disable max-lines -- Why: upstream-owned provider catalog; the fork's remote CLI usage routing rides inside it. */
 import type { ReactNode } from 'react'
 import type { DisableableUsageProviderId } from '../../../../shared/usage-provider-enablement'
 import { ZCODE_PLAN_SITE_CONSOLE_URLS } from '../../../../shared/agent-accounts/usage-credentials/zcode-plan-sites'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type { RateLimitState } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
@@ -55,20 +53,14 @@ import { renderFireworksAccountsSection } from './accounts-pane-fireworks-sectio
 import { renderCopilotAccountsSection } from './accounts-pane-copilot-section'
 import { GrokAccountsSection } from './accounts/providers/GrokAccountsSection'
 import { CursorAccountsSection } from './accounts/providers/CursorAccountsSection'
-import { RemoteCliUsageAccountsSection } from './accounts/providers/RemoteCliUsageAccountsSection'
-import type { RemoteCliUsageProvider } from './accounts/providers/remote-cli-usage-section-copy'
+import {
+  renderCliUsageSection,
+  type ProviderAccountsRemoteCliUsage
+} from './accounts/accounts-pane-remote-cli-usage'
 import {
   ZcodePlanAccountsSection,
   resolveZcodePlanSite
 } from './accounts/usage/ZcodePlanAccountsSection'
-
-export type ProviderAccountsRemoteCliUsage = {
-  environmentId: string
-  hostLabel: string
-  rateLimits: RateLimitState | null
-  loaded: boolean
-  onRefreshed: (provider: RemoteCliUsageProvider, next: RateLimitState | null) => void
-}
 
 export type ProviderAccountsSectionContext = {
   model: AccountsPaneSectionModel
@@ -83,44 +75,7 @@ export type ProviderAccountsSectionContext = {
   remoteCliUsage: ProviderAccountsRemoteCliUsage | null
 }
 
-function remoteCliAuthConfigured(
-  rateLimits: RateLimitState | null,
-  provider: RemoteCliUsageProvider
-): boolean {
-  if (provider === 'grok') {
-    return rateLimits?.grokAuthConfigured === true
-  }
-  if (provider === 'cursor') {
-    return rateLimits?.cursorAuthConfigured === true
-  }
-  return rateLimits?.copilotAuthConfigured === true
-}
-
-function renderCliUsageSection(
-  provider: RemoteCliUsageProvider,
-  context: ProviderAccountsSectionContext,
-  local: ReactNode
-): ReactNode {
-  const { accountOwnerKey, readsOwnerLocalAccounts, remoteCliUsage } = context
-  if (readsOwnerLocalAccounts) {
-    return local
-  }
-  if (!remoteCliUsage) {
-    return null
-  }
-  return (
-    <RemoteCliUsageAccountsSection
-      key={`${provider}:${accountOwnerKey}`}
-      provider={provider}
-      environmentId={remoteCliUsage.environmentId}
-      hostLabel={remoteCliUsage.hostLabel}
-      usage={remoteCliUsage.rateLimits?.[provider] ?? null}
-      authConfigured={remoteCliAuthConfigured(remoteCliUsage.rateLimits, provider)}
-      loaded={remoteCliUsage.loaded}
-      onRefreshed={(next) => remoteCliUsage.onRefreshed(provider, next)}
-    />
-  )
-}
+export type { ProviderAccountsRemoteCliUsage } from './accounts/accounts-pane-remote-cli-usage'
 
 /**
  * One entry per provider in AI Provider Accounts. The pane walks this list instead
