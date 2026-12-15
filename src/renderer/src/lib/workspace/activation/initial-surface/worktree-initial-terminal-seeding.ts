@@ -197,7 +197,8 @@ export function ensureWorktreeHasInitialTerminal(
   // survivor keeps renderableTabCount non-zero, so no terminal is added; and closeTabPreservingPty
   // (use-terminal-pane-lifecycle.ts) skips both close hooks for pane moves and retirement, where
   // re-seeding is the wanted outcome.
-  const shouldHonourClosedTerminalTombstone = isWorkspaceEmptiedForSeeding(store, worktreeId)
+  const shouldHonourClosedTerminalTombstone =
+    isWorkspaceEmptiedForSeeding(store, worktreeId) && opts?.reseedEmptiedWorkspace !== true
   // Why: an execution host that has not answered is not a host with no terminals; seeding into that
   // gap is what adds a tab per launch (STA-4658). Explicit launch work below is a request to create
   // a terminal now, so it stays ungated.

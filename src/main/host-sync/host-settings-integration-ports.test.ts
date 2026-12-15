@@ -123,7 +123,7 @@ vi.mock('../jenkins/jenkins-server-store', async () => {
       jenkinsState.protections.delete(serverId)
       return true
     },
-    readJenkinsServerToken: (serverId: string): string | null =>
+    readJenkinsServerToken: async (serverId: string): Promise<string | null> =>
       jenkinsState.unreadable.has(serverId) ? null : (jenkinsState.tokens.get(serverId) ?? null),
     hasJenkinsServerToken: async (serverId: string): Promise<boolean> =>
       jenkinsState.tokens.has(serverId),

@@ -4,6 +4,7 @@ import { getTuiAgentRestSignal } from '../../../shared/agent-status/title/tui-ag
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import { automationRunFailure } from '../../../shared/automations/history/automation-run-failure-copy'
+import { requireAutomationAgent } from '../../../shared/automations/launch/automation-command'
 import {
   findReusableAutomationRun,
   type ReusableAutomationRun
@@ -78,10 +79,11 @@ export async function sendToReusableSession(
 ): Promise<AutomationTerminalAgentLaunch | null> {
   const { automation, text } = request
   request.gate.check()
+  const agent = requireAutomationAgent(automation)
   const worktreeId = requireWorkspaceId(automation)
   const candidate = findReusableAutomationRun({
     automationId: automation.id,
-    agentId: automation.agentId,
+    agentId: agent,
     worktreeId,
     target: {
       hostId: getRepoExecutionHostId(request.target.repo),
@@ -133,7 +135,7 @@ export async function sendToReusableSession(
 
   if (candidate.kind === 'busy') {
     // A crashed/exited agent can leave a stale busy hook row behind; bare shell opens a fresh tab.
-    const foreground = await runtime.readLaunchedAgentForeground(ptyId, automation.agentId)
+    const foreground = await runtime.readLaunchedAgentForeground(ptyId, agent)
     request.gate.check()
     if (foreground === 'shell') {
       return null
@@ -143,7 +145,7 @@ export async function sendToReusableSession(
 
   if (candidate.kind === 'unreported') {
     // Agents with no status or title rest signal cannot settle within the bounded idle probe.
-    if (getTuiAgentRestSignal(automation.agentId) === 'none') {
+    if (getTuiAgentRestSignal(agent) === 'none') {
       return null
     }
     const hasOtherProviderAgent = runtime
@@ -153,12 +155,12 @@ export async function sendToReusableSession(
           row.providerSessionOnly &&
           row.agentType &&
           row.agentType !== 'unknown' &&
-          row.agentType !== automation.agentId
+          row.agentType !== agent
       )
     if (hasOtherProviderAgent) {
       return null
     }
-    const foreground = await runtime.readCommandMarkForeground(ptyId, automation.agentId)
+    const foreground = await runtime.readCommandMarkForeground(ptyId, agent)
     request.gate.check()
     // Without a status row, require exact agent proof so we never paste into bare shells or other programs.
     if (foreground !== 'agent') {
@@ -176,7 +178,7 @@ export async function sendToReusableSession(
 
   // Why after the busy checks: a busy stale pane still refuses so one worktree never runs twice;
   // only an idle pane on the account selected before a switch is left for a fresh launch.
-  const staleCodexAccount = await launchedOnAnotherCodexAccount(runtime, automation.agentId, ptyId)
+  const staleCodexAccount = await launchedOnAnotherCodexAccount(runtime, agent, ptyId)
   request.gate.check()
   if (staleCodexAccount) {
     return null
@@ -186,7 +188,7 @@ export async function sendToReusableSession(
     signal: request.gate.signal,
     runtime,
     handle: session.handle,
-    agent: automation.agentId,
+    agent,
     freshLaunch: false,
     text,
     // Windows cannot prove which agent is foreground; refuse only a proven shell.
@@ -196,7 +198,7 @@ export async function sendToReusableSession(
     request.gate.check()
     if (
       !runOwnHandle(runtime, session.previous) ||
-      (await runtime.readLaunchedAgentForeground(ptyId, automation.agentId)) === 'shell'
+      (await runtime.readLaunchedAgentForeground(ptyId, agent)) === 'shell'
     ) {
       request.gate.check()
       return null

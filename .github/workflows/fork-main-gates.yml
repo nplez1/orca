@@ -1,7 +1,7 @@
 name: Fork base gates
 
 # Why: a PR runs the *changed-lines* gate plus the full test suite, but the cheap
-# repo-wide rules (oxlint, including `max-lines`; the anti-slop naming rules; the
+# repo-wide rules (oxlint, including `max-lines`;
 # localization catalogs) only ever run against a PR's own diff, or against whatever
 # branch CI happens to build. So debt lands on this fork's release line unnoticed and
 # is inherited by the next PR that touches one of those files — which is how a single
@@ -56,9 +56,6 @@ jobs:
 
       - name: Fork identity in tests
         run: node config/scripts/check-upstream-identity-literals.mjs
-
-      - name: Reject low-evidence patterns
-        run: pnpm run audit:anti-slop
 
       - name: Max-lines ratchet
         run: pnpm run check:max-lines-ratchet

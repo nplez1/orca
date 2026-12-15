@@ -160,7 +160,7 @@ function makeRunnerHarness(overrides: Partial<OneHopRunnerDeps<FakeToken>> = {})
     prepareProxy: async () => {},
     resolveFeed: async () => ({
       kind: 'ready',
-      url: 'https://github.com/stablyai/orca/releases/download/v1.4.308',
+      url: 'https://github.com/nplez1/orca/releases/download/v1.4.308',
       tags: ['v1.4.308'],
       includePrerelease: false,
       delayedUpdate: null,

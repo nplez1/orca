@@ -67,7 +67,7 @@ export async function rerunJenkinsBuild(args: {
 
   let apiToken: string | null
   try {
-    apiToken = readJenkinsServerToken(server.id)
+    apiToken = await readJenkinsServerToken(server.id)
   } catch (error) {
     // A keychain denial is an auth problem the user can act on, not an unreachable server.
     return fail('unauthorized', location.serverUrl, errorMessage(error))

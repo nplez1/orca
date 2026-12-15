@@ -6,6 +6,7 @@ import { RemoteMobilePairingPane } from './pairing/RemoteMobilePairingPane'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
 import {
   LOCAL_SETTINGS_HOST_SCOPE,
+  isServerScope,
   type SettingsHostScope
 } from '../host-scope/settings-host-scope'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
@@ -33,7 +34,9 @@ export function MobileSettingsPane({
   )
   const updateSettings = appStoreActions.updateSettings
   const remoteEnvironmentId =
-    hostScope.target.kind === 'environment' && !isPairedWebClientWindow()
+    isServerScope(hostScope) &&
+    hostScope.target.kind === 'environment' &&
+    !isPairedWebClientWindow()
       ? hostScope.target.environmentId
       : null
 

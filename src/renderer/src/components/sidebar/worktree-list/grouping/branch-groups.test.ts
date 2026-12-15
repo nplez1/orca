@@ -10,6 +10,7 @@ import {
   PINNED_GROUP_KEY,
   getWorktreeLineageGroupKey
 } from '../../../../../../shared/sidebar-list/sections/group-keys'
+import { lineageChildRef } from '../../../../../../shared/sidebar-list/sections/row-builders'
 import type {
   BranchGroupMember,
   Row,
@@ -83,7 +84,9 @@ function rowFor(
     lineageChildCount: childIds.length,
     ...(childIds.length > 0
       ? {
-          lineageChildWorktreeIds: childIds,
+          lineageChildRefs: childIds.map((id) =>
+            lineageChildRef({ ...parent, id }, projectRepoMap.get(parent.repoId))
+          ),
           lineageGroupKey: getWorktreeLineageGroupKey(parent),
           lineageCollapsed: false
         }
@@ -149,7 +152,7 @@ describe('mergeSameBranchRows with lineage children', () => {
     const merged = itemAt(result, 0)
 
     expect(merged.lineageChildCount).toBe(3)
-    expect(merged.lineageChildWorktreeIds).toEqual([
+    expect(merged.lineageChildRefs?.map((ref) => ref.id)).toEqual([
       'wt-1-child',
       'wt-remote-child-a',
       'wt-remote-child-b'
@@ -244,8 +247,14 @@ describe('mergeSameBranchRows with the same hierarchy on both hosts', () => {
     const result = merge(rowsWithLeaves)
 
     expect(itemAt(result, 0).lineageChildCount).toBe(1)
-    expect(itemAt(result, 0).lineageChildWorktreeIds).toEqual(['wt-m5-mid', 'wt-win-mid'])
-    expect(itemAt(result, 1).lineageChildWorktreeIds).toEqual(['wt-m5-leaf', 'wt-win-leaf'])
+    expect(itemAt(result, 0).lineageChildRefs?.map((ref) => ref.id)).toEqual([
+      'wt-m5-mid',
+      'wt-win-mid'
+    ])
+    expect(itemAt(result, 1).lineageChildRefs?.map((ref) => ref.id)).toEqual([
+      'wt-m5-leaf',
+      'wt-win-leaf'
+    ])
     expect(itemAt(result, 2).lineageChildCount).toBe(0)
   })
 
@@ -268,7 +277,7 @@ describe('mergeSameBranchRows with the same hierarchy on both hosts', () => {
       LOCAL_EXECUTION_HOST_ID,
       'ssh:gpu-vm'
     ])
-    expect(root.lineageChildWorktreeIds).toEqual(['wt-m5-mid', 'wt-win-mid'])
+    expect(root.lineageChildRefs?.map((ref) => ref.id)).toEqual(['wt-m5-mid', 'wt-win-mid'])
     expect(rowKeys(result).slice(1)).toEqual([localMid.rowKey, localLeaf.rowKey])
   })
 
@@ -364,7 +373,10 @@ describe('mergeSameBranchRows with children on different branches', () => {
     ])
 
     expect(itemAt(result, 0).lineageChildCount).toBe(2)
-    expect(itemAt(result, 0).lineageChildWorktreeIds).toEqual(['wt-1-child', 'wt-remote-child'])
+    expect(itemAt(result, 0).lineageChildRefs?.map((ref) => ref.id)).toEqual([
+      'wt-1-child',
+      'wt-remote-child'
+    ])
   })
 
   it('moves a three-deep chain intact', () => {

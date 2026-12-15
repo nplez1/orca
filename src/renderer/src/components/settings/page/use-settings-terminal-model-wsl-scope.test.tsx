@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
 import type { Project } from '../../../../../shared/project/project-types'
 import { ProjectWindowsRuntimeSetting } from '../repository/runtime/ProjectWindowsRuntimeSetting'
+import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { useSettingsTerminalModel } from './use-settings-terminal-model'
 
 const caps = (hostPlatform: NodeJS.Platform | null, wslDistros: string[]) => ({
@@ -30,6 +31,9 @@ afterEach(cleanup)
 it('gives a local project the desktop WSL distros while Settings is scoped to a WSL host', () => {
   const model: Parameters<typeof useSettingsTerminalModel>[0] = {
     settingsHostScope: {
+      hostId: toRuntimeExecutionHostId('wsl-ubuntu'),
+      label: 'wsl-ubuntu',
+      equivalentHostIds: [toRuntimeExecutionHostId('wsl-ubuntu')],
       target: { kind: 'environment', environmentId: 'wsl-ubuntu' },
       available: true
     },

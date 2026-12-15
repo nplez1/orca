@@ -75,6 +75,22 @@ export function aiCommitPrPickerDraft(entry: AgentPickerEntry) {
   return { ...agentPickerDraft(entry), choices: entry.terminal }
 }
 
+export function commitMessagePickerModel(entries: AgentPickerEntry[]): NewTabAgentMenuModel {
+  const detectedIds = entries.map((entry) => entry.agent)
+  return {
+    state: 'settled',
+    rows: entries.flatMap((entry) => entry.rows),
+    detection: {
+      detectedIds,
+      isLoading: false,
+      detectionFailed: false,
+      isRefreshing: false,
+      needsServerUpdate: false,
+      refresh: async () => detectedIds
+    }
+  }
+}
+
 export function buildCommitMessageBaseEntries(
   actionId: SourceControlTextActionId
 ): AgentPickerEntry[] {

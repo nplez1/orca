@@ -1,9 +1,11 @@
 {
   "auto.components.right.sidebar.ChecksPanel.d00ebdc402": "Resolve {{value0}} Comments With AI",
-  "auto.components.TaskPage.eec0c5c079": "Search...",
   "auto.components.settings.BrowserLinkRoutingBackgroundSetting.description": "Links from the terminal, chat, and markdown join the browser without taking focus from where you clicked.",
   "auto.components.settings.BrowserLinkRoutingSetting.description": "Open http(s) links from anywhere in Orca in its built-in browser. Sign-in pages and {{shortcut}} always use your system browser.",
   "auto.components.settings.BrowserLinkRoutingSetting.descriptionBase": "Open http(s) links from anywhere in Orca in its built-in browser. Sign-in pages still open in your system browser.",
+  "auto.components.settings.CliSection.installDescription.darwin": "Register `orca` in /usr/local/bin.",
+  "auto.components.settings.CliSection.installDescription.linux": "Register `orca-ide` in ~/.local/bin.",
+  "auto.components.settings.CliSection.installDescription.win32": "Register `orca` in your user PATH.",
   "auto.components.settings.ExperimentalPane.agentDashboard.description": "Kanban board for monitoring agents across worktrees, in-window or as a pop-out.",
   "auto.components.settings.FloatingWorkspacePane.81afb79785": "New floating terminal tabs start here. Markdown notes are saved in Orca's app-owned floating workspace.",
   "auto.components.settings.OpenAiTranscriptionKeyDialog.d246b2bdb3": "Local runtime keys are stored in ~/.orca using Electron encrypted storage when available.",

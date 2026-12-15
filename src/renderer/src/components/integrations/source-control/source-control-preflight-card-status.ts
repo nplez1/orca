@@ -81,7 +81,7 @@ export function usePickedPreflightCardStatuses(
     unavailable: picked.unreachableNote !== null,
     unreachableNote: picked.unreachableNote,
     canRecheck: hostScope.available,
-    host: { target: hostScope.target, followsWorkspace: false },
+    host: hostScope.target ? { target: hostScope.target, followsWorkspace: false } : null,
     refresh: () => picked.recheck(),
     refreshAfterWrite: () => picked.recheck({ supersedePending: true })
   }

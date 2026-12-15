@@ -64,6 +64,7 @@ export type ProviderAccountsSectionContext = {
   accountOwnerKey: string
   accountOwnerPlatform: NodeJS.Platform | null
   usageCredentialHost: UsageCredentialHost
+  usageCredentialHostNamed: boolean
   usageHostSettings: UsageHostSettingsModel
 }
 
@@ -177,10 +178,17 @@ export const getProviderAccountsSections = createLocalizedCatalog(
           label={translate('auto.components.settings.AccountsPane.0d8e77bc40', 'Open console')}
         />
       ),
-      renderBody: ({ model, accountOwnerKey, usageCredentialHost, usageHostSettings }) => (
+      renderBody: ({
+        model,
+        accountOwnerKey,
+        usageCredentialHost,
+        usageCredentialHostNamed,
+        usageHostSettings
+      }) => (
         <MiniMaxAccountsSection
           key={`minimax:${accountOwnerKey}`}
           host={usageCredentialHost}
+          hostNamed={usageCredentialHostNamed}
           usageSettings={usageHostSettings}
           miniMaxRateLimits={model.isRemoteAccountScope ? null : model.miniMaxRateLimits}
           recordFeatureInteraction={model.recordFeatureInteraction}
@@ -343,10 +351,16 @@ export const getProviderAccountsSections = createLocalizedCatalog(
           />
         ) : null
       },
-      renderBody: ({ accountOwnerKey, usageCredentialHost, usageHostSettings }) => (
+      renderBody: ({
+        accountOwnerKey,
+        usageCredentialHost,
+        usageCredentialHostNamed,
+        usageHostSettings
+      }) => (
         <ZcodePlanAccountsSection
           key={`zcode:${accountOwnerKey}`}
           host={usageCredentialHost}
+          hostNamed={usageCredentialHostNamed}
           usageSettings={usageHostSettings}
         />
       )

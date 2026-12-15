@@ -1,6 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import { botAgentLabel } from '@/components/bots/bot-presentation'
 import { getAgentLabel } from './automation-draft-model'
+import { getAutomationRunnerLabel } from '../automation-runner-label'
 import type {
   Automation,
   AutomationBotTarget
@@ -20,6 +21,9 @@ export function runsOnChatAgent(automation: Pick<Automation, 'bot'>): boolean {
 export function automationAgentLabel(automation: Pick<Automation, 'bot' | 'agentId'>): string {
   if (runsOnChatAgent(automation)) {
     return translate('automations.botTarget.agentInChat', "This chat's agent")
+  }
+  if (!automation.agentId) {
+    return getAutomationRunnerLabel(automation)
   }
   return automation.bot ? botAgentLabel(automation.agentId) : getAgentLabel(automation.agentId)
 }

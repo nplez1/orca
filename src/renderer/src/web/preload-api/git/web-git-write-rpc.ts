@@ -13,6 +13,7 @@ export async function callGitWriteRpc<TResult>(
     method,
     { worktree: toRuntimeWorktreeSelector(worktree.id), ...params },
     undefined,
+    undefined,
     GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS
   )
 }

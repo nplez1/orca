@@ -8,7 +8,12 @@ import { getLocalPreflightContext } from '@/runtime/hosts/preflight/local-prefli
 import { localPreflightContextKey } from '@/runtime/hosts/preflight/local-preflight-context-key'
 import { replaceRuntimeEnvironmentRevisions } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
-import type { SettingsHostScope } from '../../settings/host-scope/settings-host-scope'
+import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_SETTINGS_HOST_SCOPE,
+  type SettingsHostScope,
+  type SettingsServerScope
+} from '../../settings/host-scope/settings-host-scope'
 import { IntegrationsPane } from '../../settings/integrations/IntegrationsPane'
 import { BitbucketIntegrationCard } from './bitbucket-integration-card'
 import { getPreflightIntegrationStatuses } from './integrations-pane-status'
@@ -33,7 +38,10 @@ vi.mock('@/runtime/rpc/compatibility/runtime-capability-proof', () => ({
 }))
 
 const environmentId = 'review-host'
-const scope: SettingsHostScope = {
+const scope: SettingsServerScope = {
+  hostId: toRuntimeExecutionHostId(environmentId),
+  label: environmentId,
+  equivalentHostIds: [toRuntimeExecutionHostId(environmentId)],
   target: { kind: 'environment', environmentId },
   available: true
 }
@@ -201,7 +209,7 @@ it('forwards picked unreachableNote and uses refreshAfterWrite on local Bitbucke
       disconnect: localDisconnect
     }
   }
-  const localScope: SettingsHostScope = { target: { kind: 'local' }, available: true }
+  const localScope = LOCAL_SETTINGS_HOST_SCOPE
   const refresh = vi.fn()
   const refreshAfterWrite = vi.fn()
   const baseCard: PreflightCardStatuses = {
@@ -270,7 +278,7 @@ it('refreshes the current store preflight when handoff happens mid-disconnect', 
       }
     }
   }
-  const localScope: SettingsHostScope = { target: { kind: 'local' }, available: true }
+  const localScope = LOCAL_SETTINGS_HOST_SCOPE
   const pickedRefreshAfterWrite = vi.fn()
   const pickedCard: PreflightCardStatuses = {
     statuses: getPreflightIntegrationStatuses(
@@ -336,8 +344,11 @@ it('ignores stale picked preflight recheck callbacks after switching hosts', asy
     latest = usePickedPreflightCardStatuses(hostScope)
     return null
   }
-  const hostA: SettingsHostScope = { target: { kind: 'local' }, available: true }
-  const hostB: SettingsHostScope = {
+  const hostA: SettingsHostScope = LOCAL_SETTINGS_HOST_SCOPE
+  const hostB: SettingsServerScope = {
+    hostId: toRuntimeExecutionHostId(environmentId),
+    label: environmentId,
+    equivalentHostIds: [toRuntimeExecutionHostId(environmentId)],
     target: { kind: 'environment', environmentId },
     available: true
   }

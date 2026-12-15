@@ -7,13 +7,6 @@
   },
   "deletions": [
     {
-      "path": "src/renderer/src/components/right-sidebar/FileExplorerSearchOverlay.tsx",
-      "commit": "a0e7ea01b03",
-      "class": "fork-refactor",
-      "status": "expected-deletion",
-      "reason": "Superseded by upstream's `FileExplorerSearchPane`. This fork's overlay imported `SearchResultsPane` and `useFileSearchPanel`, both retired upstream in the 2026-12 sync (e7e41da89, merge a0e7ea01b03), so it could not compile and nothing at HEAD referenced it. Deleting it follows upstream's shape rather than restoring a dead fork copy; convergence-ledger.md § Explorer name filter and the path index is the surrounding decision."
-    },
-    {
       "path": "src/main/pi/managed-extensions/agent-status/agent-status-extension-held-turn-repost.test.ts",
       "commit": "ff2c90c5211",
       "upstreamBlob": "e1bb6e39464415e2be451dcf666ac7e2b0d5a2cf",
@@ -274,13 +267,6 @@
       "class": "fork-refactor",
       "status": "expected-deletion",
       "reason": "The fork removed the onboarding landing star-state helper; no module at HEAD references it. Deleted in an earlier merge resolution with no commit of its own, so it was never asserted here."
-    },
-    {
-      "path": "src/renderer/src/components/settings/workspaces/directory/host-scoped-setting-scope.ts",
-      "upstreamBlob": "1684941176ee48c059ee19603650c82b6351998c",
-      "class": "fork-refactor",
-      "status": "expected-deletion",
-      "reason": "The fork replaced the directory host-scope helper with the shared settings host-scope module; no module at HEAD references this path. Deleted in an earlier merge resolution with no commit of its own, so it was never asserted here."
     },
     {
       "path": "src/renderer/src/popout.tsx",
@@ -3089,6 +3075,83 @@
       "status": "expected-deletion",
       "supersededBy": "nothing — upstream removed Gemini CLI support (#48447) in the 2026-11-26 sync",
       "reason": "Member of the deleted `gemini` row; see USAGE_PROVIDER_MANIFEST.gemini."
+    },
+    {
+      "path": "src/main/host/electron-manual-redirect-fetch.ts",
+      "symbol": "channel:login",
+      "status": "expected-deletion",
+      "supersededBy": "answerProxyLoginOnce in src/main/network/electron-proxy-credentials.ts, called by electron-client-request-fetch.ts",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/renderer/src/app-shell/chrome/use-window-visibility-effects.ts",
+      "symbol": "VisibilityActions",
+      "status": "expected-deletion",
+      "supersededBy": "appStoreActions in @/store/actions (upstream replaced the selector snapshot)",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-session-refresh.ts",
+      "symbol": "ConditionalSnapshot",
+      "status": "expected-deletion",
+      "supersededBy": "the inline `AiVaultConditionalSnapshot & { scopeKey: string }` type in the same file",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/renderer/src/components/settings/search/settings-search.ts",
+      "symbol": "scoreSettingsSearchPhrase.allWordsTokens",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's fuzzy-search rewrite (settings-search-fuzzy.ts) in this file",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "listEditFields",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-issue-edit-metadata.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "getBoardOverview",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-board-queries.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "listBoardIssues",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-board-queries.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "listBoards",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-board-queries.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/jira/issues.ts",
+      "symbol": "getIssueSprintAssignment",
+      "status": "expected-deletion",
+      "supersededBy": "the concrete module src/main/jira/jira-sprint-queries.ts",
+      "reason": "upstream deleted the jira/issues barrel; the fork's importers were re-pointed at the concrete modules (jira-board-handlers.ts, lazy-jira-handlers.ts, register-handlers.ts)."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-account-refresh.ts",
+      "symbol": "RateLimitServiceAccountRefresh.invalidateDeepSeekCredentialState",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServicePolling.invalidateDeepSeekCredentialState in service-polling.ts",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-polling.ts",
+      "symbol": "RateLimitServicePolling.refreshActiveWindow",
+      "status": "expected-deletion",
+      "supersededBy": "RateLimitServicePolling.refreshActiveWindowWhen in the same file",
+      "reason": "the 2026-12-15 sync resolved this file to upstream's refactored shape, which supersedes the fork's earlier in-file addition; the capability lives in the named replacement and no caller lost it."
     }
   ]
 }

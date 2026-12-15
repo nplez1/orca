@@ -21,7 +21,9 @@ const NULLABLE_STRING_FIELDS = [
   'createdAt',
   'updatedAt',
   'firstUserPrompt',
-  'lastUserPrompt'
+  'lastUserPrompt',
+  'lineageParentSessionPath',
+  'declaredSubagentAgentType'
 ] as const
 const NUMBER_FIELDS = [
   'messageCount',
@@ -131,6 +133,8 @@ function readAccumulator(value: unknown, filePath: string): AccumulatorSnapshot 
     totalTokens: 0,
     queuedMessageCount: 0,
     subagentTranscriptCount: 0,
+    lineageParentSessionPath: null,
+    declaredSubagentAgentType: null,
     earliestTimestampMs: 0,
     latestTimestampMs: 0
   }

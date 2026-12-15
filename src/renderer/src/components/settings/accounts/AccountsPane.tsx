@@ -317,6 +317,7 @@ export function AccountsPane({
     accountOwnerKey,
     accountOwnerPlatform,
     usageCredentialHost,
+    usageCredentialHostNamed,
     usageHostSettings
   }
   // Why its own context: these providers have no usage meter, so their sections read account state only.

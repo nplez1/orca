@@ -3,7 +3,7 @@ import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits
 import type { ClaudeEnvPatch } from '../../claude-accounts/runtime-auth/environment'
 import { buildClaudeChildProcessEnv } from '../../claude/child-process/claude-child-process-environment'
 import { createClaudeCodeProcessSpawn } from '../../claude/child-process/claude-agent-sdk-process-spawn'
-import { loadClaudeAgentSdk } from '../../claude/claude-stream-json-connection'
+import { loadClaudeAgentSdk } from '../../claude/claude-agent-sdk-loader'
 import { resolveClaudeCommand } from '../../codex-cli/command'
 import { resolveHiddenProbeCwd } from '../../lib/hidden-probe-cwd'
 import { mapClaudeCliRateLimitInfo, mapClaudeCliUsageResponse } from './claude-cli-usage-response'

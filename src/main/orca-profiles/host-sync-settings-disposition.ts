@@ -159,5 +159,38 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   workspaceBoardAvailable: 'hostLocal',
   worktreeCardStyleInSettings: 'hostLocal',
   // Why hostLocal: repo ids as this host registered them, like `defaultRepoSelection`.
-  wslDriveLegacyGitRepoIds: 'hostLocal'
+  wslDriveLegacyGitRepoIds: 'hostLocal',
+  // 2026-12 merge: upstream brought these in; classified here for the same reason.
+  // Why replicated: update and editor preferences, like `automaticUpdateMode` and `editorWordWrap`.
+  agentCliUpdateMode: 'replicated',
+  browserSuggestSignInImport: 'replicated',
+  editorKeybindings: 'replicated',
+  editorRemoteJsonSchemas: 'replicated',
+  // Why replicated: chat and browser preferences, like `nativeChatComposerDetails` and `openLinksInAppInBackground`.
+  nativeChatClaudeArtifactTool: 'replicated',
+  nativeChatContinueInTerminalButton: 'replicated',
+  openLinksInAppPlacement: 'replicated',
+  // Why replicated: skip-confirmation choices, like every other `skip…Confirm` key.
+  skipBotAgentSwitchConfirm: 'replicated',
+  skipForcePushConfirm: 'replicated',
+  // Why replicated: terminal and card presentation preferences, like `terminalLigatures` and `worktreeCardDetailsRow`.
+  terminalRemotePredictiveEcho: 'replicated',
+  terminalRemotePredictiveEchoStyle: 'replicated',
+  worktreeCardProjectBadge: 'replicated',
+  worktreeCardProjectName: 'replicated',
+  // Why hostLocal: a prompt this install already showed, like `languagePackSuggestionShown`.
+  agentCliAutoUpdatePromptSeen: 'hostLocal',
+  // Why hostLocal: names a host this machine selects, like `activeRuntimeEnvironmentId`.
+  defaultWorktreeHostId: 'hostLocal',
+  // Why hostLocal: helper processes run on this machine's runtime, like `experimentalEphemeralVms`.
+  experimentalBunAotRuntime: 'hostLocal',
+  // Why hostLocal: a network interface and local pairing path on this machine, like `runtimePairingInterface`.
+  mobilePairingInterface: 'hostLocal',
+  mobilePairingRelayLocalPath: 'hostLocal',
+  // Why hostLocal: rollout state frozen at first load, like `floatingWorkspaceInSettings`.
+  orcaChatHistoryNoticeEligible: 'hostLocal',
+  // Why hostLocal: notices and asks this install showed about this machine's WSL distros, like `wslHostOfferDismissed`.
+  wslBridgeRemovalNoticesDismissed: 'hostLocal',
+  wslDriveRuntimeAsk: 'hostLocal',
+  wslRuntimeRetiredNoticeRepoIds: 'hostLocal'
 } as const satisfies Record<keyof GlobalSettings, SettingsFieldHostSyncDisposition>

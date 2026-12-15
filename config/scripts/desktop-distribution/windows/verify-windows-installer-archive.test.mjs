@@ -101,7 +101,7 @@ describe('verify-windows-installer-archive', () => {
           browserName: 'agent-browser-win32-arm64.exe',
           browserSha256: '1'.repeat(64),
           files: {
-            'bin/orca.exe': 'c'.repeat(64),
+            'bin/orca-np.exe': 'c'.repeat(64),
             'ripgrep/win32-arm64/rg.exe': 'd'.repeat(64)
           }
         },
@@ -111,7 +111,7 @@ describe('verify-windows-installer-archive', () => {
           browserName: 'agent-browser-win32-x64.exe',
           browserSha256: '2'.repeat(64),
           files: {
-            'bin/orca.exe': 'e'.repeat(64),
+            'bin/orca-np.exe': 'e'.repeat(64),
             'ripgrep/win32-x64/rg.exe': 'f'.repeat(64)
           }
         }
@@ -124,8 +124,8 @@ describe('verify-windows-installer-archive', () => {
       'resources/orcad-template/orcad-template.json',
       'resources/orcad-template/orcad.js',
       'resources/orcad-template/targets/win32-arm64/agent-browser-win32-arm64.exe',
-      'resources/orcad-template/targets/win32-arm64/bin/orca.exe',
-      'resources/orcad-template/targets/win32-x64/bin/orca.exe',
+      'resources/orcad-template/targets/win32-arm64/bin/orca-np.exe',
+      'resources/orcad-template/targets/win32-x64/bin/orca-np.exe',
       'resources/ripgrep/win32-arm64/rg.exe',
       'resources/ripgrep/win32-x64/rg.exe'
     ])

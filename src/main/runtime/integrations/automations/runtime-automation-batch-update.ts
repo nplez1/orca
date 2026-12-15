@@ -88,7 +88,10 @@ export async function updateRuntimeAutomations(
           typeof updates.clearBotChat === 'object' ? updates.clearBotChat.home : undefined
         const nextBot = !rest.home && home ? { ...rest, home } : rest
         const agent = botAutomationAgent(nextBot, bot)
-        assertNoBotOwnedSettings(updates, agent)
+        assertNoBotOwnedSettings(
+          { ...updates, agentId: updates.agentId === null ? '' : updates.agentId },
+          agent
+        )
         patch.bot = nextBot
         patch.agentId = agent
         patch.workspaceId = botAutomationTarget(bot).workspaceId
@@ -106,7 +109,10 @@ export async function updateRuntimeAutomations(
         const bot = botsById?.get(current.bot.botId)
         const agent = !bot ? current.agentId : botAutomationSetup(current.bot, bot).agent
         try {
-          assertNoBotOwnedSettings(updates, agent)
+          assertNoBotOwnedSettings(
+            { ...updates, agentId: updates.agentId === null ? '' : updates.agentId },
+            agent ?? ''
+          )
         } catch (error) {
           slots.push({ kind: 'error', result: { id, error } })
           continue

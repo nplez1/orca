@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import * as rpc from '@/runtime/rpc/calls/runtime-rpc-call'
 import { createGlobalSettingsFixture } from '../../../../../shared/settings/global-settings-test-fixture'
 import { LOCAL_SETTINGS_HOST_SCOPE } from '../host-scope/settings-host-scope'
+import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { ClaudeSubagentNavigationSetting } from './AgentsPane'
 import { viewClaudeAgentFromRow } from '@/lib/agent-session/navigation/claude-agent-row-view'
 import * as activeTerminal from '@/lib/agent-session/messaging/terminal/active-agent-note-target'
@@ -105,7 +106,7 @@ describe('ClaudeSubagentNavigationSetting', () => {
         <ClaudeSubagentNavigationSetting
           settings={createGlobalSettingsFixture({ claudeSubagentNavigationEnabled: true })}
           updateSettings={vi.fn()}
-          hostScope={{ target: { kind: 'local' }, available: true }}
+          hostScope={LOCAL_SETTINGS_HOST_SCOPE}
         />
       </TooltipProvider>
     )
@@ -118,6 +119,9 @@ describe('ClaudeSubagentNavigationSetting', () => {
           settings={createGlobalSettingsFixture({ claudeSubagentNavigationEnabled: true })}
           updateSettings={vi.fn()}
           hostScope={{
+            hostId: toRuntimeExecutionHostId('env-offline'),
+            label: 'env-offline',
+            equivalentHostIds: [toRuntimeExecutionHostId('env-offline')],
             target: { kind: 'environment', environmentId: 'env-offline' },
             available: false
           }}
@@ -134,6 +138,9 @@ describe('ClaudeSubagentNavigationSetting', () => {
           settings={createGlobalSettingsFixture({ claudeSubagentNavigationEnabled: true })}
           updateSettings={vi.fn()}
           hostScope={{
+            hostId: toRuntimeExecutionHostId('env-online'),
+            label: 'env-online',
+            equivalentHostIds: [toRuntimeExecutionHostId('env-online')],
             target: { kind: 'environment', environmentId: 'env-online' },
             available: true
           }}

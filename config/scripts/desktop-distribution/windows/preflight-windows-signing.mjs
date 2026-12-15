@@ -28,7 +28,7 @@ const DEFAULT_ARCH_LAYOUTS = [
 
 const REQUIRED_UNPACKED_FILES = [
   'Orca.exe',
-  'resources/bin/orca.exe',
+  'resources/bin/orca-np.exe',
   'resources/bin/orca-agent-hook.exe',
   'resources/bin/orca-terminal-host.exe',
   'resources/elevate.exe'

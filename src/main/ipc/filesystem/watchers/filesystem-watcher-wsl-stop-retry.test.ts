@@ -56,6 +56,7 @@ const sender = {
 }
 const token = (): LocalWatcherInstallToken => ({
   cancelled: false,
+  indexConsumers: new Set(),
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the install reads only these sender methods.
   listeners: new Map([[1, sender as unknown as Electron.WebContents]]),
   abortController: new AbortController()

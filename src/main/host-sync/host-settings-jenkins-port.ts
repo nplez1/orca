@@ -59,7 +59,7 @@ export function createHostSettingsJenkinsPort(): HostSettingsCredentialPort {
     }
     let token: string | null
     try {
-      token = readJenkinsServerToken(serverId)
+      token = await readJenkinsServerToken(serverId)
     } catch {
       return { kind: 'unreadable' }
     }

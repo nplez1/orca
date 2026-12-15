@@ -156,7 +156,7 @@ export async function testJenkinsServerById(serverId: string): Promise<JenkinsSe
     return await probeJenkinsServer({
       baseUrl: server.baseUrl,
       username: server.username,
-      apiToken: readJenkinsServerToken(server.id)
+      apiToken: await readJenkinsServerToken(server.id)
     })
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }

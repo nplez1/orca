@@ -140,7 +140,7 @@ export function listIndexedSessions(
     // Every term must appear, which is the rule the client's own filter applies;
     // `parseVaultQuery` is that filter's parser, so operator text is already gone.
     for (const term of parseVaultQuery(args.query).terms) {
-      const pattern = `%${escapeLikePattern(term)}%`
+      const pattern = `%${escapeLikePattern(term.lower)}%`
       conditions.push(
         `(${QUERY_COLUMNS.map((column) => `${column} LIKE ? ESCAPE '\\'`).join(' OR ')})`
       )

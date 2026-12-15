@@ -33,7 +33,7 @@ export type RunEphemeralVmRuntimeContextMenuItemArgs = {
 export async function runEphemeralVmRuntimeContextMenuItem(
   args: RunEphemeralVmRuntimeContextMenuItemArgs
 ): Promise<EphemeralVmRuntimeContextMenuItemRun> {
-  const resolved = getRuntimeRecipeContext(args.store, args.userDataPath, args.runtimeId)
+  const resolved = await getRuntimeRecipeContext(args.store, args.userDataPath, args.runtimeId)
   const runtime = resolved.runtime
   // Why a throw: the item's hook is handed the create's result to address the same machine, so a
   // write-ahead record with no result yet has nothing to run an item against.

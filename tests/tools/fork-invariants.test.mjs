@@ -279,6 +279,7 @@ describe('install-owned names', () => {
   const serveInput = (platform) => ({
     platform,
     homeDir: '/Users/probe',
+    systemdUnitDir: '/Users/probe/.config/systemd/user',
     command: '/usr/local/bin/orca-np',
     userDataPath: '/Users/probe/Library/Application Support/orca-np',
     defaultUserDataPath: '/Users/probe/Library/Application Support/orca-np',

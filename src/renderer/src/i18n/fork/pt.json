@@ -3,8 +3,7 @@
     "components": {
       "settings": {
         "AccountsPane": {
-          "340d6f7a85": null,
-          "remoteScopeAuthContext": null
+          "340d6f7a85": null
         },
         "OpenAiTranscriptionKeyDialog": {
           "d246b2bdb3": "As chaves do runtime local são armazenadas em ~/.orca-np usando armazenamento criptografado do Electron quando disponível."
@@ -29,9 +28,7 @@
             "modePopout": null
           }
         },
-        "GeneralWorkspaceSettingsSection": {
-          "a8ce626e4b": null
-        },
+        "GeneralWorkspaceSettingsSection": {},
         "appearance": {
           "search": {
             "931c53cd16": null,

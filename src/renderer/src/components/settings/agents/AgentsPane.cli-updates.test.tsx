@@ -19,6 +19,7 @@ import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/run
 import * as rpc from '@/runtime/rpc/calls/runtime-rpc-call'
 import * as owner from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { LOCAL_SETTINGS_HOST_SCOPE } from '../host-scope/settings-host-scope'
+import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { queuedConsent, useConsentFleet } from './agent-cli-consent-fleet'
 import { AgentCliUpdateCheckSetting, MachineUpdates } from './AgentsPane'
 
@@ -82,6 +83,9 @@ it.each([undefined, 'auto'] as const)('locks every team segment for %s', (agentC
 
 const local = LOCAL_SETTINGS_HOST_SCOPE
 const scope = (environmentId: string) => ({
+  hostId: toRuntimeExecutionHostId(environmentId),
+  label: environmentId,
+  equivalentHostIds: [toRuntimeExecutionHostId(environmentId)],
   target: { kind: 'environment' as const, environmentId },
   available: true
 })

@@ -68,7 +68,8 @@ export const commentsPanel = defineFixture({
       commentsError={JIRA_SCOPE_ERROR}
       commentsLoading={false}
       retryComments={() => {}}
-      onUse={() => {}}
+      attachedWorkspaceLabel={null}
+      onOpenOrStartWorkspace={() => {}}
       actionItems={[]}
     />
   ),
@@ -91,7 +92,7 @@ export const boardMoveDialog = defineFixture({
       pending={false}
       onClose={() => {}}
       onChoose={() => {}}
-      onSubmit={async () => {}}
+      onSubmit={async () => ({ ok: true })}
       onRetry={() => {}}
     />
   ),

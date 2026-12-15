@@ -22,7 +22,7 @@ function seedValidWorkspace(
     const unpacked = join(rootDir, 'dist', unpackedName)
     for (const rel of [
       'Orca.exe',
-      'resources/bin/orca.exe',
+      'resources/bin/orca-np.exe',
       'resources/bin/orca-agent-hook.exe',
       'resources/bin/orca-terminal-host.exe',
       'resources/elevate.exe',
@@ -41,7 +41,7 @@ function seedValidWorkspace(
 
     const listRelPaths = [
       'Orca.exe',
-      'resources/bin/orca.exe',
+      'resources/bin/orca-np.exe',
       'resources/bin/orca-agent-hook.exe',
       'resources/bin/orca-terminal-host.exe',
       'resources/elevate.exe',
@@ -61,7 +61,7 @@ function seedValidWorkspace(
           stagedPath,
           cacheFile: `${'a'.repeat(64)}.node`
         }
-      } else if (needsSigning && rel === 'resources/bin/orca.exe') {
+      } else if (needsSigning && rel === 'resources/bin/orca-np.exe') {
         const stagedPath = `${arch}/${rel}`
         const fullStage = join(rootDir, 'combined-inner-stage', ...stagedPath.split('/'))
         mkdirSync(join(fullStage, '..'), { recursive: true })
@@ -255,7 +255,7 @@ describe('preflight-windows-signing', () => {
       mkdirSync(cacheDir, { recursive: true })
       const files = {
         'Orca.exe': makePe('orca-'.repeat(200)),
-        'resources/bin/orca.exe': makePe('cli'),
+        'resources/bin/orca-np.exe': makePe('cli'),
         'resources/bin/orca-agent-hook.exe': makePe('hook'),
         'resources/bin/orca-terminal-host.exe': makePe('host'),
         'resources/elevate.exe': makePe('el'),
@@ -273,7 +273,7 @@ describe('preflight-windows-signing', () => {
         writeFileSync(stagePath, buf)
         const isMiss =
           (missOnly === 'node' && rel.endsWith('.node')) ||
-          (missOnly === 'exe' && rel === 'resources/bin/orca.exe')
+          (missOnly === 'exe' && rel === 'resources/bin/orca-np.exe')
         if (!isMiss) {
           const ext = rel.endsWith('.node') ? '.node' : '.exe'
           writeFileSync(join(cacheDir, `${sha(buf)}${ext}`), signPe(buf))

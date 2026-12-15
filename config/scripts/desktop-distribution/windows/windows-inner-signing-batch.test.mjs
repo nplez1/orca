@@ -337,7 +337,7 @@ describe('windows-inner-signing-batch', () => {
     writeFileSync(join(cacheDir, `${sha256(uninstaller)}.exe`), makeSyntheticSignedPe(uninstaller))
 
     writeStageFile('x64', 'Orca.exe', orca)
-    writeStageFile('x64', 'resources/bin/orca.exe', helper)
+    writeStageFile('x64', 'resources/bin/orca-np.exe', helper)
     writeStageFile('x64', 'resources/small.node', smallAddon)
     writeStageFile('x64', 'resources/big.node', bigAddon)
     writeStageFile('x64', 'uninstaller/orca-uninstaller.exe', uninstaller)
@@ -506,7 +506,7 @@ describe('windows-inner-signing-batch', () => {
     const x64Files = {
       'Orca.exe': makeSyntheticUnsignedPe('x64-orca'),
       'resources/ripgrep/win32-arm64/rg.exe': makeSyntheticUnsignedPe('x64-bundled-arm64-rg'),
-      'resources/orcad-template/targets/win32-arm64/bin/orca.exe': makeSyntheticUnsignedPe(
+      'resources/orcad-template/targets/win32-arm64/bin/orca-np.exe': makeSyntheticUnsignedPe(
         'x64-bundled-arm64-orcad-cli'
       ),
       'resources/node_modules/node-pty/build/Release/conpty_console_list.node':

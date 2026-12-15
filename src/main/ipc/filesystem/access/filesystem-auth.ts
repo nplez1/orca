@@ -10,6 +10,7 @@ import { PATH_OUTSIDE_ALLOWED_DIRECTORIES } from '../../../../shared/file-access
 import { getAllowedRoots } from './filesystem-allowed-roots'
 import { assertWslBridgePathOnline } from '../../../wsl/filesystem/wsl-unc-access-gate'
 import {
+  isDescendantOrEqual,
   isDescendantOrEqualAsync,
   isDescendantOrEqualExact,
   isDescendantOrEqualToAnyAsync,

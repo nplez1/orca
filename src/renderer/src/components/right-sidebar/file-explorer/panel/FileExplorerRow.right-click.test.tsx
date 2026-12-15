@@ -84,6 +84,9 @@ function ExplorerRowsHarness({
           canAddAsProject={false}
           onOpenInTerminal={noop}
           onRequestDelete={noop}
+          onMoveTo={noop}
+          onCopyTo={noop}
+          canCopyTo={false}
           onCollapseFolderSubtree={noop}
           onFindInFolder={noop}
           onMoveDrop={noop}
@@ -105,6 +108,9 @@ function makeSearchRowActions(): NameMatchRowActions {
     startNew: noop,
     startRename: noop,
     duplicate: noop,
+    moveTo: noop,
+    copyTo: noop,
+    canCopyTo: () => false,
     requestDelete: noop,
     dragStart: noop,
     canOpenInOrcaBrowser: () => false,

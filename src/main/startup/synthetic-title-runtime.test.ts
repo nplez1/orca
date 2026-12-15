@@ -40,7 +40,6 @@ beforeEach(() => {
   hooks.enriched.length = 0
   hooks.ingest.mockReset()
   titles.clear()
-  mainProcessState.mainWindow = null
   mainProcessState.store = null
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: driveSyntheticTitle only reads these two runtime members.
   mainProcessState.core.runtime = {

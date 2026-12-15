@@ -47,9 +47,11 @@ vi.mock('./session-scanner-parse-cache', async (importOriginal) => {
   const actual = await importOriginal<typeof ParseCacheModule>()
   return {
     ...actual,
-    parseListedSessionFile: async (...args: Parameters<typeof actual.parseListedSessionFile>) => {
+    parseAgentSessionFileCachedWithKey: async (
+      ...args: Parameters<typeof actual.parseAgentSessionFileCachedWithKey>
+    ) => {
       await hooks.beforeParse?.()
-      return actual.parseListedSessionFile(...args)
+      return actual.parseAgentSessionFileCachedWithKey(...args)
     }
   }
 })

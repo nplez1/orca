@@ -81,7 +81,6 @@ export function RepositoryHostSetupsSection({
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
   const sshStateByEnvironment = useAppStoreKey('sshStateByEnvironment')
   const removedSshTargetLabels = useAppStoreKey('removedSshTargetLabels')
-  const sshTargetsHydrated = useAppStoreKey('sshTargetsHydrated')
   const addHostRequest = useAppStoreKey('settingsProjectAddHostRequest')
   const clearProjectHostAddRequest = appStoreActions.clearProjectHostAddRequest
   const hostOptions = useConfiguredExecutionHostOptions()
@@ -282,10 +281,8 @@ export function RepositoryHostSetupsSection({
                   {
                     value0: selectRuntimeAwareSshTargetLabel(
                       {
-                        sshConnectionStates,
                         sshTargetLabels,
                         removedSshTargetLabels,
-                        sshTargetsHydrated,
                         sshStateByEnvironment
                       },
                       runtimeOwnerEnvironmentId,

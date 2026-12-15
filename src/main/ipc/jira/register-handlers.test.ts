@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { IpcMainInvokeEvent } from 'electron'
+import type { IpcHandleListener } from '../lazy-ipc-handle-group'
 
-type RegisteredHandler = (event: unknown, args: unknown) => Promise<unknown>
+type RegisteredHandler = IpcHandleListener
 
 const { updateIssue, handle } = vi.hoisted(() => ({
   updateIssue: vi.fn(async () => ({ ok: true })),
@@ -15,6 +17,9 @@ vi.mock('../../jira/jira-issue-mutations', () => ({
 }))
 
 import { registerJiraHandlers } from './register-handlers'
+
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler never reads its event.
+const event = {} as IpcMainInvokeEvent
 
 // Only the fork's narrower rejects these; upstream's rebuild does not look at
 // customFields and drops sprintId, so without it they reach Jira unchecked.
@@ -35,7 +40,7 @@ function updateIssueHandler(): RegisteredHandler {
 describe('jira:updateIssue', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    registerJiraHandlers()
+    registerJiraHandlers({ handle })
   })
 
   // Why: the handler merges two narrowers — upstream's rebuild, which keeps only the
@@ -46,7 +51,7 @@ describe('jira:updateIssue', () => {
   // inert either way (updateIssue reads only add/remove); if the fork narrower ever
   // rebuilds labelOperations too, both orders agree and this test stops pinning it.
   it('prefers the upstream rebuild for a key both narrowers carry', async () => {
-    await updateIssueHandler()(null, {
+    await updateIssueHandler()(event, {
       key: 'A-1',
       updates: { labelOperations: { add: ['bug'], remove: ['stale'], replace: ['x'] } }
     })
@@ -68,7 +73,7 @@ describe('jira:updateIssue', () => {
       sprintId: '42'
     }
 
-    await updateIssueHandler()(null, { key: 'A-1', updates })
+    await updateIssueHandler()(event, { key: 'A-1', updates })
 
     expect(updateIssue).toHaveBeenCalledWith('A-1', updates, undefined)
   })
@@ -76,7 +81,7 @@ describe('jira:updateIssue', () => {
   it.each(FORK_ONLY_REJECTIONS)(
     'refuses %s before it reaches the client',
     async (_label, updates) => {
-      const result = await updateIssueHandler()(null, { key: 'A-1', updates })
+      const result = await updateIssueHandler()(event, { key: 'A-1', updates })
 
       expect(result).toEqual({
         ok: false,

@@ -3,6 +3,7 @@
 import { renderHook } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { WindowsTerminalCapabilities } from '@/runtime/hosts/capabilities/windows-terminal-capabilities'
+import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { useSettingsTerminalModel } from './use-settings-terminal-model'
 
 type TerminalModelInput = Parameters<typeof useSettingsTerminalModel>[0]
@@ -43,6 +44,9 @@ beforeEach(() => {
 function renderTerminalScope(isWindows: boolean, available = true) {
   const model: TerminalModelInput = {
     settingsHostScope: {
+      hostId: toRuntimeExecutionHostId('remote-1'),
+      label: 'remote-1',
+      equivalentHostIds: [toRuntimeExecutionHostId('remote-1')],
       target: { kind: 'environment', environmentId: 'remote-1' },
       available
     },

@@ -427,6 +427,7 @@ export const claudeSystemDefaultExpired = defineFixture({
       systemDefaultNeedsSignIn: 'expired'
     }
     const model: AccountsPaneSectionModel = {
+      ...INERT_CREDENTIAL_SECTIONS,
       settings,
       accountOwner: { kind: 'local' },
       updateSettings: () => {},
@@ -471,7 +472,8 @@ export const claudeSystemDefaultExpired = defineFixture({
       codexAccountUsage: new Map(),
       setRemoveCodexTarget: () => {},
       runCodexAccountAction: async () => {},
-      recordOpenCodeSettingEdit: () => {}
+      recordOpenCodeSettingEdit: () => {},
+      miniMaxRateLimits: null
     }
     return (
       <div className="settings-view-shell bg-background p-4 text-foreground">

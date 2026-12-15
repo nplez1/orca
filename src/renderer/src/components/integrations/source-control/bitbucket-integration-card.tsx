@@ -34,7 +34,10 @@ import {
 } from '@/runtime/source-control/bitbucket/runtime-bitbucket-credentials-client'
 import { usePreflightHostScope } from './preflight-host-scope'
 import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostScopeControl'
-import type { SettingsHostScope } from '../../settings/host-scope/settings-host-scope'
+import {
+  isServerScope,
+  type SettingsHostScope
+} from '../../settings/host-scope/settings-host-scope'
 import { useHostIntegrationConnection } from '../task-trackers/use-host-integration-connection'
 import { BITBUCKET_ADAPTER } from './source-control-host-adapters'
 
@@ -47,7 +50,7 @@ export function BitbucketIntegrationCard({
 }: ReviewProviderCardProps): React.JSX.Element {
   const card = usePreflightCardStatuses('bitbucket', pickedPreflight)
   const target = card.host?.target ?? null
-  if (hostScope?.target.kind === 'environment') {
+  if (hostScope && isServerScope(hostScope) && hostScope.target.kind === 'environment') {
     return <PickedBitbucketIntegrationCard card={card} hostScope={hostScope} />
   }
   const hostKey = !target

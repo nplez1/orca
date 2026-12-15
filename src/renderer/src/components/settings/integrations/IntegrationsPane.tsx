@@ -21,7 +21,11 @@ import { useIntegrationProviderStatusRefresh } from '../../../runtime/hosts/obse
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { INTEGRATION_SETTING_TARGET_IDS } from './integrations-search'
 import { useTranslate } from '@/i18n/use-translate'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  LOCAL_SETTINGS_HOST_SCOPE,
+  isServerScope,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import { SettingsHostBadge, settingsHostSentenceName } from '../host-scope/SettingsHostBadge'
 import { useScopeServerName } from '../../provider-accounts/use-provider-host-scope'
 
@@ -58,8 +62,9 @@ export function IntegrationsHostBadge({
   hostScope: SettingsHostScope
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const hostName = useScopeServerName(hostScope.target)
-  if (hostScope.target.kind !== 'environment') {
+  const target = isServerScope(hostScope) ? hostScope.target : null
+  const hostName = useScopeServerName(target ?? LOCAL_SETTINGS_HOST_SCOPE.target)
+  if (target?.kind !== 'environment') {
     return null
   }
   return (
@@ -150,7 +155,7 @@ export function IntegrationsPane({
             'Connect build servers so Orca can show what a pipeline stage is doing without leaving the review.'
           )}
         >
-          <ProviderRow>
+          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.jenkins}>
             <JenkinsIntegrationCard />
           </ProviderRow>
         </SettingsGroup>

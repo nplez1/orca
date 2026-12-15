@@ -8,6 +8,8 @@ const STARTUP_ACTIONS: StartupActions = {
   fetchFolderWorkspacesForAllHosts: appStoreActions.fetchFolderWorkspacesForAllHosts,
   fetchAllWorktrees: appStoreActions.fetchAllWorktrees,
   fetchWorktrees: appStoreActions.fetchWorktrees,
+  hydrateCachedWorktrees: appStoreActions.hydrateCachedWorktrees,
+  publishPersistedTerminalHints: appStoreActions.publishPersistedTerminalHints,
   fetchWorktreeLineage: appStoreActions.fetchWorktreeLineage,
   fetchOrcaProfiles: appStoreActions.fetchOrcaProfiles,
   fetchSettings: appStoreActions.fetchSettings,

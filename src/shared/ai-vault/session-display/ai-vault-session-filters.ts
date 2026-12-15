@@ -261,7 +261,7 @@ export function matchesAiVaultQueryOperators(
  */
 function termsMatch(
   session: AiVaultSession,
-  terms: readonly string[],
+  terms: readonly ComposedSearchQuery[],
   includePreviews: boolean
 ): boolean {
   if (terms.length === 0) {
@@ -280,7 +280,7 @@ function termsMatch(
     .filter(Boolean)
     .join(' ')
     .toLowerCase()
-  return terms.every((term) => searchable.includes(term))
+  return terms.every((term) => includesComposedSearchText(searchable, term))
 }
 
 function matchesQuery(

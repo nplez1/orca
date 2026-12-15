@@ -22,6 +22,7 @@ import type { ConversationKey } from '../../../external-conversations/external-c
 import { defineMethod } from '../core'
 import { ConnectorActError } from './connector-act'
 import { CONNECTOR_CLOUD_MENTIONED_FEATURE } from '../../../../shared/connector-cloud-features'
+import type { ConnectorConversation } from '../../../../shared/connectors/connector-cloud-contract'
 import {
   LEAVE_THREAD_REFUSALS,
   LEAVE_THREAD_UNCONFIRMED

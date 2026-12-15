@@ -3,7 +3,10 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { getTerminalShellHistorySearchEntry } from './terminal-shell-history-search'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  LOCAL_SETTINGS_HOST_SCOPE,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,
@@ -24,10 +27,12 @@ export function TerminalShellHistorySetting({
 }: TerminalShellHistorySettingProps): React.JSX.Element {
   const t = useTranslate()
   const searchEntry = getTerminalShellHistorySearchEntry(t)
-  const host = useSettingsHostLabel(hostScope.target)
+  const target = hostScope.target
+  const available = hostScope.available && target !== null
+  const host = useSettingsHostLabel(target ?? LOCAL_SETTINGS_HOST_SCOPE.target)
   const { setting, readOnly, update } = useHostSetting({
-    owner: hostScope.target,
-    available: hostScope.available,
+    owner: target ?? LOCAL_SETTINGS_HOST_SCOPE.target,
+    available,
     settingKey: 'terminalScopeHistoryByWorktree',
     localSettings: settings,
     updateLocalSettings: appStoreActions.updateSettingsOrThrow,
@@ -35,7 +40,7 @@ export function TerminalShellHistorySetting({
   })
   const [pendingChecked, setPendingChecked] = useState<boolean | null>(null)
   const description =
-    setting.state === 'error' || !hostScope.available
+    setting.state === 'error' || !available
       ? t('components.settings.hostScope.loadFailed', 'Could not load settings for this host.')
       : setting.state === 'unsupported' || readOnly
         ? getHostSettingUnsupportedNote(host, t)
@@ -47,9 +52,7 @@ export function TerminalShellHistorySetting({
         label={searchEntry.title}
         description={description}
         checked={pendingChecked ?? (setting.state === 'ready' && setting.value)}
-        disabled={
-          !hostScope.available || setting.state !== 'ready' || readOnly || pendingChecked !== null
-        }
+        disabled={!available || setting.state !== 'ready' || readOnly || pendingChecked !== null}
         onChange={(checked) => {
           setPendingChecked(checked)
           void update(checked).finally(() => setPendingChecked(null))

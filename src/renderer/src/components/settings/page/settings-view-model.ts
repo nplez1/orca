@@ -240,7 +240,9 @@ export function buildSettingsViewModel(
         model.settingsProjectSetupSelection
       )
     : undefined
-  const fallbackHostId = getRuntimeTargetHostId(model.settingsHostScope.target)
+  const fallbackHostId = model.settingsHostScope.target
+    ? getRuntimeTargetHostId(model.settingsHostScope.target)
+    : undefined
   const activeCheckout = activeProject
     ? getSettingsProjectSelectedSetup(
         activeProject.setups,

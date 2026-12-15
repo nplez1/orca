@@ -82,7 +82,7 @@ export function UsageRow({
     <>
       {state.statusLabel || credits ? (
         <span
-          title={isCompact ? state.statusLabel : undefined}
+          title={isCompact ? (state.statusLabel ?? undefined) : undefined}
           className={cn(
             'min-w-0 text-[11px] text-muted-foreground',
             isCompact ? 'truncate text-right' : 'break-words',

@@ -92,7 +92,7 @@ export function getLinkRoutingModifierSearchEntry(
   platform: { isMac: boolean },
   t: Translate = translate
 ): SettingsSearchEntry {
-  const keyword = searchKeywordTranslator(t)
+  const translateSearchKeyword = searchKeywordTranslator(t)
   return {
     title: getLinkRoutingModifierTitle(false, t),
     description: getLinkRoutingModifierDescription(
@@ -103,16 +103,22 @@ export function getLinkRoutingModifierSearchEntry(
       t
     ),
     keywords: [
-      ...keyword('auto.components.settings.browser.search.2d2d995c58', 'browser'),
-      ...keyword('auto.components.settings.browser.search.bea27bac4b', 'links'),
-      ...keyword('auto.components.settings.browser.search.90425d313c', 'shift'),
-      ...keyword('auto.components.settings.browser.search.linkRoutingModifier.routing', 'routing'),
-      ...keyword(
+      ...translateSearchKeyword('auto.components.settings.browser.search.2d2d995c58', 'browser'),
+      ...translateSearchKeyword('auto.components.settings.browser.search.bea27bac4b', 'links'),
+      ...translateSearchKeyword('auto.components.settings.browser.search.90425d313c', 'shift'),
+      ...translateSearchKeyword(
+        'auto.components.settings.browser.search.linkRoutingModifier.routing',
+        'routing'
+      ),
+      ...translateSearchKeyword(
         'auto.components.settings.browser.search.linkRoutingModifier.modifier',
         'modifier'
       ),
-      ...keyword('auto.components.settings.browser.search.linkRoutingModifier.invert', 'invert'),
-      ...keyword(
+      ...translateSearchKeyword(
+        'auto.components.settings.browser.search.linkRoutingModifier.invert',
+        'invert'
+      ),
+      ...translateSearchKeyword(
         'auto.components.settings.browser.search.linkRoutingModifier.opposite',
         'opposite'
       ),

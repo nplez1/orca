@@ -159,7 +159,7 @@ export function useConsentFleet(scope: SettingsHostScope) {
     () => consentMachines(environments, remotes, local),
     [environments, remotes, local]
   )
-  const picked = aliases.get(agentCliUpdateHostKey(scope.target))
+  const picked = scope.target ? aliases.get(agentCliUpdateHostKey(scope.target)) : undefined
   const machines = hosts.map((host) => ({
     ...host,
     consent: host.id && !local && cache.has('') ? null : cache.get(host.key)

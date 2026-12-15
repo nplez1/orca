@@ -16,6 +16,7 @@ export const READ_INTEGRATION_WRITES: Record<
   HostOwnedIntegration,
   (settings: HostSettingsReply) => boolean
 > = {
+  bitbucket: (settings) => hostAcceptsIntegrationWrite(settings, 'bitbucket'),
   linear: (settings) => hostAcceptsIntegrationWrite(settings, 'linear'),
   jira: (settings) => hostAcceptsIntegrationWrite(settings, 'jira')
 }

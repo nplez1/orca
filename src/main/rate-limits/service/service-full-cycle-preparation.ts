@@ -208,6 +208,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
         (this.providerUsageGate.isMissingCredentialSkip('opencode-go', this.usageViewers > 0) &&
           !(previousState.opencodeGo && hasUsageData(previousState.opencodeGo))),
       opencodeConfigChanged,
+      kimiDisabled,
       miniMaxDisabled,
       miniMaxConfigChanged,
       grokDisabled,

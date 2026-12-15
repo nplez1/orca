@@ -200,7 +200,7 @@ describe('the probe session loop', () => {
   }
 
   function withFakeSdk(messages: unknown[]) {
-    vi.doMock('../../claude/claude-stream-json-connection', () => ({
+    vi.doMock('../../claude/claude-agent-sdk-loader', () => ({
       loadClaudeAgentSdk: async () => ({
         query: () => Object.assign(parkedSession(messages), { close: vi.fn() })
       })
@@ -211,7 +211,7 @@ describe('the probe session loop', () => {
   }
 
   afterEach(() => {
-    vi.doUnmock('../../claude/claude-stream-json-connection')
+    vi.doUnmock('../../claude/claude-agent-sdk-loader')
     vi.doUnmock('../../claude/child-process/claude-agent-sdk-process-spawn')
     vi.resetModules()
   })

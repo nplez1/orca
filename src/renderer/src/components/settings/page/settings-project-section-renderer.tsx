@@ -84,9 +84,8 @@ export function renderProjectSettingsSections(
           model.settingsProjectHostSelection,
           model.settingsProjectSetupSelection
         )
-        const fallbackHostId = model.settingsHostScope
-          ? getRuntimeTargetHostId(model.settingsHostScope.target)
-          : undefined
+        const scopeTarget = model.settingsHostScope?.target ?? null
+        const fallbackHostId = scopeTarget ? getRuntimeTargetHostId(scopeTarget) : undefined
         const repo = getSettingsProjectHostRepo(
           settingsProject,
           model.repos,
