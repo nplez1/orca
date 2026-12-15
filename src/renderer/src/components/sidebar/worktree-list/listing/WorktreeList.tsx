@@ -31,6 +31,7 @@ import type { VirtualizedScrollAnchor } from '@/lib/list-interaction/virtualized
 import { SidebarWorktreeListDialogs } from '../rows/ProjectGroupDialogs'
 import { SidebarWorktreeListEmptyState } from './EmptyState'
 import { VirtualizedWorktreeViewport } from '../viewport/VirtualizedWorktreeViewport'
+import { selectSidebarCycleOrigin } from '../navigation/sidebar-keyboard-cycle-state'
 import { markSidebarWorktreeActiveImmediately } from '../rows/option-dom'
 import { EMPTY_PROJECT_GROUPS } from '../viewport/viewport-props'
 import { NOOP_WORKSPACE_BOARD_DRAG_PREVIEW_CALLBACK } from '../drag/drop-commit-context'
@@ -229,7 +230,7 @@ const WorktreeList = React.memo(function WorktreeList({
     )
   }, [allProjectsCollapsed, projectCollapseKeys, setCollapsedGroups])
   // Every view keeps its workspace card selected, full-page views included.
-  const activeCardWorktreeId = currentSidebarWorktreeId
+  const activeCardWorktreeId = useAppStore(selectSidebarCycleOrigin)
   const selection = useSidebarWorktreeSelection({
     sectionRows: markedSectionRows,
     pinnedDisplayPolicy,

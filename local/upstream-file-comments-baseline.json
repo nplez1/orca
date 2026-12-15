@@ -213,7 +213,7 @@
     "src/renderer/src/components/sidebar/workspace-card/metadata/WorktreeCardMetadataStatusBadges.tsx": 6,
     "src/renderer/src/components/sidebar/workspace-card/review/worktree-review-presentation.tsx": 17,
     "src/renderer/src/components/sidebar/workspace-card/surface/WorktreeCardStatusSlot.tsx": 9,
-    "src/renderer/src/components/sidebar/worktree-list/listing/use-filters.ts": 5,
+    "src/renderer/src/components/sidebar/worktree-list/listing/use-filters.ts": 4,
     "src/renderer/src/components/sidebar/worktree-list/rows/HostSectionHeader.tsx": 16,
     "src/renderer/src/components/status-bar/composition/status-bar-provider-visibility.ts": 14,
     "src/renderer/src/components/status-bar/host-connections/remote-host-connection-status.ts": 8,

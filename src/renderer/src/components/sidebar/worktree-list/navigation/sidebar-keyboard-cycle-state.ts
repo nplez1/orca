@@ -13,13 +13,10 @@ import {
   type SidebarCycleOrigin
 } from './sidebar-section-keyboard-cycle'
 
-/** The workspace card shown as selected, and so where a step starts; full-page Tasks/Activity select none. */
 export function selectSidebarCycleOrigin(
   state: Pick<AppState, 'activeView' | 'activeWorkspaceKey' | 'activeWorktreeId'>
 ): string | null {
-  return state.activeView === 'tasks' || state.activeView === 'activity'
-    ? null
-    : getActiveSidebarWorkspaceId(state.activeWorkspaceKey, state.activeWorktreeId)
+  return getActiveSidebarWorkspaceId(state.activeWorkspaceKey, state.activeWorktreeId)
 }
 
 /** The sidebar lists Bots, so Projects can be folded; known before the lazy Bots section mounts. */

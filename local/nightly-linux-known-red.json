@@ -10,7 +10,6 @@
       "firstSeen": "2026-12-15",
       "evidence": "Failed on GitHub's ubuntu-24.04-arm runner in sync-candidate lane run 49600648734 (nplez1/orca @289d5993762, shard 16/32): the Electron fixture's recovery diagnostics recorded `paint: no frame in 2000ms` for both navigations under a loaded Xvfb with DBus errors, ending in `Error: Loaded page produced no frames` from verifyGrabExecutionRecovery. The fixture is upstream-owned (electron-fixture-window.ts and grab-capture-clean-electron-fixture.ts have no fork hunk) and passed the local macOS unit gate on the same revision.",
       "exit": "Remove when the fixture produces frames on the headless ubuntu runner in three consecutive dispatches, or when the fixture stops depending on an Electron renderer frame under load.",
-      "match": "^Error: Loaded page produced no frames$",
       "commit": "289d5993762",
       "reason": "classified against the 2026-12-15 sync candidate; the exact failure text was captured in run 49600648734"
     }
@@ -174,7 +173,7 @@
       "evidence": "monaco-editor's own CancellationError raised when the editor is disposed; the stack names no repository file and no test. Observed on both machines, in runs whose only named failures were already triaged."
     },
     {
-      "match": "^Error: \\[vitest-pool\\]: Worker node-runtime emitted error\\.$",
+      "match": "^(?:Error: )?\\[vitest-pool\\]: Worker node-runtime emitted error\\.$",
       "class": "pool-crash",
       "owner": "unattributed",
       "explainsFailure": false,
