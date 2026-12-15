@@ -12,6 +12,7 @@ import {
   savedCredentialUnreadable
 } from '../credentials/saved-credential-readability'
 import { refreshAfterCredentialChange } from '../ipc/accounts/credential-change-rate-limit-refresh'
+import { noteReplicatedCredentialChanged } from '../host-sync/host-settings-replication-service'
 import type { RateLimitService } from '../rate-limits/service/rate-limit-service'
 import type { DeepSeekCredentialsStatus } from '../../shared/agent-accounts/usage-credentials/deepseek-credentials-status'
 
@@ -55,6 +56,7 @@ export async function saveDeepSeekApiKeyCredential(
   }
   await assertDeepSeekApiKeyOpensHere()
   await saveDeepSeekApiKey(key)
+  noteReplicatedCredentialChanged()
   refreshAfterChange(rateLimits, 'save')
   return getDeepSeekCredentialsStatus()
 }
@@ -63,6 +65,7 @@ export async function clearDeepSeekApiKeyCredential(
   rateLimits: UsageRefresher | null
 ): Promise<DeepSeekCredentialsStatus> {
   await clearDeepSeekApiKey()
+  noteReplicatedCredentialChanged()
   refreshAfterChange(rateLimits, 'clear')
   return getDeepSeekCredentialsStatus()
 }

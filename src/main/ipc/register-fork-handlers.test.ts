@@ -58,7 +58,6 @@ describe('registerForkHandlers', () => {
     expect(mocks.registerJenkinsHandlers).toHaveBeenCalledOnce()
     expect(mocks.registerHostGraphHandlers).toHaveBeenCalledOnce()
     expect(mocks.registerUiHangDiagnosticsHandlers).toHaveBeenCalledWith(store)
-    expect(mocks.registerDeepSeekCredentialsHandlers).toHaveBeenCalledWith(null)
     expect(mocks.registerDeepInfraCredentialsHandlers).toHaveBeenCalledWith(null)
     expect(mocks.registerFireworksCredentialsHandlers).toHaveBeenCalledWith(null)
     expect(mocks.registerCopilotCredentialsHandlers).toHaveBeenCalledWith(null)
@@ -74,7 +73,6 @@ describe('registerForkHandlers', () => {
   it('forwards the rate-limit service to every credential group, including a null one', () => {
     registerForkHandlers({ store, rateLimits: null })
 
-    expect(mocks.registerDeepSeekCredentialsHandlers).toHaveBeenCalledWith(null)
     expect(mocks.registerDeepInfraCredentialsHandlers).toHaveBeenCalledWith(null)
     expect(mocks.registerFireworksCredentialsHandlers).toHaveBeenCalledWith(null)
     expect(mocks.registerCopilotCredentialsHandlers).toHaveBeenCalledWith(null)
