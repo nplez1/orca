@@ -6,6 +6,7 @@ import { unwrapRuntimeRpcResult } from '../calls/runtime-rpc-result'
 import {
   compatibilityEntry,
   getCachedRuntimeCompatibilityCheck,
+  notifyRuntimeCompatibilityStatusChanged,
   rememberRuntimeEnvironmentCompatibility,
   runtimeCompatibilityChecks
 } from './runtime-compatibility-cache'
@@ -61,6 +62,7 @@ export async function ensureRuntimeEnvironmentCompatible(
     entry.status = status
     entry.statusCheckedAt = Date.now()
     entry.statusObservedAt = entry.statusCheckedAt
+    notifyRuntimeCompatibilityStatusChanged(environmentId)
   })()
   entry.check = check
   rememberRuntimeEnvironmentCompatibility(environmentId, entry)
@@ -89,7 +91,14 @@ export async function getRuntimeEnvironmentStatus(
   timeoutMs?: number
 ): Promise<RuntimeStatus> {
   const trimmed = environmentId.trim()
-  const entry = compatibilityEntry()
+  const previous = runtimeCompatibilityChecks.get(trimmed)
+  const carried =
+    previous && previous.failedAt === null && previous.status !== null ? previous : null
+  const entry = compatibilityEntry(carried?.status ?? null, false)
+  // Keep the last observed status while refreshing so sync readers do not transiently blank to null.
+  entry.statusCheckedAt = null
+  entry.statusObservedAt = carried?.statusObservedAt ?? null
+  let resolvedStatus: RuntimeStatus | null = null
   // Publish before awaiting so concurrent cold capability reads share this status probe.
   const check = (async () => {
     const response = await window.api.runtimeEnvironments.call({
@@ -101,10 +110,12 @@ export async function getRuntimeEnvironmentStatus(
       response as RuntimeRpcResponse<RuntimeStatus>
     )
     assertRuntimeStatusCompatible(status)
+    resolvedStatus = status
     entry.status = status
     entry.statusCheckedAt = Date.now()
     entry.statusObservedAt = entry.statusCheckedAt
     entry.provenCompatible = true
+    notifyRuntimeCompatibilityStatusChanged(trimmed)
   })()
   entry.check = check
   rememberRuntimeEnvironmentCompatibility(trimmed, entry)
@@ -114,12 +125,15 @@ export async function getRuntimeEnvironmentStatus(
     // Always-refetched probe failures must not remain cached verdicts; let next call retry.
     if (runtimeCompatibilityChecks.get(trimmed) === entry) {
       runtimeCompatibilityChecks.delete(trimmed)
+      if (entry.status !== null) {
+        notifyRuntimeCompatibilityStatusChanged(trimmed)
+      }
     }
     throw error
   }
-  if (!entry.status) {
+  if (!resolvedStatus) {
     // Unreachable: a resolved probe always assigns status; narrows the type.
     throw new Error('Runtime status probe resolved without a status.')
   }
-  return entry.status
+  return resolvedStatus
 }

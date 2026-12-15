@@ -87,8 +87,11 @@ function adoptRemoteRateLimits(remote: RateLimitState): RateLimitState {
     ...remote,
     ...mapProviders((key) => partial[key] ?? null),
     ...usageProviderConfiguredFlagDefaults(partial),
+    // Why not in the manifest: a service-run fact (a live `gh auth status`), not a stored credential.
+    copilotAuthConfigured: partial.copilotAuthConfigured === true,
     claudeTarget: partial.claudeTarget ?? { runtime: 'host', wslDistro: null },
     codexTarget: partial.codexTarget ?? { runtime: 'host', wslDistro: null },
+    antigravityTarget: partial.antigravityTarget ?? { runtime: 'host', wslDistro: null },
     inactiveClaudeAccounts: partial.inactiveClaudeAccounts ?? [],
     inactiveCodexAccounts: partial.inactiveCodexAccounts ?? [],
     antigravityAccounts: partial.antigravityAccounts ?? []
@@ -111,7 +114,7 @@ export function isOwnerNotSetUpPlaceholder(provider: ProviderRateLimits): boolea
   return provider.usageMetadata?.ownerNotSetUp !== undefined
 }
 
-function isSetUpHere(local: RateLimitState, key: UsageProviderKey): boolean {
+export function isSetUpHere(local: RateLimitState, key: UsageProviderKey): boolean {
   const provider = local[key]
   return (
     (provider != null && (isProviderConfigured(provider) || hasUsageData(provider))) ||
@@ -136,7 +139,9 @@ const NOT_SET_UP_NEEDS_REASON: ReadonlySet<UsageProviderKey> = new Set([
   'zcode',
   'antigravity',
   'cursor',
-  'muse'
+  'copilot',
+  'muse',
+  'deepseek'
 ])
 
 /** Null may mean an unfinished or skipped fetch; only positive absence can establish missing host setup. */

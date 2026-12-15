@@ -55,7 +55,8 @@ async function addTarget(
   pathValue: string,
   config: WorktreeBaseRepoWatchConfig
 ): Promise<void> {
-  const watchedPath = await canonicalizeExistingPath(pathValue)
+  const watchedPath =
+    kind === 'git-root-recovery' ? pathValue : await canonicalizeExistingPath(pathValue)
   const key = `${kind}:local:${normalizeWatchKey(watchedPath)}`
   const existing = targets.get(key)
   if (existing) {
@@ -122,8 +123,10 @@ async function maybeAddBaseTarget(
   }
 
   const commonDir = await resolveWorktreeCommonGitDirectory(repo)
-  if (commonDir && !isWslUncPath(commonDir)) {
-    await addTarget(targets, 'git-common', commonDir, config)
+  if (commonDir?.kind === 'unavailable') {
+    await addTarget(targets, 'git-root-recovery', repo.path, config)
+  } else if (commonDir && !isWslUncPath(commonDir.path)) {
+    await addTarget(targets, 'git-common', commonDir.path, config)
   }
 }
 

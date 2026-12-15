@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 315 lines, budget 300); the fork's delta takes it to 318. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import { existsSync, readFileSync, unlinkSync } from 'node:fs'
 import type { SFTPWrapper } from 'ssh2'
 
@@ -17,6 +18,7 @@ import {
 } from '../agent-hooks/installation/remote/hook-text-files-remote'
 import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/managed-script-write-remote'
 import {
+  WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
   buildPosixHookPayloadCapture,
   buildPosixHookSpoolLines,
   buildWindowsHookEnvironmentGuardLines
@@ -50,8 +52,8 @@ function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   if (target === 'local' && process.platform === 'win32') {
     return [
       '@echo off',
-      'setlocal',
-      'if defined ORCA_AGENT_HOOK_ENDPOINT if exist "%ORCA_AGENT_HOOK_ENDPOINT%" call "%ORCA_AGENT_HOOK_ENDPOINT%" 2>nul',
+      'setlocal DisableDelayedExpansion',
+      WINDOWS_HOOK_ENDPOINT_LOAD_COMMAND,
       ...buildWindowsHookEnvironmentGuardLines(),
       buildWindowsAgentHookCurlPostCommand('muse'),
       'exit /b 0',

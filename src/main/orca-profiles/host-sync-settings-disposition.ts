@@ -92,12 +92,8 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   antigravityAccountSwitchRunningSessions: 'replicated',
   // Why replicated: a naming-agent preference, like `nativeChatAutoName`.
   antigravityChatNaming: 'replicated',
-  // Why hostLocal: opt-in polling through this machine's own `agy`, like `claudeOAuthUsageEnabled`.
-  antigravityUsageEnabled: 'hostLocal',
   // Why replicated: how this install updates itself is a preference, like `pluginUpdatePolicy`.
   automaticUpdateMode: 'replicated',
-  // Why replicatedOnlyIfEmpty: a dismissed card, like `localBaseRefSuggestionDismissed`.
-  botsOnboardingCardHidden: 'replicatedOnlyIfEmpty',
   // Why replicated: an update-check preference, like `agentStatusHooksEnabled`.
   checkAgentCliUpdates: 'replicated',
   // Why replicated: deletion preferences, like `deleteChatHistoryWithWorkspace` beside them in rows-b.
@@ -112,5 +108,56 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   // Why replicated: a settings-page button preference, like `showSkillsButton`.
   showPluginsButton: 'replicated',
   // Why replicated: terminal appearance, like `terminalLigatures`.
-  terminalBoldBrightColors: 'replicated'
+  terminalBoldBrightColors: 'replicated',
+  // 2026-12 sync: the remaining keys upstream's merge brought in, classified here for the same reason.
+  // Why replicated: the switch itself is a preference; the state it keeps below is this host's.
+  automaticAccountSwitching: 'replicated',
+  // Why hostLocal: each names a cooldown, a cut already handled, or the person's last pick for
+  // *this* host's accounts, which are themselves host-local in rows-b.
+  accountCooldowns: 'hostLocal',
+  automaticAccountSwitchHandledCuts: 'hostLocal',
+  automaticAccountSwitchFloors: 'hostLocal',
+  // Why hostLocal: a read-only upgrade floor carried over from this install's old settings.json.
+  automaticAccountSwitchHistory: 'hostLocal',
+  pausedAccounts: 'hostLocal',
+  providerAccountOrder: 'hostLocal',
+  // Why hostLocal: a UNC share host this machine's user allowed, like `httpProxyBypassRules`.
+  allowedUncHosts: 'hostLocal',
+  // Why replicated: a feature flag, like `experimentalAppRail`.
+  agentBrowserUseEnabled: 'replicated',
+  // Why replicated: app-rail appearance, like `leftSidebarAppearanceMode`.
+  appRailAutoHide: 'replicated',
+  // Why replicated: diff display preferences, like `diffDefaultView`.
+  diffFileEncoding: 'replicated',
+  diffGuessFileEncoding: 'replicated',
+  // Why hostLocal: a one-shot marker of what this install already offered, like the notice flags below.
+  experimentalAgentDashboardEverEnabled: 'hostLocal',
+  // Why replicated: the user's own choice to keep the flag as they set it, like `pluginSystemDefaultedOn`.
+  experimentalSharedCodexServersUserSet: 'replicated',
+  // Why replicated: a feature flag, like `experimentalNewWorktreeCardStyle`.
+  experimentalWorktreeCardV2: 'replicated',
+  // Why hostLocal: a `<flag>DefaultedOn` marker frozen per install, like `floatingWorkspaceInSettings`.
+  experimentalWslHostsDefaultedOn: 'hostLocal',
+  // Why hostLocal: opt-in polling through this machine's own Gemini CLI, like `claudeOAuthUsageEnabled`.
+  geminiCliOAuthEnabled: 'hostLocal',
+  // Why hostLocal: the Git server this machine's credentials talk to, like `httpProxyUrl`.
+  giteaApiBaseUrl: 'hostLocal',
+  // Why replicated: composer preferences, like `nativeChatComposerDetails` above.
+  nativeChatComposerMarkdown: 'replicated',
+  nativeChatIdleCompaction: 'replicated',
+  // Why replicated: a grouping preference; the overrides below are keyed by that host's project keys.
+  projectGroupingMode: 'replicated',
+  projectGroupingOverrides: 'hostLocal',
+  // Why replicated: skip-confirmation choices, like every other `skip…Confirm` key.
+  skipClaudeRateLimitResetConfirm: 'replicated',
+  skipRemoveAccessConfirm: 'replicated',
+  // Why hostLocal: a notice this install already showed, like `claudeCopiedSystemDefaultNoticeDismissed`.
+  terminalAttentionDeprecationNotice: 'hostLocal',
+  // Why replicated: terminal behaviour, like `terminalHiddenDeliveryGate`.
+  terminalHiddenOutputTailReplay: 'replicated',
+  // Why hostLocal: main-owned rollout state frozen at first load, like `floatingWorkspaceInSettings`.
+  workspaceBoardAvailable: 'hostLocal',
+  worktreeCardStyleInSettings: 'hostLocal',
+  // Why hostLocal: repo ids as this host registered them, like `defaultRepoSelection`.
+  wslDriveLegacyGitRepoIds: 'hostLocal'
 } as const satisfies Record<keyof GlobalSettings, SettingsFieldHostSyncDisposition>

@@ -4,6 +4,8 @@ import { runBuiltInOrReplacement } from '@/lib/plugins/commands/plugin-command-r
 import { showTerminalShortcutCaptureNotification } from '@/lib/notifications/terminal-shortcut-capture-notification'
 import { TOGGLE_FLOATING_TERMINAL_EVENT } from '@/components/floating-terminal/workspace/floating-workspace-open-intent'
 import { subscribeToUnpairedDeviceAuthNotification } from '../../components/mobile/pairing/unpaired-device-auth-notification'
+import { subscribeToDesktopPairingNotifications } from '../../components/mobile/pairing/desktop-pairing-notification-subscription'
+import { showDesktopPairingNotificationToast } from '../../components/mobile/pairing/DesktopPairingNotificationToast'
 import { translate } from '@/i18n/i18n'
 import { toast } from 'sonner'
 import {
@@ -13,6 +15,8 @@ import {
 import { useAppStore } from '../../store/index'
 import { showWorkspaceListThen } from '../../components/app-rail/app-rail-navigation'
 import { openPluginInstallLink } from '../../store/plugins/navigation/plugin-preview-request'
+import { emitProviderAccountOrderChanged } from '@/lib/provider-account-order-window-event'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 
 function getShortcutPlatform(): NodeJS.Platform {
   if (navigator.userAgent.includes('Mac')) {
@@ -107,6 +111,18 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
   )
 
   unsubs.push(
+    subscribeToDesktopPairingNotifications(window.api.mobile, (notification) => {
+      const store = useAppStore.getState()
+      showDesktopPairingNotificationToast(notification, {
+        openSettingsPage: store.openSettingsPage,
+        openSettingsTarget: store.openSettingsTarget,
+        revokeDevice: window.api.mobile.revokeDevice,
+        revokeRuntimeAccess: window.api.mobile.revokeRuntimeAccess
+      })
+    })
+  )
+
+  unsubs.push(
     window.api.ui.onOpenFeatureTour(() => {
       useAppStore.getState().openModal('feature-wall', { source: 'help_menu' })
     })
@@ -141,6 +157,9 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
             }
           : {})
       })
+      if ('providerAccountOrder' in updates) {
+        emitProviderAccountOrderChanged(LOCAL_EXECUTION_HOST_ID)
+      }
       if ('worktreeVisibilityDefaults' in updates) {
         void store.fetchAllWorktrees({ visibilityOwnerHostId: 'local' })
       }

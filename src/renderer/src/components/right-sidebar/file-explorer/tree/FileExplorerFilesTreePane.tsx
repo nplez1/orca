@@ -5,14 +5,11 @@ import { dirname } from '@/lib/path'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
-import type { RuntimeFileListState } from '@/components/file-actions/quick-open/quick-open-file-list'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { RightSidebarExplorerView } from '../../../../../../shared/ui-chrome/ui-chrome-types'
 import { FileExplorerTreeStatus } from './FileExplorerTreeStatus'
 import { FileExplorerVirtualRows } from '../panel/FileExplorerVirtualRows'
 import { canShowAddAsProjectAction } from '../navigation/file-explorer-add-project-action'
-import type { FileExplorerNameFilterProjectionSource } from './file-explorer-name-filter-projection'
-import { getFileExplorerNameFilterEmptyMessageKind } from './file-explorer-name-filter-projection'
 import type { FileExplorerRowProjection } from './file-explorer-row-projection'
 import type { useFileExplorerSelection } from '../selection/useFileExplorerSelection'
 import type { useFileExplorerTree } from './useFileExplorerTree'
@@ -24,15 +21,9 @@ type FileExplorerFilesTreePaneProps = {
   activeRepo: Repo | null
   worktreePath: string | null
   displayRootPath: string | null
+  /** 'search' while results cover the tree; it stays mounted to keep scroll position and caches. */
   explorerView: RightSidebarExplorerView
   activeFileId: string | null
-  hasNameFilter: boolean
-  canActivateFilteredResults: boolean
-  projectionPending: boolean
-  projectionError: 'budget' | 'failed' | null
-  nameFilterSource: FileExplorerNameFilterProjectionSource | null
-  nameFilterFiles: RuntimeFileListState
-  handleExpandNameFilterDir: (dirPath: string) => void
   tree: ReturnType<typeof useFileExplorerTree>
   selection: ReturnType<typeof useFileExplorerSelection>
   paneState: ReturnType<typeof useFileExplorerTreePaneState>
@@ -52,13 +43,6 @@ export function FileExplorerFilesTreePane({
   displayRootPath,
   explorerView,
   activeFileId,
-  hasNameFilter,
-  canActivateFilteredResults,
-  projectionPending,
-  projectionError,
-  nameFilterSource,
-  nameFilterFiles,
-  handleExpandNameFilterDir,
   tree,
   selection,
   paneState,
@@ -124,58 +108,14 @@ export function FileExplorerFilesTreePane({
 
   // Keep the root mounted in loading/error/empty states so it can always own OS file drops.
   const isEmptyState = visibleRowCount === 0 && !inlineInput
-  const isNameFilterLoading = nameFilterSource?.relativePaths === null || projectionPending
-  const isQuietSearchPending =
-    !!nameFilterSource?.searching && !nameFilterFiles.loading && !projectionPending
   const isRootLoading = !rootCache || (!!displayRootPath && loadingDirPaths.has(displayRootPath))
-  const isLoading =
-    isEmptyState &&
-    (hasNameFilter
-      ? isNameFilterLoading && (projectionPending || nameFilterFiles.loading)
-      : isRootLoading)
-  const treeError = hasNameFilter
-    ? projectionError === 'budget'
-      ? t(
-          'auto.components.right.sidebar.FileExplorerNameFilter.projectionBudget',
-          'The filtered file list is too large to display — add more of the name to narrow it down'
-        )
-      : projectionError === 'failed'
-        ? t(
-            'auto.components.right.sidebar.FileExplorerNameFilter.projectionFailed',
-            'Could not build the filtered file list'
-          )
-        : nameFilterFiles.loadError
-    : displayRootPath
-      ? (rootCache?.error ?? null)
-      : rootError
-  // Why `!== null`: an empty-string error is a present message, not "no error" — only the
-  // absence of an error means the directory really is empty.
+  const isLoading = isEmptyState && isRootLoading
+  const treeError = displayRootPath ? (rootCache?.error ?? null) : rootError
   const hasError = isEmptyState && !isLoading && treeError !== null
   const showTree = !isEmptyState
-  const emptyMessageKind = getFileExplorerNameFilterEmptyMessageKind({
-    hasNameFilter,
-    // Why guarded: the kind is only ever computed for a filtered pane, and the reads are the
-    // only reason a caller without a filter has to supply a listing at all.
-    hasLoadError: hasNameFilter && (!!nameFilterFiles.loadError || !!projectionError),
-    truncated: hasNameFilter && !!nameFilterFiles.truncated,
-    previousResults: !!nameFilterSource?.previousResults,
-    searching: !!nameFilterSource?.searching || projectionPending,
-    workspacePathSearch: nameFilterSource?.workspacePathSearch
-  })
-  // Why: Retry cannot succeed while WSL hosts are off; the status offers the switch instead.
+  // Retry cannot succeed while WSL hosts are off; offer the switch instead.
   const wslHostsTurnedOff = hasError && wslHostUnavailable === 'turned-off'
   const wslHostStopped = hasError && stoppedWslHost !== null
-  const emptyMessage =
-    emptyMessageKind === 'stale'
-      ? t('auto.components.right.sidebar.FileExplorerNameFilter.updating', 'Updating file list')
-      : emptyMessageKind === 'partial-scan'
-        ? t(
-            'auto.components.right.sidebar.FileExplorer.filterScannedPartialWorkspace',
-            'Only part of this workspace was searched — add more of the name to narrow it down'
-          )
-        : emptyMessageKind === 'no-match'
-          ? t('auto.components.right.sidebar.FileExplorer.2f4483d6c4', 'No files match this filter')
-          : undefined
 
   return (
     <ScrollArea
@@ -210,7 +150,6 @@ export function FileExplorerFilesTreePane({
     >
       {treeError !== null &&
         !isLoading &&
-        !hasNameFilter &&
         displayRootPath &&
         !wslHostsTurnedOff &&
         !wslHostStopped && (
@@ -229,8 +168,7 @@ export function FileExplorerFilesTreePane({
         <FileExplorerTreeStatus
           isLoading={isLoading}
           error={hasError ? treeError : null}
-          isEmpty={isEmptyState && !isLoading && !hasError && !isQuietSearchPending}
-          emptyMessage={emptyMessage}
+          isEmpty={isEmptyState && !isLoading && !hasError}
           scopedToFolder={!!displayRootPath && displayRootPath !== worktreePath}
           wslHostsTurnedOff={wslHostsTurnedOff}
           stoppedWslHost={stoppedWslHost}
@@ -254,7 +192,7 @@ export function FileExplorerFilesTreePane({
           statusByRelativePath={statusByRelativePath}
           ignoredByRelativePath={ignoredByRelativePath}
           expanded={rowExpandedPaths}
-          canCollapseFolderSubtree={!hasNameFilter}
+          canCollapseFolderSubtree
           loadingDirPaths={loadingDirPaths}
           selectedPaths={selectedPaths}
           activeFileId={activeFileId}
@@ -266,16 +204,8 @@ export function FileExplorerFilesTreePane({
           runtimeDownloadContext={runtimeDownloadContext}
           canOpenInOrcaBrowser={canOpenWorkspaceFileBrowserForPath}
           onClick={handleRowClick}
-          onDoubleClick={(node) => {
-            if (canActivateFilteredResults) {
-              handleDoubleClick(node)
-            }
-          }}
-          onViewFile={(node) => {
-            if (canActivateFilteredResults) {
-              handleClick(node)
-            }
-          }}
+          onDoubleClick={handleDoubleClick}
+          onViewFile={handleClick}
           onContextMenuSelect={preserveSelectionForContextMenu}
           onCopyPaths={copyPathsForNode}
           onStartNew={startNew}
@@ -293,11 +223,9 @@ export function FileExplorerFilesTreePane({
           onMoveDrop={handleMoveDrop}
           onDragTargetChange={setDropTargetDir}
           onDragSourceChange={setDragSourcePath}
-          onDragExpandDir={hasNameFilter ? handleExpandNameFilterDir : handleDragExpandDir}
+          onDragExpandDir={handleDragExpandDir}
           onNativeDragTargetChange={setNativeDropTargetDir}
-          onNativeDragExpandDir={
-            hasNameFilter ? handleExpandNameFilterDir : handleNativeDragExpandDir
-          }
+          onNativeDragExpandDir={handleNativeDragExpandDir}
           dropTargetDir={dropTargetDir}
           dragSourcePath={dragSourcePath}
           nativeDropTargetDir={nativeDropTargetDir}

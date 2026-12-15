@@ -8,11 +8,13 @@ import type { ClaudeHostSelectionChange } from '../../../shared/agent-accounts/c
 import type { AntigravityAccountSelectionChange } from '../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { CodexConfigSyncStatus } from '../../../shared/agent-accounts/codex/codex-config-sync-types'
 import type {
+  CopilotAccountStatus,
   CursorAccountStatus,
   GrokAccountStatus
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { ZcodePlanCredentialsStatus } from '../../../shared/agent-accounts/usage-credentials/zcode-plan-sites'
 import type { MiniMaxCredentialsStatus } from '../../../shared/agent-accounts/usage-credentials/minimax-credentials-status'
+import type { DeepSeekCredentialsStatus } from '../../../shared/agent-accounts/usage-credentials/deepseek-credentials-status'
 
 export type CodexAccountsApi = {
   list: () => Promise<CodexRateLimitAccountsState>
@@ -98,6 +100,10 @@ export type CursorAccountsApi = {
   getStatus: () => Promise<CursorAccountStatus>
 }
 
+export type CopilotAccountsApi = {
+  getStatus: () => Promise<CopilotAccountStatus>
+}
+
 export type MinimaxCredentialsApi = {
   // configured remains cookie OR API key for existing callers.
   getStatus: () => Promise<MiniMaxCredentialsStatus>
@@ -115,11 +121,10 @@ export type ZcodePlanCredentialsApi = {
 }
 
 export type DeepSeekCredentialsApi = {
-  // Why: the key lives in main's encrypted store, so the renderer only ever
-  // learns whether one is present.
-  getStatus: () => Promise<{ configured: boolean; apiKeyConfigured: boolean }>
-  saveApiKey: (key: string) => Promise<{ apiKeyConfigured: boolean }>
-  clearApiKey: () => Promise<{ apiKeyConfigured: boolean }>
+  // Report presence of the saved key and DEEPSEEK_API_KEY env fallback without exposing either value.
+  getStatus: () => Promise<DeepSeekCredentialsStatus>
+  saveApiKey: (key: string) => Promise<DeepSeekCredentialsStatus>
+  clearApiKey: () => Promise<DeepSeekCredentialsStatus>
 }
 
 export type DeepInfraCredentialsApi = {

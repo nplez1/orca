@@ -28,3 +28,25 @@ public enum OrcaBundleIdentity {
             || bundleId == unpackagedHarnessBundleId
     }
 }
+
+/// Decides when the helper demands that its socket peer is signed by the helper's own team.
+/// Why here: upstream keeps this beside its `TrustedOrcaApplication`, which this fork deletes for
+/// its upstream bundle-id literals; the signing rule is identity-free, so it is ported instead.
+public enum AgentPeerSigningPolicy {
+    /// The Team ID a peer must carry, or nil when the helper falls back to bundle-id matching.
+    public static func requiredPeerTeamIdentifier(
+        helperTeamIdentifier: String?,
+        helperHasHardenedRuntime: Bool
+    ) -> String? {
+        // Why hardened runtime and not the Team ID alone: `pnpm dev` signs the helper with any
+        // local Apple Development or Developer ID identity while its Electron peer stays ad-hoc,
+        // so a Team ID alone would lock every dev build out. Only release signing adds the runtime.
+        guard helperHasHardenedRuntime,
+              let helperTeamIdentifier,
+              !helperTeamIdentifier.isEmpty
+        else {
+            return nil
+        }
+        return helperTeamIdentifier
+    }
+}

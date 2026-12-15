@@ -20,7 +20,7 @@ type PaneScan = {
   pendingBytes: number
   resolvingAgent?: boolean
   /** The waiting row we published, identified by its receipt stamp like hook-silence rechecks. */
-  owned?: { agent: 'claude' | 'codex' | 'pi'; receivedAt: number }
+  owned?: { agent: 'claude' | 'codex' | 'pi' | 'omp'; receivedAt: number }
   /** The card we published; republished when the terminal moves the cursor. */
   prompt?: string
   /** An unaimable card seen once; it replaces ours only if the next read still shows it. */
@@ -41,7 +41,7 @@ type TrustDialogStatusDeps = {
   publish: (ptyId: string, payload: ParsedAgentStatusPayload) => void
 }
 
-/** Projects a Claude/Codex/Pi startup dialog (folder trust, MCP servers, updates…) into the pane's status row; hooks only start after it. */
+/** Projects a Claude/Codex/Pi/OMP startup dialog (folder trust, MCP servers, updates…) into the pane's status row; hooks only start after it. */
 export class TrustDialogStatusObserver {
   private readonly panes = new Map<string, PaneScan>()
   /** The received-output sequence each pane's last card choice was written at. */
@@ -137,7 +137,7 @@ export class TrustDialogStatusObserver {
     // Only these dialogs are verified to precede their hooks and repaint without flicker. Pi's trust
     // prompt is shown before its session starts, so no hook can report it and no agent row exists yet
     // — this observer is the pane's only witness, exactly as it is for Claude and Codex (#230).
-    if (agent !== 'claude' && agent !== 'codex' && agent !== 'pi') {
+    if (agent !== 'claude' && agent !== 'codex' && agent !== 'pi' && agent !== 'omp') {
       return
     }
     const before = this.deps.readStatus(ptyId)

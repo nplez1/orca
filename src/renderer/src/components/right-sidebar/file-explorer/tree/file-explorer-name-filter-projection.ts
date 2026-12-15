@@ -1,5 +1,5 @@
 import { normalizeRelativePath } from '../../../../../../shared/file-access/cross-platform-path'
-import { pathMatchesFileNameFilterTokens } from '../../../../../../shared/file-listing/file-name-filter-tokens'
+import { createFileNameFilterMatcher } from '../../../../../../shared/file-listing/file-name-filter-tokens'
 import type { TreeNode } from './file-explorer-types'
 import {
   createFileExplorerRowProjectionFromParts,
@@ -64,13 +64,14 @@ export function getFileExplorerNameFilterIgnoredQueryRelativePaths(
     return []
   }
   const tokens = getFileExplorerNameFilterTokens(source.query)
+  const { matches } = createFileNameFilterMatcher(tokens)
   return source.relativePaths
     .map((relativePath) => normalizeRelativePath(relativePath, worktreePath))
     .filter(
       (relativePath) =>
         Boolean(relativePath) &&
         (showDotfiles || !isDotfileRelativePath(relativePath, worktreePath)) &&
-        pathMatchesFileNameFilterTokens(relativePath, tokens)
+        matches(relativePath.toLowerCase())
     )
 }
 

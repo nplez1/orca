@@ -31,7 +31,7 @@ export function normalizeNodePtySpawnError(err: unknown): Error {
 
 export function isPtyAlreadyGoneError(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err)
-  return /Session not found/i.test(message)
+  return /Session not found|Session (?:\S*[-:@]\S*|term_\S+) not found/i.test(message)
 }
 
 export function delay(ms: number): Promise<void> {

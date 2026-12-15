@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { withoutByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { createAgentTrustOwnershipLedger } from './agent-trust-ownership-ledger'
 import { removeAgentTrustEntry } from './agent-trust-config-jsonc'
@@ -30,7 +31,9 @@ export function removeOrcaCreatedAntigravityTrust(ledgerPath: string, workspaceP
 }
 
 function removeEntry(settingsPath: string, entry: string): void {
-  const text = readFileSync(settingsPath, 'utf-8')
+  // Why stripped: a BOM is the editor's, and a parser that reports it as a syntax error would keep
+  // the entry forever.
+  const text = withoutByteOrderMark(readFileSync(settingsPath, 'utf-8'))
   // Throws on a file it cannot edit safely, so the caller keeps the record for a later retry.
   const next = removeAgentTrustEntry(text, 'trustedWorkspaces', entry)
   if (next !== text) {

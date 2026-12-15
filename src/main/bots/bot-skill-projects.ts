@@ -142,12 +142,20 @@ export function localSkillProjects(ids: readonly string[], repos: readonly Repo[
 /** These linked projects on this host that have skills, scanned in place. */
 async function scanLinkedProjects(
   ids: readonly string[],
-  repos: readonly Repo[]
+  repos: readonly Repo[],
+  disabledSkills?: ReadonlySet<string>
 ): Promise<{ repo: Repo; skills: ScannedSkill[] }[]> {
   const scanned = await Promise.all(
     localSkillProjects(ids, repos).map(async (repo) => {
       const project = await scanSkillProject(repo.path)
-      return project ? [{ repo, skills: project.skills }] : []
+      if (!project) {
+        return []
+      }
+      const skills =
+        disabledSkills && disabledSkills.size > 0
+          ? project.skills.filter((skill) => !disabledSkills.has(skill.name))
+          : project.skills
+      return skills.length > 0 ? [{ repo, skills }] : []
     })
   )
   return scanned.flat()
@@ -157,13 +165,14 @@ async function scanLinkedProjects(
 export async function linkedSkillListing(
   ids: readonly string[],
   repos: readonly Repo[],
+  disabledSkills?: ReadonlySet<string>,
   roots: readonly string[] = [],
   bot?: Pick<Bot, 'folder'>,
   botsRoot?: string
 ): Promise<LinkedSkillListing[]> {
   const scanned = [
     ...(bot ? await scanOwnSkills(bot, botsRoot) : []),
-    ...(await scanLinkedProjects(ids, repos)).map(({ repo, skills }) => ({
+    ...(await scanLinkedProjects(ids, repos, disabledSkills)).map(({ repo, skills }) => ({
       name: repo.displayName,
       skills,
       kind: 'project' as const
@@ -188,6 +197,7 @@ export async function linkedSkillProjects(
   bot: Pick<Bot, 'folder' | 'skillProjects'>,
   repos: readonly Repo[],
   folder: string,
+  disabledSkills?: ReadonlySet<string>,
   roots: readonly string[] = [],
   botsRoot?: string
 ): Promise<LinkedSkills> {
@@ -195,12 +205,14 @@ export async function linkedSkillProjects(
   const scanned = await serialized(folder, async () => {
     const scanned = [
       ...(await scanOwnSkills(bot, botsRoot)),
-      ...(await scanLinkedProjects(bot.skillProjects ?? [], repos)).map(({ repo, skills }) => ({
-        name: repo.displayName,
-        path: repo.path,
-        skills,
-        kind: 'project' as const
-      })),
+      ...(await scanLinkedProjects(bot.skillProjects ?? [], repos, disabledSkills)).map(
+        ({ repo, skills }) => ({
+          name: repo.displayName,
+          path: repo.path,
+          skills,
+          kind: 'project' as const
+        })
+      ),
       ...(await scanSkillRoots(roots))
     ]
     const unique = withoutRepeatedSkills(scanned)
@@ -225,9 +237,10 @@ export async function linkedSkillProjects(
 export function relinkBotSkills(
   bot: Pick<Bot, 'id' | 'folder' | 'skillProjects' | 'folderWorkspaceId'>,
   repos: readonly Repo[],
+  disabledSkills?: ReadonlySet<string>,
   roots: readonly string[] = []
 ): Promise<void> {
-  return linkedSkillProjects(bot, repos, botLinkedSkillsFolder(bot.id), roots)
+  return linkedSkillProjects(bot, repos, botLinkedSkillsFolder(bot.id), disabledSkills, roots)
     .then(
       () => {},
       (error: unknown) => {

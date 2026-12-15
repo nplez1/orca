@@ -38,7 +38,10 @@ export function installOrcaRuntimeOwnedControllers(
   runtime.projectHostSetups = new RuntimeProjectHostSetupController({
     getStore: () => runtime.store,
     listRepos: () => runtime.listRepos(),
-    addRepo: (path, kind, hostId) => runtime.repositoryRegistrations.add(path, kind, hostId),
+    addRepo: (path, kind, hostId) =>
+      runtime.repositoryRegistrations.add(path, kind, hostId, undefined, {
+        preserveExistingKind: true
+      }),
     cloneRepo: (args) =>
       runtime.repositoryClones.clone(args.url, args.destination, args.hostId, args.folderName),
     resolveRepositoryMetadata: (repo) => runtime.repositoryForkBackfill.resolve(repo),
@@ -148,8 +151,10 @@ export function installOrcaRuntimeOwnedControllers(
   runtime.workspaceSessions = new RuntimeWorkspaceSessionController({
     getStore: () => runtime.store,
     resolveFolderConnectionId: (workspace) => runtime.resolveFolderWorkspaceConnectionId(workspace),
-    hasRuntimeOwnedPtyCandidate: (session, worktreeId, tabs) =>
-      runtime.workspaceSessionWorktreeHasRuntimeOwnedPtyCandidate(session, worktreeId, tabs),
+    hasRuntimeOwnedPtyCandidate: (...args) =>
+      runtime.workspaceSessionWorktreeHasRuntimeOwnedPtyCandidate(...args),
+    collectRecentExpiredSshLeaseTabIdsByWorktree: () =>
+      runtime.collectRecentExpiredSshLeaseTabIdsByWorktree(),
     getCachedWorktrees: () => runtime.resolvedWorktrees.peek()?.worktrees ?? null
   })
 

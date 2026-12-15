@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 338 lines, budget 300); the fork's delta takes it to 339. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 // Starts each bot's looks: on its Look around hours, and on Look now (Settings, or a bot's onboarding).
 // A look is a new conversation in the bot's home whose session the store records before it starts,
 // which is how its launch, its tool calls and Orca's own commands know it may only read.
@@ -6,10 +7,9 @@ import { OWNER_ACTS_FOR } from '../../shared/bots/bot-acts-for'
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../shared/bot-types'
 import { botLookAround, lookAroundSupported } from '../../shared/bots/bot-look-around'
-import type { BotAutomationSessions } from '../automations/bot-automation-launch'
-import type { BotTurnEnd, BotTurnWatch } from './bot-run-turn-watch'
+import type { BotTurnEnd } from './bot-run-turn-watch'
 import type { LookUsageLimit } from './bot-background-run-history'
-import type { BotLookAroundStore } from './bot-look-around-store'
+import type { BotLookAroundRunnerDeps } from './bot-look-around-runner-deps'
 import {
   beginRun,
   endRun,
@@ -21,6 +21,7 @@ import {
   failedLooksInARow,
   LOOK_FAILURES_TO_TURN_OFF,
   lookFailureIsQuiet,
+  supersededLimitedLooks,
   usageLimitAlreadyNoted
 } from './bot-look-around-failures'
 import { lookStartFailureWords } from './bot-look-around-start-failure'
@@ -28,7 +29,6 @@ import { lookAroundPrompt } from './bot-look-around-prompt'
 import { lookAroundDueAt } from './bot-look-around-schedule'
 import {
   BACKGROUND_RUN_STOP_GRACE_MS,
-  type BackgroundRunPower,
   awaitRunEnd,
   stopIfKept,
   runGate,
@@ -37,6 +37,7 @@ import {
   turnFailed,
   watchBackgroundRun
 } from './bot-background-run'
+import { UnsettledBotSessions } from './bot-unsettled-sessions'
 
 /** A look still going after this long awake is stopped on its host and recorded as stopped. */
 export const LOOK_RUN_LIMIT_MS = 10 * 60 * 1000
@@ -56,30 +57,6 @@ export const LOOK_FAILURES = botFailureEnglishTable(LOOK_FAILURE_CODES)
 export type LookNowRefusal = 'not_found' | 'unsupported' | 'off' | 'paused' | 'running'
 export type LookNowOutcome = { started: true } | { refused: LookNowRefusal }
 
-export type BotLookAroundRunnerDeps = {
-  bots: () => readonly Bot[]
-  store: Pick<BotLookAroundStore, 'get' | 'update'>
-  /** Whether the bot has had a conversation; its looks start one interval after it first has. */
-  hadConversation: (bot: Bot) => Promise<boolean>
-  sessions: Pick<BotAutomationSessions, 'startConversation' | 'sendToChat' | 'release'>
-  watchTurns: () => Promise<BotTurnWatch>
-  /** Asks the session's host to stop its turn. */
-  stopTurn: (sessionId: string) => Promise<void>
-  /** Whether the session's host still runs its turn or holds a question in it. */
-  turnRunning: (sessionId: string) => boolean
-  /** The usage limit that ended the session's last turn, or null when none did. */
-  usageLimitOf: (sessionId: string) => Promise<LookUsageLimit | null>
-  /** The bot agent's selected saved account, which lifts a limit another account hit. */
-  selectedAccount?: (agent: string) => string | undefined
-  /** Whether a usage-limited look finishes in its own chat (see `limitedLookContinuesInItsChat`),
-   *  so its slot starts no other. */
-  usageLimitContinues: (sessionId: string) => Promise<boolean>
-  /** Turns the bot's Look around off, after too many failed looks in a row. */
-  turnOff: (bot: Bot) => Promise<void>
-  power: BackgroundRunPower
-  now: () => number
-}
-
 function failureOf(ended: BotTurnEnd | 'timed_out'): string | undefined {
   if (ended === 'timed_out') {
     return LOOK_FAILURES.timedOut
@@ -90,12 +67,19 @@ function failureOf(ended: BotTurnEnd | 'timed_out'): string | undefined {
 export class BotLookAroundRunner {
   /** Bots with a look running in this process. */
   private readonly running = new Set<string>()
+  private readonly unsettled: UnsettledBotSessions
   private ticking = false
   private checkedAbandoned = false
   /** Looks this process started; only a recorded run outside it was cut off by a restart. */
   private readonly ownSessions = new Map<string, { botId: string; clientMessageId: string }>()
 
-  constructor(private readonly deps: BotLookAroundRunnerDeps) {}
+  constructor(private readonly deps: BotLookAroundRunnerDeps) {
+    this.unsettled = deps.unsettled ?? new UnsettledBotSessions()
+  }
+
+  private isRunning(botId: string): boolean {
+    return this.running.has(botId) || this.unsettled.has(botId, this.deps.turnRunning)
+  }
 
   ownsOpening(botId: string, sessionId: string, clientMessageId: string): boolean {
     const opening = this.ownSessions.get(sessionId)
@@ -121,6 +105,7 @@ export class BotLookAroundRunner {
     try {
       const now = this.deps.now()
       const bots = this.deps.bots()
+      this.unsettled.prune(this.deps.turnRunning)
       this.closeAbandoned(bots, now)
       // Read every tick while a bot looks around, so the awake clock keeps sampling and sees a
       // sleep even on a host with no power events.
@@ -132,7 +117,7 @@ export class BotLookAroundRunner {
           !setting.on ||
           bot.paused ||
           !lookAroundSupported(bot.agent) ||
-          this.running.has(bot.id)
+          this.isRunning(bot.id)
         ) {
           continue
         }
@@ -167,7 +152,7 @@ export class BotLookAroundRunner {
       // On a Mac the full-wake check asks the system, so it runs only when a look is due.
       if (settled && due.length > 0 && (await this.deps.power.checkFullWake())) {
         for (const { bot, slot } of due) {
-          if (!this.running.has(bot.id)) {
+          if (!this.isRunning(bot.id)) {
             void this.run(bot, slot)
           }
         }
@@ -188,7 +173,7 @@ export class BotLookAroundRunner {
           ? 'off'
           : bot.paused
             ? 'paused'
-            : this.running.has(bot.id)
+            : this.isRunning(bot.id)
               ? 'running'
               : null
     if (!bot || refusal) {
@@ -246,8 +231,17 @@ export class BotLookAroundRunner {
     } finally {
       this.ownSessions.delete(sessionId)
       this.running.delete(bot.id)
-      void this.deps.sessions.release(sessionId)
+      const { sessions, store, turnRunning } = this.deps
+      if (store.get(bot.id).runs.some((run) => run.sessionId === sessionId)) {
+        this.unsettled.finish(bot.id, sessionId, turnRunning, sessions.release)
+      } else {
+        void sessions.release(sessionId)
+      }
     }
+    const superseded = supersededLimitedLooks(this.deps.store.get(bot.id).runs)
+    this.deps.closeSupersededLooks(superseded).catch((error: unknown) => {
+      console.warn('[bots] could not close a superseded look', error)
+    })
     if (failed && failedLooksInARow(this.deps.store.get(bot.id)) >= LOOK_FAILURES_TO_TURN_OFF) {
       await this.deps.turnOff(bot).catch((error: unknown) => {
         console.warn('[bots] could not turn off a failing Look around', error)
@@ -342,3 +336,5 @@ export class BotLookAroundRunner {
     return failure !== undefined && !gate.deferred()
   }
 }
+
+export type { BotLookAroundRunnerDeps } from './bot-look-around-runner-deps'

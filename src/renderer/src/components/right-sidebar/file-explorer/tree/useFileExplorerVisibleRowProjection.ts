@@ -36,7 +36,8 @@ export function useFileExplorerVisibleRowProjection(
   expanded: Set<string>,
   activeRepoSupportsGit: boolean,
   showDotfiles: boolean,
-  nameFilter: FileExplorerNameFilterProjectionSource | null,
+  // Why optional: the combined search filters flat name matches, so the tree itself is unfiltered there.
+  nameFilter: FileExplorerNameFilterProjectionSource | null = null,
   nameFilterCollapsedPaths: ReadonlySet<string> | null = null,
   displayRootPath: string | null = worktreePath
 ): {

@@ -34,6 +34,8 @@ beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'orca-deepseek-key-'))
   vi.stubEnv('HOME', home)
   vi.stubEnv('USERPROFILE', home)
+  // Why stubbed empty: the store falls back to DEEPSEEK_API_KEY, so a key in the developer's env would decide these assertions.
+  vi.stubEnv('DEEPSEEK_API_KEY', '')
   mkdirSync(join(home, HOME_DIRECTORY_NAME))
   vi.resetModules()
   installSecretStore(true)
@@ -51,7 +53,13 @@ describe('deepseek-api-key-store', () => {
     await store.saveDeepSeekApiKey('  sk-deepseek-1234567890  ')
 
     expect(readFileSync(keyPath(), 'utf8')).toBe(envelope('encrypted', 'sk-deepseek-1234567890'))
-    await expect(store.readDeepSeekApiKey()).resolves.toBe('sk-deepseek-1234567890')
+    await expect(store.readSavedDeepSeekApiKey()).resolves.toBe('sk-deepseek-1234567890')
+    // Why both: the merged surface splits the saved key from the env fallback, and a saved key wins.
+    await expect(store.readDeepSeekApiKey()).resolves.toEqual({
+      apiKey: 'sk-deepseek-1234567890',
+      source: 'saved'
+    })
+    await expect(store.hasSavedDeepSeekApiKey()).resolves.toBe(true)
     await expect(store.hasDeepSeekApiKey()).resolves.toBe(true)
     await expect(store.getDeepSeekApiKeyProtection()).resolves.toBe('sealed')
   })
@@ -69,7 +77,7 @@ describe('deepseek-api-key-store', () => {
     vi.resetModules()
     const store = await loadStore()
 
-    await expect(store.readDeepSeekApiKey()).resolves.toBe('sk-plain')
+    await expect(store.readSavedDeepSeekApiKey()).resolves.toBe('sk-plain')
     await expect(store.getDeepSeekApiKeyProtection()).resolves.toBe('plaintext')
   })
 
@@ -94,7 +102,7 @@ describe('deepseek-api-key-store', () => {
 
     await store.clearDeepSeekApiKey()
 
-    await expect(store.readDeepSeekApiKey()).resolves.toBeNull()
+    await expect(store.readSavedDeepSeekApiKey()).resolves.toBeNull()
     await expect(store.hasDeepSeekApiKey()).resolves.toBe(false)
   })
 })

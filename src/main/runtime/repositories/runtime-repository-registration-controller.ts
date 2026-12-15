@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 319 lines, budget 300); the fork's delta takes it to 324. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -10,6 +11,7 @@ import {
 } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { expandLeadingHomePath } from '../../filesystem/home-path-expansion'
+import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { awaitWindowsHostGitEnvironmentReady } from '../../git/command-runner/host-routing/windows-host-git-environment'
 import { getRepoName } from '../../git/repositories/repository-name'
 import { invalidateAuthorizedRootsCache } from '../../ipc/worktrees/removal/registered-worktree-roots-cache'
@@ -40,7 +42,8 @@ export class RuntimeRepositoryRegistrationController {
     path: string,
     kind: 'git' | 'folder' = 'git',
     executionHostId?: ExecutionHostId | null,
-    displayName?: string
+    displayName?: string,
+    options?: { preserveExistingKind?: boolean }
   ): Promise<Repo> {
     const store = this.requireStore()
     if (!isAbsolute(path)) {
@@ -108,8 +111,9 @@ export class RuntimeRepositoryRegistrationController {
       findAtPath() ??
       (await findProjectAtSameRealPath(sameHostRepos(), repoPath)) ??
       sameHostRepos().find(isMainCheckout)
+    const reopen = kind === 'folder' && !options?.preserveExistingKind
     if (existing) {
-      return this.reuseExisting(store, existing, executionHostId)
+      return this.reuseExisting(store, existing, reopen, executionHostId)
     }
     // This controller validated/read the path locally; runtime: is the paired-client address, not another machine.
     const { detectRepoLocalMetadata } = await import('../../repository-icons/repo-icon-autodetect')
@@ -121,7 +125,7 @@ export class RuntimeRepositoryRegistrationController {
     // A concurrent add of the same folder can finish while the awaits above are pending.
     const raceWinner = findAtPath() ?? sameHostRepos().find(isMainCheckout)
     if (raceWinner) {
-      return this.reuseExisting(store, raceWinner, executionHostId)
+      return this.reuseExisting(store, raceWinner, reopen, executionHostId)
     }
     const repo: Repo = {
       id: randomUUID(),
@@ -142,22 +146,36 @@ export class RuntimeRepositoryRegistrationController {
     return store.getRepo(repo.id) ?? repo
   }
 
-  private reuseExisting(
+  private async reuseExisting(
     store: RuntimeStore,
     existing: Repo,
+    reopen: boolean,
     executionHostId: ExecutionHostId | null | undefined
-  ): Repo {
-    if (
-      existing.executionHostId == null &&
-      parseExecutionHostId(executionHostId)?.kind === 'runtime'
-    ) {
-      const adopted =
-        store.updateRepo(existing, { executionHostId }) ??
-        ({ ...existing, executionHostId } as Repo)
-      this.invalidate(existing.id)
+  ): Promise<Repo> {
+    const previousKind = existing.kind
+    let repo = existing
+    if (reopen && !isFolderRepo(existing)) {
+      const { reopenProjectAsFolder } =
+        await import('../../workspaces/catalog/reopen-project-as-folder')
+      repo = await reopenProjectAsFolder(store, existing)
+    }
+    const kindChanged = repo.kind !== previousKind
+    if (kindChanged) {
+      invalidateAuthorizedRootsCache()
+    }
+    const host = parseExecutionHostId(executionHostId)
+    if (repo.executionHostId == null && host?.kind === 'runtime') {
+      const adopted = store.updateRepo(repo, { executionHostId: host.id }) ?? {
+        ...repo,
+        executionHostId: host.id
+      }
+      this.invalidate(repo.id)
       return adopted
     }
-    return existing
+    if (kindChanged) {
+      this.deps.notifyReposChanged()
+    }
+    return repo
   }
 
   async create(

@@ -63,12 +63,20 @@ afterEach(async () => {
   await removeTree(scratchDir)
 })
 
-/** Publishes `feature` so it has a real upstream, and leaves the worktree clean. */
+/**
+ * Publishes `feature` so it has a real upstream, and lands it in `main` so the branch is finished.
+ *
+ * Why landed: removal now proves a branch is merged before deleting it (#56664,
+ * `localBranchHasNoUnmergedChanges`), and that proof's targets are `branch.<name>.base`,
+ * `origin/HEAD` and `HEAD` — not the branch's own upstream, which plain `git branch -d` does
+ * accept. A pushed-but-unlanded branch is therefore preserved, as the two cases below assert.
+ */
 async function publishFeature(): Promise<void> {
   await writeFile(join(worktreePath, 'feature.txt'), 'feature\n')
   await git(['add', '-A'], worktreePath)
   await git(['commit', '-qm', 'feature'], worktreePath)
   await git(['push', '-q', '--set-upstream', 'origin', 'feature'], worktreePath)
+  await git(['merge', '-q', '--no-ff', '-m', 'land feature', 'feature'], repoPath)
 }
 
 describe('removeWorktree with deleteRemoteBranch', () => {

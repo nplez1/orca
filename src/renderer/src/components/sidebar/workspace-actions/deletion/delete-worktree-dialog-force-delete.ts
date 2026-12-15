@@ -54,6 +54,9 @@ export function runDialogForceDelete(args: {
         )
         return
       }
+      if (result.replacementCheckoutAtPath) {
+        return
+      }
       onDeleted?.([toWorktreeRemovalTarget(forceTarget)])
     })
     .catch((err: unknown) => {

@@ -128,7 +128,10 @@ describe('RateLimitService DeepSeek usage', () => {
 
   it('fetches the DeepSeek balance and stores it under the deepseek key', async () => {
     const service = new RateLimitService()
-    service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-deepseek-balance-key' }))
+    service.setDeepSeekConfigResolver(() => ({
+      apiKey: 'sk-deepseek-balance-key',
+      source: 'saved'
+    }))
     vi.mocked(hasDeepSeekApiKey).mockResolvedValue(true)
     vi.mocked(fetchDeepSeekRateLimits).mockResolvedValueOnce(creditsProvider('deepseek', 'balance'))
 
@@ -160,7 +163,10 @@ describe('RateLimitService DeepSeek usage', () => {
 
   it('keeps the credits-only balance visible through a transient failure', async () => {
     const service = new RateLimitService()
-    service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-deepseek-balance-key' }))
+    service.setDeepSeekConfigResolver(() => ({
+      apiKey: 'sk-deepseek-balance-key',
+      source: 'saved'
+    }))
     vi.mocked(fetchDeepSeekRateLimits)
       .mockResolvedValueOnce(creditsProvider('deepseek', 'balance'))
       .mockRejectedValueOnce(new Error('DeepSeek balance request failed: network timeout'))
@@ -203,7 +209,7 @@ describe('RateLimitService DeepSeek usage', () => {
   it('clears the old balance when the API key changes', async () => {
     const service = new RateLimitService()
     let apiKey = 'sk-deepseek-account-a'
-    service.setDeepSeekConfigResolver(() => ({ apiKey }))
+    service.setDeepSeekConfigResolver(() => ({ apiKey, source: 'saved' }))
     const pending = deferred<ProviderRateLimits>()
     vi.mocked(fetchDeepSeekRateLimits)
       .mockResolvedValueOnce(creditsProvider('deepseek', 'balance'))
@@ -239,7 +245,10 @@ describe('RateLimitService DeepSeek usage', () => {
     const service = new RateLimitService()
     const firstDeepSeek = deferred<ProviderRateLimits>()
     const secondDeepSeek = deferred<ProviderRateLimits>()
-    service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-deepseek-balance-key' }))
+    service.setDeepSeekConfigResolver(() => ({
+      apiKey: 'sk-deepseek-balance-key',
+      source: 'saved'
+    }))
     vi.mocked(fetchDeepSeekRateLimits)
       .mockImplementationOnce(() => firstDeepSeek.promise)
       .mockImplementationOnce(() => secondDeepSeek.promise)
@@ -275,7 +284,10 @@ describe('RateLimitService DeepSeek usage', () => {
 
   it('pushes a fetching snapshot as soon as the DeepSeek credential is invalidated', async () => {
     const service = new RateLimitService()
-    service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-deepseek-balance-key' }))
+    service.setDeepSeekConfigResolver(() => ({
+      apiKey: 'sk-deepseek-balance-key',
+      source: 'saved'
+    }))
     vi.mocked(fetchDeepSeekRateLimits).mockResolvedValueOnce(creditsProvider('deepseek', 'balance'))
 
     await service.refresh()

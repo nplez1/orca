@@ -17,6 +17,7 @@ export function getWorktreeRemovalOptionsKey(
     | 'approvedNestedWorktrees'
     | 'expectedCheckout'
     | 'deleteRemoteBranch'
+    | 'requireMissingCheckout'
   >
 ): string {
   const forceKey = args.force === true ? 'force' : 'normal'
@@ -29,11 +30,12 @@ export function getWorktreeRemovalOptionsKey(
   // A retry that now asks for the remote branch to go must not join an attempt that was told to leave it.
   const remoteBranchKey =
     args.deleteRemoteBranch === true ? 'delete-remote-branch' : 'keep-remote-branch'
+  const missingKey = args.requireMissingCheckout === true ? ':require-missing' : ''
   const checkoutKey =
     args.approvedNestedWorktrees || args.expectedCheckout
       ? `:${JSON.stringify([args.approvedNestedWorktrees, args.expectedCheckout])}`
       : ''
-  return `${forceKey}:${archiveKey}:${ptyKey}:${archiveFailureKey}:${remoteBranchKey}${checkoutKey}`
+  return `${forceKey}:${archiveKey}:${ptyKey}:${archiveFailureKey}:${remoteBranchKey}${missingKey}${checkoutKey}`
 }
 
 export function getWorktreeRemovalInFlightKey(

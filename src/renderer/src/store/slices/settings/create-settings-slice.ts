@@ -23,10 +23,14 @@ import { bumpProviderRuntimeSessionGeneration } from '@/runtime/hosts/observatio
 import { translate } from '@/i18n/i18n'
 import {
   hydrateOwnerWorktreeVisibilityDefaults,
+  loadWorktreeVisibilityDefaults,
   type WorktreeVisibilityDefaultsByHost
 } from './worktree-visibility-owner-settings'
 import * as ownerHydration from './settings-owner-hydration-publication'
-import { persistVisibilityAwareSettings } from './worktree-visibility-settings-write'
+import {
+  persistVisibilityAwareSettings,
+  saveWorktreeVisibilityDefaults
+} from './worktree-visibility-settings-write'
 import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { handleSettingsWriteFailure, settingsWriteFailureHostName } from './settings-write-failure'
@@ -46,6 +50,8 @@ export type SettingsSlice = SettingsSearchState & {
     updates: Partial<GlobalSettings>,
     onAcknowledged?: (settings: GlobalSettings) => void
   ) => Promise<void>
+  loadWorktreeVisibilityDefaults: ReturnType<typeof loadWorktreeVisibilityDefaults>
+  saveWorktreeVisibilityDefaults: ReturnType<typeof saveWorktreeVisibilityDefaults>
   setActiveRuntimeEnvironmentPreference: (environmentId: string | null) => Promise<boolean>
 }
 
@@ -206,6 +212,9 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
     await refreshAfterSettingsWrite(get, updates, context)
   },
 
+  loadWorktreeVisibilityDefaults: loadWorktreeVisibilityDefaults(set, get),
+  saveWorktreeVisibilityDefaults: saveWorktreeVisibilityDefaults(set, get),
+
   setActiveRuntimeEnvironmentPreference: async (environmentId) => {
     const nextId = normalizeRuntimeEnvironmentId(environmentId)
     const previousId = normalizeRuntimeEnvironmentId(get().settings?.activeRuntimeEnvironmentId)
@@ -228,19 +237,18 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
         (nextSettings as GlobalSettings | undefined) ??
         (get().settings ? { ...get().settings!, activeRuntimeEnvironmentId: nextId } : null)
       if (focusedSettings) {
-        const hydrated = await hydrateOwnerWorktreeVisibilityDefaults(
-          focusedSettings,
-          get().worktreeVisibilityDefaultsByHost
-        )
+        const atStart = get().worktreeVisibilityDefaultsByHost
+        const hydrated = await hydrateOwnerWorktreeVisibilityDefaults(focusedSettings, atStart)
         if (!shouldPublish()) {
           return true
         }
         set((state) => ({
           settings: hydrated.settings,
-          worktreeVisibilityDefaultsByHost: {
-            ...state.worktreeVisibilityDefaultsByHost,
-            ...hydrated.defaultsByHost
-          },
+          worktreeVisibilityDefaultsByHost: ownerHydration.mergeHydratedOwnerDefaults(
+            state.worktreeVisibilityDefaultsByHost,
+            atStart,
+            hydrated.defaultsByHost
+          ),
           worktreeVisibilityDefaultsSupportedRuntimeEnvironmentId:
             hydrated.supportedRuntimeEnvironmentId,
           worktreeVisibilitySourceDefaultsSupportedRuntimeEnvironmentId:

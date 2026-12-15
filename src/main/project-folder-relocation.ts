@@ -258,7 +258,7 @@ export class RelocationVolumeUnreadableError extends Error {
  * checkout at a path its records disagree with.
  */
 export async function relocatePrimaryCheckout(args: {
-  repo: Pick<Repo, 'id' | 'path'>
+  repo: Pick<Repo, 'id' | 'path' | 'kind' | 'folderUpgradeGitRootPath'>
   plan: RelocationPlan
   deps: RelocationDependencies
 }): Promise<RelocationOutcome> {
@@ -310,7 +310,7 @@ export async function relocatePrimaryCheckout(args: {
   // Order after the records: the worktree id is derived from the path, so re-keying before the
   // path is written would momentarily re-key to an id nothing else agrees with.
   const oldWorktreeId = getRepoMainWorktreeId(repo)
-  const newWorktreeId = getRepoMainWorktreeId({ id: repo.id, path: to })
+  const newWorktreeId = getRepoMainWorktreeId({ ...repo, path: to })
   deps.migrateWorktreeIdentity(oldWorktreeId, newWorktreeId)
   deps.notifyRepoRelocated(repo.id, oldWorktreeId, newWorktreeId)
   return { kind: 'relocated', from, to }

@@ -16,6 +16,11 @@ import type {
   ProviderRequestId
 } from '../../../shared/worktree/catalog/detected-worktree-provider-contract'
 import type { NestedWorktreeRemovalApproval } from '../../../shared/worktree/removal/nested-removal'
+import type {
+  ArchiveHookOverride,
+  ArchiveHookSkipped
+} from '../../../shared/worktree/removal/archive-hook-removal-gate'
+import type { WorktreeRemovalRefusedReply } from '../../../shared/worktree/removal/structured-session-teardown-refusal'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type {
   BranchAutoRenameAttemptEvent,
@@ -134,7 +139,8 @@ export type WorktreeApi = {
     /** Opt-in `git push --delete` of the branch's upstream. */
     deleteRemoteBranch?: boolean
     snapshotPruneBatchId?: string
-  }) => Promise<RemoveWorktreeResult>
+    requireMissingCheckout?: boolean
+  }) => Promise<RemoveWorktreeResult | WorktreeRemovalRefusedReply>
   // Forget local metadata without remote Git/FS work, even when the SSH host is unavailable.
   forgetLocal: (args: {
     worktreeId: string
@@ -152,8 +158,10 @@ export type WorktreeApi = {
     executionHostId?: ExecutionHostId
     updates: Partial<WorktreeMeta> & DiffCommentBaseMutation
   }) => Promise<Worktree | null>
-  listLineage: () => Promise<{
-    lineage: Record<string, WorktreeLineage>
+  listLineage: (args?: { sinceRevision?: string }) => Promise<{
+    unchanged?: boolean
+    revision?: string
+    lineage?: Record<string, WorktreeLineage>
     workspaceLineage?: Record<string, WorkspaceLineage>
     /** Read through validCrossStoreLineage; older hosts omit it. */
     crossStoreLineage?: Record<string, unknown>
@@ -238,7 +246,14 @@ export type FolderWorkspacesApi = {
     folderWorkspaceId: string
     runHooks?: boolean
     allowFailedArchiveHook?: boolean
-  }) => Promise<boolean>
+  }) => Promise<
+    | boolean
+    | {
+        deleted: boolean
+        archiveHookOverride?: ArchiveHookOverride
+        archiveHookSkipped?: ArchiveHookSkipped
+      }
+  >
 }
 
 export type SparsePresetsApi = {

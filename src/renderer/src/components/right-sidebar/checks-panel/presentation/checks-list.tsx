@@ -75,9 +75,6 @@ export function ChecksList(
           onClick={() => setChecksExpanded((expanded) => !expanded)}
           aria-expanded={checksExpanded}
         >
-          <ChevronDown
-            className={cn('size-3 shrink-0 transition-transform', !checksExpanded && '-rotate-90')}
-          />
           {passingCount > 0 && (
             <span className="flex items-center gap-1">
               <CircleCheck className="size-3 text-emerald-500" />
@@ -128,6 +125,9 @@ export function ChecksList(
           )}
           <span className="flex-1" />
           {checksLoading && <LoaderCircle className="size-3 animate-spin text-muted-foreground" />}
+          <ChevronDown
+            className={cn('size-3 shrink-0 transition-transform', !checksExpanded && '-rotate-90')}
+          />
         </button>
       )}
 
@@ -172,12 +172,6 @@ export function ChecksList(
                     )}
                     onClick={() => toggleCheckExpanded(row)}
                   >
-                    <ChevronRight
-                      className={cn(
-                        'size-3 shrink-0 text-muted-foreground transition-transform',
-                        expanded && 'rotate-90'
-                      )}
-                    />
                     <CheckStatusIcon check={check} />
                     <span className="flex-1 truncate @[19rem]:min-w-9 text-[12px] text-foreground">
                       {check.name}
@@ -214,6 +208,12 @@ export function ChecksList(
                           </TooltipContent>
                         </Tooltip>
                       )}
+                      <ChevronRight
+                        className={cn(
+                          'size-3 shrink-0 text-muted-foreground transition-transform',
+                          expanded && 'rotate-90'
+                        )}
+                      />
                     </span>
                   </div>
                   {expanded && (

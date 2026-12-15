@@ -5,6 +5,7 @@ import type { GitPushTarget } from '../../../../shared/worktree/types'
 import type { GitUpstreamStatus } from '../../../../shared/git/status/git-status-types'
 import { gitFetch } from '../../../git/remotes/remote'
 import { gitSyncForkDefaultBranch } from '../../../git/remotes/fork-sync'
+import { fetchGitHubForkParent } from '../../../github/client/fetch/repo-slug-upstream'
 import { getUpstreamStatus } from '../../../git/source-control/upstream/upstream'
 import { validateGitPushTarget } from '../../../git/remotes/push-target-validation'
 import { resolveRegisteredWorktreePath } from '../../worktrees/removal/registered-worktree-roots-cache'
@@ -105,9 +106,17 @@ export function registerGitRemoteSyncHandlers(
       requireReachableGitRoute(getConnectionExecutionHostId(args.connectionId))
       const worktreePath = await resolveRegisteredWorktreePath(args.worktreePath, store)
       const gitOptions = await getLocalRemoteSyncGitOptions(store, args.worktreePath, worktreePath)
-      return gitSyncForkDefaultBranch(worktreePath, expectedUpstream, {
+      const syncGitOptions = {
         ...gitOptions,
-        admissionTier: 'interactive'
+        admissionTier: 'interactive' as const
+      }
+      return gitSyncForkDefaultBranch(worktreePath, expectedUpstream, {
+        ...syncGitOptions,
+        resolveForkParent: (_originPath, signal) =>
+          fetchGitHubForkParent(worktreePath, null, {
+            localGitExecOptions: syncGitOptions,
+            signal
+          })
       })
     }
   )

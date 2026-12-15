@@ -16,6 +16,7 @@ import type { ProviderRateLimits } from './agent-usage/rate-limits/rate-limit-ty
 export const USAGE_PROVIDER_IDS = [
   'claude',
   'codex',
+  'gemini',
   'opencode-go',
   'kimi',
   'minimax',

@@ -28,6 +28,15 @@ import {
   withCheckedBotChat
 } from './runtime-automation-target'
 
+/** Whose automation it is was stamped from the chat that made it; an edit never changes it. */
+function withSavedHome(
+  target: AutomationBotTarget,
+  saved: AutomationBotTarget
+): AutomationBotTarget {
+  const { home: _sent, ...rest } = target
+  return saved.home ? { ...rest, home: saved.home } : rest
+}
+
 type BotAutomationLookups = Pick<
   RuntimeAutomationController,
   'webhooks' | 'triggerPeople' | 'cloudTriggers' | 'placeRefs' | 'botChat'
@@ -83,7 +92,12 @@ export async function patchBotAutomationUpdate(
   if (agent) {
     assertNoBotOwnedSettings({ ...updates, agentId: updates.agentId ?? undefined }, agent)
   }
-  patch.bot &&= await withCheckedBotChat(patch.bot, bot, lookups.botChat, current.bot)
+  patch.bot &&= await withCheckedBotChat(
+    withSavedHome(patch.bot, current.bot),
+    bot,
+    lookups.botChat,
+    current.bot
+  )
   if (bot) {
     assertBotHearsEventTriggers(
       lookups.webhooks.hearing(bot),

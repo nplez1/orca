@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 411 lines, budget 400); the fork's delta takes it to 417. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { forgeOwnerHostIdForWorkspace } from '@/runtime/source-control/forge/forge-credential-target'
 import { gitLabApiFor } from '@/runtime/repository-gitlab/gitlab-owner-api'
@@ -11,6 +12,7 @@ import type { ChecksPanelControllerState } from '../panel/use-checks-panel-contr
 import type { ChecksPanelReviewState } from '../review-state/use-checks-panel-review-state'
 import type { ChecksPanelPollingState } from './use-checks-panel-polling'
 import type { ChecksPanelReviewDataState } from '../review-data/use-checks-panel-review-data'
+import { translate } from '@/i18n/i18n'
 import { codeHostErrorText } from '@/lib/source-control/remote/code-host-error-copy'
 
 type ChecksPanelEntryRefreshAndTitleActionsInput = Pick<
@@ -246,6 +248,7 @@ export function useChecksPanelEntryRefreshAndTitleActions(
         repoId: repo.id,
         repoOwnerExecutionHostId: getRepoExecutionHostId(repo),
         branch,
+        currentHeadOid: activeWorktree?.head ?? null,
         userRefresh: true,
         linkedGitHubPR: linkedPR,
         fallbackGitHubPR: fallbackGitHubPRNumber,
@@ -260,6 +263,7 @@ export function useChecksPanelEntryRefreshAndTitleActions(
         await fetchGitLabDetails({
           mrNumberOverride: refreshedGitLabReview.number,
           headShaOverride: refreshedGitLabReview.headSha,
+          projectRefOverride: refreshedGitLabReview.gitlabProject,
           // Why: not commitAsCurrent — an old or fallback MR must not claim the review the panel now shows; the
           // result-key check lets details land only on the selected review, and a new selection loads its own.
           isRequestCurrent
@@ -281,6 +285,7 @@ export function useChecksPanelEntryRefreshAndTitleActions(
       repoId: repo.id,
       repoOwnerExecutionHostId: getRepoExecutionHostId(repo),
       branch,
+      currentHeadOid: activeWorktree?.head ?? null,
       userRefresh: true,
       linkedGitHubPR: linkedPR,
       fallbackGitHubPR: refreshedPR?.number ?? fallbackGitHubPRNumber,
@@ -292,6 +297,7 @@ export function useChecksPanelEntryRefreshAndTitleActions(
   }, [
     activeGitLabReview,
     activeReview?.provider,
+    activeWorktree?.head,
     activeWorktreeId,
     branch,
     fallbackGitHubPRNumber,
@@ -343,6 +349,12 @@ export function useChecksPanelEntryRefreshAndTitleActions(
       setEditingTitle(false)
       return
     }
+    const failedMessage = translate(
+      'taskProviders.linear.titleUpdateFailed',
+      'Failed to update title'
+    )
+    const requestContextKey = panelContextKey
+    let saved = false
     setTitleSaving(true)
     try {
       if (activeReview.provider === 'gitlab') {
@@ -354,28 +366,37 @@ export function useChecksPanelEntryRefreshAndTitleActions(
         const result = await gitLabApiFor(selector).updateMR({
           ...selector,
           iid: activeReview.number,
+          projectRef: activeReview.gitlabProject,
           updates: { title: nextTitle }
         })
+        saved = result.ok
         if (!result.ok) {
           toast.error(codeHostErrorText(result))
         }
       } else {
-        if (!pr) {
-          return
+        saved =
+          pr !== null &&
+          (await window.api.gh.updatePRTitle({
+            repoPath: repo.path,
+            repoId: repo.id,
+            prNumber: pr.number,
+            title: nextTitle,
+            prRepo: pr.prRepo ?? null
+          }))
+        if (!saved) {
+          toast.error(failedMessage)
         }
-        await window.api.gh.updatePRTitle({
-          repoPath: repo.path,
-          repoId: repo.id,
-          prNumber: pr.number,
-          title: nextTitle,
-          prRepo: pr.prRepo ?? null
-        })
       }
+    } catch {
+      toast.error(failedMessage)
     } finally {
       clearTitleInputFocusTimer()
-      if (mountedRef.current) {
+      // Why: the panel may show another review by now, whose own edit must stay open.
+      if (mountedRef.current && panelContextKeyRef.current === requestContextKey) {
         setTitleSaving(false)
-        setEditingTitle(false)
+        if (saved) {
+          setEditingTitle(false)
+        }
       }
       await refreshHostedReviewAfterMutation().catch(() => {})
     }
@@ -388,6 +409,8 @@ export function useChecksPanelEntryRefreshAndTitleActions(
     refreshHostedReviewAfterMutation,
     clearTitleInputFocusTimer,
     mountedRef,
+    panelContextKey,
+    panelContextKeyRef,
     setEditingTitle,
     setTitleSaving
   ])

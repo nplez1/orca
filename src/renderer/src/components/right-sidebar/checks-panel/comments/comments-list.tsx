@@ -329,9 +329,7 @@ export function PRCommentsList(
           {emptyReadError}
         </div>
       )}
-      {listComments.length === 0 && isAddingComment && onAddComment ? (
-        renderAddCommentComposer(true)
-      ) : showLoading ? (
+      {showLoading ? (
         <CommentsListLoading presentation={presentation} />
       ) : listComments.length === 0 ? (
         !emptyReadError &&
@@ -392,10 +390,8 @@ export function PRCommentsList(
           )}
         </div>
       )}
-      {onAddComment &&
-        listComments.length > 0 &&
-        isAddingComment &&
-        renderAddCommentComposer(false)}
+      {/* One place, so a list that empties or fills keeps the typed text. */}
+      {onAddComment && isAddingComment && renderAddCommentComposer(listComments.length === 0)}
     </div>
   )
 }

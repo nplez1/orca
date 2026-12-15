@@ -70,7 +70,9 @@
       },
       "status": {
         "bar": {
-          "ResourceUsageStatusSegment": {}
+          "ResourceUsageStatusSegment": {
+            "288a4dd177": null
+          }
         }
       },
       "stats": {
@@ -171,10 +173,7 @@
       "slices": {
         "worktrees": {
           "2e17f825d4": null,
-          "3b57982bf6": null,
           "5366d13eec": null,
-          "78e08cd877": null,
-          "81f13f48d2": null,
           "e50495aae6": null
         }
       }

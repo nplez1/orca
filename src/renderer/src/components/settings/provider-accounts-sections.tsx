@@ -36,10 +36,12 @@ import {
   getAccountsZcodePlanSearchEntries
 } from './accounts/accounts-search'
 import { getAccountsClaudeSearchEntries } from './accounts/accounts-claude-search'
+import { getAccountsGeminiSearchEntries } from './accounts/accounts-gemini-search'
 import type { UsageCredentialHost } from './accounts/usage/usage-credential-host'
 import type { UsageHostSettingsModel } from './accounts/usage/use-usage-host-settings'
 import { renderClaudeAccountsSection } from './accounts/claude/accounts-pane-claude-section'
 import { renderCodexAccountsSection } from './accounts/codex/accounts-pane-codex-section'
+import { GeminiCliCredentialsSetting } from './accounts/providers/accounts-pane-gemini-section'
 import { renderOpenCodeAccountsSection } from './accounts/providers/accounts-pane-opencode-section'
 import {
   MiniMaxAccountsSection,
@@ -96,6 +98,7 @@ const GROK_CLI_DOCS_URL = 'https://docs.x.ai/build/overview'
 const CURSOR_USAGE_DASHBOARD_URL = 'https://cursor.com/dashboard/spending'
 
 const KimiIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="kimi" size={size} />
+const GeminiIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="gemini" size={size} />
 const GrokIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="grok" size={size} />
 const CursorIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="cursor" size={size} />
 const ZcodeIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="zcode" size={size} />
@@ -124,6 +127,18 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       Icon: OpenAIIcon,
       searchEntries: getAccountsCodexSearchEntries,
       renderBody: ({ model }) => renderCodexAccountsSection(model)
+    },
+    {
+      id: 'gemini',
+      title: translate('auto.lib.agent.catalog.12e6baa4f7', 'Gemini'),
+      // Why this copy: the row keeps the legacy Gemini CLI sign-in; Antigravity owns the agy login.
+      description: translate(
+        'auto.components.settings.AccountsPane.973741a871',
+        'Keep existing Gemini CLI sessions available. Gemini credentials do not sign you into Antigravity.'
+      ),
+      Icon: GeminiIcon,
+      searchEntries: getAccountsGeminiSearchEntries,
+      renderBody: ({ model }) => <GeminiCliCredentialsSetting model={model} />
     },
     {
       id: 'opencode-go',

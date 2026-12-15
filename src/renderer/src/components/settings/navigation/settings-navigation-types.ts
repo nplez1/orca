@@ -58,6 +58,7 @@ const SETTINGS_NAV_TARGETS = [
   'servers',
   'mobile',
   'mobile-emulator',
+  'project-settings',
   'repo'
 ] as const
 
@@ -85,6 +86,7 @@ export const GLOBAL_WORKTREE_VISIBILITY_SETTINGS_TARGET_ID = 'general-global-wor
 /** Anchor for the Jenkins server card, so a failed check can deep-link to where its token is added. */
 export const JENKINS_INTEGRATION_SETTINGS_TARGET_ID = 'integrations-jenkins'
 export const NODE_DIST_MIRROR_SETTINGS_TARGET_ID = 'advanced-node-dist-mirror'
+export const PROJECT_SETTINGS_SECTION_ID = 'project-settings'
 
 export type SettingsNavigationTarget = {
   pane: SettingsNavTarget

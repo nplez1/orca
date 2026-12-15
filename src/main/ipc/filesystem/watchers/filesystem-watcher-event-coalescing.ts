@@ -1,7 +1,8 @@
 import type { Event as WatcherEvent } from '@parcel/watcher'
 import { normalizeWatcherEventPath } from './filesystem-watcher-paths'
 
-// Why: keep the last event per path in a flush window; delete→create emits both (delete cleans the subtree, create refreshes the parent), create→delete is dropped (§4.4).
+// Why: keep the last event per path in a flush window; delete→create emits both (delete cleans the subtree, create refreshes the parent), create→delete is dropped (§4.4)
+// unless a delete preceded that create, so the path existed before it (#59267).
 export function coalesceEvents(
   raw: WatcherEvent[]
 ): { type: 'create' | 'update' | 'delete'; path: string }[] {
@@ -19,9 +20,8 @@ export function coalesceEvents(
         deleteBeforeCreate.add(p)
       }
       // create followed by delete → net no-op, remove both
-      if (prev.type === 'create' && evt.type === 'delete') {
+      if (prev.type === 'create' && evt.type === 'delete' && !deleteBeforeCreate.has(p)) {
         lastByPath.delete(p)
-        deleteBeforeCreate.delete(p)
         continue
       }
     }

@@ -4,14 +4,15 @@ import {
 } from './quick-open-separator-match'
 import { isQuickOpenQueryTooLarge } from '../quick-open-query-size-limits'
 import {
-  finalizeResults,
-  retainTopResult,
-  type QuickOpenRankedResult
-} from '../quick-open-bounded-result-page'
-import {
   asciiIdentifierBoundaries,
   unicodeIdentifierBoundaries
 } from './quick-open-identifier-boundaries'
+import {
+  finalizeResults,
+  retainTopResult,
+  type QuickOpenRankedResult,
+  type QuickOpenSearchResult
+} from './quick-open-result-heap'
 
 // Why: the query limits, the bounded result page and the name-filter matcher are their own
 // modules; this file stays the single import site the host, relay and renderer already use.
@@ -35,11 +36,6 @@ export type QuickOpenIndexedFile = {
   lowerPath: string
   lowerFilename: string
   inputIndex: number
-}
-
-export type QuickOpenSearchResult = {
-  path: string
-  score: number
 }
 
 /** A streaming path matcher: every match is counted, only a bounded page is retained. */
@@ -86,8 +82,16 @@ export function rankQuickOpenFiles(
   files: readonly QuickOpenIndexedFile[],
   limit = QUICK_OPEN_RESULT_LIMIT
 ): QuickOpenSearchResult[] {
+  return rankQuickOpenFilesWithTotalCount(query, files, limit).results
+}
+
+export function rankQuickOpenFilesWithTotalCount(
+  query: string,
+  files: readonly QuickOpenIndexedFile[],
+  limit = QUICK_OPEN_RESULT_LIMIT
+): { results: QuickOpenSearchResult[]; totalCount: number } {
   if (limit <= 0 || isQuickOpenQueryTooLarge(query)) {
-    return []
+    return { results: [], totalCount: 0 }
   }
 
   const normalizedQuery = normalizeQuickOpenQuery(query)
@@ -107,7 +111,7 @@ export function rankQuickOpenFiles(
     }
   }
   lastMatches.set(files, { terms: normalizedQuery, matches })
-  return finalizeResults(results)
+  return { results: finalizeResults(results), totalCount: matches.length }
 }
 
 /** True when every earlier term is a prefix of some new term, so new matches are a subset. */
@@ -159,7 +163,7 @@ export class QuickOpenPathRanker {
 
 type QuickOpenQueryTerm = { text: string; withoutSeparators: string | undefined }
 
-const NON_ASCII = /[\u0080-\u{10ffff}]/u
+export const NON_ASCII = /[\u0080-\u{10ffff}]/u
 
 // Why: macOS often stores names decomposed (NFD) while keyboards type composed (NFC); recompose after
 // lowercasing too, since case mapping can leave a sequence decomposed (J\u030c → j\u030c, not ǰ).
@@ -169,7 +173,12 @@ export function composeQuickOpenText(text: string): string {
 
 function normalizeQuickOpenQuery(query: string): readonly QuickOpenQueryTerm[] {
   const lowerQuery = composeQuickOpenText(query.trim().replace(/\\/g, '/').toLowerCase())
-  const terms = [...new Set(lowerQuery.split(/\s+/))].filter(Boolean).sort()
+  // `./x` names the same file as `x` (compiler and grep output); a bare `./` keeps matching as typed.
+  const terms = [
+    ...new Set(lowerQuery.split(/\s+/).map((term) => term.replace(/^(?:\.\/)+(?!$)/, '')))
+  ]
+    .filter(Boolean)
+    .sort()
   return terms.map((text) => ({
     text,
     withoutSeparators:

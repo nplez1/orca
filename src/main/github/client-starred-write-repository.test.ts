@@ -74,8 +74,16 @@ describe('starOrca repository target', () => {
   it('points the star write and the star check at one repository', async () => {
     ghExecFileAsyncMock.mockResolvedValue({ stdout: 'HTTP/2.0 204 No Content\r\n', stderr: '' })
 
-    await checkOrcaStarred()
-    await starOrca()
+    // Why a past-TTL clock: the check caches its answer for 10 minutes, and the star test above
+    // already wrote one, so without this the read is served from cache and never reaches the CLI.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(Date.now() + 11 * 60_000)
+      await checkOrcaStarred()
+      await starOrca()
+    } finally {
+      vi.useRealTimers()
+    }
 
     const readSlug = starPath(ghExecFileAsyncMock.mock.calls[0][0])
     const writeSlug = starPath(ghExecFileAsyncMock.mock.calls[1][0])

@@ -1,5 +1,8 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at 292 of its 300-line budget; the fork's agent-status extension wiring rides inside it, and splitting costs a permanent sync hunk. */
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { createContext, runInContext } from 'node:vm'
 // TypeScript 7 is a native CLI; transpile tests still need the legacy JavaScript API.
 import ts from 'typescript-api'
@@ -55,7 +58,13 @@ export type AgentStatusExtensionHarness = {
     existsSync: ReturnType<typeof vi.fn>
     readFileSync: ReturnType<typeof vi.fn>
     statSync: ReturnType<typeof vi.fn>
+    mkdtempSync: ReturnType<typeof vi.fn>
+    writeFileSync: ReturnType<typeof vi.fn>
+    chmodSync: ReturnType<typeof vi.fn>
+    rmSync: ReturnType<typeof vi.fn>
   }
+  /** Every file the extension wrote through the mocked fs (a WSL curl config carries its token). */
+  writtenFiles: { path: string; text: string }[]
   handlers: Record<string, HookHandler>
   processEnv: Record<string, string | undefined>
   callHook: (name: string, event?: unknown, context?: HookContext) => Promise<void>
@@ -66,9 +75,6 @@ export type AgentStatusExtensionHarness = {
   replacePiSession: (reason: 'new' | 'resume' | 'fork', targetSessionFile?: string) => Promise<void>
   // /reload also reevaluates the module, preserving globalThis.
   reloadPi: () => Promise<void>
-  // An OMP in-process task child: the same module's factory, run again on the child's own bus.
-  // Returns that registration's bus, so a test can drive its hooks and events and count what it
-  // armed — a second factory is what a per-evaluation binding policy has to stay honest about.
   registerTaskChild: () => {
     emitPiEvent: (name: string, event: unknown) => void
     callHook: (name: string, event?: unknown, context?: HookContext) => Promise<void>
@@ -141,6 +147,9 @@ export function createAgentStatusExtensionHarness(args: {
     return child
   })
 
+  const writtenFiles: { path: string; text: string }[] = []
+  // Why the real tmpdir: the extension makes a directory under it and writes a config there, so the
+  // layout stays faithful while the mocked write records the text instead of touching disk.
   const fsMock = {
     existsSync: vi.fn(args.existsSync ?? (() => false)),
     statSync: vi.fn(
@@ -154,7 +163,13 @@ export function createAgentStatusExtensionHarness(args: {
         ((path: string) => {
           throw Object.assign(new Error(`ENOENT: ${path}`), { code: 'ENOENT' })
         })
-    )
+    ),
+    mkdtempSync: vi.fn((prefix: string) => mkdtempSync(prefix)),
+    writeFileSync: vi.fn((path: string, text: string) => {
+      writtenFiles.push({ path, text })
+    }),
+    chmodSync: vi.fn(),
+    rmSync: vi.fn((path: string) => rmSync(path, { recursive: true, force: true }))
   }
 
   const module: {
@@ -174,6 +189,12 @@ export function createAgentStatusExtensionHarness(args: {
   const requireMock = vi.fn((specifier: string) => {
     if (specifier === 'fs') {
       return fsMock
+    }
+    if (specifier === 'os') {
+      return { tmpdir: () => tmpdir() }
+    }
+    if (specifier === 'path') {
+      return { dirname, join }
     }
     if (specifier === 'child_process') {
       return { spawn: spawnMock }
@@ -293,6 +314,7 @@ export function createAgentStatusExtensionHarness(args: {
     spawnMock,
     spawnedChildren,
     fsMock,
+    writtenFiles,
     handlers,
     processEnv: processMock.env,
     callHook,

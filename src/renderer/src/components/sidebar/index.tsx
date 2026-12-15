@@ -34,6 +34,7 @@ import { LocalGitToolchainScanBanner } from '../repo/toolchain/LocalGitToolchain
 import { SeveredTerminalDaemonBanner } from '../maintenance/terminal-daemon/SeveredTerminalDaemonBanner'
 import { StalledTerminalDaemonBanner } from '../maintenance/terminal-daemon/StalledTerminalDaemonBanner'
 import { restoreAgentTabFocusAfterChromeClick } from '@/lib/agent-tab-focus-policy'
+import { WslBridgeMovePromptSlot } from '../wsl-move/WslBridgeMovePromptSlot'
 import { SidebarBotsSplit, SidebarProjectsListSlot } from './SidebarBotsSplit'
 import { SidebarContentViewport } from './SidebarContentViewport'
 import { SidebarSectionDragOverlay } from './SidebarSectionDragOverlay'
@@ -50,7 +51,7 @@ import {
 import { useRailPageListFocusRelease } from '@/components/app-rail/rail-page-list-focus-loss'
 import { setWorkspaceListRegionPresent } from '@/components/app-rail/workspace-list-region-presence'
 import { SidebarModalHost } from './SidebarModalHost'
-import { WorktreeCardsUpdateNotice } from './workspace-card/template/WorktreeCardsUpdateNotice'
+import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 
 const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
@@ -79,8 +80,6 @@ export const WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME =
   'peer absolute -right-[9px] top-0 z-20 h-full w-[9px] cursor-col-resize'
 // Why: an open drawer covers the outer side of the seam, so keep the inner overlap wide enough to grab.
 const WORKTREE_SIDEBAR_RESIZE_HANDLE_UNDER_DRAWER_CLASS_NAME = '-right-1.5 w-3'
-export const WORKTREE_SIDEBAR_RESIZE_HANDLE_LINE_CLASS_NAME =
-  'pointer-events-none absolute -right-px top-0 z-20 h-full w-px bg-transparent transition-colors peer-hover:bg-ring/50 peer-active:bg-ring'
 
 type SidebarProps = {
   worktreeScrollOffsetRef: React.MutableRefObject<number>
@@ -105,6 +104,8 @@ function Sidebar({
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
   const settings = useAppStore((s) => s.settings)
   const sidebarBody = useAppStore((s) => s.sidebarBody ?? 'workspaces')
+  // Frozen per profile at first load: new profiles get no Workspace board entry point at all.
+  const workspaceBoardAvailable = isWorkspaceBoardAvailable(settings)
   // With the experimental Activity Center and app rail on, Activity is an inbox opened from the rail; it mounts only while open.
   const activityInbox = useAppStore(selectActivityInboxEnabled)
   const agentReadFilter = useAppStore((s) => s.agentsReadFilter)
@@ -113,6 +114,7 @@ function Sidebar({
   const setAgentGroupBy = useAppStore((s) => s.setAgentsGroupBy)
   const [agentQuery, setAgentQuery] = React.useState('')
   const [agentOptionsTarget, setAgentOptionsTarget] = React.useState<HTMLDivElement | null>(null)
+  const [activityCountTarget, setActivityCountTarget] = React.useState<HTMLSpanElement | null>(null)
   const [projectsCollapseTarget, setProjectsCollapseTarget] = React.useState<HTMLDivElement | null>(
     null
   )
@@ -176,7 +178,7 @@ function Sidebar({
     }
   }, [closeWorkspaceBoard, sidebarOpen, workspaceBoardRenderedOpen])
 
-  const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
+  const { containerRef, onResizeStart } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,
     width: sidebarWidth,
     minWidth: MIN_WIDTH,
@@ -228,6 +230,7 @@ function Sidebar({
         activityTooltipTarget={setAgentBadgeTooltipTarget}
         onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
         activityOptionsTarget={setAgentOptionsTarget}
+        activityCountTarget={setActivityCountTarget}
         collapsible={botsShown}
         projectsCollapseTarget={setProjectsCollapseTarget}
       />
@@ -247,6 +250,7 @@ function Sidebar({
             query={agentQuery}
             setQuery={setAgentQuery}
             optionsTarget={agentOptionsTarget}
+            countTarget={activityCountTarget}
             badgeTarget={agentBadgeTarget}
             badgeTooltipTarget={agentBadgeTooltipTarget}
             scrollTopRef={agentsScrollTopRef}
@@ -258,8 +262,8 @@ function Sidebar({
           {projectsCollapsed ? null : (
             <>
               <LocalGitToolchainScanBanner />
+              <WslBridgeMovePromptSlot />
               <StartupWorktreeRefreshStatus />
-              <WorktreeCardsUpdateNotice />
               <WorktreeCardsIntroNotice />
             </>
           )}
@@ -269,9 +273,14 @@ function Sidebar({
               scrollAnchorRef={worktreeScrollAnchorRef}
               workspaceBoardOpen={workspaceBoardOpen}
               onWorktreeCardClick={closeWorkspaceBoard}
-              onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
-              onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
-              onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
+              // Omitted callbacks fall back to the no-op that turns the drag-to-board preview off.
+              {...(workspaceBoardAvailable
+                ? {
+                    onWorkspaceBoardDragPreviewStart: previewWorkspaceBoardFromDrag,
+                    onWorkspaceBoardDragPreviewCommit: solidifyWorkspaceBoardFromDrag,
+                    onWorkspaceBoardDragPreviewCancel: cancelWorkspaceBoardDragPreview
+                  }
+                : {})}
               projectsCollapseTarget={projectsCollapseTarget}
             />
           </SidebarProjectsListSlot>
@@ -289,6 +298,8 @@ function Sidebar({
         <div
           ref={sidebarRef}
           data-sidebar-content-shell=""
+          // Lets the app-rail shell fill the content panel's rounded corners with the tint (main.css).
+          data-sidebar-tinted={leftSidebarStyle ? '' : undefined}
           id={WORKSPACE_LIST_REGION_ID}
           className="relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden"
           style={leftSidebarStyle}
@@ -323,6 +334,7 @@ function Sidebar({
                 <SetupScriptPromptCard />
 
                 <SidebarToolbar
+                  workspaceBoardAvailable={workspaceBoardAvailable}
                   workspaceBoardOpen={workspaceBoardOpen}
                   workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
                   onWorkspaceBoardToggle={toggleWorkspaceBoard}
@@ -352,23 +364,15 @@ function Sidebar({
         </div>
 
         {sidebarOpen && (
-          <>
-            <div
-              data-sidebar-resize-handle=""
-              className={cn(
-                WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME,
-                drawerCoversSeam && WORKTREE_SIDEBAR_RESIZE_HANDLE_UNDER_DRAWER_CLASS_NAME,
-                isResizing && 'bg-ring/10'
-              )}
-              onMouseDown={onResizeStart}
-            />
-            <div
-              className={cn(
-                WORKTREE_SIDEBAR_RESIZE_HANDLE_LINE_CLASS_NAME,
-                isResizing && 'bg-ring'
-              )}
-            />
-          </>
+          <div
+            data-sidebar-resize-handle=""
+            // No highlight on hover or drag: the resize cursor is the only cue.
+            className={cn(
+              WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME,
+              drawerCoversSeam && WORKTREE_SIDEBAR_RESIZE_HANDLE_UNDER_DRAWER_CLASS_NAME
+            )}
+            onMouseDown={onResizeStart}
+          />
         )}
       </div>
 

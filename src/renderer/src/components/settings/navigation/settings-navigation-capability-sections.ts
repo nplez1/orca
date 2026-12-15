@@ -79,7 +79,7 @@ export function buildCapabilitySettingsSections(
       title: t('auto.hooks.useSettingsNavigationMetadata.f70ac54d38', 'AI Provider Accounts'),
       description: t(
         'settings.navigation.accounts.description',
-        'Optional account switching and usage setup for Claude, Codex, Antigravity, OpenCode Go, MiniMax, Grok, DeepSeek, DeepInfra, Fireworks.ai, and GitHub Copilot.'
+        'Optional account switching and usage setup for Claude, Codex, Gemini, Antigravity, OpenCode Go, MiniMax, Grok, DeepSeek, DeepInfra, Fireworks.ai, and GitHub Copilot.'
       ),
       icon: UserCog,
       searchEntries: getAccountsPaneSearchEntries(),

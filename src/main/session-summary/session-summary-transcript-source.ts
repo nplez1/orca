@@ -80,7 +80,8 @@ const CANDIDATE_AGENTS: Record<NativeChatTranscriptAgent, AiVaultAgent> = {
   codex: 'codex',
   grok: 'grok',
   omp: 'omp',
-  opencode: 'opencode'
+  opencode: 'opencode',
+  copilot: 'copilot'
 }
 
 /**

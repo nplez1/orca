@@ -41,6 +41,7 @@ import { readString } from '../tool-input-preview'
 import { readClaudeBatchSettledRequests } from '../claude-settled-permission-requests'
 import { hasSeparateHookSessionAdmission, readPaneSessionContext } from '../pane-provider-session'
 import { routeJcodeHelperHook } from '../providers/jcode/jcode-helper-permission-wait'
+import { readTurnlessPost } from './turnless-post-placeholder'
 import { orderClaudeHook } from '../providers/claude/lifecycle/claude-prompt-turn-order'
 /** Canonical transport-agnostic normalization entry shared by main and relay listeners. */
 
@@ -51,6 +52,8 @@ export function normalizeHookPayload(
   expectedEnv: string,
   options: {
     deferCompactOwnershipToClient?: boolean
+    /** A restarted relay has no row to restate, but its client may. */
+    deferRowRestatementToClient?: boolean
     previousOpenCodeMainAgent?: AgentMainAgentStatus
     bindingStatusByPaneKey?: ReadonlyMap<string, AgentHookEventPayload>
     ownsHoldRetraction?: boolean
@@ -65,7 +68,7 @@ export function normalizeHookPayload(
   } = {}
 ): AgentHookEventPayload | null {
   state.pendingHoldRetraction = undefined
-  const envelope = parseHookEnvelope(state, source, body, expectedEnv)
+  const envelope = parseHookEnvelope(state, source, body, expectedEnv, options.isReplay)
   if (!envelope) {
     return null
   }
@@ -286,35 +289,21 @@ export function normalizeHookPayload(
       source === 'pi' && heldDescendantRow && hookPayloadArmsScheduledWork(hookPayloadRecord),
     antigravityTranscriptOrigin
   })
-  const providerSessionOnly =
-    (source === 'pi' || source === 'prime-agent' || source === 'jcode') &&
-    eventName === 'session_start' &&
-    providerSession !== null
-  // A transcript session_start carries resume identity while idle; receivers discard the placeholder row.
-  // Why also a session-less pi: `pi --no-session` still owns the pane, and a pane with no row at all
-  // has nothing for a title wait to repaint, so an idle dialog it opens never reaches Needs You
-  // (#231).
-  const sessionPlaceholder =
-    (providerSessionOnly || (source === 'pi' && eventName === 'session_start')) &&
-    !dispatched.payload
-      ? normalizeAgentStatusPayload({ state: 'done', prompt: '', agentType: source })
-      : null
+  // Why the extra pi case: `pi --no-session` still owns the pane, and a pane with no row at all has
+  // nothing for a title wait to repaint, so an idle dialog it opens never reaches Needs You (#231).
+  const turnlessPost = readTurnlessPost(source, eventName, hookPayloadRecord, {
+    hasProviderSession:
+      providerSession !== null || (source === 'pi' && eventName === 'session_start'),
+    clientMayHoldRow: options.deferRowRestatementToClient === true && !previousStatus
+  })
   // Why: a session_start is this lane's descendant-scope reset, so it is also the one place the
   // pane's own verdict can be re-established — otherwise the next child event reads the absence of
   // a verdict as `working`. Gating the placeholder does that, and recomputes the hold from the live
   // child set this same post carried, which is what a resume republishes for a session still held.
   const heldPlaceholder =
-    sessionPlaceholder !== null
-      ? gatePaneStateOnDescendants(state, paneKey, sessionPlaceholder)
+    turnlessPost.placeholder !== null
+      ? gatePaneStateOnDescendants(state, paneKey, turnlessPost.placeholder)
       : null
-  // Why a session boundary, and only on a still-idle row: this reports a session start, not a turn that
-  // ended — without the flag a relaunch over a crashed `working` row reads as a finished turn, and an
-  // automation's "turn done since dispatchedAt" check can pass before the turn started. It must not ride
-  // on a live row: a flagged tab's whole status is dropped by clients without the capability.
-  // Why here, once, after the gate and before the boundary stamp: the gate records the lead's own verdict
-  // before any fold consumes it, every republish path (a finished turn, a descendant draining, a resumed
-  // session's placeholder) passes through with this post's inventory, and a placeholder the fold turns
-  // live is not an idle session start for the stamp below to describe.
   const transportPayload = dispatched.payload ?? heldPlaceholder
   if (source === 'pi') {
     recordPiScheduledWork(state, paneKey, hookPayloadRecord)
@@ -332,6 +321,9 @@ export function normalizeHookPayload(
       forgetPiHoldOpenedOnPlaceholder(state, paneKey)
     }
   }
+  // Why a session boundary, and only on a still-idle row: this reports a session start, not a turn that
+  // ended — without the flag a relaunch over a crashed `working` row reads as a finished turn, and an
+  // automation's "turn done since dispatchedAt" check can pass before the turn started.
   const piHeldPayload =
     heldPlaceholder !== null && heldTransport?.state === 'done'
       ? { ...heldTransport, sessionBoundary: true }
@@ -339,10 +331,12 @@ export function normalizeHookPayload(
   // Why: an identity-only record is what discards a status row, so it is only right while there is
   // no state to publish. A resume whose children are still live — or whose loops are still armed —
   // does have one, and publishing it is how the pane gets its hold back instead of waiting.
-  const providerSessionOnlyRecord =
-    providerSessionOnly &&
-    piHeldPayload?.workingMode !== 'monitoring' &&
-    (piHeldPayload?.subagents?.length ?? 0) === 0
+  const piResumePublishesState =
+    piHeldPayload?.workingMode === 'monitoring' || (piHeldPayload?.subagents?.length ?? 0) > 0
+  const turnlessMarkers =
+    turnlessPost.markers.providerSessionOnly === true && piResumePublishesState
+      ? {}
+      : turnlessPost.markers
   const restoredUnconfirmed =
     source === 'claude' && state.claudeUnconfirmedRestoredStatusPaneKeys.delete(paneKey)
   if (!piHeldPayload) {
@@ -402,7 +396,7 @@ export function normalizeHookPayload(
     ...(claudeBatchSettledRequests ? { claudeSettledRequests: claudeBatchSettledRequests } : {}),
     ...(providerSession ? { providerSession } : {}),
     ...(statusAdmissionSession ? { statusAdmissionSession } : {}),
-    ...(providerSessionOnlyRecord ? { providerSessionOnly: true } : {}),
+    ...turnlessMarkers,
     ...dispatched.hostTurnSignals,
     ...turnOrder.hostTurnSignals,
     ...(dispatched.replyCandidate ? { replyCandidate: dispatched.replyCandidate } : {}),

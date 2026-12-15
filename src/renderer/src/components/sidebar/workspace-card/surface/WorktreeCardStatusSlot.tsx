@@ -1,5 +1,4 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at 387 of its 400-line budget at the sync base; the fork's hosted-review merge-readiness marker and its split of the checks label from the state label ride inside it, and splitting costs a permanent sync hunk. */
-import { getProviderChecksOutcome } from '../../../../../../shared/source-control/checks/provider-check-summary'
+/* eslint-disable max-lines -- Why: upstream-owned and at 386 of its 400-line budget at the sync base; the fork's hosted-review merge-readiness marker and its split of the checks label from the state label ride inside it, and splitting costs a permanent sync hunk. */
 import React from 'react'
 import { Bell, GitBranch, Moon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -17,7 +16,6 @@ import {
 } from '@/lib/workspace/activity/worktree-status'
 import '../activity/worktree-card-empty-inputs'
 import { FilledBellIcon } from '../identity/worktree-card-glyphs'
-import { checksLabel } from '../review/workspace-review-check-label'
 import StatusIndicator from './StatusIndicator'
 import { useWorktreeActivityStatus } from '../activity/use-worktree-activity-status'
 import { laneStatusWithLineage } from './worktree-card-lineage-lane-status'
@@ -32,7 +30,7 @@ import { getEphemeralVmHostState } from '../../../../../../shared/execution-host
 import { getVmStateLabel, VmStateIcon, WorktreeCardVmStateBadge } from './WorktreeCardVmStateBadge'
 import type { WorktreeCardPrDisplay } from '../review/worktree-card-pr-display'
 import {
-  getReviewLabel,
+  getReviewStatusLabel,
   ReviewIconWithMergeMarker,
   STALE_REVIEW_SHIMMER
 } from '../review/worktree-review-presentation'
@@ -75,6 +73,24 @@ function getDefaultBranchIdentityLabel(t: Translate = translate): string {
 function getSleepingStatusLabel(t: Translate = translate): string {
   return t('auto.components.sidebar.WorktreeCardStatusSlot.sleeping', 'Sleeping')
 }
+/** The merge blocker on its own, formed so a card whose checks the collection summary already
+ *  states can still name what is holding the merge back. */
+function getReviewMergeReason(review: WorktreeCardPrDisplay): string | null {
+  // Why: the marker says "not mergeable yet" without saying why, and this label is the only
+  // place the specific blocker is named — so it has to reach the tooltip and the screen-reader
+  // text. Null when the checks half of this same label already says it, or when the provider
+  // has not reported a merge state to report.
+  return hostedReviewMergeVerdictLabel(getHostedReviewMergeReadiness(review))
+}
+// The review label states the state and checks halves; the merge blocker is a separate axis.
+function getReviewStatusLabelWithMergeReason(
+  review: WorktreeCardPrDisplay,
+  t: Translate = translate
+): string {
+  const base = getReviewStatusLabel(review, t)
+  const mergeReason = getReviewMergeReason(review)
+  return mergeReason ? `${base} · ${mergeReason}` : base
+}
 // Offset optically left-heavy branch glyphs to align with centered activity dots.
 const compactReviewAndBranchStatusIconClassName = 'size-[13px] translate-x-px'
 export const branchStatusIconClassName = `${compactReviewAndBranchStatusIconClassName} text-muted-foreground opacity-70 forced-colors:opacity-100`
@@ -109,64 +125,6 @@ export function overlayNewCardUnreadStatus(
       <span data-worktree-unread-alert="" className={unreadAlertDotClassName} aria-hidden="true" />
     </span>
   )
-}
-
-function getReviewStatusLabel(review: WorktreeCardPrDisplay, t: Translate = translate): string {
-  const settled = review.state === 'merged' || review.state === 'closed' || review.state === 'draft'
-  const base = settled
-    ? getReviewStateLabel(review, t)
-    : (getReviewChecksLabel(review, t) ?? getReviewStateLabel(review, t))
-  const mergeReason = getReviewMergeReason(review)
-  return mergeReason ? `${base} · ${mergeReason}` : base
-}
-
-/** The review's own state, with no checks verdict — the collection summary owns that half. */
-function getReviewStateLabel(review: WorktreeCardPrDisplay, t: Translate = translate): string {
-  const values = { review: getReviewLabel(review) }
-  if (review.state === 'merged') {
-    return t('workspace.reviewStatus.merged', '{{review}}: Merged', values)
-  }
-  if (review.state === 'closed') {
-    return t('workspace.reviewStatus.closed', '{{review}}: Closed', values)
-  }
-  if (review.state === 'draft') {
-    return t('workspace.reviewStatus.draft', '{{review}}: Draft', values)
-  }
-  return t('workspace.reviewStatus.open', '{{review}}: Open', values)
-}
-
-/** This one review's checks verdict. Stated only when no collection summary covers it. */
-function getReviewChecksLabel(
-  review: WorktreeCardPrDisplay,
-  t: Translate = translate
-): string | null {
-  const values = { review: getReviewLabel(review) }
-  const outcome = review.status
-    ? getProviderChecksOutcome(review.checksSummary, review.status)
-    : undefined
-  if (outcome === 'cancelled') {
-    return `${getReviewLabel(review)}: ${checksLabel(outcome, t)}`
-  }
-  if (outcome === 'failure') {
-    return t('workspace.reviewStatus.checksFailed', '{{review}} checks: Failed', values)
-  }
-  if (outcome === 'pending') {
-    return t('workspace.reviewStatus.checksPending', '{{review}} checks: Pending', values)
-  }
-  if (outcome === 'success') {
-    return t('workspace.reviewStatus.checksPassing', '{{review}} checks: Passing', values)
-  }
-  return null
-}
-
-/** The merge blocker on its own, formed so a card whose checks the collection summary already
- *  states can still name what is holding the merge back. */
-function getReviewMergeReason(review: WorktreeCardPrDisplay): string | null {
-  // Why: the marker says "not mergeable yet" without saying why, and this label is the only
-  // place the specific blocker is named — so it has to reach the tooltip and the screen-reader
-  // text. Null when the checks half of this same label already says it, or when the provider
-  // has not reported a merge state to report.
-  return hostedReviewMergeVerdictLabel(getHostedReviewMergeReadiness(review))
 }
 
 export function WorktreeCardStatusSlot({
@@ -230,7 +188,7 @@ export function WorktreeCardStatusSlot({
           prDisplay ? (getReviewMergeReason(prDisplay) ?? '') : ''
         }`
       : canShowReviewStatus && prDisplay
-        ? getReviewStatusLabel(prDisplay, t)
+        ? getReviewStatusLabelWithMergeReason(prDisplay, t)
         : canShowBranchStatus
           ? (branchIdentityLabel ?? getDefaultBranchIdentityLabel(t))
           : statusLabel

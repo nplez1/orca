@@ -5,12 +5,14 @@ import {
   macDaemonJobLabelWith
 } from '../../../fork/install-layout-names'
 
-/** Keep labels stable across upgrades, isolated by profile and protocol. */
+/** Keep labels stable across upgrades, isolated by profile, protocol, and optional role suffix. */
 export function macDaemonJobLabel(
   userDataPath: string,
-  protocolVersion = PROTOCOL_VERSION
+  protocolVersion = PROTOCOL_VERSION,
+  labelSuffix?: string
 ): string {
-  return macDaemonJobLabelWith(MAC_DAEMON_JOB_LABEL_PREFIX, userDataPath, protocolVersion)
+  const label = macDaemonJobLabelWith(MAC_DAEMON_JOB_LABEL_PREFIX, userDataPath, protocolVersion)
+  return labelSuffix ? `${label}.${labelSuffix}` : label
 }
 
 export function legacyMacDaemonJobLabel(

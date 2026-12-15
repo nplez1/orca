@@ -19,7 +19,7 @@ import {
   endEphemeralVmProvisioningInFlight,
   forgetEphemeralVmProvisioningAttempt,
   recordEphemeralVmProvisioningAttempt,
-  type ProvisionEphemeralVmRuntimeArgs,
+  type ProvisionEphemeralVmRuntimeArgs as StoredProvisionEphemeralVmRuntimeArgs,
   type ProvisionEphemeralVmRuntimeResult
 } from './runtime-provisioning'
 import { getProvisionedRootResumeIntegrityError } from './resume-integrity'
@@ -67,6 +67,12 @@ export type SuspendEphemeralVmRuntimeResult =
 /** Same shape as suspend: success may be a skipped no-op; failure carries the coded reason. */
 export type ResumeEphemeralVmRuntimeResult = SuspendEphemeralVmRuntimeResult
 
+/** The create's args: the stored ones plus upstream's `extraEnv`, which the project-bound runtime
+ *  context supplies to the recipe. */
+export type ProvisionEphemeralVmRuntimeArgs = StoredProvisionEphemeralVmRuntimeArgs & {
+  extraEnv?: Record<string, string>
+}
+
 export async function provisionEphemeralVmRuntime(
   args: ProvisionEphemeralVmRuntimeArgs
 ): Promise<ProvisionEphemeralVmRuntimeResult> {
@@ -90,6 +96,7 @@ export async function provisionEphemeralVmRuntime(
         orcaVersion: args.orcaVersion,
         instanceId: writeAhead.instanceId
       },
+      ...(args.extraEnv && Object.keys(args.extraEnv).length > 0 ? { env: args.extraEnv } : {}),
       signal: args.signal,
       onSpawn: () => {
         writeAhead.launched = true

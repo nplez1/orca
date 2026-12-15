@@ -24,8 +24,7 @@
 2 src/main/agent-hooks/server/server-status-hook-lifecycle.ts
 1 src/main/agent-hooks/server/server-status-update.ts
 7 src/main/agent-launch/trust/agent-trust-presets.ts
-4 src/main/agent-launch/trust/agent-workspace-trust.ts
-11 src/main/agent-launch/trust/execution-host-workspace-trust.ts
+10 src/main/agent-launch/trust/execution-host-workspace-trust.ts
 0 src/main/ai-vault-search/storage/session-search-schema.ts
 12 src/main/ai-vault/parse-cache/session-parse-cache-database.ts
 1 src/main/antigravity/hooks-json-bundle.ts
@@ -44,7 +43,6 @@
 3 src/main/claude-accounts/claude-oauth-credential-store.ts
 24 src/main/claude-accounts/claude-oauth-pending-rotations.ts
 12 src/main/claude-accounts/claude-oauth-token-refresh.ts
-12 src/main/claude/configuration/claude-folder-trust-file.ts
 4 src/main/claude/hooks/hook-settings.ts
 7 src/main/codex/hooks/installation/codex-hook-managed-strip.ts
 1 src/main/codex/hooks/installation/codex-hook-remote-install.ts
@@ -52,8 +50,8 @@
 13 src/main/codex/hooks/reconciliation/codex-real-home-hook-install.ts
 5 src/main/codex/hooks/reconciliation/codex-real-home-hook-sweep.ts
 2 src/main/codex/structured/launch/codex-structured-orca-hooks-off.ts
-13 src/main/codex/trust/hooks/codex-hook-hash-lookup.ts
-1 src/main/codex/trust/hooks/codex-hook-trust-derivation.ts
+12 src/main/codex/trust/hooks/codex-hook-hash-lookup.ts
+0 src/main/codex/trust/hooks/codex-hook-trust-derivation.ts
 16 src/main/codex/trust/hooks/hook-trust-promotion.ts
 0 src/main/codex/trust/toml/config-toml-project-trust.ts
 17 src/main/codex/trust/toml/config-toml-trust.ts
@@ -110,7 +108,7 @@
 2 src/main/ipc/filesystem/workspace-path-index-ipc.ts
 6 src/main/ipc/jenkins.ts
 1 src/main/ipc/pty/host-env/spawn-cwd.ts
-3 src/main/ipc/pty/register-handlers.ts
+2 src/main/ipc/pty/register-handlers.ts
 3 src/main/ipc/quick-open-path-inventory.ts
 1 src/main/ipc/quick-open-rg-path-scan.ts
 1 src/main/ipc/session-summary.ts
@@ -138,19 +136,17 @@
 0 src/main/network/macos-tailscale-dns-diagnostic.ts
 1 src/main/opencode/accounts/opencode-go-api-key-store.ts
 10 src/main/orcad/credentials/orcad-plaintext-credential-migration.ts
-1 src/main/perf-notices/perf-notice-signals.ts # the fork's getWorktreePathSettings probes readdirSync in ipc/project-folder-placement.ts
 7 src/main/pi/managed-extensions/titlebar-extension-service.ts
 1 src/main/project-folder-relocation.ts
 1 src/main/providers/accounts/provider-account-services.ts # readZcodePlanApiKey probes home-directory-migration at construction
 5 src/main/providers/local-pty/local-pty-spawn.ts
 2 src/main/rate-limits/fork/claude-cli-usage-probe.ts
 1 src/main/rate-limits/fork/usage-provider-presence.ts # the zcode presence probe moved here from service/rate-limit-service.ts (now 0), same hasZcodePlanApiKey hop; the split is not a rename, so --prune could not carry the row
-2 src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts
+1 src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts
 7 src/main/rate-limits/providers/codex/codex-fetcher.ts
 0 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
-2 src/main/rate-limits/service/service-provider-cycles.ts # upstream lazified its grok imports (#40116) and dropped the row this file held at 3 before the sync; the fork's static shape is unchanged and now counts 2
 3 src/main/runtime/orca-runtime-get-status.ts
-12 src/main/runtime/orchestration/db/orchestration-db.ts
+16 src/main/runtime/orchestration/db/orchestration-db.ts # raised from 12 in the 2026-12 sync: upstream added the call sites that reach the fork's probes
 5 src/main/runtime/orchestration/db/schema/migrate.ts
 3 src/main/runtime/rpc/methods/host-settings.ts
 1 src/main/runtime/runtime-host-mode-capabilities.ts
@@ -189,3 +185,13 @@
 1 src/shared/managed-pi-extension-file.ts
 6 src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-doctor.ts
 1 src/shared/remote-runtime/host-store/runtime-environment-rename.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+
+# 2026-12 sync (upstream e7e41da89, merge a0e7ea01b03): five upstream-owned files grew because
+# upstream added call sites that reach this fork's blocking location probes (agent-hooks/
+# official-orca-profile.ts resolveLocation's existsSync, ipc/project-folder-placement.ts's
+# readdirSync), which charge every caller. Raised with reviewer sign-off; the fork adds no blocking
+# call of its own in any of them.
+2 src/main/antigravity/tui-state-settings.ts # raised from 0: upstream's new settings reads reach the fork's profile probe
+8 src/main/gemini/hook-service.ts # raised from 6: upstream's new hook rows reach the fork's profile probe
+1 src/main/perf-notices/perf-notice-worktree-roots.ts # raised from 0: upstream's new worktree-root notice reaches the fork's placement probe
+1 src/main/runtime/workspaces/task-folder/plain-folder-task-folder-plan.ts # raised from 0: upstream's new folder plan reaches the fork's placement probe

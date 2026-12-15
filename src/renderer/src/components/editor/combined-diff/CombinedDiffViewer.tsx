@@ -43,10 +43,12 @@ import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 
 export default function CombinedDiffViewer({
   file,
+  isVisible = true,
   viewStateKey,
   viewStateScopeId
 }: {
   file: OpenFile
+  isVisible?: boolean
   viewStateKey: string
   viewStateScopeId?: string
 }): React.JSX.Element {
@@ -110,6 +112,7 @@ export default function CombinedDiffViewer({
   const { loadSection, loadDeferredSection } = useCombinedDiffSectionLoader({
     entrySet,
     file,
+    isVisible,
     generation,
     registry,
     sectionCount: sections.length,
@@ -221,7 +224,6 @@ export default function CombinedDiffViewer({
     isCommitMode: entrySet.isCommitMode,
     sections,
     sectionsRef: registry.sectionsRef,
-    setSectionHeights,
     setSections
   })
 

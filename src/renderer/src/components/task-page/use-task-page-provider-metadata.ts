@@ -4,6 +4,7 @@ import type { LinearTeam } from '../../../../shared/linear/workspace-types'
 import type { JiraProject } from '../../../../shared/jira/jira-types'
 import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { jiraListProjects } from '@/runtime/jira/runtime-jira-client'
+import { useAppStore } from '@/store'
 
 const EMPTY_JIRA_PROJECTS: JiraProject[] = []
 const EMPTY_LINEAR_TEAMS: LinearTeam[] = []
@@ -16,7 +17,7 @@ type JiraProjectsSnapshot = {
 
 export function useTaskPageProviderMetadata(model: TaskPageResumeRestorationModel) {
   const {
-    settings,
+    providerRuntimeContextKey,
     getCachedLinearTeams,
     listLinearTeams,
     linearConnected,
@@ -107,7 +108,12 @@ export function useTaskPageProviderMetadata(model: TaskPageResumeRestorationMode
     }
     let cancelled = false
     setJiraProjectsLoadingScopeKey(jiraProjectsScopeKey)
-    void jiraListProjects(jiraTaskSourceContext ?? defaultScopeHost(settings), selectedJiraSiteId)
+    // Why: key on the default host, not on every setting. An unrelated setting change emptied this
+    // list and reset an open new issue form.
+    void jiraListProjects(
+      jiraTaskSourceContext ?? defaultScopeHost(useAppStore.getState().settings),
+      selectedJiraSiteId
+    )
       .then((projects) => {
         if (!cancelled) {
           setJiraProjectsSnapshot({ scopeKey: jiraProjectsScopeKey, projects, failed: false })
@@ -136,7 +142,7 @@ export function useTaskPageProviderMetadata(model: TaskPageResumeRestorationMode
       cancelled = true
     }
   }, [
-    settings,
+    providerRuntimeContextKey,
     jiraProjectsEnabled,
     jiraProjectsScopeKey,
     jiraProjectsRefreshNonce,

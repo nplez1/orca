@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 333 lines, budget 300); the fork's delta takes it to 335. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import { hostQualifiedRepoSelector } from '../../workspaces/catalog/runtime-repo-selector'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { AutomationService } from '../../../automations/automation-service'
@@ -48,7 +49,8 @@ import {
 } from './runtime-automation-target'
 
 export class RuntimeAutomationController {
-  private service: AutomationService | null = null
+  /** Null until the runtime starts automations. */
+  service: AutomationService | null = null
   /** Set once this host can make webhooks. */
   readonly webhooks = new AutomationWebhookSaves()
 
@@ -90,14 +92,14 @@ export class RuntimeAutomationController {
     return this.store.listAutomations()
   }
 
-  listRuns(automationId?: string): AutomationRun[] {
+  listRuns(automationId?: string) {
     if (!this.store?.listAutomationRuns) {
       throw new Error('runtime_unavailable')
     }
     return this.store.listAutomationRuns(automationId)
   }
 
-  listRunsByAutomation(automationIds: readonly string[]): Map<string, AutomationRun[]> {
+  listRunsByAutomation(automationIds: readonly string[]) {
     if (!this.store?.listAutomationRunsByAutomation) {
       throw new Error('runtime_unavailable')
     }
@@ -135,17 +137,18 @@ export class RuntimeAutomationController {
     destination?: AutomationDestination,
     /** Runs after the target resolves, right before the write; a throw refuses it (a plugin
      *  creator that lost its approval meanwhile). */
-    beforeWrite?: () => void
+    beforeWrite?: () => void,
+    pendingOfferBotId?: string
   ): Promise<Automation> {
     const store = this.store
     if (!store?.createAutomation) {
       throw new Error('runtime_unavailable')
     }
-    const createAutomation = store.createAutomation.bind(store)
     const bot = requireCreatableAutomationBot(
       store,
       { ...input, agentId: input.agentId ?? undefined },
-      this.webhooks
+      this.webhooks,
+      pendingOfferBotId
     )
     assertThreadReplies(this.takesThreadReplies, input.bot)
     const target = bot
@@ -160,8 +163,8 @@ export class RuntimeAutomationController {
     const command = normalizeAutomationAction(input.action)
     const chosen = destination ?? input.destination
     return await this.webhooks.save(bot && { botId: bot.id }, rules, async (on, id) => {
-      assertAutomationBotAtWrite(store, botTarget)
-      const automation = createAutomation(
+      assertAutomationBotAtWrite(store, botTarget, pendingOfferBotId)
+      const automation = store.createAutomation!(
         {
           creationKey: input.creationKey,
           name: input.name,

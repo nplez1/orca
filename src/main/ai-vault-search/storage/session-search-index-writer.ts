@@ -1,5 +1,5 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at 295 of its 300-line budget at the sync base; the fork's content-consent tier on the index writer ride inside it, and splitting costs a permanent sync hunk. */
-import { traceSessionSearch } from '../session-search-trace'
+/* eslint-disable max-lines -- Why: upstream-owned and at its 300-line budget; the fork's content-consent tier on the index writer rides inside it, and splitting costs a permanent sync hunk. */
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises'
 import type SyncDatabase from '../../sqlite/sync-database'
 import type { SessionFileCandidate } from '../../ai-vault/session-scanner-types'
 import type {
@@ -8,11 +8,7 @@ import type {
   TranscriptSessionIdentity
 } from '../../ai-vault/transcripts/session-transcript-consumers'
 import { SessionSearchWriteBuffer, SessionSearchStagingBudget } from './session-search-write-buffer'
-import {
-  EMPTY_CONTENT_HASH,
-  foldContentHash,
-  type SessionContentHash
-} from './session-search-content-hash'
+import { EMPTY_CONTENT_HASH, foldContentHash } from './session-search-content-hash'
 import {
   PARTIAL_FILE_CURSOR,
   type SessionSearchFileIdentity,
@@ -23,27 +19,23 @@ import {
   type SessionSearchFileCursor
 } from './session-search-file-records'
 import {
-  deleteSearchMessages,
-  insertSearchMessage,
-  searchMessageRows
-} from './session-search-message-rows'
+  commitSessionSearchBatchTransaction,
+  DIRECT_SESSION_SEARCH_COMMIT_CHARS,
+  runDeferredSessionSearchCommit,
+  SESSION_SEARCH_COMMIT_CHARS,
+  type SessionSearchBatchState,
+  type SessionSearchDeferredCommitScheduler,
+  type SessionSearchFileWrite
+} from './session-search-deferred-commit'
+import { deleteSearchMessages, searchMessageRows } from './session-search-message-rows'
 import { recordSessionSearchDeletedRows } from './session-search-index-compaction'
 
-/** Chunk named reads at this decoded-text threshold; anonymous reads spill before atomic publication. */
-export const SESSION_SEARCH_COMMIT_CHARS = 32 * 1024 * 1024
-
-export type SessionSearchFileWrite = {
-  /** Commit named chunks at the ceiling; spill anonymous reads privately until atomic publication. */
-  add(message: TranscriptMessage): void
-  failed?(): boolean
-  cancelled?(): boolean
-  drain?(): Promise<void>
-  addPrepared?(rows: Iterable<TranscriptMessage>, hash: SessionContentHash): void
-  /** Atomically publish final rows, metadata, and cursor; return false if the source changed meanwhile. */
-  commit(outcome: TranscriptReadOutcome): boolean
-  /** Ends an incomplete or failed read without publishing its buffered rows. */
-  discard(): void
+export {
+  DIRECT_SESSION_SEARCH_COMMIT_CHARS,
+  SESSION_SEARCH_COMMIT_CHARS,
+  type SessionSearchFileWrite
 }
+const INLINE_REMOVE_MESSAGE_LIMIT = 500
 
 export class SessionSearchIndexWriter {
   private readonly records: SessionSearchFileRecords
@@ -55,13 +47,11 @@ export class SessionSearchIndexWriter {
   constructor(
     private readonly db: SyncDatabase,
     private readonly commitChars: number = SESSION_SEARCH_COMMIT_CHARS,
-    /**
-     * Called after a transaction that left a session's messages with no session
-     * row, so the owner can start the bounded drain that reclaims them.
-     * Synchronous work here would put the cost back where it was taken from.
-     */
+    /** Schedule bounded orphan reclamation after commit; synchronous cleanup would enlarge the transaction. */
     private readonly onOrphanedRows: (sessionRowId: number) => void = () => undefined,
     private readonly onMessagesChanged: (delta: number) => void = () => undefined,
+    /** Run oversized anonymous spilled commits asynchronously in bounded slices when on the IPC thread. */
+    private readonly scheduleDeferredCommit?: SessionSearchDeferredCommitScheduler,
     /**
      * The content tier: whether message bodies are stored at all.
      *
@@ -106,7 +96,7 @@ export class SessionSearchIndexWriter {
     return this.buffered(candidate, cursor, mode === 'append', identity)
   }
 
-  /** Atomically delete source rows and fence active writers; message deletion is intentionally unbounded. */
+  /** Atomically delete source rows and fence active writers; large sessions reclaim messages asynchronously. */
   removeFile(path: string): void {
     const active = this.activeWrites.get(path)
     if (active) {
@@ -114,15 +104,29 @@ export class SessionSearchIndexWriter {
       this.activeWrites.delete(path)
     }
     const cursor = this.records.cursor(path)
+    const sessionRowId = cursor?.session_row_id ?? null
+    let moreOrphans = false
     this.db.exec('BEGIN IMMEDIATE')
     try {
-      const removed = this.dropSession(cursor?.session_row_id ?? null)
+      let removed = 0
+      if (sessionRowId !== null) {
+        // Bound inline FTS deletion to 500 rows (<5 ms); larger sessions drain asynchronously.
+        removed = deleteSearchMessages(this.db, sessionRowId, INLINE_REMOVE_MESSAGE_LIMIT)
+        recordSessionSearchDeletedRows(this.db, removed)
+        this.records.deleteSession(sessionRowId)
+        moreOrphans = removed === INLINE_REMOVE_MESSAGE_LIMIT
+      }
       this.records.deleteFile(path)
       this.db.exec('COMMIT')
-      this.onMessagesChanged(-removed)
+      if (removed > 0) {
+        this.onMessagesChanged(-removed)
+      }
     } catch (error) {
       this.db.exec('ROLLBACK')
       throw error
+    }
+    if (moreOrphans && sessionRowId !== null) {
+      this.onOrphanedRows(sessionRowId)
     }
   }
 
@@ -151,13 +155,17 @@ export class SessionSearchIndexWriter {
     this.pendingBuffers.add(buffer)
     // Recheck inside each transaction to prevent stale chunks resurrecting deleted or superseded rows.
     let expected = opened
-    let session = opened?.session_row_id ?? null
-    let hash = append && session !== null ? this.records.contentHash(session) : EMPTY_CONTENT_HASH
+    const openedSession = opened?.session_row_id ?? null
+    let hash =
+      append && openedSession !== null
+        ? this.records.contentHash(openedSession)
+        : EMPTY_CONTENT_HASH
     const lifetime = this.activeWrites.get(path) ?? { removed: false, readers: 0 }
     lifetime.readers++
     this.activeWrites.set(path, lifetime)
     let released = false
-    const discard = (): void => {
+    let handedOff = false
+    const releaseBuffer = (): void => {
       if (released) {
         return
       }
@@ -169,9 +177,18 @@ export class SessionSearchIndexWriter {
         this.activeWrites.delete(path)
       }
     }
+    const discard = (): void => {
+      if (!handedOff) {
+        releaseBuffer()
+      }
+    }
     // Replace the session once, hiding old messages through joins; reclaim orphans after commit.
-    let replaced = append
-    let orphaned: number | null = null
+    const batchState: SessionSearchBatchState = {
+      session: opened?.session_row_id ?? null,
+      replaced: append,
+      orphaned: null,
+      preservedWorkspace: null
+    }
     // Stop buffering after a fence failure rather than opening a doomed transaction per message.
     let fenced = false
 
@@ -189,82 +206,39 @@ export class SessionSearchIndexWriter {
 
     const write = (
       outcome: TranscriptReadOutcome | null,
-      named: TranscriptSessionIdentity | null
-    ): boolean =>
-      traceSessionSearch(
-        append ? 'commit' : 'replace',
-        () => {
-          const decoded = outcome?.session ?? null
-          db.exec('BEGIN IMMEDIATE')
-          let delta = 0
-          try {
-            if (!current()) {
-              db.exec('ROLLBACK')
-              return false
-            }
-            // A sessionless cursor never indexed its prefix (a rejected text task run may grow into a chat).
-            const unindexedPrefix = append && opened?.session_row_id === null && decoded !== null
-            if (outcome && (!decoded || unindexedPrefix)) {
-              delta -= this.dropSession(session)
-              session = null
-              if (unindexedPrefix) {
-                // A partial cursor forces the whole read that indexes the prefix.
-                this.records.upsertFile(candidate, PARTIAL_FILE_CURSOR, null)
-              } else {
-                // Advance the cursor even without a decoded session to avoid rereading the same empty content.
-                this.records.upsertFile(candidate, outcome.byteOffset, null, outcome.prefixHash)
-              }
-            } else {
-              if (replaced) {
-                session ??= this.records.createSessionRow(candidate)
-              } else {
-                const previous = session
-                session = this.records.createSessionRow(candidate)
-                if (previous !== null) {
-                  this.records.deleteSession(previous)
-                  orphaned = previous
-                }
-                replaced = true
-              }
-              for (const row of buffer.rows()) {
-                insertSearchMessage(db, session, row)
-                delta++
-              }
-              if (decoded) {
-                this.records.updateSession(decoded, session, hash)
-              } else if (named) {
-                // Committed chunks need searchable identity even if the read never finishes.
-                this.records.updateProvisionalSession(session, named, candidate)
-              }
-              this.records.upsertFile(
-                candidate,
-                outcome ? outcome.byteOffset : PARTIAL_FILE_CURSOR,
-                session,
-                outcome?.prefixHash
-              )
-            }
-            db.exec('COMMIT')
-            this.onMessagesChanged(delta)
-          } catch (error) {
-            db.exec('ROLLBACK')
-            throw error
-          }
-          // Schedule reclamation only after commit; rolled-back generations remain live.
-          if (orphaned !== null) {
-            const retired = orphaned
-            orphaned = null
-            this.onOrphanedRows(retired)
-          }
-          expected = {
-            session_row_id: session,
-            byte_offset: outcome ? outcome.byteOffset : PARTIAL_FILE_CURSOR
-          }
-          buffer.clear()
-          return true
+      named: TranscriptSessionIdentity | null,
+      rows?: Iterable<TranscriptMessage>
+    ): boolean => {
+      const next = commitSessionSearchBatchTransaction({
+        db,
+        records: this.records,
+        candidate,
+        append,
+        opened,
+        state: batchState,
+        hash,
+        outcome,
+        named,
+        rows: rows ?? buffer.rows(),
+        isCurrent: current,
+        onFenced: () => {
+          fenced = true
         },
-        { append: append ? 1 : 0, replace: append ? 0 : 1, rescueRejections: 0 }
-      )
+        onMessagesChanged: this.onMessagesChanged,
+        onOrphanedRows: this.onOrphanedRows,
+        dropSession: (rowId) => this.dropSession(rowId)
+      })
+      if (!next) {
+        return false
+      }
+      expected = next
+      if (!rows) {
+        buffer.clear()
+      }
+      return true
+    }
 
+    let yieldNeeded = false
     const stage = (rows: Iterable<TranscriptMessage>): void => {
       if (released || fenced || this.closed) {
         discard()
@@ -278,14 +252,26 @@ export class SessionSearchIndexWriter {
         const named = identity?.() ?? null
         if (!named && buffer.spillReady) {
           buffer.spill()
-        } else if (named && !write(null, named)) {
-          fenced = true
-          discard()
-          return
+          yieldNeeded = true
+        } else if (named) {
+          if (!write(null, named)) {
+            fenced = true
+            discard()
+            return
+          }
+          yieldNeeded = true
         }
       }
     }
     return {
+      cancelled: () => fenced || lifetime.removed || this.closed,
+      drain: () => {
+        if (!yieldNeeded) {
+          return Promise.resolve()
+        }
+        yieldNeeded = false
+        return yieldToEventLoop()
+      },
       add: (message) => {
         // The metadata tier needs no message rows: the session row it writes at
         // the end of the read is the whole of what it stores, and skipping here
@@ -305,8 +291,33 @@ export class SessionSearchIndexWriter {
         }
       },
       commit: (outcome) => {
+        if (released || fenced || this.closed) {
+          discard()
+          return false
+        }
+        const decoded = outcome.session
+        const unindexedPrefix = append && opened?.session_row_id === null && decoded !== null
+        if (
+          this.scheduleDeferredCommit &&
+          decoded &&
+          !unindexedPrefix &&
+          (buffer.hasSpilled || buffer.totalCharacters > this.commitChars)
+        ) {
+          handedOff = true
+          this.scheduleDeferredCommit(candidate, () =>
+            runDeferredSessionSearchCommit({
+              buffer,
+              commitChars: this.commitChars,
+              outcome,
+              isAborted: () => this.closed || fenced || lifetime.removed,
+              writeSlice: write,
+              release: releaseBuffer
+            })
+          )
+          return true
+        }
         try {
-          return !released && !fenced && !this.closed && write(outcome, null)
+          return write(outcome, null)
         } finally {
           discard()
         }

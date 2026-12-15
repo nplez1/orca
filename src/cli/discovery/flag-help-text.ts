@@ -37,7 +37,6 @@ export const FLAG_HELP_TEXT: Record<string, string> = {
   focus: '--focus                Reveal the created terminal session in Orca',
   headless:
     '--headless             On a server or SSH host, open the tab in its own headless browser',
-  for: '--for exit|tui-idle    Wait condition to satisfy',
   'from-element-index': '--from-element-index <n> Source element index from get-app-state',
   'from-x': '--from-x <x>           Source window-local x coordinate',
   'from-y': '--from-y <y>           Source window-local y coordinate',
@@ -145,7 +144,9 @@ export const FLAG_HELP_TEXT: Record<string, string> = {
   'window-id': '--window-id <id>      Target a window id from list-windows',
   'window-index': '--window-index <n>   Target a window index from list-windows',
   'write-result': '--write-result <file>  Save the updated recipe result as JSON, mode 0600',
-  element: '--element <ref>        Element ref from snapshot (e.g. e3)',
+  element:
+    '--element <ref|sel>    Element ref from snapshot (e.g. @e3), CSS selector, or xpath=//...',
+  selector: '--selector <css|xpath> CSS selector or xpath=//... (alias for --element)',
   url: '--url <url>            URL to navigate to',
   value: '--value <text>         Value to fill or select',
   input: '--input <text>         Text to type at current focus',

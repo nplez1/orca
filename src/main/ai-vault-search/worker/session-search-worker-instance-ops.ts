@@ -18,6 +18,8 @@ export function openWriterStore(
     command.path,
     onError,
     onMessagesChanged,
+    // The writer options are absent here; the content tier is the fifth argument below.
+    undefined,
     command.contentEnabled
   )
   if (command.contentEnabled !== undefined) {

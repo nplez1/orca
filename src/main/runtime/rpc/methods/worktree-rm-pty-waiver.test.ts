@@ -5,13 +5,19 @@ import type { RpcRequest } from '../core'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { WORKTREE_METHODS } from './workspaces/worktree'
 
-function makeRuntime(): OrcaRuntimeService {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the dispatcher only reaches the four worktree.rm members this double supplies.
+/** The checkout the runtime resolves before removing; its registered row is where the host comes from. */
+const resolvedTarget = (hostId: string) => ({
+  id: 'wt-1',
+  repoId: 'repo-1',
+  path: '/repo/wt-1',
+  registered: { hostId }
+})
+
+function makeRuntime(hostId = 'local'): OrcaRuntimeService {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the dispatcher only reaches the three worktree.rm members this double supplies.
   return {
     getRuntimeId: () => 'test-runtime',
-    dedupeWorktreeCreate: <T>(_repo: string, _id: string | undefined, run: () => Promise<T>) =>
-      run(),
-    showManagedWorktree: vi.fn().mockResolvedValue({ hostId: 'ssh:builder' }),
+    resolveWorktreeRemovalTarget: vi.fn().mockResolvedValue(resolvedTarget(hostId)),
     removeManagedWorktree: vi.fn().mockResolvedValue({})
   } as unknown as OrcaRuntimeService
 }
@@ -37,15 +43,21 @@ async function dispatchRm(runtime: OrcaRuntimeService, params: RmParams): Promis
 }
 
 /** Every waiver off unless a case turns it on — the defaults are the assertion. */
-const forwarded = (overrides: Partial<Record<string, unknown>> = {}): Record<string, unknown> => ({
+const forwarded = (
+  hostId: string,
+  overrides: Partial<Record<string, unknown>> = {}
+): Record<string, unknown> => ({
   force: false,
   runHooks: false,
   allowUnverifiedPtyStop: false,
   allowFailedArchiveHook: false,
+  requireMissingCheckout: false,
   // Why (fork): local(worktrees) forwards these alongside the other removal options.
   deleteRemoteBranch: false,
   waitForBackgroundRemoval: false,
-  hostId: 'local',
+  // Why: removal carries the checkout it was resolved against, so it never re-resolves to another host's row.
+  resolvedTarget: resolvedTarget(hostId),
+  hostId,
   ...overrides
 })
 
@@ -57,22 +69,22 @@ describe('worktree.rm waivers travel on their own fields', () => {
     [
       'an explicit PTY-stop waiver reaches the runtime',
       { hostId: 'local', force: true, allowUnverifiedPtyStop: true, runHooks: false },
-      forwarded({ force: true, allowUnverifiedPtyStop: true })
+      forwarded('local', { force: true, allowUnverifiedPtyStop: true })
     ],
     [
       'force alone does NOT waive the PTY-stop proof',
       { hostId: 'local', force: true, runHooks: false },
-      forwarded({ force: true })
+      forwarded('local', { force: true })
     ],
     [
       'an explicit archive-hook waiver reaches the runtime',
       { hostId: 'local', runHooks: true, allowFailedArchiveHook: true },
-      forwarded({ runHooks: true, allowFailedArchiveHook: true })
+      forwarded('local', { runHooks: true, allowFailedArchiveHook: true })
     ],
     [
       'force plus a PTY waiver does NOT waive a failed archive hook',
       { hostId: 'local', force: true, allowUnverifiedPtyStop: true, runHooks: true },
-      forwarded({ force: true, runHooks: true, allowUnverifiedPtyStop: true })
+      forwarded('local', { force: true, runHooks: true, allowUnverifiedPtyStop: true })
     ]
   ])('%s', async (_name, params, expected) => {
     const runtime = makeRuntime()
@@ -80,14 +92,16 @@ describe('worktree.rm waivers travel on their own fields', () => {
     expect(runtime.removeManagedWorktree).toHaveBeenCalledWith('id:wt-1', expected)
   })
 
-  it('resolves the host before forwarding an unqualified removal', async () => {
-    const runtime = makeRuntime()
+  // Why: an older mobile client sends no hostId, so the host the removal runs on comes from the
+  // checkout the runtime resolved — and the resolved target pins removal to that same checkout.
+  it('resolves the checkout and forwards the host it resolved', async () => {
+    const runtime = makeRuntime('ssh:builder')
     await dispatchRm(runtime, { force: true, runHooks: false })
 
-    expect(runtime.showManagedWorktree).toHaveBeenCalledWith('id:wt-1')
+    expect(runtime.resolveWorktreeRemovalTarget).toHaveBeenCalledWith('id:wt-1', undefined)
     expect(runtime.removeManagedWorktree).toHaveBeenCalledWith(
       'id:wt-1',
-      forwarded({ force: true, hostId: 'ssh:builder' })
+      forwarded('ssh:builder', { force: true })
     )
   })
 })

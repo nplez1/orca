@@ -27,7 +27,7 @@ export type WorkspaceTrustHost = {
   /** The home the launched agent resolves `~` to, where the per-user trust files live. */
   agentHome: string
   /** The config Claude reads on this host, or null when this host cannot tell. */
-  claudeConfig: () => ClaudeTrustConfigTarget | null
+  claudeConfig: () => ClaudeTrustConfigTarget | null | Promise<ClaudeTrustConfigTarget | null>
   /** Every config.toml the launched Codex may read, in the hook installer's lock order. */
   codexConfigFiles: () => readonly string[]
   /** The workspace as a WSL agent sees it, when it differs from the host path. */
@@ -103,7 +103,7 @@ async function writePreset(
 ): Promise<void> {
   switch (preset) {
     case 'claude': {
-      const target = host.claudeConfig()
+      const target = await host.claudeConfig()
       if (target) {
         await grantClaudeWorkspaceTrust(target, storedPath)
       }
@@ -114,7 +114,7 @@ async function writePreset(
     case 'cursor':
       return markCursorWorkspaceTrusted(storedPath, host.agentHome)
     case 'copilot':
-      return markCopilotFolderTrusted(storedPath, host.agentHome)
+      return markCopilotFolderTrusted(storedPath, host.agentHome, host.agentEnv)
     case 'qoder-cn':
       return markQoderWorkspaceTrusted(storedPath, host.agentHome, '.qoder-cn')
     case 'qoder':

@@ -4,14 +4,17 @@ import type {
   AiVaultSearchResponse,
   AiVaultSearchStatus
 } from '../../shared/ai-vault/search/ai-vault-search-types'
-import { unavailableSessionSearchStatus } from '../../shared/ai-vault/search/ai-vault-search-client'
+import { unavailableSessionSearchStatus } from '../../shared/ai-vault/search/ai-vault-search-unavailable-status'
 import type { AiVaultSearchSettings } from '../../shared/ai-vault/search/ai-vault-search-settings'
 import { SessionSearchIndexer } from './indexing/session-search-indexer'
 import { SessionSearchReaders } from './worker/session-search-readers'
 import { sessionSearchHistoryCutoffMs } from './session-search-retention-policy'
 import { removeSessionSearchDatabaseAsync } from './storage/session-search-database-removal'
 import type { SessionSearchScanRoots } from './discovery/session-search-scan-roots'
-import type { SessionSearchIndexerOptions } from './indexing/session-search-indexer-options'
+import type {
+  SessionSearchIndexerOptions,
+  SessionSearchStoreFactory
+} from './indexing/session-search-indexer-options'
 import type { SessionSearchHostScope } from './session-search-service'
 import type { IndexedSessionList, IndexedSessionListArgs } from './session-search-list'
 
@@ -21,8 +24,15 @@ export type SessionSearchInstanceOptions = {
   resolveRoots?: SessionSearchIndexerOptions['resolveRoots']
   onError?: (error: unknown) => void
   reconcileIntervalMs?: number
+  createStore?: SessionSearchStoreFactory
+  recentBeforeInitialSweep?: boolean
+  onPassStarted?: (status: AiVaultSearchStatus) => void
+  onStatusSettled?: (status: AiVaultSearchStatus) => void
 }
-type LiveIndex = { indexer: SessionSearchIndexer; readers: SessionSearchReaders }
+type LiveIndex = {
+  indexer: SessionSearchIndexer
+  readers: SessionSearchReaders
+}
 
 /** Replace the writer and readers together, awaiting their exits before reopening or unlinking. */
 export class SessionSearchInstance {
@@ -37,6 +47,9 @@ export class SessionSearchInstance {
   }
   get running(): boolean {
     return this.live !== null
+  }
+  get isPassing(): boolean {
+    return this.live?.indexer.isPassing ?? false
   }
   apply(next: AiVaultSearchSettings): Promise<void> {
     this.settings = next
@@ -74,7 +87,25 @@ export class SessionSearchInstance {
       const indexer = new SessionSearchIndexer({
         ...this.options,
         historyDays: settings.historyDays,
-        contentEnabled: settings.contentEnabled
+        contentEnabled: settings.contentEnabled,
+        onPassStarted: () => {
+          if (this.live?.indexer === indexer && this.options.onPassStarted) {
+            this.options.onPassStarted({
+              enabled: true,
+              ...indexer.status(),
+              generation: indexer.generation()
+            })
+          }
+        },
+        onPassSettled: () => {
+          if (this.live?.indexer === indexer && this.options.onStatusSettled) {
+            this.options.onStatusSettled({
+              enabled: true,
+              ...indexer.status(),
+              generation: indexer.generation()
+            })
+          }
+        }
       })
       try {
         await indexer.initialize()
@@ -83,10 +114,8 @@ export class SessionSearchInstance {
         await indexer.retired()
         throw error
       }
-      const readers = new SessionSearchReaders(
-        this.options.databasePath,
-        sessionSearchHistoryCutoffMs(settings.historyDays, Date.now())
-      )
+      const cutoff = sessionSearchHistoryCutoffMs(settings.historyDays, Date.now())
+      const readers = new SessionSearchReaders(this.options.databasePath, cutoff)
       this.live = { indexer, readers }
       void indexer.start().catch(this.onError)
     })
@@ -128,13 +157,20 @@ export class SessionSearchInstance {
       generation: live.indexer.generation()
     }
   }
-  reconcile(signal?: AbortSignal): Promise<void> {
+  reconcile(signal?: AbortSignal, options?: { joinInitialSweep?: boolean }): Promise<void> {
     return withinSessionSearchDeadline(
       (this.transition ?? Promise.resolve()).then(() =>
-        this.live?.indexer.reconcile({ full: true })
+        this.live?.indexer.reconcile({
+          full: true,
+          joinInFlightFull: options?.joinInitialSweep
+        })
       ),
       signal
     )
+  }
+  async settled(): Promise<void> {
+    await this.transition
+    await this.live?.indexer.settled()
   }
 
   /**
@@ -165,11 +201,9 @@ export class SessionSearchInstance {
   forgetSources(paths: readonly string[]): void {
     this.live?.indexer.forgetSources(paths)
   }
-
-  /** Tests only: resolves once the work loop has no pass in flight. */
-  async settled(): Promise<void> {
+  async coldCatchupSettled(): Promise<void> {
     await this.transition
-    await this.live?.indexer.settled()
+    await this.live?.indexer.coldCatchupSettled()
   }
   private async closeLive(): Promise<void> {
     const live = this.live

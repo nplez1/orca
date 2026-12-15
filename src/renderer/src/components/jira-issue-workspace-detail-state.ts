@@ -105,11 +105,19 @@ export function useJiraIssueWorkspaceDetail({
         }
         const edited = new Set(editedFieldsRef.current)
         setFullIssue((current) => mergeJiraIssueHydration(result, current, edited))
+        // Why the seed comparison: a background hydration must not overwrite what the user has typed
+        // since the issue was selected, and typing records no edited field until it is saved.
+        const seedTitle = seed?.title ?? null
+        const seedLabels = seed ? seed.labels.join(', ') : null
         if (!edited.has('title')) {
-          setTitleDraft(result.title)
+          setTitleDraft((draft) =>
+            seedTitle === null || draft === seedTitle ? result.title : draft
+          )
         }
         if (!edited.has('labels')) {
-          setLabelsDraft(result.labels.join(', '))
+          setLabelsDraft((draft) =>
+            seedLabels === null || draft === seedLabels ? result.labels.join(', ') : draft
+          )
         }
       })
       .catch(() => {})

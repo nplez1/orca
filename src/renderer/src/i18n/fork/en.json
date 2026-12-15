@@ -380,7 +380,6 @@
             "indexing": "Indexing files…",
             "liveScanComplete": "Complete results from a full scan — the file index is still building",
             "projectionBudget": "The filtered file list is too large to display — add more of the name to narrow it down",
-            "projectionFailed": "Could not build the filtered file list",
             "searching": "Searching files…",
             "updateFailed": "File search is unavailable — showing previous results when available",
             "updating": "Updating file list"
@@ -473,6 +472,9 @@
           },
           "index": {
             "issue": "Issue"
+          },
+          "Search": {
+            "98c8435e36": "Select a workspace to search"
           }
         }
       },
@@ -557,8 +559,7 @@
           "ba3480642f": "Nest Workspaces",
           "a8ce626e4b": null,
           "deleteRemoteBranchOnWorkspaceDelete": "Delete Remote Branch By Default",
-          "deleteRemoteBranchOnWorkspaceDeleteRowDescription": "Pre-check the remote-branch option when deleting a workspace. Deletion runs git push --delete on the branch upstream and cannot be undone.",
-          "defaultsEditAnotherHost": "These defaults belong to {{value0}}, the default host, not the host selected above."
+          "deleteRemoteBranchOnWorkspaceDeleteRowDescription": "Pre-check the remote-branch option when deleting a workspace. Deletion runs git push --delete on the branch upstream and cannot be undone."
         },
         "JiraBoardSettings": {
           "description": "Save the boards you work across, then switch between them in Tasks.",
@@ -579,7 +580,6 @@
           "e9b8e0fc2e": "{{value0}} is off. Orca will not query it or read its sign-in from software installed on this computer."
         },
         "ReleaseChannelSection": {
-          "dailyDescription": "Built once a day from main.",
           "dailyLabel": "Daily"
         },
         "ShortcutsPane": {
@@ -732,8 +732,6 @@
           },
           "search": {
             "01a85f426c": "account id",
-            "0bbd8d1b24": "DeepSeek Usage",
-            "249878a2e7": "deepseek",
             "54714130c4": "api key",
             "5636d2d71b": "spend",
             "6d465bfd03": "fireworks",
@@ -741,7 +739,6 @@
             "c0a759aceb": "balance",
             "ca8cf669e2": "usage",
             "d3b18e19e2": "Configure Fireworks.ai usage tracking with an API key and an optional account ID override.",
-            "d9d1e324dc": "Configure DeepSeek usage tracking with an API key. DeepSeek publishes only the account balance, not usage or cost history.",
             "f23a201868": "Fireworks.ai Usage",
             "kimi": {
               "kwKimi": "kimi",
@@ -843,7 +840,43 @@
         },
         "RepositoryPane": {
           "projectNeedsRemote": "Add a remote to this project first",
-          "projectSetupNeedsServer": "Set this project up from a Remote Orca Server on that host"
+          "projectSetupNeedsServer": "Set this project up from a Remote Orca Server on that host",
+          "hostAvailability": "Host availability",
+          "hostAvailabilityHelp": "Add this same project on another connected host.",
+          "addToAnotherHost": "Add to another host",
+          "addProjectHost": "Add project to host",
+          "addProjectHostHelp": "Choose where this project should also be available.",
+          "closeHostSetup": "Close",
+          "setupHostLabel": "Host",
+          "82733ff808": "Available hosts",
+          "availableHostsDescription": "Hosts where this project is set up.",
+          "viewingHost": "Viewing host",
+          "availableHostsHelp": "Project paths and worktree settings are host-specific; creating a workspace can target any ready setup.",
+          "hostStateDisconnected": "Disconnected",
+          "hostStateWorkspaceWindowClosed": "Workspace window closed",
+          "hostStateUnknown": "Unknown",
+          "setupPathPending": "Path pending",
+          "hostWorkspaceWindowClosedHelp": "The server is reachable but its Orca window is closed. Open Orca on {{value0}} to use this setup.",
+          "currentSetup": "Current",
+          "openSetup": "Open",
+          "removeSetup": "Remove",
+          "browseFolder": "Browse folder",
+          "browseFolderHelp": "Use an existing checkout or folder on this host.",
+          "otherWaysToAdd": "Other ways to add",
+          "cloneFromUrlHelp": "Clone this repository onto the selected host.",
+          "addPlannedHost": "Add host placeholder",
+          "addPlannedHostHelp": "Remember this host and finish adding the project later.",
+          "addingProject": "Adding...",
+          "setupHost": "Add project",
+          "addPlannedHostToHost": "Add {{host}}",
+          "addPlannedHostConfirm": "This only records that the project should be available on this host. You can add the folder or clone later.",
+          "creatingPendingSetup": "Adding...",
+          "hostSetupStateReady": "Ready",
+          "hostSetupStateNotSetUp": "Not set up",
+          "hostSetupStateSettingUp": "Setting up",
+          "hostSetupStateError": "Error",
+          "hostSetupStateUnsupported": "Unsupported",
+          "hostSetupConnectionRequired": "Connect this host before importing or cloning the project"
         },
         "RepositoryGitHubAccountSection": {
           "appBound": "Issue, pull request and git push calls for this project act as {{user}}. A push that touches .github/workflows is rejected: that needs the Workflows permission, which the App does not ask for.",
@@ -1064,7 +1097,9 @@
       "status": {
         "bar": {
           "NativeChatResumeStatusSegment": {},
-          "ResourceUsageStatusSegment": {},
+          "ResourceUsageStatusSegment": {
+            "288a4dd177": null
+          },
           "StatusBar": {},
           "SshStatusSegment": {
             "hostGraphOlderPeer_one": "{{count}} host can't share its host list yet",
@@ -1278,10 +1313,7 @@
         },
         "worktrees": {
           "2e17f825d4": "Worktree deleted, local branch kept",
-          "3b57982bf6": "Git could not safely delete local branch \"{{value0}}\" after deleting workspace \"{{value1}}\", so Orca kept it to avoid losing local commits.",
           "5366d13eec": "Workspace deleted, local branch kept",
-          "78e08cd877": "Git could not safely delete local branch \"{{value0}}\", so Orca kept it to avoid losing local commits.",
-          "81f13f48d2": "Git could not safely delete local branch \"{{value0}}\" after deleting worktree \"{{value1}}\", so Orca kept it to avoid losing local commits.",
           "e50495aae6": "Force Delete Local Branch",
           "metadata": {
             "worktree": {
@@ -1529,17 +1561,7 @@
   "settings": {
     "navigation": {
       "accounts": {
-        "description": "Optional account switching and usage setup for Claude, Codex, Antigravity, OpenCode Go, MiniMax, Grok, DeepSeek, DeepInfra, Fireworks.ai, and GitHub Copilot."
-      }
-    },
-    "accounts": {
-      "search": {
-        "aiCreditsKeyword": "ai credits",
-        "copilotDescription": "Track GitHub Copilot AI credit usage for your enterprise through your GitHub CLI sign-in, or a GitHub token with enterprise billing read. The enterprise slug is detected for you.",
-        "copilotKeyword": "copilot",
-        "copilotTitle": "GitHub Copilot Usage",
-        "githubKeyword": "github",
-        "tokenKeyword": "token"
+        "description": "Optional account switching and usage setup for Claude, Codex, Gemini, Antigravity, OpenCode Go, MiniMax, Grok, DeepSeek, DeepInfra, Fireworks.ai, and GitHub Copilot."
       }
     },
     "agents": {
@@ -1575,8 +1597,6 @@
         "usdKeyword": "usd"
       },
       "statusBar": {
-        "copilotToggleDescription": "Show GitHub Copilot AI credit usage in the status bar.",
-        "deepseekToggleDescription": "Show DeepSeek account balance in the status bar.",
         "fireworksToggleDescription": "Show Fireworks.ai rated spend in the status bar.",
         "deepinfraToggleDescription": "Show DeepInfra credit balance in the status bar.",
         "deepseekLabel": "DeepSeek Balance",

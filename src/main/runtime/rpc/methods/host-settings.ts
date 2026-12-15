@@ -27,6 +27,7 @@ export const HOST_SETTINGS_METHODS = [
   defineMethod({
     name: 'hostSettings.applyReplication',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: ApplyHostSettingsReplicationParams,
     handler: (params, ctx) =>
       applyHostSettingsReplication(params.payload, {
@@ -50,6 +51,7 @@ export const HOST_SETTINGS_METHODS = [
   defineMethod({
     name: 'hostSettings.replicationState',
     permission: 'workspace',
+    share: 'not-shared',
     params: null,
     // Why separate from `status.get`: a host that has never synced must be able to say so without the
     // main having to infer it from an empty credential list, which reads as "you have no integrations".

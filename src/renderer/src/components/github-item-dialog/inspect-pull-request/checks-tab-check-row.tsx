@@ -85,12 +85,6 @@ export function ChecksTabCheckRow({
             variant === 'page' ? 'py-1.5' : 'py-1'
           )}
         >
-          <ChevronDown
-            className={cn(
-              'size-3 shrink-0 text-muted-foreground transition-transform',
-              !expanded && '-rotate-90'
-            )}
-          />
           {conclusion === 'pending' ? (
             <SpinnerFrame>
               <Icon className={cn('block size-3.5', color)} />
@@ -102,6 +96,12 @@ export function ChecksTabCheckRow({
           {/* Why inside the toggle: the whole row reads as one target, so the status in it has to
               open the details too rather than doing nothing. */}
           <span className="shrink-0 text-[11px] text-muted-foreground">{statusLabel}</span>
+          <ChevronDown
+            className={cn(
+              'size-3 shrink-0 text-muted-foreground transition-transform',
+              !expanded && '-rotate-90'
+            )}
+          />
         </button>
         <JenkinsRebuildButton
           check={check}

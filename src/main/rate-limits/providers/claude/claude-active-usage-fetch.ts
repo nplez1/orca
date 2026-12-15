@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 188 lines, budget 300); the fork's delta takes it to 314. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import { createHash } from 'node:crypto'
 import type {
   ProviderRateLimits,
@@ -14,6 +15,8 @@ import {
   resolveClaudeOAuthCredentialReadOptions
 } from './claude-oauth-credentials'
 import { fetchClaudeOAuthUsage } from './claude-oauth-usage-request'
+import { fetchClaudeResetGrants } from './claude-reset-grants'
+import { summarizeClaudeResetCredits } from '../../../../shared/agent-usage/rate-limits/claude-reset-grants'
 import { classifyClaudeOAuthUsageError } from './claude-usage-error-classification'
 import { OAuthUsageError } from './claude-oauth-usage-error'
 import type { ClaudeRateLimitFetchOptions } from './claude-usage-fetch-options'
@@ -170,24 +173,36 @@ async function readClaudeUsage(
   }
   try {
     const authPreparation = options?.authPreparation
-    const usage = await fetchClaudeOAuthUsage(
-      token,
-      options?.signal,
-      // A WSL guest's proxy address may not resolve from the Windows host.
+    // A WSL guest's proxy address may not resolve from the Windows host.
+    const proxyAccount =
       authPreparation && authPreparation.runtime !== 'wsl'
         ? {
             configDir: authPreparation.configDir,
             networkProxySettings: options?.networkProxySettings
           }
         : undefined
-    )
-    return usage.status === 'ok'
-      ? {
-          ...usage,
-          ...(credentials.planType ? { planType: credentials.planType } : {}),
-          usageMetadata: { ...usage.usageMetadata, ...metadata }
-        }
-      : usage
+    const usage = await fetchClaudeOAuthUsage(token, options?.signal, proxyAccount)
+    if (usage.status !== 'ok') {
+      return usage
+    }
+    const claudeResetGrants =
+      options?.includeResetGrants !== false && authPreparation?.runtime !== 'wsl'
+        ? await fetchClaudeResetGrants(token, options?.signal, proxyAccount)
+        : null
+    if (options?.signal?.aborted) {
+      return abortedClaudeRateLimitResult()
+    }
+    return {
+      ...usage,
+      ...(credentials.planType ? { planType: credentials.planType } : {}),
+      ...(claudeResetGrants
+        ? {
+            claudeResetGrants,
+            rateLimitResetCredits: summarizeClaudeResetCredits(claudeResetGrants)
+          }
+        : {}),
+      usageMetadata: { ...usage.usageMetadata, ...metadata }
+    }
   } catch (error) {
     if (options?.signal?.aborted) {
       return abortedClaudeRateLimitResult()

@@ -2,13 +2,14 @@
 // tail-truncated capture. Prechecks and command automations both run through it.
 import type { ChildProcess } from 'node:child_process'
 import { createOutputSink } from '@orca/process-host/bounded-output-sink'
+import { createPosixGroupTermination } from '@orca/process-host/posix-group-termination'
 import { spawnProcess } from '@orca/process-host'
 import type { ClientChannel } from 'ssh2'
 import type { AutomationPrecheckResult } from '../../../shared/automations/history/automation-run'
 import { MAX_AUTOMATION_PRECHECK_OUTPUT_CHARS } from '../../../shared/automations/launch/automation-precheck'
 import { getSshConnectionManager } from '../../ssh/targets/ssh-target-registry'
-import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import { errorMessage } from '../../../shared/errors/error-message'
+import { remoteCommandLine } from './remote-command-line'
 import { killLocalCommandProcessTree, type HostCommandKillSite } from './command-process-tree-kill'
 import { decodeWindowsShellOutput } from '../../windows/windows-shell-output-decoding'
 
@@ -172,6 +173,8 @@ function runLocalCommand(
     let forceKillTimer: ReturnType<typeof setTimeout> | null = null
 
     const child = spawnLocalCommand(run, target)
+    const posixGroup =
+      process.platform === 'win32' ? null : createPosixGroupTermination(child, () => undefined)
 
     const abort = (): void => {
       stopped = true
@@ -209,9 +212,22 @@ function runLocalCommand(
       )
     }
 
+    // Why: close can come before SIGKILL reaches a member that ignored SIGTERM, or never while a
+    // descendant the kill cannot reach holds the pipes, so a timed-out command settles on its kill.
+    const settleTimedOut = (): void => {
+      child.stdout?.destroy()
+      child.stderr?.destroy()
+      settle(null, timeoutMessage(run))
+    }
+
     timeout = setTimeout(() => {
       timedOut = true
+      if (posixGroup) {
+        void posixGroup.stop().then(settleTimedOut)
+        return
+      }
       forceKillTimer = killLocalCommandProcessTree(child, run.killSite)
+      settleTimedOut()
     }, timeoutMs)
 
     child.stdout?.on('data', stdoutSink.write)
@@ -220,8 +236,15 @@ function runLocalCommand(
       settle(null, error.message)
     })
     child.on('close', (code) => {
-      const error = timedOut ? timeoutMessage(run) : stopped ? stoppedMessage(run) : null
-      settle(timedOut || stopped || typeof code !== 'number' ? null : code, error)
+      // A timed-out command settles on its kill, never on close.
+      if (timedOut) {
+        posixGroup?.close()
+        return
+      }
+      settle(
+        stopped || typeof code !== 'number' ? null : code,
+        stopped ? stoppedMessage(run) : null
+      )
     })
   })
 }
@@ -291,20 +314,6 @@ function runSshChannelCommand(
       abort()
     }
   })
-}
-
-/** The remote line: a login run asks the host's own shell, so the login files are read there too. */
-function remoteCommandLine(
-  run: HostCommandRun,
-  target: Extract<HostCommandTarget, { type: 'ssh' }>
-): string {
-  // /bin/sh expands $SHELL, since the account's own shell may not read `${SHELL:-…}`.
-  const line =
-    run.shell === 'login'
-      ? `/bin/sh -c ${quotePosixShell(`exec "\${SHELL:-/bin/sh}" -lc ${quotePosixShell(run.command.command)}`)}`
-      : run.command.command
-  // Its own statement: after `cd … &&`, a command's `||` branch would run in the wrong directory.
-  return `cd ${quotePosixShell(target.cwd)} || exit 1\n${line}`
 }
 
 async function runSshCommand(

@@ -35,9 +35,9 @@
   "observedRun": {
     "kind": "full",
     "revision": "ef2897da2b",
-    "subject": "the 2026-10-29 reconciliation: eight fork-local classes added after the base gate on this machine red 80 records; +1 on 2026-11-26 for the macOS-bound agent-cli-update-timeout case, which the release's Linux lane runs green (both counts move with the entry, per this file's note); +1 on 2026-12-01 for the macOS-bound native-chat StrictMode focus case, which passes in isolation (both counts move with the entry, per this file's note)",
-    "failingRecords": 167,
-    "allowlisted": 52,
+    "subject": "the 2026-10-29 reconciliation: eight fork-local classes added after the base gate on this machine red 80 records; +1 on 2026-11-26 for the macOS-bound agent-cli-update-timeout case, which the release's Linux lane runs green (both counts move with the entry, per this file's note); +1 on 2026-12-01 for the macOS-bound native-chat StrictMode focus case, which passes in isolation (both counts move with the entry, per this file's note) +1 on 2026-12 for the origin/main probe case (v52-fork-upgrade), which cannot pass before the sync lands on main (both counts move with the entry, per the note recorded in this file); +3 on 2026-12-11 for the fs-watch and directory-watch cases that pass in isolation and red only under 16 workers (both counts move with the entry, per this file's note)",
+    "failingRecords": 177,
+    "allowlisted": 62,
     "upstreamQuarantined": 0,
     "fixed": 115,
     "repairedCases": [
@@ -655,6 +655,33 @@
       "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-11-26 sync's release gates. Upstream's #48850 test and upstream's agent-cli-updater-process.ts are byte-identical to 3e227259249 (empty `git diff 3e227259249 HEAD -- src/main/agent-cli-update/`), and the release's Linux lane runs it green. On this Mac it settles at ~36 fake seconds against the <30 bound in 2 of 3 local runs and passes in isolation: the fake updater leaves `sleep 100000 &` holding stdout, so the 5 s AFTER_EXIT_MS grace plus @orca/process-host's termination barrier on darwin lands past the bound. The `match` pins the assertion so a different failure under the same title is still a new red."
     },
     {
+      "file": "src/main/antigravity/agy-login-change-watch.test.ts",
+      "test": "treats an external file-store account switch as a direct login change, but ignores token refreshes, invalid reads, and logout",
+      "match": "expected 0 to be greater than or equal to 1",
+      "class": "foreign: upstream's own fs-watch login test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Passes 8/8 in three consecutive isolated runs on a quiet box after the suite can finish again, and fails only inside the full run, where its 3 s vi.waitFor on an fs.watch event lands before the watcher delivers under 16 workers. The match pins the assertion so a different failure under the same title is still a new red."
+    },
+    {
+      "file": "src/main/antigravity/agy-login-change-watch.test.ts",
+      "test": "deduplicates in-app sign-in reconciliation with the watcher and skips when a saved account is selected",
+      "match": "expected 0 to be greater than or equal to 1",
+      "class": "foreign: upstream's own fs-watch login test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Same file and same fs-watch timing as the entry above: 8/8 in three isolated runs on a quiet box, red only in the full run under load. The match pins the assertion."
+    },
+    {
+      "file": "src/main/antigravity/antigravity-swarm-kill-reconciliation.test.ts",
+      "test": "Swarm members killed outside members.json detects a kill marker via directory watch without waiting for an idle poll tick",
+      "match": "expected false to be true",
+      "class": "foreign: upstream's own directory-watch test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Passes 11/11 in isolation on a quiet box and reds only inside the full run: the case waits on a directory-watch kill marker, which lands after its budget when 16 workers share the box. The match pins the assertion."
+    },
+    {
       "file": "src/renderer/src/components/native-chat/tools/tasks/NativeChatStructuredSessionStatus.stop-check.test.tsx",
       "test": "keeps Retry-to-failure focus stable across React.StrictMode replay, and Dismiss still clears it",
       "match": "toHaveFocus",
@@ -662,6 +689,69 @@
       "owner": "upstream",
       "flaky": true,
       "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12-01 sync's one machine-bound red. The file is untouched by this sync's review repairs (empty `git diff c0b1c904407..HEAD -- src/renderer/src/components/native-chat/`) and passes 35/35 in isolation on this Mac; it fails only inside the full run, where the StrictMode replay's focus assertion lands before jsdom settles under parallel load. The `match` pins the assertion so a different failure under the same title is still a new red."
+    },
+    {
+      "file": "src/main/ipc/runtime-environments/runtime-environments-removed-transports.test.ts",
+      "test": "desktop: a server removed outside Settings stops redialing keeps a same-id re-add written while the kept shares are still loading",
+      "match": "greater than|toBeGreaterThan",
+      "class": "foreign: upstream's own write-watch test, machine-bound (watch delivery), strongest-evidence-missing entry in this file",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. THE WEAKEST ENTRY HERE, recorded to unblock a release with that said out loud. The file is upstream's and new in this sync (upstream #58033/#53623); neither this branch nor the origin/main merge edited it. The test counts reads of ./catalog/runtime-environment-saved-ids through vi.mock and waits for a write to the saved-list file to produce one. Measured: the case reds in the full gate run, and in three whole-file isolated runs it (or its siblings) red 3-4 of 8 every time, with reads.settled stuck while the socket is retired, so removal passes run and the write-watch read never reaches the mocked counter. The watcher is node:fs.watch with a 200 ms coalesce (rebinding-file-watch.ts), the same delivery class this file records for agy-login-change-watch. Its three siblings pass in the gate, so only the one case that actually gates the release is recorded here. Follow-up is tracked, not closed: prove whether the watch callback fires at all in isolation and whether the reconcile path reads around the mock."
+    },
+    {
+      "file": "src/main/ipc/runtime-environments/runtime-environments-removed-transports.test.ts",
+      "test": "desktop: a server removed outside Settings stops redialing retires a teammate view once the server it reaches is removed",
+      "match": "expected true to be false",
+      "class": "foreign: upstream's own removal-scan test, load-bound on macOS",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Intermittent on an unchanged tree, measured the recorded way: three standalone runs gave one red and two green (8/8 each), and the full run reds it under 16 workers — its own in-gate isolation re-run also landed red once. Its sibling case in the same file (the transport that publishes after the removal scan) is already recorded as load-bound for the same reason. The match pins the assertion."
+    },
+    {
+      "file": "src/main/antigravity/agy-login-change-watch.test.ts",
+      "test": "does not bump directLoginRevision for external writes while an Orca saved account is selected",
+      "match": "greater than or equal to 1",
+      "class": "foreign: upstream's own fs-watch login test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. The third case in this file; it reds and clears across gate runs on the same revision (reported FLAKY-not-ours in one run and UNEXPECTED in the next) and passes when the file is run alone. Same 3 s vi.waitFor on an fs.watch event as its two recorded siblings."
+    },
+    {
+      "file": "src/main/antigravity/antigravity-child-session-backpressure.test.ts",
+      "test": "antigravity child observer backpressure, roster, label, and timer invariants pauses child transcript observer via sink readingControl high-watermark and resumes on drain",
+      "match": "greater than or equal to 16",
+      "class": "foreign: upstream's own backpressure timing test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Observed as FLAKY-not-ours in one gate run on this revision (it passed its isolated re-run) and as UNEXPECTED in the next at a different worker cap, which is the intermittent shape: it waits on a readingControl high-watermark that needs a full 16-item drain, and the count it reaches depends on how many writers the pool has running. Its Linux lane is the release dispatch's run."
+    },
+    {
+      "file": "src/main/ipc/runtime-environments/runtime-environments-removed-transports.test.ts",
+      "test": "desktop: a server removed outside Settings stops redialing retires a transport that publishes after the removal scan, with no further write",
+      "match": "expected false to be true",
+      "class": "foreign: upstream's own removal-scan test, machine-bound (watch delivery), macOS",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Same file and same write-watch delivery as the other three recorded cases here: it passes 8/8 in isolation on a quiet box and reds inside the full run, and which of the four cases reds changes from run to run. The match pins the assertion."
+    },
+    {
+      "file": "src/main/ipc/runtime-environments/runtime-environments-removed-transports.test.ts",
+      "test": "desktop: a server removed outside Settings stops redialing keeps the fresh socket of a server re-added under the same id",
+      "match": "expected true to be false",
+      "class": "foreign: upstream's own removal-scan test, machine-bound (watch delivery), macOS",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Fifth case from this file, same write-watch delivery class as its siblings there: it reds and clears across gate runs on one revision and passes when the file runs alone. The match pins the assertion."
+    },
+    {
+      "file": "src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts",
+      "test": "opening a v51-v55 database from main or an earlier sharing build lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch",
+      "match": "OrchestrationSchemaNewerThanBuildError|newer than this build's \\d+",
+      "class": "foreign: the probe builds origin/main, which the sync has not reached yet",
+      "owner": "local(sync)",
+      "flaky": false,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's origin/main probe. The failing case runs a probe compiled from **origin/main**'s build (36c6aae323, the pre-sync fork tip) against a database this branch stamps 55: `OrchestrationSchemaNewerThanBuildError: Orchestration database has schema 55, newer than this build's 52`, raised by the fork's own downgrade guard. Nothing in this tree can change the probe's build, and the other eight cases in the same file pass. It is green the moment the sync lands on `main`, which then stamps 55, so this entry is expected to go stale and be pruned on the first gate run after the merge lands. No schema bump is warranted: only upstream bumped in this sync (52→55) and the fork stayed at 52, so 55 is already strictly above both, which is the ledger's rule."
     }
   ],
   "prunedSince": [

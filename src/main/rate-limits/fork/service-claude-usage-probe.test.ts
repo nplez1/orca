@@ -50,6 +50,30 @@ vi.mock('../../../main/fireworks/fireworks-credentials-store', () => ({
   hasFireworksCredentials: vi.fn(() => false)
 }))
 vi.mock('../providers/grok/grok-fetcher', () => ({ fetchGrokRateLimits: vi.fn() }))
+// Why: upstream restored Gemini usage (18e66d8c22b), so the cycle now reaches its fetcher; the real
+// module never settles inside this suite's fake-timer window and stalls every provider behind it.
+vi.mock('../providers/gemini/gemini-usage-fetcher', () => ({
+  fetchGeminiRateLimits: vi.fn(async () => ({
+    provider: 'gemini',
+    session: null,
+    weekly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable'
+  }))
+}))
+// Why: upstream made Antigravity usage default-on (8ab71e14123, #54408), so the full cycle now
+// reaches it; the real fetcher spawns `agy` and would outlast these suites' timer windows.
+vi.mock('../providers/antigravity/antigravity-usage-fetcher', () => ({
+  fetchAntigravityRateLimits: vi.fn(async () => ({
+    provider: 'antigravity',
+    session: null,
+    weekly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable'
+  }))
+}))
 vi.mock('../providers/cursor/cursor-fetcher', () => ({ fetchCursorRateLimits: vi.fn() }))
 vi.mock('../providers/cursor/cursor-auth', () => ({ readCursorAuthSession: vi.fn() }))
 vi.mock('../providers/grok/grok-auth', () => ({
@@ -92,6 +116,8 @@ describe('Claude usage polling', () => {
       service.attach(asRateLimitWindow(window))
       service.start({ fetchImmediately: false })
       await vi.advanceTimersByTimeAsync(1000)
+      // The startup cycle now spans every provider upstream restored (gemini, default-on antigravity); let it settle before activation.
+      await vi.advanceTimersByTimeAsync(1000)
 
       expect((await service.getState()).claude?.status).toBe('error')
       expect((await service.getState()).claude?.usageMetadata?.retryAtMs).toBeGreaterThan(
@@ -125,6 +151,8 @@ describe('Claude usage polling', () => {
       const window = new FakeRateLimitWindow()
       service.attach(asRateLimitWindow(window))
       service.start({ fetchImmediately: false })
+      await vi.advanceTimersByTimeAsync(1000)
+      // The startup cycle now spans every provider upstream restored (gemini, default-on antigravity); let it settle before activation.
       await vi.advanceTimersByTimeAsync(1000)
 
       expect(vi.mocked(fetchActiveClaudeRateLimits).mock.calls[0]?.[0]).toEqual(

@@ -111,7 +111,12 @@ describe('latest stable release fallback', () => {
     const { fetchLatestStableReleaseTag } =
       await import('./updater/releases/updater-latest-stable-release')
 
-    await expect(fetchLatestStableReleaseTag('1.4.240')).resolves.toEqual({ tag: null })
+    // The tag is newer than the install but its asset is not published yet — the caller reports
+    // that apart from "nothing found" instead of pinning a feed that would 404.
+    await expect(fetchLatestStableReleaseTag('1.4.240')).resolves.toEqual({
+      tag: null,
+      notReadyTag: 'v1.4.241'
+    })
   })
 
   it('keeps a network failure retryable instead of returning a moving URL', async () => {

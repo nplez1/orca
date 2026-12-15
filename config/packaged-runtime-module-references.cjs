@@ -107,13 +107,14 @@ function snapshotRuntimeModulePaths(nodeModulesDir) {
  * The imports a pruned node_modules can no longer satisfy because pruning deleted their target.
  * Walks every package's Node entry points and the modules they reach; a target missing before
  * the prune too (an optional dependency, a try/catch fallback) is not the prune's doing.
- * `exemptPaths` (relative to `nodeModulesDir`) are deliberately pruned targets nothing loads.
+ * `exemptPaths` (relative to `nodeModulesDir`) are deliberately pruned targets skipped only when
+ * checking `package.json` export declarations, never when a retained JS module imports them.
  */
 function prunedRuntimeModuleReferences(nodeModulesDir, pathsBeforePrune, exemptPaths = []) {
   const exempt = new Set(exemptPaths)
-  const existedBeforePrune = (path) => {
+  const existedBeforePrune = (path, allowExempt = false) => {
     const relativePath = relative(nodeModulesDir, path)
-    return pathsBeforePrune.has(relativePath) && !exempt.has(relativePath)
+    return pathsBeforePrune.has(relativePath) && !(allowExempt && exempt.has(relativePath))
   }
   const manifests = new Map()
   const readManifest = (packageName) => {
@@ -130,31 +131,37 @@ function prunedRuntimeModuleReferences(nodeModulesDir, pathsBeforePrune, exemptP
   const pending = []
   const visited = new Set()
   // Only a target Node could load counts: a JSDoc type reference or a .d.ts/.map subpath never was.
-  const follow = (importer, specifier, candidates) => {
+  const follow = (importer, specifier, candidates, allowExempt = false) => {
     const found = candidates.find(isFile)
     if (found) {
       pending.push(found)
     } else if (
       candidates.some(
         (candidate) =>
-          existedBeforePrune(candidate) && !RUNTIME_UNLOADABLE_ARTIFACT_RE.test(candidate)
+          existedBeforePrune(candidate, allowExempt) &&
+          !RUNTIME_UNLOADABLE_ARTIFACT_RE.test(candidate)
       )
     ) {
       problems.push(`${importer} -> ${specifier}`)
     }
   }
-  const followPackage = (importer, specifier, conditionSets) => {
+  const followPackage = (importer, specifier, conditionSets, allowExempt = false) => {
     const packageName = packageNameFromSpecifier(specifier)
     const manifest = readManifest(packageName)
     if (!manifest) {
-      if (existedBeforePrune(join(nodeModulesDir, packageName, 'package.json'))) {
+      if (existedBeforePrune(join(nodeModulesDir, packageName, 'package.json'), allowExempt)) {
         problems.push(`${importer} -> ${specifier}`)
       }
       return
     }
     const subpath = `.${specifier.slice(packageName.length)}`
     for (const target of packageSubpathTargets(manifest, subpath, conditionSets)) {
-      follow(importer, specifier, moduleFileCandidates(join(nodeModulesDir, packageName, target)))
+      follow(
+        importer,
+        specifier,
+        moduleFileCandidates(join(nodeModulesDir, packageName, target)),
+        allowExempt
+      )
     }
   }
 
@@ -165,10 +172,12 @@ function prunedRuntimeModuleReferences(nodeModulesDir, pathsBeforePrune, exemptP
       : []
     // Wildcard subpaths name no single file to check.
     for (const subpath of subpaths.filter((key) => !key.includes('*'))) {
-      followPackage(`${packageName}/package.json`, `${packageName}${subpath.slice(1)}`, [
-        IMPORT_CONDITIONS,
-        REQUIRE_CONDITIONS
-      ])
+      followPackage(
+        `${packageName}/package.json`,
+        `${packageName}${subpath.slice(1)}`,
+        [IMPORT_CONDITIONS, REQUIRE_CONDITIONS],
+        true
+      )
     }
   }
   while (pending.length > 0) {

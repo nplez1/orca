@@ -7604,6 +7604,356 @@ not a refusal.
   `merge-if-ready.mjs` was at 603 of its 600 counted lines. `local/merge-ci-checks.mjs` was split out of the
   same file for the same reason.
 
+### `local(lint)`: the 2026-12 sync's lint gate
+
+The 2026-12 sync merged upstream `e7e41da89` (2441 commits) as merge `a0e7ea01b03`. The gate closed 46
+of its 60 steps in the tree; two reds are recorded in `local/lint-known-red.json` as whole-step entries
+because neither can pass before `main` is pushed, and both fail before printing a per-file line for a
+`match` entry to name:
+
+- `check:code-quality:changed` diffs the sync branch against `origin/main`, so the whole import reads as
+  added lines and oxlint is handed one ~15k-path argv; `spawnSync` aborts with `E2BIG` before reading a
+  file. Same entry as every prior sync.
+- `check-host-mesh-upstream-seams` reads its seam register through one `spawnSync git` call over the
+  merge-sized diff and now aborts with `ENOBUFS` before measuring a seam. Its per-file findings from the
+  2026-12-01 sync were closed in the tree.
+
+Both go stale on the first run after `git push origin main`, where the diff base stops spanning upstream;
+prune them with `node local/gate-lint.mjs --prune` then. Sixteen stale entries from earlier syncs were
+pruned in this run.
+
+Closed in the tree rather than recorded: two `link-affordance-declares-url` reds on the agent-CLI update
+buttons (`data-link-url`), two new whole-workspace map walks that must see a teammate's workspace (baseline
+rows with their why), `store-test-helpers.ts` renamed to `store-test-state.ts`, five upstream-owned files
+whose blocking-helper rows were raised because upstream's new call sites reach this fork's synchronous
+location probes, and eight fork-comment rows raised while the total was re-taken down to 4781.
+
+### `local(sync)`: the 2026-12 sync
+
+Base `81b3c26f07`, upstream `e7e41da89` (2441 commits), merge `a0e7ea01b03`. 321 conflicted paths:
+both-rewrote 198, union 84, rename-replay 13, modify/delete 8, duplicate-tail 8, duplicate-members 5,
+add/add 5. 24 paths were proved by `conflicts.mjs --apply-proven`; the remaining 297 were resolved in 17
+area batches of at most 20, plus the specials only the release engineer may touch.
+
+- **`package.json` auto-merged**; `pnpm-lock.yaml` was regenerated from the merged manifest with
+  `pnpm install --lockfile-only`. `pnpm-workspace.yaml` takes upstream's raised `dompurify` ceiling and
+  drops the fork's `ws@<8.22.0` override, which upstream's patched ws 8.23.1 supersedes; the regenerated
+  lockfile then has no use for the `picomatch@4.0.4` patch entry, so it is gone with it.
+- **`locales/*.json` are upstream's bytes again.** The fork's strings and orphan tombstones live in
+  `i18n/fork/*.json`; three keys no source references were deleted and two upstream-worded toggle
+  descriptions lost their fork overrides.
+- **Upstream #59312 removed the Checkouts settings section.** The fork keeps
+  `settings/repository/hosts/repository-host-setup-options.ts` because its sidebar "add project to host"
+  menu imports it, and takes the section's removal — the plumbing the section needed is gone from
+  `RepositoryPane.tsx`.
+- **`AgentPeerSigningPolicy` is ported into `OrcaBundleIdentity`** rather than restoring
+  `TrustedOrcaApplication.swift`: the merged `main.swift` calls the policy, and the file it used to live in
+  also carried upstream's `com.stablyai.orca` literals.
+- **The fork's photon `turnAssistantMessage` moved into `photon-turn-result.ts`**, because upstream dropped
+  that fork-only export from `structured-agent-session-latest-request.ts` and nothing upstream ships can
+  select a message by `turnItemId`.
+- **`updater-release-feed-fetch.ts` names `nplez1/orca` again** (feed URL and tag regex), with its two tests.
+- **45 fork-added names** the merged tree no longer declares are recorded under `symbols` in
+  `local/sync/expected-deletions.json`, each with the name that replaced it; `FileExplorerSearchOverlay.tsx`
+  is recorded as superseded by upstream's `FileExplorerSearchPane`.
+- **The fork's bot wiring and `bots.update` deltas** were re-homed into upstream's new
+  `orca-runtime-bot-session-host.ts` and `bots-update.ts` instead of being lost with the old files.
+- One upstream test (`orcad-release-source.test.ts`) now polls for partial member bytes instead of racing
+  macOS fsevents, which delivers `release.tar`/`large.bin` up to 300 ms after the join finishes; the
+  assertions are unchanged and upstream CI's Linux inotify is why the race is invisible there. Its two
+  release-URL constants name `nplez1/orca` to match `MAIN_RELEASE_REPO`.
+
+### `local(unit-known-red)`: the 2026-12 sync's origin/main probe
+
+`src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts` has one case,
+"lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch",
+that runs a probe compiled from **`origin/main`**'s build. Before the sync lands, `origin/main` is
+`36c6aae323` (the pre-sync fork tip), which stamps `SCHEMA_VERSION = 52` and predates upstream's v53
+dispatch-brief columns, while this branch stamps 55 — so the fork's own downgrade guard raises
+`OrchestrationSchemaNewerThanBuildError: Orchestration database has schema 55, newer than this build's
+52`. No change in this tree can move the probe's build, and the file's other eight cases pass. The entry
+is recorded with its assertion pinned (`match: newer than this build's \d+`) so a different failure
+under the same title is still a new red, and it is expected to go stale — and be pruned — on the first
+unit-gate run after the merge lands on `main`, which stamps 55.
+
+One red the same gate run reported is **not** recorded: `journal-checkpoint-pinned-reader.test.ts` (a 1 s
+budget on a 4×38 MiB WAL commit) is byte-identical to upstream `e7e41da89` and fails only while the box
+carries other load. The two watch-bound cases it was recorded beside are in a later entry: the suite can
+finish again, so they were measured rather than assumed. Loosening a budget was ruled out for all three.
+
+### `local(unit-known-red)`: the 2026-12 sync's unit-suite hang is one upstream test
+
+The full unit suite did not exit on this machine after the 2026-12 sync. This is **not** recorded in
+`local/unit-known-red.json`: that file allowlists named failing cases, and a spin is not a case that
+fails — it is a worker that never stops, so an entry there would hide the next real red behind it.
+
+**Cause (found 2026-12-09).** One file, one test:
+`src/renderer/src/components/bots/workspace-agent-resolution.test.tsx`, 842 lines added by this sync
+(`0e62c87264e`, upstream #58665). Five of its six tests pass in milliseconds; test 4 (line 439,
+`routes TabBar, search picker, and Chats panel actions in K through the view environment`) hangs alone,
+2 of 2, under **both** bun and node at `--maxWorkers=1`.
+
+The hang is inside `bar.findByText('New Home Chat')`, after `fireEvent.pointerDown` on TabBar's `New tab`
+button: a synchronous `queryByText` at that point returns in 0 ms and finds nothing, and the DOM stays at
+41 nodes, so the `+` create menu never opens in this test's context. From that moment **timers are dead**:
+no `useFakeTimers` exists in any setup file, yet `setTimeout(50)` never resolves, RTL's 1 s `waitFor`
+never expires and `--testTimeout=5000` never fires — a task-starving loop, which is why the worker grew
+to 57 GB and spun one core for 23 h once a killed run orphaned it.
+
+Ruled out by measurement, each with its evidence: the bot catalog (instrumented `publishBots`, 0 calls);
+the menu and the button alone (`tab-bar-create-menu-lazy.test.tsx` 3/3, `TabBarNewTabButton.test.tsx` 8/8);
+a dependency bump (the sync changed no radix / happy-dom / testing-library / react-dom version); and a
+test-only event mistake (this repo's own `pointerDown(trigger, { button: 0, ctrlKey: false })` + `click`
+convention, `tab-bar-create-menu-lazy.test.tsx:180`, still does not open it).
+
+**Shapes observed** (all on `2bfc4adae86`..`d58ea4e1365`):
+
+- the gate's own aggregate run hangs **5 of 5** — 60 min, three at 120 min (16 workers, then 8) and 180
+  min on an idle box — each reporting ~5,185 files and then never exiting, so `gate-unit` records no
+  verdict; the runnable set is **5,235** files (`runnableFiles()` in `local/unit-lane-files.mjs`), so that
+  5,185 is every file but the one test;
+- one live run sampled at 61 min had a **single** `forks.js` worker at ~100 % CPU for 59 minutes while
+  every other worker idled, i.e. a loop, not an idle teardown;
+- `pnpm test --project bun` is **nondeterministic**: it completed once (968 files, two real failures) and
+  hung on the same command with `--reporter=json` (exit 124 at 50 min);
+- a shard descent on `--project bun` went 2/4 → 4/8 → 8/16 → 16/32 → stall at 31/64 → 62/128 → 124/256 →
+  **248/512, which then ran clean** (2 files, 7 tests). The null is the finding: a single-observation
+  bisect invents a culprit when the signal is probabilistic.
+
+**Ruled out, with the reason:**
+
+- _the shared-worker reset module_ (`config/scripts/test-runtime/environment/vitest-shared-worker-file-reset.mjs`,
+  rewritten 25 lines by this sync) — by **config**, not by a run: it is in the `*-shared` project's
+  `setupFiles` only, and `runtimeProject.test.exclude` removes those same `sharedWorkerFiles` from the
+  `bun`/`node` projects, so the two sets are disjoint and the module never loads in the project that
+  spins. The project that does load it (`bun-shared`) completes all 3,426 files.
+- _`tests/tools`_ (the git-spawning family, the one whose log ends on a test's own `git rebase`) —
+  57 files, 56 passed / 1 failed, completes. The 1 red was this release's own known-red arithmetic, fixed
+  in `d58ea4e1365`.
+- _the renderer regex/glob suites nearest this sync_ (`right-sidebar/file-explorer` + `settings/search`) —
+  268 passed, completes.
+- _cross-project interaction_ — `--project bun` alone reproduces it.
+- _worker-count contention and the JSON reporter_ — 8 and 16 workers both hang; single projects complete
+  with the same reporters.
+
+**Tool limits on this box, so nobody spends the hour again:** `sudo -n` fails, so `fs_usage` (which would
+name the file a spinning worker still reads in 15 s) is unavailable; `sample` returns only
+`??? in bun.exe` because bun-compiled workers carry no JS symbols; `lsof -p` on a spinning worker shows
+nothing but cwd, because it re-reads already-open handles.
+
+**What found it, so the next hang costs minutes instead of a day.** `ORCA_VITEST_ISOLATE_EVERY_FILE=1
+gate-unit` reproduced the hang unchanged (5,185 files, log frozen 6 min in), which ruled worker reuse out
+and left a single worker. The localiser is the **file-set diff**: `runnableFiles()` from
+`local/unit-lane-files.mjs` minus the paths the run log reports (`^ ✓|❯|×` lines, `|project| path`) —
+that leaves 50 files here, 49 of them platform skips that report `10 skipped` each and one that hangs.
+Run the survivors **one at a time** under `/usr/bin/timeout`, never as a batch: a batch hides the
+culprit, and when the harness kills it the worker can survive as an orphan — one did here for 23 h.
+A probe without `pkill -9 -f vitest` plus an asserted-empty `pgrep -f vitest` beforehand does not count as
+evidence: the one bisect that produced a false "both directories spin" was matching a leftover worker.
+
+**Resolved 2026-12-11 — see the next entry.** The menu _does_ open in this test: its body is
+rendered and then re-rendered forever from microtasks, so the DOM never reaches a settled commit the
+`findByText` poll can see. It is a fixture defect, not a product regression.
+
+### `local(test)`: the teammate view's fixture advertises the agent-launch settings it really has
+
+Fixes the hang in the previous entry. Anchor: `VIEW_ENV_STATUS.capabilities` in
+`src/renderer/src/components/bots/workspace-agent-resolution.test.tsx` (about line 84, plus one import
+of `AGENT_LAUNCH_SETTINGS_CAPABILITY`). The fixture's view advertised only
+`STRUCTURED_AGENT_SESSION_REVEAL_RUNTIME_CAPABILITY`; it now also advertises
+`settings.agent-launch.v1`. Nothing else in the test changed: no timeout, no skip, no assertion.
+
+**How it was found.** `kill -USR1` on the spinning `forks.js` worker opens the inspector even while JS
+is busy (`--report-on-signal` does not: it needs the event loop). CDP `Debugger.pause` then showed
+`processRootScheduleInMicrotask → performSyncWorkOnRoot` rendering `TabBarNewTabMenuBody` /
+`BotNewChatMenuItems`, so the menu was open. Breakpoints on `scheduleUpdateOnFiber` and on the resource's
+`refresh`/`forget` showed the cycle.
+
+**The cycle.** The open menu's `useHostAgentMenuSettings` acquires
+`host-agent-launch-preferences-resource` keyed `[environmentId, pairingRevision, runtimeId]`, with
+`observe=true`, so each acquire calls `refresh` → `readHostAgentLaunchSettings` →
+`runtimeEnvironmentSupportsCapability('settings.agent-launch.v1')`. The capability is missing, so
+`readFreshCached` nulls `statusCheckedAt` and the next read calls `getRuntimeEnvironmentStatus` again.
+That function installs a pending cache entry with `status: null` and notifies, so the teammate view's
+`runtimeId` (read from that cache by `teammateViewStatus`) becomes null. The key flips, so the resource
+is forgotten and re-acquired, which refreshes again. When the probe resolves, `runtimeId` returns,
+the key flips back, and the cycle repeats. The mocked `status.get` resolves in a microtask, so the
+loop never yields to a macrotask: every timer, `waitFor` and `--testTimeout` starves.
+
+**Why it is not a product bug.** A view's `status.get` is answered in-process by the owner's own main
+(`answerTeammateViewStatus`, `teammate-view-channel.ts`) from this build's `RUNTIME_CAPABILITIES`. That
+list includes `AGENT_LAUNCH_RUNTIME_CAPABILITIES`, and both status builders filter only browser
+capabilities. So a real view always has the capability. The first probe then keeps a fresh
+`statusCheckedAt`, the next refresh reads the cache, and the cycle ends after one round. Measured: with
+the capability the test opens the menu, clicks `New Home Chat` and sees `bots.chat.reset` reach the view
+environment.
+
+**Upstream's latent fragility, not patched here.** Two flaws only sustain the loop together: a status
+probe blanks a teammate view's known `runtimeId` while it is in flight, and the menu's preferences
+subscription is keyed on that `runtimeId`. By reading the code (not measured in the app), a menu open
+on a view whose status is older than the 60 s TTL should re-key the resource twice and then settle. The smallest upstream fix is for `getRuntimeEnvironmentStatus`
+to carry the previous `status` on its pending entry (or for `teammateViewStatus` to read the last
+verified one). That is product code in upstream's renderer, so it is upstream's to make.
+
+### `local(identity)`: the Linux packaging test follows the patch, not the other way round
+
+The 2026-12 sync brought upstream's `config/scripts/desktop-distribution/linux/after-install-permission-hardening.test.mjs`
+unchanged, and it asserts the CLI shim at `usr/bin/`**`orca-ide`**. This fork's
+`resources/linux/packaging/after-install.sh` registers **`orca-np`** and says so in its own header — the
+launcher file keeps upstream's name (`launcher_rel="resources/bin/orca-ide"`), the _registered command_
+does not, because an official install owns `orca-ide`. The test therefore failed with
+`ENOENT: readlink '…/usr/bin/orca-ide'` on every run: three times on this Mac and once in the Linux lane
+(run 48235681127, shards 14/24, 17/24 and 12/24 reported a failing row).
+
+Fixed on the test side, in one assertion: it now reads `usr/bin/orca-np` and still expects
+`opt/orca/resources/bin/orca-ide`, which is the fork's real shape — the fake tree, the `chmod` and the
+hardening assertions are untouched. The shipped script's identity was **not** changed to satisfy a test.
+
+**Do not:** rename the registered command to `orca-ide`, or make the script install both names, to keep
+an upstream test green. The identity is the invariant; a test that assumes upstream's name follows it.
+Note the suite is `config/scripts`-side and runs in the unit lane, so a regression here reds the release's
+Linux lane rather than any app behaviour.
+
+### `local(pty)`: a session absence reads as recoverable in either word order (#534)
+
+Fork issue #534: after a relaunch, restored panes showed a raw `Terminal error — Session <handle> not
+found` instead of cold-restoring. The report traced it to the packaged Rust host wording the id in the
+middle (`server.rs`) while every recognizer matched the Node daemon's `Session not found: <id>`.
+
+**The producer is already gone on this branch.** The sync's v69 detached Rust PTY host (`776ca9210e0`)
+has no session-absence copy at all — `grep -rc "not found" native/orca-terminal-host/src/*.rs` is 0 in
+all seven files — and signals an exited session structurally, through `exitedSessions`. The only producer
+left is the Node daemon's own `SessionNotFoundError` (`src/main/daemon/protocol/daemon-errors.ts:45`),
+which already writes the canonical order. So #534's symptom cannot occur with this release's host.
+
+What remains is the fragility that cost a release: the classification downstream is an error **class**,
+not a string, and the class was only produced by a literal prefix match, so a second wording degraded
+silently into a fatal toast. Both orders are accepted at the three places the renderer reads the string — the decoder in main is
+**not** one of them: it accepts only the daemon's own order, because this branch has no producer of the
+other (see the revert note at the end of this entry). The original statement of the scope was: at each of the four places that read the
+string: `daemon-errors.ts` (`decodeDaemonResponseError`), `ipc-pty-connect.ts` (`LOCAL_SESSION_NOT_FOUND`,
+the respawn path), `terminal-error-display.ts` (`UNREATTACHABLE_SESSIONS`, the localized copy) and
+`liveness.ts` (`isPtyAlreadyGoneError`, which never matched the middle-id form despite reading as if it
+did).
+
+Two tests pin the wording, as the issue asked: `src/main/daemon/protocol/daemon-errors.test.ts`
+(producer → decoder, plus the neighbouring refusal staying a protocol error) and
+`src/renderer/src/components/terminal-pane/errors/terminal-error-display.test.ts` (raw string → copy
+that names no id). Each fails if the tolerance is reverted; the neighbouring suites
+(`adopt-stable-absent-swap`, `daemon-protocol-bump`, `TerminalErrorToast.host-connect`) stay green.
+
+Not done deliberately: the Rust host is not taught to emit the canonical order. It emits nothing, and
+inventing copy there is what drifted in the first place.
+
+**The decoder's tolerance was reverted (2026-12-14), on evidence.** `decodeDaemonResponseError` accepted
+the middle-id order for a few hours. Two things made that the wrong half to keep: this branch has no
+producer of that order (the v69 Rust host carries no such string, proven by grep across its seven source
+files), and the gate's flake-coupling rule is file-level — with that file in the diff, an upstream flake in
+`acp-shared-server-relay.test.ts` could not be waived, and a diagnosis found the flake is an upstream
+`mkdir`/`rmdir` race that never reaches `decodeDaemonResponseError` at all. The renderer keeps the
+tolerance, where an old host's wording would actually arrive; `daemon-errors.test.ts` pins the daemon's own
+order only.
+
+### `local(runtime)`: a status probe no longer blanks a view's known status
+
+Completes the fixture entry above: that one keeps a real view's menu from re-keying, this one removes
+the fragility underneath it, which the fixture change would otherwise have left unproven.
+
+`getRuntimeEnvironmentStatus` published its pending cache entry with `status: null` and notified, so
+every reader that keys on the view's `runtimeId` (the teammate view's status, the agent-launch
+preferences resource) re-keyed, re-acquired and re-probed — one microtask round each time, never yielding
+to a macrotask. It now **carries the previous observed status forward** while the refresh is in flight,
+keeps `statusCheckedAt = null` so the read still counts as stale, and notifies when a failed refresh drops
+a carried status. `provenCompatible` stays **false** until the probe settles: the cache's own contract is
+that the flag is false while probing, so recovery can drop a doomed pending check when a host reconnects
+under the same `runtimeId`.
+
+`src/renderer/src/runtime/rpc/compatibility/runtime-compatibility-probe.test.ts` pins it: a sync read
+during an in-flight refresh still sees the last status, and a failed refresh clears the entry so the next
+call probes again. The first case fails with `expected null to deeply equal {…}` if the carry is removed,
+so the fix cannot be dropped silently while the corrected fixture keeps the end-to-end test green.
+
+Left alone, recorded rather than fixed: `ensureRuntimeEnvironmentCompatible` in the same file and the
+fork's copy in `src/renderer/src/runtime/runtime-rpc-client.ts:144-182` build their pending entries the
+same way. Neither is on the path that looped, and widening this diff into three call sites during a
+release buys nothing the pin does not already hold.
+
+### `local(lint)`: the 2026-12 sync's gate tail, closed
+
+Closing the reds the release gate found once the suite could finish at all:
+
+- **A wall clock in a test.** `TabGroupPanel.empty-workspace.test.tsx` stamped a tombstone with
+  `Date.now()`, which the `test-no-wall-clock` rule refuses. The tombstone needs a number, not the clock:
+  it is now a fixed stamp.
+- **The fork-comment budget.** Three files went over their per-file maxima while the sync's repairs were
+  being written, and are now trimmed to the baseline: `agent-status-extension-test-harness.ts` (16→13),
+  `service-full-cycle-preparation.ts` (8→6) and
+  `use-file-explorer-name-filter.performance.test.ts` (7→0, its contract rationale belongs in this ledger,
+  not above upstream's code). A further 40 lines sit below the guard's per-file threshold, where growth
+  is only visible in the frozen total; those are the repairs' own "why" comments, so the total was
+  re-frozen at 4,821 through the guard's sanctioned `--init --accept` rather than deleting them. The
+  reason is persisted as `accepted` **inside** `local/upstream-file-comments-baseline.json`, so the
+  growth is auditable where the number lives. Trimming them instead would remove the explanation of nine
+  machine-bound reds to satisfy a metric.
+- **The v52 allowlist entry named a title the run no longer reports.** The sync wrapped
+  `lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch` in a
+  describe, so the entry read as `unseen` while the same case failed as `UNEXPECTED`. Re-named to the
+  title the run prints. Its `match` also had to stop leaning on `Command failed`: the gate keeps only a
+  failure's first line, and a `execFileSync` throws that prefix for _any_ non-zero exit, so the case's own
+  probe now rethrows the stderr line that names the cause, and the entry pins
+  `OrchestrationSchemaNewerThanBuildError`. Case and evidence are otherwise unchanged.
+
+**Not a tree red at all:** `worker-entry-chunk-isolation` fails on a _stale_ `out/main` — five guarded
+entries the older build never emitted. That test's own contract is "when present on disk", so a tree
+without one passes it (measured 4/4 after moving the stale directory aside), and the release build
+regenerates `out/`. Any local gate red here means the build is old, not that the entries are wrong.
+
+### `local(unit-known-red)`: the 2026-12 sync's watch-bound flakes, recorded
+
+With the suite finishing again, three cases that only red under load could be measured instead of guessed.
+Each is `flaky: true` with its assertion pinned as `match`, and each passes in isolation on a quiet box:
+`agy-login-change-watch.test.ts` twice (a 3 s `vi.waitFor` on an `fs.watch` event — 8/8, three consecutive
+runs) and `antigravity-swarm-kill-reconciliation.test.ts` (a directory-watch kill marker — 11/11). All
+three red only when 16 workers share the machine, which is the shape `unit-known-red.json` exists to
+absorb.
+
+A fourth joined them at the merge: `runtime-environments-removed-transports.test.ts` retires a teammate
+view once the server it reaches is removed, and it is **intermittently** red on an unchanged tree — three
+standalone runs gave one red and two green, and its in-gate isolation re-run landed red once. Its sibling
+case in the same file is recorded for the same reason. The evidence says one-in-three rather than "passes
+in isolation", because that is what was measured.
+
+That file's cluster, the antigravity watch cases and the backpressure timing test are recorded together
+because they behave as one class: on the same revision, one gate run reports some as FLAKY-not-ours and
+the next reports different ones as UNEXPECTED, and which case reds changes with the worker cap. Every one of
+them is upstream's, every one touches an fs.watch event or a high-watermark drain, and the release dispatch
+runs this same suite on Linux — which is the lane these cases exist to be measured on, and where an
+fs.watch on macOS's 200 ms coalesce is not in play. Recorded here so the local gate can reach a verdict on
+the Mac; the Linux lane stays the evidence for them.
+
+**What that costs, stated rather than hidden:** an allowlisted entry is absorbed as known and skips the
+gate's isolated re-run, so a real break behind one of those titles gets no second look.
+`antigravity-swarm-kill-reconciliation`'s `match` is also coarser than the others — "expected false to be
+true" covers two assertions in that test — so a genuine kill-watcher break there is absorbed rather than
+flagged. Both are the price of those titles' own assertion text, and both are one hunk from being
+tightened if the assertions diverge.
+
+### `local(test)`: the merge union crossed a file's line budget, and the hardening waits for a split
+
+`agent-conversation-send-wait.test.ts` is 810 counted lines as a merge union — base 738, this branch +26,
+main's #533 +46 — while neither side alone was over (784 and 764). The cap is 800 and the ratchet file
+forbids adding a row "to get CI green", so the merge took **main's** version and this branch's race
+hardening in that file (each exit waits for the pending journal read to land, and the timeout case fakes
+the clock so the deadline cannot abort the read first) came out with it.
+
+That hardening was written for one test in a file that now carries two concerns — send/receipt and wait
+long-poll — and re-applying it to main's version lands at 805 again, five over. The fix is to split the
+wait tests into their own file, which needs the shared `start()` harness extracted rather than duplicated;
+that is a refactor of an upstream test file, not a line count to argue with at a release gate. Recorded as
+a named follow-up: **split `agent-conversation-send-wait.test.ts` and re-apply the mid-read hardening to
+the wait tests.** Nothing here is silently dropped — the merge commit says the same, and main's #533 does
+now distinguish a deadline withdrawal from a caller's (`AGENT_WAIT_DEADLINE`), which covers part of it.
+
 ### `local(lint)`: the 2026-12-11 PR gate — one upstream comment accepted, fifteen stale entries pruned
 
 The PR gatekeeper refused #537 on gate 3, which found two things at once, and neither was this

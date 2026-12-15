@@ -12,6 +12,8 @@ const COPY = {
 export type BotTurnLinkedSkills = {
   projects: (botId: string) => readonly string[] | null
   launchScanned: (sessionId: string) => readonly string[] | null
+  disabledSkills?: (botId: string) => ReadonlySet<string> | undefined
+  launchDisabledSkills?: (sessionId: string) => ReadonlySet<string> | undefined
   listed: (botId: string, projects: readonly string[], sessionId: string) => Promise<string | null>
 }
 
@@ -31,8 +33,19 @@ export type BotTurnSkills = {
   skillProjects: string | null
 }
 
-export const linkedProjectsKey = (ids: readonly string[] | null): string | null =>
-  ids ? JSON.stringify([...ids].sort()) : null
+export const linkedProjectsKey = (
+  ids: readonly string[] | null,
+  disabledSkills?: ReadonlySet<string>
+): string | null => {
+  if (!ids) {
+    return null
+  }
+  const sortedIds = [...ids].sort()
+  const sortedDisabled = disabledSkills && disabledSkills.size > 0 ? [...disabledSkills].sort() : []
+  return sortedDisabled.length > 0
+    ? JSON.stringify({ ids: sortedIds, disabled: sortedDisabled })
+    : JSON.stringify(sortedIds)
+}
 
 /** The linked-skills replacement the agent still needs: what it was given against what it should
  *  have now. An empty list is a replacement too, so an unlinked project's skills stop applying. */
@@ -47,6 +60,8 @@ export function linkedSkillsUpdate(entry: BotTurnSkills): { text: string; skills
   }
 }
 
+/** The list for a chat's turn, rescanned even when the ids are unchanged: a folder's or a bot's
+own skills change without one, and only the rescan sees it. */
 export async function relinkedSkills(
   linkedSkills: BotTurnLinkedSkills,
   sessionId: string,
@@ -56,5 +71,10 @@ export async function relinkedSkills(
   const skillsNow = await linkedSkills
     .listed(entry.botId, ids ?? [], sessionId)
     .catch(() => undefined)
-  return skillsNow === undefined ? null : { skillProjects: linkedProjectsKey(ids), skillsNow }
+  return skillsNow === undefined
+    ? null
+    : {
+        skillProjects: linkedProjectsKey(ids, linkedSkills.disabledSkills?.(entry.botId)),
+        skillsNow
+      }
 }

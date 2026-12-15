@@ -7,12 +7,16 @@ import {
 import { basename } from 'node:path'
 import { RuntimeClientError } from '../../runtime/connection/types'
 
+// A packaged launcher and a shared tool process publish ORCA_CLI_COMMAND as their executable's path.
+function compatibilityCommand(raw: string | undefined): CompatibilityCliCommand | undefined {
+  const name = basename((raw ?? '').trim().replaceAll('\\', '/'))
+    .replace(/\.(exe|cmd)$/i, '')
+    .toLowerCase()
+  return isCompatibilityCliCommand(name) ? name : undefined
+}
+
 export function resolveCompatibilityCliCommand(): CompatibilityCliCommand {
-  const configured = process.env.ORCA_CLI_COMMAND
-  if (configured && isCompatibilityCliCommand(configured)) {
-    return configured
-  }
-  return 'orca-np'
+  return compatibilityCommand(process.env.ORCA_CLI_COMMAND) ?? 'orca-np'
 }
 
 export function resolvePackagedWindowsCompatibilityCommand():
@@ -21,7 +25,7 @@ export function resolvePackagedWindowsCompatibilityCommand():
   if (process.env.ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER !== '1') {
     return undefined
   }
-  const command = process.env.ORCA_CLI_COMMAND
+  const command = compatibilityCommand(process.env.ORCA_CLI_COMMAND)
   if (command && isCompatibilityWindowsCommand(command)) {
     return command
   }

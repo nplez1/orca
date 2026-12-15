@@ -31,6 +31,7 @@ export const HOST_GRAPH_METHODS = [
   defineMethod({
     name: HOST_GRAPH_EXCHANGE_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     params: HostGraphExchangeParams,
     handler: async (params, ctx): Promise<HostGraphExchangeResult> => {
       const callerFingerprint = ctx.authenticatedCallerFingerprint

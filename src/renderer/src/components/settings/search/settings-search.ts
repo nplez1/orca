@@ -6,13 +6,30 @@ export type SettingsSearchEntry = {
   keywords?: string[]
   cmdJKeywords?: string[]
   targetSectionId?: string
-  /** Section header: matched as a whole query only, since it owns no rows. */
+  /** Section header: never word-split, since it owns no rows of its own. */
   isSectionHeader?: boolean
 }
 
 export const SETTINGS_SEARCH_QUERY_MAX_BYTES = 2 * 1024
 const SETTINGS_SEARCH_NO_MATCH_SCORE = 0
 const SETTINGS_SEARCH_EMPTY_QUERY_SCORE = 1
+// Below every whole-query tier: word matches spread across one entry's fields only fill gaps.
+const SETTINGS_SEARCH_ALL_WORDS_SCORE = 100
+const SETTINGS_SEARCH_ALL_WORDS_MAX_TOKENS = 8
+// Shorter Latin tokens must equal a word so "on us" cannot hit "optional"/"status".
+const SETTINGS_SEARCH_PREFIX_MIN_LENGTH = 3
+
+const SETTINGS_SEARCH_WORD_RE = /[\p{L}\p{M}\p{N}]+/gu
+// Han/Kana/Hangul have no word spaces; scx keeps the shared Kana long-vowel mark (ー) in its word.
+const UNSEGMENTED_SCRIPTS =
+  '\\p{Script_Extensions=Han}\\p{Script_Extensions=Hiragana}\\p{Script_Extensions=Katakana}\\p{Script_Extensions=Hangul}'
+const UNSEGMENTED_SCRIPT_BASE = `(?!\\p{M})[${UNSEGMENTED_SCRIPTS}]`
+const UNSEGMENTED_SCRIPT_CHAR_RE = new RegExp(UNSEGMENTED_SCRIPT_BASE, 'u')
+// Each starter excludes marks, so a mark stays with the preceding base across script boundaries.
+const UNSEGMENTED_SCRIPT_RUN_RE = new RegExp(
+  `(?:${UNSEGMENTED_SCRIPT_BASE}\\p{M}*)+|(?:[^${UNSEGMENTED_SCRIPTS}\\p{M}]\\p{M}*)+|\\p{M}+`,
+  'gu'
+)
 
 type SettingsSearchScoreTier = {
   exact: number
@@ -30,6 +47,22 @@ export type RankedSettingsSearchItem<T> = {
   item: T
   score: number
 }
+
+type SettingsSearchQueryToken = {
+  text: string
+  unsegmented: boolean
+}
+
+type SettingsSearchQueryState = {
+  normalized: string
+  /** Null when the query is a single word or has too many distinct words for the fallback. */
+  allWordsTokens: readonly SettingsSearchQueryToken[] | null
+}
+
+const settingsSearchEntryWords = new WeakMap<
+  SettingsSearchEntry,
+  { fields: readonly string[]; words: ReadonlySet<string> }
+>()
 
 const PANE_TITLE_SCORE: SettingsSearchScoreTier = {
   exact: 900,
@@ -71,126 +104,153 @@ export function normalizeSettingsSearchQuery(query: string): string {
   return foldSettingsSearchText(query.trim())
 }
 
-function scoreSettingsSearchText(
-  normalizedTerm: string,
-  normalizedValue: string,
+function splitSettingsSearchWords(folded: string): string[] {
+  const words: string[] = []
+  for (const run of folded.match(SETTINGS_SEARCH_WORD_RE) ?? []) {
+    if (UNSEGMENTED_SCRIPT_CHAR_RE.test(run)) {
+      // Split only where unspaced scripts meet others: ai额度 -> ai | 额度.
+      words.push(...(run.match(UNSEGMENTED_SCRIPT_RUN_RE) ?? []))
+    } else {
+      words.push(run)
+    }
+  }
+  return words
+}
+
+function getAllWordsTokens(normalizedQuery: string): SettingsSearchQueryToken[] | null {
+  const words = splitSettingsSearchWords(normalizedQuery)
+  if (words.length < 2) {
+    return null
+  }
+  const distinct = [...new Set(words)]
+  if (distinct.length > SETTINGS_SEARCH_ALL_WORDS_MAX_TOKENS) {
+    return null
+  }
+  return distinct.map((text) => ({ text, unsegmented: UNSEGMENTED_SCRIPT_CHAR_RE.test(text) }))
+}
+
+function createSettingsSearchQueryState(normalizedQuery: string): SettingsSearchQueryState {
+  return { normalized: normalizedQuery, allWordsTokens: getAllWordsTokens(normalizedQuery) }
+}
+
+function scoreFoldedSettingsSearchText(
+  normalizedQuery: string,
+  foldedValue: string | undefined,
   tier: SettingsSearchScoreTier
 ): number {
-  if (!normalizedValue) {
+  if (!foldedValue) {
     return SETTINGS_SEARCH_NO_MATCH_SCORE
   }
-  if (normalizedValue === normalizedTerm) {
+  if (foldedValue === normalizedQuery) {
     return tier.exact
   }
-  if (normalizedValue.startsWith(normalizedTerm)) {
+  if (foldedValue.startsWith(normalizedQuery)) {
     return tier.prefix
   }
-  if (normalizedValue.includes(normalizedTerm)) {
+  if (foldedValue.includes(normalizedQuery)) {
     return tier.substring
   }
   return SETTINGS_SEARCH_NO_MATCH_SCORE
 }
 
-function scoreSettingsSearchValues(
-  normalizedTerm: string,
-  normalizedValues: readonly string[],
-  tier: SettingsSearchScoreTier
-): number {
-  return normalizedValues.reduce(
-    (score, value) => Math.max(score, scoreSettingsSearchText(normalizedTerm, value, tier)),
-    SETTINGS_SEARCH_NO_MATCH_SCORE
-  )
-}
-
-function tokenizeSettingsSearchQuery(normalizedQuery: string): string[] {
-  // Why dedupe: a repeated word cannot change the result, only the work per entry.
-  return [...new Set(normalizedQuery.split(/\s+/).filter(Boolean))]
-}
-
-type FoldedSettingsSearchEntry = {
-  title: string
-  description: string
-  keywords: readonly string[]
-}
-
-// Fold once per entry; a query re-scores every entry of every visible section on each keystroke.
-function foldSettingsSearchEntry(entry: SettingsSearchEntry): FoldedSettingsSearchEntry {
-  return {
-    title: foldSettingsSearchText(entry.title),
-    description: entry.description ? foldSettingsSearchText(entry.description) : '',
-    keywords: (entry.keywords ?? []).map(foldSettingsSearchText)
+function getSettingsSearchEntryWords(
+  entry: SettingsSearchEntry,
+  foldedFields: readonly string[]
+): ReadonlySet<string> {
+  const cached = settingsSearchEntryWords.get(entry)
+  if (
+    cached &&
+    cached.fields.length === foldedFields.length &&
+    foldedFields.every((field, index) => field === cached.fields[index])
+  ) {
+    return cached.words
   }
+  const words = new Set(foldedFields.flatMap(splitSettingsSearchWords))
+  settingsSearchEntryWords.set(entry, { fields: foldedFields, words })
+  return words
 }
 
-/** Best tier one term reaches across an entry's fields, or no match. */
-function scoreFoldedSettingsSearchTerm(
-  normalizedTerm: string,
-  entry: FoldedSettingsSearchEntry,
-  titleTier: SettingsSearchScoreTier
-): number {
-  return Math.max(
-    scoreSettingsSearchText(normalizedTerm, entry.title, titleTier),
-    scoreSettingsSearchText(normalizedTerm, entry.description, DESCRIPTION_SCORE),
-    scoreSettingsSearchValues(normalizedTerm, entry.keywords, KEYWORD_SCORE)
-  )
-}
-
-// Every word has to land in this entry, so a word that misses ends the entry.
-function scoreFoldedSettingsSearchTerms(
-  tokens: readonly string[],
-  entry: FoldedSettingsSearchEntry,
-  titleTier: SettingsSearchScoreTier
-): number {
-  let weakest: number | undefined
+function matchesAllSettingsSearchWords(
+  tokens: readonly SettingsSearchQueryToken[],
+  foldedFields: readonly string[],
+  entry: SettingsSearchEntry
+): boolean {
+  let fieldWords: ReadonlySet<string> | undefined
   for (const token of tokens) {
-    const score = scoreFoldedSettingsSearchTerm(token, entry, titleTier)
-    if (score === SETTINGS_SEARCH_NO_MATCH_SCORE) {
-      return SETTINGS_SEARCH_NO_MATCH_SCORE
+    if (token.unsegmented) {
+      if (!foldedFields.some((field) => field.includes(token.text))) {
+        return false
+      }
+      continue
     }
-    weakest = weakest === undefined ? score : Math.min(weakest, score)
+    fieldWords ??= getSettingsSearchEntryWords(entry, foldedFields)
+    if (token.text.length < SETTINGS_SEARCH_PREFIX_MIN_LENGTH) {
+      if (!fieldWords.has(token.text)) {
+        return false
+      }
+      continue
+    }
+    let found = false
+    for (const word of fieldWords) {
+      if (word.startsWith(token.text)) {
+        found = true
+        break
+      }
+    }
+    if (!found) {
+      return false
+    }
   }
-  return weakest ?? SETTINGS_SEARCH_NO_MATCH_SCORE
+  return true
 }
 
-type SettingsSearchMatchMode = 'words' | 'phrase'
+function scoreSettingsSearchEntry(
+  query: SettingsSearchQueryState,
+  entry: SettingsSearchEntry,
+  titleTier: SettingsSearchScoreTier
+): number {
+  const title = entry.title ? foldSettingsSearchText(entry.title) : undefined
+  const description = entry.description ? foldSettingsSearchText(entry.description) : undefined
+  const keywords = (entry.keywords ?? []).map(foldSettingsSearchText)
+  let wholeQueryScore = Math.max(
+    scoreFoldedSettingsSearchText(query.normalized, title, titleTier),
+    scoreFoldedSettingsSearchText(query.normalized, description, DESCRIPTION_SCORE)
+  )
+  for (const keyword of keywords) {
+    wholeQueryScore = Math.max(
+      wholeQueryScore,
+      scoreFoldedSettingsSearchText(query.normalized, keyword, KEYWORD_SCORE)
+    )
+  }
+  if (
+    wholeQueryScore > SETTINGS_SEARCH_NO_MATCH_SCORE ||
+    !query.allWordsTokens ||
+    // A header owns no rows, so a cross-word header hit would list a section with an empty body.
+    entry.isSectionHeader
+  ) {
+    return wholeQueryScore
+  }
+  const fields = [title, description, ...keywords].filter((field): field is string => !!field)
+  return matchesAllSettingsSearchWords(query.allWordsTokens, fields, entry)
+    ? SETTINGS_SEARCH_ALL_WORDS_SCORE
+    : SETTINGS_SEARCH_NO_MATCH_SCORE
+}
 
 export type SettingsSearchScoreOptions = {
   /** Rank the first entry as the pane title; off for a single setting's entry. */
   firstEntryIsPane?: boolean
 }
 
-function scoreSettingsSearchEntries(
-  query: string,
+function scoreSettingsSearchWithQuery(
+  query: SettingsSearchQueryState,
   entries: SettingsSearchEntry | SettingsSearchEntry[],
-  matchMode: SettingsSearchMatchMode,
   { firstEntryIsPane = true }: SettingsSearchScoreOptions = {}
 ): number {
-  if (isSettingsSearchQueryTooLarge(query)) {
-    return SETTINGS_SEARCH_NO_MATCH_SCORE
-  }
-  const normalizedQuery = normalizeSettingsSearchQuery(query)
-  if (!normalizedQuery) {
-    return SETTINGS_SEARCH_EMPTY_QUERY_SCORE
-  }
-
-  // Why whitespace rather than the token count: dedupe leaves "theme theme" one token, but it is
-  // still a two-word query, and scoring it as a phrase would match nothing.
-  const splitsWords = matchMode === 'words' && /\s/.test(normalizedQuery)
-  const tokens = splitsWords ? tokenizeSettingsSearchQuery(normalizedQuery) : []
   const values = Array.isArray(entries) ? entries : [entries]
   return values.reduce((score, entry, index) => {
     // The first entry is the pane title; rank it above setting titles.
-    const titleTier = index === 0 && firstEntryIsPane ? PANE_TITLE_SCORE : ENTRY_TITLE_SCORE
-    const folded = foldSettingsSearchEntry(entry)
-    // Why keep the whole-query score: a phrase that already matched keeps today's score.
-    const phraseScore = scoreFoldedSettingsSearchTerm(normalizedQuery, folded, titleTier)
-    // Why a section header is never split: it owns no rows, so a cross-word header match
-    // would list a section whose body is empty.
-    const wordScore =
-      splitsWords && !entry.isSectionHeader
-        ? scoreFoldedSettingsSearchTerms(tokens, folded, titleTier)
-        : phraseScore
-    return Math.max(score, phraseScore, wordScore)
+    const titleScore = index === 0 && firstEntryIsPane ? PANE_TITLE_SCORE : ENTRY_TITLE_SCORE
+    return Math.max(score, scoreSettingsSearchEntry(query, entry, titleScore))
   }, SETTINGS_SEARCH_NO_MATCH_SCORE)
 }
 
@@ -199,7 +259,18 @@ export function scoreSettingsSearch(
   entries: SettingsSearchEntry | SettingsSearchEntry[],
   options: SettingsSearchScoreOptions = {}
 ): number {
-  return scoreSettingsSearchEntries(query, entries, 'words', options)
+  if (isSettingsSearchQueryTooLarge(query)) {
+    return SETTINGS_SEARCH_NO_MATCH_SCORE
+  }
+  const normalizedQuery = normalizeSettingsSearchQuery(query)
+  if (!normalizedQuery) {
+    return SETTINGS_SEARCH_EMPTY_QUERY_SCORE
+  }
+  return scoreSettingsSearchWithQuery(
+    createSettingsSearchQueryState(normalizedQuery),
+    entries,
+    options
+  )
 }
 
 /**
@@ -211,7 +282,18 @@ export function scoreSettingsSearchPhrase(
   entries: SettingsSearchEntry | SettingsSearchEntry[],
   options: SettingsSearchScoreOptions = {}
 ): number {
-  return scoreSettingsSearchEntries(query, entries, 'phrase', options)
+  if (isSettingsSearchQueryTooLarge(query)) {
+    return SETTINGS_SEARCH_NO_MATCH_SCORE
+  }
+  const normalizedQuery = normalizeSettingsSearchQuery(query)
+  if (!normalizedQuery) {
+    return SETTINGS_SEARCH_EMPTY_QUERY_SCORE
+  }
+  return scoreSettingsSearchWithQuery(
+    { normalized: normalizedQuery, allWordsTokens: null },
+    entries,
+    options
+  )
 }
 
 export function getSettingsSectionSearchEntries(section: {
@@ -235,15 +317,18 @@ export function rankSettingsSearchItems<T>(
   if (isSettingsSearchQueryTooLarge(query)) {
     return []
   }
-  if (!normalizeSettingsSearchQuery(query)) {
+  const normalizedQuery = normalizeSettingsSearchQuery(query)
+  if (!normalizedQuery) {
     return items.map((item) => ({ item, score: SETTINGS_SEARCH_EMPTY_QUERY_SCORE }))
   }
 
+  // Tokenize once per ranking; scoring runs for every item on each keystroke.
+  const queryState = createSettingsSearchQueryState(normalizedQuery)
   return items
     .map((item, index): SettingsSearchRankCandidate<T> => ({
       item,
       index,
-      score: scoreSettingsSearch(query, getEntries(item), getScoreOptions?.(item))
+      score: scoreSettingsSearchWithQuery(queryState, getEntries(item), getScoreOptions?.(item))
     }))
     .filter((candidate) => candidate.score > SETTINGS_SEARCH_NO_MATCH_SCORE)
     .sort((a, b) => b.score - a.score || a.index - b.index)

@@ -1,4 +1,5 @@
 import { RuntimeAgentStatusSources } from './runtime-agent-status-sources'
+import type { WorkspaceSessionPartitionId } from '../../../shared/workspace-session/teammate-homes-session-partition'
 import type { ClaudeAccountSelectedHandler } from '../../../shared/agent-accounts/managed-account-types'
 
 import type * as Calls from './runtime-host-service-calls'
@@ -14,7 +15,6 @@ import {
   confirmRunTerminalShellAlone,
   readRunTerminalClientUse
 } from '../terminal/lifecycle/run-terminal-client-use'
-import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { RuntimePreservedBranchCleanup } from '../repositories/runtime-preserved-branch-cleanup'
 import { installOrcaRuntimeOwnedControllers } from '../orca-runtime-owned-controllers'
 import type { RuntimeRepositoryRelocationController } from '../runtime-repository-relocation-controller'
@@ -46,7 +46,7 @@ export abstract class OrcaRuntimeWithPreservedBranchCleanup extends RuntimeAgent
   declare acquireFileWatcherRemoval: Calls.AcquireFileWatcherRemoval
   protected abstract tryGetWorkspaceSessionHostIdForWorktree(
     worktreeId: string
-  ): ExecutionHostId | null
+  ): WorkspaceSessionPartitionId | null
   protected abstract getLegacyWorkerRecoveryActivation(
     ...args: Calls.GetLegacyWorkerRecoveryActivationArgs
   ): Calls.GetLegacyWorkerRecoveryActivationResult
@@ -304,4 +304,7 @@ export abstract class OrcaRuntimeWithPreservedBranchCleanup extends RuntimeAgent
     this.nativeChatDraftResolutions.snapshot.bind(this.nativeChatDraftResolutions)
 
   protected emitClientEvent = this.clientEvents.emit.bind(this.clientEvents)
+
+  /** Whether a client taking these tab lists hears an event. */
+  clientEventHeard = this.clientEvents.hears.bind(this.clientEvents)
 }

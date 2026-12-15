@@ -10,12 +10,27 @@ const mocks = vi.hoisted(() => {
     rightSidebarOpen: false,
     sidebarOpen: true,
     groupsByWorktree: {},
+    unifiedTabsByWorktree: {},
+    tabsByWorktree: {},
+    // Pointer and focus events on the pane call these store actions via getState().
+    closeEmptyGroup: vi.fn(),
+    focusGroup: vi.fn(),
+    // Why a record: the panel shows its empty-tabs surface only for a workspace the user emptied,
+    // not for one that has simply never been seeded.
+    closedTerminalTabTombstonesByTabId: {
+      'wt-a-emptied': {
+        closedAt: 1_700_000_000_000,
+        worktreeId: 'wt-a',
+        reason: 'user',
+        scope: 'workspace'
+      }
+    },
     repos: [],
     keybindings: {}
   }
   const useAppStore = (selector: (current: typeof state) => unknown): unknown => selector(state)
   useAppStore.getState = () => state
-  return { useAppStore, state, newTerminalTab: vi.fn() }
+  return { useAppStore, state, openNewTerminalTabInWorkspace: vi.fn() }
 })
 
 vi.mock('@/store', () => ({ useAppStore: mocks.useAppStore }))
@@ -31,6 +46,9 @@ vi.mock('@/components/tab-bar/use-tab-bar-default-agent', () => ({
   useTabBarDefaultAgent: () => ({ agent: null, isAgentLaunchPending: false })
 }))
 vi.mock('../../../../../resources/logo.svg', () => ({ default: 'logo.svg' }))
+vi.mock('@/store/terminals/tabs/creation/terminal-active-workspace-creation', () => ({
+  openNewTerminalTabInWorkspace: mocks.openNewTerminalTabInWorkspace
+}))
 vi.mock('./workspace-model/useTabGroupWorkspaceModel', () => ({
   useTabGroupWorkspaceModel: () => ({
     activeTab: null,
@@ -38,11 +56,9 @@ vi.mock('./workspace-model/useTabGroupWorkspaceModel', () => ({
     browserItems: [],
     commands: {
       focusGroup: () => undefined,
-      closeGroup: () => undefined,
-      newTerminalTab: mocks.newTerminalTab
+      closeGroup: () => undefined
     },
     editorItems: [],
-    showsEmptyWorkspaceState: true,
     tabBarOrder: [],
     terminalTabs: [],
     groupTabs: [],
@@ -53,7 +69,7 @@ vi.mock('./workspace-model/useTabGroupWorkspaceModel', () => ({
 import { TooltipProvider } from '@/components/ui/tooltip'
 import TabGroupPanel from './TabGroupPanel'
 
-function panel(tabStrip: 'attached' | 'external' = 'attached'): React.JSX.Element {
+function panel(): React.JSX.Element {
   return (
     <TooltipProvider>
       <TabGroupPanel
@@ -62,9 +78,6 @@ function panel(tabStrip: 'attached' | 'external' = 'attached'): React.JSX.Elemen
         isVisible
         isFocused
         hasSplitGroups={false}
-        tabStrip={tabStrip}
-        touchesLeftEdge={false}
-        touchesRightEdge={false}
         reserveClosedExplorerToggleSpace={false}
         reserveCollapsedSidebarHeaderSpace={false}
       />
@@ -73,6 +86,8 @@ function panel(tabStrip: 'attached' | 'external' = 'attached'): React.JSX.Elemen
 }
 
 beforeEach(() => {
+  // The panel reads tombstones against the clock, so pin both: a stale stamp hides the surface.
+  vi.useFakeTimers({ now: 1_700_000_000_000, shouldAdvanceTime: true })
   Object.assign(window, {
     api: {
       gh: {
@@ -88,6 +103,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.useRealTimers()
 })
 
 describe('TabGroupPanel empty workspace surface', () => {
@@ -102,14 +118,11 @@ describe('TabGroupPanel empty workspace surface', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'New terminal' }))
 
-    expect(mocks.newTerminalTab).toHaveBeenCalledTimes(1)
-  })
-
-  // Why: the floating panel owns its own titlebar strip and its own empty state, and it is never a
-  // workspace, so the workspace surface must not mount inside it.
-  it('does not render for an externally stripped panel', () => {
-    render(panel('external'))
-
-    expect(screen.queryByText('This workspace has no open tabs.')).toBeNull()
+    expect(mocks.openNewTerminalTabInWorkspace).toHaveBeenCalledTimes(1)
+    expect(mocks.openNewTerminalTabInWorkspace).toHaveBeenCalledWith(
+      expect.any(Function),
+      'wt-a',
+      'group-a'
+    )
   })
 })

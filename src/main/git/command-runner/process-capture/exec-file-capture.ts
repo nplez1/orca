@@ -228,7 +228,7 @@ export function execFileCapture(
           finish(error, stdout, stderr)
         }
         if (!useWorker && process.platform === 'darwin') {
-          const program = resolveSelectedLocalCommand(command, {
+          const program = await resolveSelectedLocalCommand(command, {
             env: options.env,
             cwd: typeof options.cwd === 'string' ? options.cwd : undefined
           })

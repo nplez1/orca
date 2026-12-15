@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createTestStore } from './store-test-helpers'
+import { createTestStore } from './store-test-state'
 
 describe('worktree setup runner slice', () => {
   it('starts with nothing setting up', () => {

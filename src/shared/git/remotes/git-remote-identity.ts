@@ -83,7 +83,7 @@ function normalizeRemoteHost(host: string): string {
   return host.trim().toLowerCase()
 }
 
-function isLocalFilesystemRemote(remoteUrl: string): boolean {
+export function isLocalFilesystemRemote(remoteUrl: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(remoteUrl)
 }
 
