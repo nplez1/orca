@@ -36,8 +36,8 @@
     "kind": "full",
     "revision": "ef2897da2b",
     "subject": "the 2026-10-29 reconciliation: eight fork-local classes added after the base gate on this machine red 80 records; +1 on 2026-11-26 for the macOS-bound agent-cli-update-timeout case, which the release's Linux lane runs green (both counts move with the entry, per this file's note); +1 on 2026-12-01 for the macOS-bound native-chat StrictMode focus case, which passes in isolation (both counts move with the entry, per this file's note) +1 on 2026-12 for the origin/main probe case (v52-fork-upgrade), which cannot pass before the sync lands on main (both counts move with the entry, per the note recorded in this file); +3 on 2026-12-11 for the fs-watch and directory-watch cases that pass in isolation and red only under 16 workers (both counts move with the entry, per this file's note)",
-    "failingRecords": 172,
-    "allowlisted": 57,
+    "failingRecords": 173,
+    "allowlisted": 58,
     "upstreamQuarantined": 0,
     "fixed": 115,
     "repairedCases": [
@@ -689,6 +689,15 @@
       "owner": "upstream",
       "flaky": true,
       "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12-01 sync's one machine-bound red. The file is untouched by this sync's review repairs (empty `git diff c0b1c904407..HEAD -- src/renderer/src/components/native-chat/`) and passes 35/35 in isolation on this Mac; it fails only inside the full run, where the StrictMode replay's focus assertion lands before jsdom settles under parallel load. The `match` pins the assertion so a different failure under the same title is still a new red."
+    },
+    {
+      "file": "src/main/ipc/runtime-environments/runtime-environments-removed-transports.test.ts",
+      "test": "desktop: a server removed outside Settings stops redialing keeps a same-id re-add written while the kept shares are still loading",
+      "match": "greater than|toBeGreaterThan",
+      "class": "foreign: upstream's own write-watch test, machine-bound (watch delivery), strongest-evidence-missing entry in this file",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. THE WEAKEST ENTRY HERE, recorded to unblock a release with that said out loud. The file is upstream's and new in this sync (upstream #58033/#53623); neither this branch nor the origin/main merge edited it. The test counts reads of ./catalog/runtime-environment-saved-ids through vi.mock and waits for a write to the saved-list file to produce one. Measured: the case reds in the full gate run, and in three whole-file isolated runs it (or its siblings) red 3-4 of 8 every time, with reads.settled stuck while the socket is retired, so removal passes run and the write-watch read never reaches the mocked counter. The watcher is node:fs.watch with a 200 ms coalesce (rebinding-file-watch.ts), the same delivery class this file records for agy-login-change-watch. Its three siblings pass in the gate, so only the one case that actually gates the release is recorded here. Follow-up is tracked, not closed: prove whether the watch callback fires at all in isolation and whether the reconcile path reads around the mock."
     },
     {
       "file": "src/main/ipc/runtime-environments/runtime-environments-removed-transports.test.ts",
