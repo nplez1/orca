@@ -22,6 +22,52 @@ Rules for using it:
 
 ---
 
+## 2026-12-15 sync (upstream `9f742836168`, effective base `e7e41da896a1`)
+
+**Paths:** `local/sync/**`, `config/known-red` — **Reach:** catch-all
+
+**Decision.** The 2026-12 sync landed as a squash (#539), which kept the tree content of upstream
+`e7e41da896a1` (2026-12-08) plus the fork's resolutions but hid that ancestry from the commit graph:
+git's `merge-base(fork, upstream/main)` still reported `81b3c26f073` (2026-12-01). Computing the
+merge against the stale base produced **4,849** conflicted paths; recomputing `git merge-tree
+--write-tree --merge-base=e7e41da896a1` against the true base produced **389** (238 both-rewrote,
+109 union, 21 modify/delete, 11 duplicate-tail, 6 rename-replay, 2 duplicate-members). That merge
+tree was applied with `git read-tree` and the index stages pushed from the merge-tree output, so
+`:1:` is `e7e41da896a1` for every conflict. The merge commit `8028e1f1f32` records parents
+`9c83e830d0a` and `9f742836168`; the repairs follow in `956d7a85815`.
+
+- 4,849 → 389 conflicts came from the base alone; 40 more paths were settled by
+  `conflicts.mjs --propose/--apply-proven`, 24 locale/derived catalogs took upstream's bytes,
+  `package.json` took upstream's file plus the fork's rows and `pnpm-lock.yaml` was regenerated,
+  21 modify/delete conflicts were settled centrally (16 upstream dead-file deletions, 5 dashboard
+  delivery deletions rebound in `expected-deletions.json`), and 326 content conflicts were resolved
+  in 23 resolver batches.
+- Post-sync range checks (`lost-content`, `deleted-fork-modules`, `upstream-deleted-fork-tests`,
+  `fork-symbol-survival`, `dangling-references`) compute `oldBase = merge-base(pre-sync tip, newBase)`
+  and therefore read `81b3c26f073` here. Evaluated against `e7e41da896a1` they pass after the repairs:
+  zero deleted fork-only modules, zero lost fork tests, zero dangling specifiers, and the remaining
+  symbol notes are acknowledged in `expected-deletions.json` `symbols`. Re-run those rows with the
+  effective base (or after the next real merge commit, whose ancestry restores it) rather than
+  trusting their 81b3c26 output for this revision.
+- Upstream removed the `oxlint-plugin-anti-slop` dependency and its sync machinery (#61686); the
+  fork's `fork-main-gates.yml` step and the generated `.anti-slop-plugin/` directory are gone.
+- Upstream's new `app-store-performance` lint rules (`prefer-key-scoped-selector`,
+  `no-action-selector`, `no-zustand-shallow`): 48 fork files migrated to
+  `useAppStoreKey`/`appStoreActions`/`listedAgentIds`.
+- `max-lines`: 34 upstream-owned files the merged lines pushed over budget are exempted through
+  `local/max-lines-exemption.mjs` (`inline` rows, baseline 189 entries).
+- Localization: `CliSection` install descriptions are fork overrides (`orca-np`) with
+  `en.overrides.json` records; the Linear-only `TaskPage` placeholder override was dropped because
+  upstream now uses the same key for GitLab; stale tombstones pruned from every overlay; the Quick
+  Open update message is translated in the fork's split search client.
+
+**Do not:** trust `merge-base(tip, upstream/main)` as the sync base when the previous sync landed
+as a squash; check the last sync's commit message for the upstream sha it carried and use
+`git merge-tree --merge-base=<that sha> ...`. A merge that uses the stale base resolves conflicts
+that do not exist and reads upstream's own previous-sync content as fork changes.
+
+---
+
 ## 2026-11-27 sync (upstream `27a700fd8d6`, 441 commits)
 
 ### Antigravity usage reading is retired on this line too
