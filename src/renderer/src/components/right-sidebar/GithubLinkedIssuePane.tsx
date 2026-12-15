@@ -9,6 +9,7 @@ import { lookupGitHubWorkItemForSource } from '../../lib/work-items/github/githu
 import { getGitHubRepoRoutingTarget } from '@/lib/work-items/github/github-source-runtime-context'
 import { findLinkedIssueRepo, linkedIssueRepoIsOffDevice } from '@/lib/linked-issue-repo'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { TaskSourceContext } from '../../../../shared/work-items/task-source-context'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { GitHubWorkItem } from '../../../../shared/github/work-items/work-item-types'
@@ -64,13 +65,13 @@ export function GithubLinkedIssuePane({
   sourceContext: TaskSourceContext | null
   issueSwitcher?: IssuePaneIssueSwitcherProps
 }): React.JSX.Element {
-  const repo = useAppStore((s) =>
-    findLinkedIssueRepo(s.repos, worktree, linkedIssue.number, linkedIssue.repoId)
+  const repo = useAppStoreKey('repos', (repos) =>
+    findLinkedIssueRepo(repos, worktree, linkedIssue.number, linkedIssue.repoId)
   )
   // Why a distinct state: the link names a repo this device does not have, which is a setup
   // problem, not a failed request — retrying the same read cannot fix it.
-  const repoIsOffDevice = useAppStore((s) =>
-    linkedIssueRepoIsOffDevice(s.repos, worktree, linkedIssue.number, linkedIssue.repoId)
+  const repoIsOffDevice = useAppStoreKey('repos', (repos) =>
+    linkedIssueRepoIsOffDevice(repos, worktree, linkedIssue.number, linkedIssue.repoId)
   )
   const scopedSourceContext = repo ? readSourceContext(sourceContext, repo.id) : null
   const linkActions = useLinkedIssuePaneActions(linkedIssue)

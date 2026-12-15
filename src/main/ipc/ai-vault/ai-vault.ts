@@ -4,8 +4,12 @@ import {
   captureRuntimeAiVaultProjectionDependency,
   type AiVaultProjectionDependency
 } from './ai-vault-projection-dependency'
-import { app, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import type {
+  AiVaultScanPartialSessionsUpdate,
+  AiVaultScanProgressUpdate
+} from '../../../shared/ai-vault/scanning/ai-vault-scan-progress'
+import type { AiVaultSessionPathRemover } from '../../ai-vault/deletion/session-delete'
 import { configureAiVaultSessionSources } from '../../ai-vault/discovery/ai-vault-scan-roots'
 import { resetAiVaultSessionListCacheForTests } from '../../ai-vault/listing/cached-session-list'
 import type { AiVaultSessionSources } from '../../ai-vault/discovery/ai-vault-scan-roots'
@@ -74,10 +78,15 @@ import {
   allHostsRuntimeScanTimeoutMs
 } from './ai-vault-all-host-timeouts'
 import { registerAiVaultScanProgressBroadcast } from './ai-vault-scan-progress-broadcast'
+import { englishTranslate } from '../../../shared/i18n/english-translate'
+import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 
 type AiVaultHandlerOptions = AiVaultSessionSources &
   AiVaultResumeHandlerOptions & {
     getUserDataPath?: () => string
+    removePath?: AiVaultSessionPathRemover
+    broadcastScanProgress?: (update: AiVaultScanProgressUpdate) => void
+    broadcastScanPartialSessions?: (update: AiVaultScanPartialSessionsUpdate) => void
     getActiveRuntimeAiVaultHostInfos?: () =>
       | readonly RuntimeAiVaultHostInfo[]
       | Promise<readonly RuntimeAiVaultHostInfo[]>
@@ -141,12 +150,21 @@ async function listAiVaultSessions(
   // An 'all' merge holds the local leg's filtered rows, so its outer entry is per query.
   // JSON, so a query can never be read as the text of a separator.
   const legKey = (scopeKeyValue: string): string => JSON.stringify({ key: scopeKeyValue, query })
+  const poll = args?.background === true ? true : args?.wake === true ? 'wake' : undefined
   // Why: every renderer request carries its own cancellation signal, so
   // coalescing has to survive them — the coordinator hands all same-key callers
   // one scan and only aborts it once every one of them has cancelled.
   return scanCoordinator
     .run({
-      key: JSON.stringify({ key, query, depth, afterFingerprint, projection: dependency.key }),
+      // A person's list never joins an automatic refresh's scan, which an idle host refuses.
+      key: JSON.stringify({
+        key,
+        query,
+        depth,
+        afterFingerprint,
+        projection: dependency.key,
+        poll
+      }),
       force: args?.force,
       signal: options.signal,
       start: (scanSignal) => {
@@ -207,7 +225,8 @@ async function scanAiVaultSessionsByHostScope(
             scanRuntimeAiVaultSessions({
               hostInfo,
               scanner: handlerOptions.scanRuntimeAiVaultSessions,
-              listArgs: legListArgs(args, syncFrom),
+              // "All hosts" is no person's ask of any one host, so it never wakes one.
+              listArgs: withoutAllHostsWake(legListArgs(args, syncFrom)),
               options: {
                 signal,
                 timeoutMs: allHostsRuntimeScanTimeoutMs(hostInfo),
@@ -240,26 +259,33 @@ async function scanAiVaultSessionsByHostScope(
     })
   }
 
+  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
   return aiVaultScanIssueResult({
     executionHostId: executionHostScope,
     path: executionHostScope,
-    message: 'Agent Session History is not available for this execution host.'
+    message: translate(
+      'auto.web.webPreloadApi.aiVaultUnavailableForHost',
+      'Agent Session History is not available for this execution host.'
+    )
   })
 }
 
 export async function getActiveRuntimeAiVaultHostInfosResult(): Promise<
   AiVaultHostDiscoveryResult<RuntimeAiVaultHostInfo>
 > {
+  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
   return discoverAiVaultHosts(() => handlerOptions.getActiveRuntimeAiVaultHostInfos?.() ?? [], {
     path: 'runtime environments',
-    fallbackMessage: 'Runtime hosts are unavailable.'
+    fallbackMessage: translate(
+      'aiVault.errors.runtimeHostsUnavailable',
+      'Runtime hosts are unavailable.'
+    )
   })
 }
 
 export function registerAiVaultHandlers(
-  options: AiVaultHandlerOptions = {},
-  ipc: IpcHandleRegistrar = ipcMain,
-  registrationOptions?: { skipWindowFocusListener?: boolean }
+  options: AiVaultHandlerOptions,
+  ipc: IpcHandleRegistrar
 ): void {
   handlerOptions = options
   // Configure the same source/cache instance used by runtime RPC and headless serve.
@@ -297,7 +323,7 @@ export function registerAiVaultHandlers(
       }
     }
   )
-  registerAiVaultResumeHandler(options, ipc)
+  registerAiVaultResumeHandler(options, ipc, invalidateAiVaultHostLegCache)
   ipc.handle(
     'aiVault:listSubagentSessions',
     (_event, args?: AiVaultSubagentListArgs): Promise<AiVaultSubagentListResult> =>
@@ -306,16 +332,17 @@ export function registerAiVaultHandlers(
   ipc.handle('aiVault:getFirstUserPrompt', (_event, args?: AiVaultFirstUserPromptArgs) =>
     handleAiVaultGetFirstUserPrompt(args)
   )
-  registerAiVaultDeleteHandler(aiVaultDeleteDeps, ipc)
-  registerAiVaultScanProgressBroadcast()
-  if (!registrationOptions?.skipWindowFocusListener) {
-    // macOS app activation skips DOM focus events, so emit the refresh signal here.
-    app.on('browser-window-focus', (_event, window) => {
-      if (!window.isDestroyed()) {
-        window.webContents.send('aiVault:windowFocused')
-      }
-    })
-  }
+  registerAiVaultDeleteHandler(aiVaultDeleteDeps, ipc, options)
+  registerAiVaultScanProgressBroadcast(
+    ipc,
+    options.broadcastScanProgress ?? (() => {}),
+    options.broadcastScanPartialSessions
+  )
+}
+
+// "All hosts" is no person's ask of any one host, so a merged scan never wakes a runtime host.
+function withoutAllHostsWake(args: AiVaultListArgs | undefined): AiVaultListArgs | undefined {
+  return args ? { ...args, wake: undefined } : undefined
 }
 
 function resetAiVaultCacheForTests(): void {

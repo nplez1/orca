@@ -10,6 +10,8 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { Button } from '../../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../../ui/collapsible'
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { keyTokenFromInput } from '../../../../../../shared/keybindings/input-key-identities'
 import { Checkbox } from '../../../ui/checkbox'
 import { boundHostList } from '../../../host-picker/bounded-host-list'
 import { HostListOverflowNote } from '../../../host-picker/HostListOverflowNote'
@@ -133,16 +135,17 @@ export function SshTargetList({
     [filterQuery, hiddenExpanded, hiddenHosts]
   )
   const scrollElement = useSettingsContentScrollElement()
-  const isMac = navigator.userAgent.includes('Mac')
+  const platform = getShortcutPlatform()
 
   return (
     <div
       className="space-y-3"
       onKeyDown={(event) => {
-        const mod = isMac ? event.metaKey : event.ctrlKey
+        const mod = platform === 'darwin' ? event.metaKey : event.ctrlKey
         if (
           mod &&
-          event.key.toLowerCase() === 'a' &&
+          !event.altKey &&
+          keyTokenFromInput(event, platform) === 'A' &&
           isListOwnSelectAllTarget(event.currentTarget, event.target)
         ) {
           event.preventDefault()

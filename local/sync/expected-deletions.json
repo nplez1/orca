@@ -184,10 +184,10 @@
     {
       "path": "src/preload/api/window-ui/dashboard-bridge.ts",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "21306d1c7321c851499bb2ea419d3b78e0cf9864",
+      "upstreamBlob": "f0c86d948d6f1661150a08d047d450a9402baf82",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "Deleted: the fork’s board removed the relay these bridges served, so window.api.dashboard has no caller. Keeping them needs a `dashboard` member on PreloadApi for a runtime API nothing registers, and dashboard-bridge.ts type-checks itself against that member — the lie would be load-bearing. Re-bound at the 2026-11-24 sync, where upstream moved the pair from src/preload/api/ into src/preload/api/window-ui/."
+      "reason": "Deleted: the fork’s board removed the relay these bridges served, so window.api.dashboard has no caller. Keeping them needs a `dashboard` member on PreloadApi for a runtime API nothing registers, and dashboard-bridge.ts type-checks itself against that member — the lie would be load-bearing. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/popout.html",
@@ -224,10 +224,10 @@
     {
       "path": "src/renderer/src/components/dashboard/AgentDashboardDrawer.tsx",
       "commit": "ab57bb7bbb",
-      "upstreamBlob": "cf59f9e65457ea0c5d2114d91dbf36df5cc85b50",
+      "upstreamBlob": "22c00d00a037dcac6e286f1308b3450be0cbe71f",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-11-26 sync: upstream edited the drawer again and the fork still ships the dashboard as a content-area view only, so the deletion stands and the binding names the blob it was re-confirmed against."
+      "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/src/components/dashboard/popout-bridge/DashboardPopoutBridge.tsx",
@@ -248,10 +248,10 @@
     {
       "path": "src/renderer/src/components/dashboard/sidebar/AgentDashboardSidebarHost.tsx",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "041fac4b9c9b449b0eeed58fb2c03fb141a1ae64",
+      "upstreamBlob": "a250af2d846e7958b0686b22e6817295bca60bb5",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-11-24 sync, where upstream moved it from src/renderer/src/components/sidebar/ into dashboard/sidebar/."
+      "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/src/components/diff-comments/diff-comment-editor-test-fixture.ts",
@@ -263,10 +263,10 @@
     },
     {
       "path": "src/renderer/src/components/feature-wall/commit-pr-settings/AiCommitPrSettingsFields.tsx",
-      "upstreamBlob": "f25333651430a60e99f9d204e96795e85b44d72b",
+      "upstreamBlob": "57b3f3e6ac3a522098d9a4afa817173d1736377f",
       "class": "fork-refactor",
       "status": "expected-deletion",
-      "reason": "The fork retired the feature-wall commit/PR settings fields; nothing in the merged tree references the module, and it has been absent since an earlier merge resolution deleted it without a commit of its own. Restoring it re-adds a settings surface with no caller."
+      "reason": "The fork retired the feature-wall commit/PR settings fields; nothing in the merged tree references the module, and it has been absent since an earlier merge resolution deleted it without a commit of its own. Restoring it re-adds a settings surface with no caller. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/src/components/onboarding/landing/landing-github-star-state.ts",
@@ -285,10 +285,10 @@
     {
       "path": "src/renderer/src/popout.tsx",
       "commit": "ab57bb7bbb",
-      "upstreamBlob": "7cb14de5dfc79a3a283e18d1b242cb0f8a7a176c",
+      "upstreamBlob": "7e504a6782a509f689ae205dc4ea85a2e416be07",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "The popout window is never opened, and popout.tsx mounts DashboardPopoutRoot, which requires the onAckAgent/onRevealAgent props upstream added to AgentKanbanBoard. The fork's live page view is built on that same board, so restoring this means either two live dashboard implementations or changing the shipped view. Re-bound at the 2026-11-27 sync: upstream's only change was 5 insertions, and nothing outside the deleted set imports it."
+      "reason": "The popout window is never opened, and popout.tsx mounts DashboardPopoutRoot, which requires the onAckAgent/onRevealAgent props upstream added to AgentKanbanBoard. The fork's live page view is built on that same board, so restoring this means either two live dashboard implementations or changing the shipped view. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
     },
     {
       "path": "src/renderer/src/store/slices/worktrees/worktrees-slice-test-harness.ts",

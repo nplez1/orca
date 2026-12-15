@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: upstream's segment builder plus the fork's credit and owner-not-set-up rows exceed the 400-line limit; splitting upstream's builder is conflict adjacency for a dozen lines. */
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { resolveStatusBarUsageTemplate } from '../../../../../shared/status-bar/status-bar-usage-format'
 import {
   buildUsageFormatValues,
@@ -7,6 +7,7 @@ import {
   renderUsageFormatTemplate
 } from './usage-format-template'
 import { AlertTriangle } from 'lucide-react'
+import { antigravityChatBillingSource } from '@/components/provider-accounts/antigravity-chat-billing-words'
 import React from 'react'
 import { useSectionOnScreen } from '../../right-sidebar/source-control/panel/section-viewport-presence'
 import type {
@@ -20,13 +21,11 @@ import {
   getDisplayedUsagePercentage
 } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
-import { formatCurrencyAmount } from '../../../../../shared/agent-usage/display/currency-format'
-import { formatCreditCount } from '../../../../../shared/agent-usage/display/credit-count-format'
-import { formatPrepaidBalanceSummary } from '../../../../../shared/agent-usage/display/prepaid-balance-format'
 import type { ProviderCredits } from '../../../../../shared/provider-credits'
 import { hasUsageData } from '../composition/status-bar-provider-visibility'
 import { describeCredits, formatCreditsAmount } from '../provider-credits-format'
 import { FORK_USAGE_PROVIDERS, isForkUsageProvider } from '../fork-usage-providers'
+import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { ProviderIcon } from './provider-usage-panel'
 import { USAGE_WARNING_PERCENT } from './usage-health-tone'
 import { UsageBar } from './usage-meter'
@@ -41,9 +40,13 @@ import { getOwnerNotSetUpLabel } from '../../../../../shared/agent-usage/status-
 import { getTightestUsageSection, getUsageHeadlineSection } from './usage-headline-sections'
 import { formatBareUsagePercentage } from './usage-percentage-label'
 import { formatUsageChipTitle } from './usage-chip-title'
-import { translate } from '@/i18n/i18n'
-import { useTranslate, useIntlLocale, type Translate } from '@/i18n/use-translate'
-import { getStatusBarUsageSections } from '../composition/status-bar-usage-sections'
+import { ApiSpendChip } from './ApiSpendChip'
+import { formatBalanceOnlyLabel, formatCompactExtraUsage } from './format-compact-extra-usage'
+import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
+import {
+  getStatusBarCountdownResetTimestamps,
+  getStatusBarUsageSections
+} from '../composition/status-bar-usage-sections'
 import { GroupedPoolUsage } from './usage-grouped-pools'
 import { formatStatusBarSectionLabel } from './usage-pool-label'
 import {
@@ -215,27 +218,6 @@ function isExtraUsageActive(p: ProviderRateLimits): boolean {
   )
 }
 
-function formatCompactExtraUsage(
-  balance: ProviderRateLimits['extraUsage'],
-  t: Translate = translate
-): string {
-  if (!balance) {
-    return ''
-  }
-  if (balance.unit === 'credits') {
-    return balance.unlimited
-      ? t('auto.components.status.bar.StatusBar.4025a6f62f', 'Unlimited')
-      : t('auto.components.status.bar.StatusBar.a95969101f', '{{value0}} credits', {
-          value0: formatCreditCount(balance.balance)
-        })
-  }
-  return balance.balance === null
-    ? ''
-    : t('auto.components.status.bar.StatusBar.4fba7dc1e7', '{{value0}} bal', {
-        value0: formatCurrencyAmount(balance.balance, balance.currencyCode)
-      })
-}
-
 function CustomUsageText({
   template,
   limits,
@@ -245,7 +227,7 @@ function CustomUsageText({
   template: string
   limits: ProviderRateLimits
   display: UsagePercentageDisplay
-  now: number
+  now?: number
 }): React.JSX.Element {
   const locale = useIntlLocale()
   const t = useTranslate()
@@ -296,38 +278,37 @@ export function ProviderSegment({
 }: ProviderSegmentProps): React.JSX.Element {
   const t = useTranslate()
   const provider = p?.provider ?? 'claude'
-  const usageFormat = useAppStore((state) => state.statusBarUsageFormat)
+  const usageFormat = useAppStoreKey('statusBarUsageFormat')
   const template = resolveStatusBarUsageTemplate(usageFormat, provider)
   const statusLabel = p ? getProviderUsageStatusLabel(p, t) : ''
   // Why: not a problem; the CLI updates its own login the next time it runs.
   const calm = p ? isUsageWaitingForCli(p) : false
   const calmClock = useNow(60_000, calm && p?.status === 'error')
   const tightest = p
-    ? mode === 'compact' || p.provider === 'antigravity'
+    ? mode === 'compact' || p.provider === 'antigravity' || p.provider === 'claude'
       ? getUsageHeadlineSection(p, t, 'all')
       : getTightestUsageSection(p, t, 'all')
     : null
-  const sections = getStatusBarUsageSections(p, mode, t)
-  const groupedBuckets = sections.map((section) => section.window).filter(isGroupedUsagePool)
   const showLabels = mode === 'verbose' || !compact
   // Why: gate only the clock, never the label, so visibility can't change width and re-trigger itself.
   const now = useResetCountdownClock(
-    !countdownActive
+    !p
       ? []
-      : template && p
+      : template
         ? getUsageFormatResetTimestamps(p)
-        : mode === 'verbose'
-          ? groupedBuckets
-              .filter((bucket) => clampUsedPercent(bucket.usedPercent) >= USAGE_WARNING_PERCENT)
-              .map((bucket) => bucket.resetsAt)
-          : []
+        : getStatusBarCountdownResetTimestamps(p, mode),
+    countdownActive
   )
+  const activeNow = countdownActive ? now : undefined
+  // Why: measuring copies have no clock, so they measure the widest form a lifting block returns to.
+  const sections = getStatusBarUsageSections(p, mode, t, activeNow, !measuring)
+  const groupedBuckets = sections.map((section) => section.window).filter(isGroupedUsagePool)
 
   const compactBar = barMode === 'compact'
   const chipClass = compactBar
     ? 'inline-flex items-center gap-[5px]'
     : 'inline-flex items-center gap-1.5'
-  const hasData = p ? hasUsageData(p) : false
+  const hasData = p ? hasUsageData(p) || Boolean(p.apiSpend) : false
   const credits = p?.credits ?? null
   const hasCredits = credits !== null
 
@@ -344,6 +325,32 @@ export function ProviderSegment({
   const description = getUsageChipDescription(p, t)
   const chipTitle =
     description && !measuring ? [description, hostLabel].filter(Boolean).join('\n') : undefined
+
+  // Why before "--": an API-key login has no plan windows, so today's spend from local logs stands in.
+  if (p.apiSpend) {
+    return (
+      <ApiSpendChip
+        p={p}
+        spend={p.apiSpend}
+        className={chipClass}
+        compact={compact}
+        compactBar={compactBar}
+        hostLabel={hostLabel}
+        measuring={measuring}
+      />
+    )
+  }
+
+  const chatBilling = antigravityChatBillingSource(p.usageMetadata?.chatBilledMethod, t)
+  if (chatBilling) {
+    const title = [`${getProviderDisplayName(provider)} · ${chatBilling.label}`, hostLabel]
+    return (
+      <span className={chipClass} title={measuring ? undefined : title.filter(Boolean).join('\n')}>
+        <ProviderIcon provider={provider} size={12} />
+        <span>{compact ? chatBilling.short : chatBilling.name}</span>
+      </span>
+    )
+  }
 
   if (p.status === 'unavailable') {
     return (
@@ -416,9 +423,11 @@ export function ProviderSegment({
       ? createPoolGroupLabelIndex(p.buckets)
       : undefined
 
+  const balanceLabel = sections.length === 0 ? formatBalanceOnlyLabel(p, t) : ''
+
   // Why the form, not barMode: a narrow Detailed chip is a bare percent too, so it needs the name.
   const compactTitle =
-    mode === 'compact' && (tightest || p.prepaidBalance) && !measuring
+    mode === 'compact' && (tightest || balanceLabel) && !measuring
       ? [formatUsageChipTitle(p, sections[0], display, t), hostLabel].filter(Boolean).join('\n')
       : undefined
 
@@ -429,17 +438,17 @@ export function ProviderSegment({
         <MiniBar usedPct={clampUsedPercent(tightest.window.usedPercent)} display={display} />
       ) : null}
       {template ? (
-        <CustomUsageText template={template} limits={p} display={display} now={now} />
+        <CustomUsageText template={template} limits={p} display={display} now={activeNow} />
       ) : showGroupedPools ? (
         <GroupedPoolUsage
           visibleBuckets={groupedBuckets}
           allBuckets={p.buckets ?? []}
           display={display}
-          now={now}
+          now={activeNow}
         />
-      ) : sections.length === 0 && p.prepaidBalance ? (
+      ) : balanceLabel ? (
         <span className={compactBar ? 'tabular-nums text-foreground' : 'tabular-nums'}>
-          {formatPrepaidBalanceSummary(p.prepaidBalance)}
+          {balanceLabel}
         </span>
       ) : sections.length === 0 && credits ? (
         <CreditsSummary credits={credits} compact={compact} />
@@ -452,7 +461,7 @@ export function ProviderSegment({
               label={
                 mode === 'compact'
                   ? section.label
-                  : formatStatusBarSectionLabel(p, section, now, t, sectionPoolLabels)
+                  : formatStatusBarSectionLabel(p, section, activeNow, t, sectionPoolLabels)
               }
               display={display}
               showLabel={showLabels && section.label !== '' && !(compactBar && section.labelFirst)}

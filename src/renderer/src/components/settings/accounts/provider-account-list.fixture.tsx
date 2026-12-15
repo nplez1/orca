@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file the 2026-12 sync pushed over the budget through merged lines; splitting costs a permanent sync hunk. */
 import { useState } from 'react'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
@@ -224,7 +225,6 @@ function ProviderAccountsFixture({
     localAccountRuntimeSentenceLabel: 'this device',
     isRemoteAccountScope: false,
     remoteServerName: null,
-    remoteAccountScopeNotice: null,
     accountRuntime: { runtime: 'host', label: 'This device' },
     accountRuntimeSentenceLabel: 'this device',
     accountRuntimeUnavailable: false,
@@ -358,7 +358,6 @@ function ScopeSwitchFixture(): React.JSX.Element {
     localAccountRuntimeSentenceLabel: 'this device',
     isRemoteAccountScope: scope === 'remote',
     remoteServerName: scope === 'remote' ? 'Demo server' : null,
-    remoteAccountScopeNotice: null,
     accountRuntime: { runtime: 'host', label: scope === 'remote' ? 'Demo server' : 'This device' },
     accountRuntimeSentenceLabel: scope === 'remote' ? 'Demo server' : 'this device',
     accountRuntimeUnavailable: false,
@@ -415,4 +414,69 @@ function ScopeSwitchFixture(): React.JSX.Element {
 export const claudeScopeSwitch = defineFixture({
   width: 640,
   render: () => <ScopeSwitchFixture />
+})
+
+export const claudeSystemDefaultExpired = defineFixture({
+  width: 640,
+  render: () => {
+    const settings = getDefaultSettings('/fixture')
+    const claudeAccounts: ClaudeRateLimitAccountsState = {
+      accounts: [],
+      activeAccountId: null,
+      systemDefaultEmail: 'alex-eng@acme.dev',
+      systemDefaultNeedsSignIn: 'expired'
+    }
+    const model: AccountsPaneSectionModel = {
+      settings,
+      accountOwner: { kind: 'local' },
+      updateSettings: () => {},
+      updateSettingsOrThrow: () => {},
+      searchQuery: '',
+      recordFeatureInteraction: () => {},
+      wslSupportedPlatform: true,
+      wslAvailable: true,
+      wslDistros: ['Ubuntu'],
+      wslCapabilitiesLoading: false,
+      localAccountRuntime: { runtime: 'host', label: 'Windows' },
+      localAccountRuntimeSentenceLabel: 'Windows',
+      isRemoteAccountScope: false,
+      remoteServerName: null,
+      accountRuntime: { runtime: 'host', label: 'Windows' },
+      accountRuntimeSentenceLabel: 'Windows',
+      accountRuntimeUnavailable: false,
+      accountVisibilityOptions: { remoteOwner: false, ownerPlatform: 'win32' },
+      claudeAccounts,
+      claudeAction: 'idle',
+      visibleClaudeAccounts: [],
+      systemClaudeActive: true,
+      setRemoveClaudeTarget: () => {},
+      setRenameTarget: () => {},
+      renameAccount: async () => {},
+      renamingAccountKeys: new Set(),
+      runClaudeAccountAction: async () => {},
+      codexAccounts: { accounts: [], activeAccountId: null },
+      codexAction: 'idle',
+      visibleCodexAccounts: [],
+      systemCodexActive: true,
+      systemCodexNeedsSignIn: false,
+      systemCodexMissingSignIn: false,
+      systemCodexIdentity: undefined,
+      activeCodexAuthWarning: null,
+      activeCodexAccountId: null,
+      codexConfigSync: null,
+      codexConfigSyncWarning: null,
+      codexRateLimits: null,
+      codexRateLimitTarget: { runtime: 'host', wslDistro: null },
+      claudeAccountUsage: new Map(),
+      codexAccountUsage: new Map(),
+      setRemoveCodexTarget: () => {},
+      runCodexAccountAction: async () => {},
+      recordOpenCodeSettingEdit: () => {}
+    }
+    return (
+      <div className="settings-view-shell bg-background p-4 text-foreground">
+        {renderClaudeAccountsSection(model)}
+      </div>
+    )
+  }
 })

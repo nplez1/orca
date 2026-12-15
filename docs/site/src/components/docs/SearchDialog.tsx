@@ -2,7 +2,8 @@
 
 // oxlint-disable jsx-a11y/prefer-tag-over-role -- fork-comment-ok: an overlay modal that keeps its own focus trap; a native <dialog> changes focus and backdrop semantics
 
-import { useDocsSearch } from 'fumadocs-core/search/client'
+import { useDocsSearch, type SearchClient } from 'fumadocs-core/search/client'
+import { staticClient } from 'fumadocs-core/search/client/orama-static'
 import { GitBranch, MessageCircle, Search, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -106,10 +107,27 @@ const POPULAR_SEARCHES: {
   }
 ]
 
+let staticIndexAttempt = 0
+
+// fumadocs-core caches rejected index promises by `from`; bump the URL fragment on failure so later searches retry without changing the HTTP path.
+const retryableDocsSearchClient: SearchClient = {
+  search: async (query) => {
+    const attempt = staticIndexAttempt
+    const from = attempt === 0 ? '/docs/api/search' : `/docs/api/search#${attempt}`
+    try {
+      return await staticClient({ from }).search(query)
+    } catch (error) {
+      if (staticIndexAttempt === attempt) {
+        staticIndexAttempt += 1
+      }
+      throw error
+    }
+  }
+}
+
 export default function SearchDialog({ dialogId = 'docs-search-dialog', onClose }: Props) {
   const { search, setSearch, query } = useDocsSearch({
-    type: 'fetch',
-    api: '/docs/api/search'
+    client: retryableDocsSearchClient
   })
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)

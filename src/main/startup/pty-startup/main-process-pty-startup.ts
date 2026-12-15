@@ -1,5 +1,12 @@
 /* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 307 lines, budget 300); the fork's delta takes it to 325. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
-import { installProviderProcessHost } from '../../provider-process/provider-process-spawn'
+import {
+  installProviderOwnerScope,
+  installProviderProcessHost
+} from '../../provider-process/provider-process-spawn'
+import {
+  initializeAppProviderOwnerScope,
+  wrapProviderOwnerInTerminalScope
+} from '../../daemon/process-scopes/terminal-scopes-runtime'
 import { configureKeptToolGrants } from '../../bots/tool-relay/kept-tool-grants'
 import {
   adoptExistingLazyRelayClients,
@@ -146,6 +153,9 @@ export function startTerminalRuntimeStartupServices(): WindowsDesktopStartupServ
         // Desktop and serve share one per-machine restore budget (D1 Q1).
         spawnAdmission: resolveTerminalSpawnAdmissionMode()
       })
+      if (process.platform === 'linux' && !state.isServeMode) {
+        void initializeAppProviderOwnerScope(getDaemonEndpointFacts()?.pidPath ?? null)
+      }
       const { restartLocalTerminalsAfterElevation } =
         await import('../../windows/windows-administrator-restart')
       await restartLocalTerminalsAfterElevation(signal)
@@ -266,6 +276,12 @@ export function bindTerminalRuntimeStartupServices(
           pidPath: getDaemonEndpointFacts()?.pidPath ?? null
         })
       }
+    )
+  }
+  if (process.platform === 'linux' && !state.isServeMode) {
+    // Agents this app launches itself join an unbound slice once the daemon's terminal slice exists.
+    installProviderOwnerScope((file, args, env) =>
+      wrapProviderOwnerInTerminalScope(file, args, env)
     )
   }
   // Chat agents run under the terminal daemon so they outlive a restart.

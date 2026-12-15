@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
 import type { GitRuntimeOptions } from '../../git/command-runner/git-runtime-options'
 import { appBoundRepoGitEnv } from '../../github/app/github-app-bound-repo-git'
@@ -7,12 +6,8 @@ import {
   type LocalProjectWorktreeGitOptions
 } from '../../workspaces/execution-host/project-runtime-git-options'
 import { splitWorktreeId } from '../../../shared/worktree/id'
+import { comparableLocalPath } from './paths/comparable-local-path'
 import type { Repo } from '../../../shared/repository/repo-types'
-
-function comparableLocalPath(value: string): string {
-  const normalized = resolve(value)
-  return process.platform === 'win32' ? normalized.toLowerCase() : normalized
-}
 
 function getCandidateLocalWorktreePaths(
   worktreePath: string,

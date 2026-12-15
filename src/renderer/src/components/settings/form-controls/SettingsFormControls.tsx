@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget (399/400); the fork's +14-line delta rides inside it, and splitting costs a permanent sync hunk. */
 // @protected-copy: preserve copy used by security settings.
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type React from 'react'
 import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
@@ -21,8 +21,10 @@ type SettingsRowProps = {
   control: React.ReactNode
   className?: string
   labelId?: string
+  descriptionId?: string
   htmlFor?: string
   labelAccessory?: React.ReactNode
+  note?: React.ReactNode
   alignTop?: boolean
   id?: string
   /** The setting the row edits; its declared scope labels the row while Settings shows another host. */
@@ -35,14 +37,16 @@ export function SettingsRow({
   control,
   className,
   labelId,
+  descriptionId,
   htmlFor,
   labelAccessory,
+  note,
   alignTop,
   id,
   setting
 }: SettingsRowProps): React.JSX.Element {
   const labelElement = (
-    <Label id={labelId} htmlFor={htmlFor} className="select-text">
+    <Label id={labelId} htmlFor={htmlFor} className={cn('select-text', htmlFor && 'w-fit')}>
       {label}
     </Label>
   )
@@ -69,8 +73,11 @@ export function SettingsRow({
           labelElement
         )}
         {description ? (
-          <p className="select-text text-xs text-muted-foreground">{description}</p>
+          <p id={descriptionId} className="select-text text-xs text-muted-foreground">
+            {description}
+          </p>
         ) : null}
+        {note}
       </div>
       <div className="max-w-full shrink-0">{control}</div>
     </div>
@@ -80,8 +87,10 @@ export function SettingsRow({
 type SettingsSwitchRowProps = {
   label: React.ReactNode
   description?: React.ReactNode
+  labelAccessory?: React.ReactNode
+  note?: React.ReactNode
   checked: boolean
-  onChange: () => void
+  onChange: (checked: boolean) => void
   className?: string
   ariaLabel?: string
   disabled?: boolean
@@ -91,6 +100,8 @@ type SettingsSwitchRowProps = {
 export function SettingsSwitchRow({
   label,
   description,
+  labelAccessory,
+  note,
   checked,
   onChange,
   className,
@@ -98,14 +109,23 @@ export function SettingsSwitchRow({
   disabled,
   setting
 }: SettingsSwitchRowProps): React.JSX.Element {
+  const switchId = useId()
+  const descriptionId = description ? `${switchId}-description` : undefined
   return (
     <SettingsRow
       label={label}
+      // Rich labels can contain their own focusable controls, such as the history size badge.
+      htmlFor={typeof label === 'string' || !ariaLabel ? switchId : undefined}
       description={description}
+      descriptionId={descriptionId}
+      labelAccessory={labelAccessory}
+      note={note}
       className={className}
       setting={setting}
       control={
         <Switch
+          id={switchId}
+          aria-describedby={descriptionId}
           checked={checked}
           onCheckedChange={onChange}
           disabled={disabled}
@@ -158,14 +178,14 @@ export function SettingsSubsectionHeader({
   className
 }: SettingsSubsectionHeaderProps): React.JSX.Element {
   return (
-    <div className={cn('flex items-start justify-between gap-3', className)}>
-      <div className="space-y-1">
+    <div className={cn('flex flex-wrap items-start justify-between gap-x-3 gap-y-2', className)}>
+      <div className="min-w-0 grow basis-52 space-y-1 wrap-anywhere">
         <h3 data-settings-group-heading="" className="text-sm font-semibold">
           {title}
         </h3>
         {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="max-w-full shrink-0">{action}</div> : null}
     </div>
   )
 }
@@ -207,21 +227,25 @@ export function ColorField({
   fallback,
   onChange
 }: ColorFieldProps): React.JSX.Element {
+  const fieldId = useId()
   const normalized = normalizeColor(value, fallback)
 
   return (
     <SettingsRow
       label={label}
+      htmlFor={fieldId}
       description={description}
       control={
         <div className="flex items-center gap-2">
           <input
+            aria-label={label}
             type="color"
             value={normalized}
             onChange={(e) => onChange(e.target.value)}
-            className="h-8 w-10 rounded-md border border-input bg-transparent p-1"
+            className="h-8 w-10 rounded-md border border-input bg-transparent p-1 focus-visible:outline-hidden forced-colors:focus-visible:outline-[Highlight] focus-visible:ring-[3px] focus-visible:ring-ring/50"
           />
           <Input
+            id={fieldId}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={fallback}

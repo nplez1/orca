@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreEntry } from '@/store/use-app-store-keys'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
 import {
@@ -12,6 +12,7 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import type { WorktreeVisibilityDefaults } from '../../../../../shared/repository/repo-types'
 import type { WorktreeVisibilitySnapshot } from '@/store/slices/settings/worktree-visibility-owner-settings'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import { appStoreActions } from '@/store/actions'
 
 export function useWorktreeVisibilityDefaults(scope: SettingsHostScope): {
   loading: boolean
@@ -24,8 +25,8 @@ export function useWorktreeVisibilityDefaults(scope: SettingsHostScope): {
   // A machine-only host has no endpoint, so it keeps whatever it already shows and never answers.
   const ownerHostId = target ? getRuntimeTargetHostId(target) : scope.hostId
   const environmentId = target ? runtimeTargetEnvironmentId(target) : null
-  const load = useAppStore((state) => state.loadWorktreeVisibilityDefaults)
-  const defaults = useAppStore((state) => state.worktreeVisibilityDefaultsByHost[ownerHostId])
+  const load = appStoreActions.loadWorktreeVisibilityDefaults
+  const defaults = useAppStoreEntry('worktreeVisibilityDefaultsByHost', ownerHostId)
   const connected = useRuntimeHostStatusSelector(environmentId, (entry) =>
     isConnectedRuntimeHostState(runtimeHostConnectionStateForEntry(entry))
   )

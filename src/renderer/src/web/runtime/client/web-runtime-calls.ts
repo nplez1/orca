@@ -29,21 +29,24 @@ export type WebRuntimeResultCaller = <TResult>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  responseTimeoutMs?: number
 ) => Promise<TResult>
 
 export type WebRuntimeEnvelopeCaller = <TResult>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  responseTimeoutMs?: number
 ) => Promise<RuntimeRpcResponse<TResult>>
 
 export async function callRuntimeEnvelope<TResult = unknown>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  responseTimeoutMs?: number
 ): Promise<RuntimeRpcResponse<TResult>> {
   const environment = requireActiveEnvironment()
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
@@ -56,7 +59,11 @@ export async function callRuntimeEnvelope<TResult = unknown>(
       if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
         return Promise.resolve(manuallyDisconnectedResponse(environment))
       }
-      return getClientForEnvironment(environment).call(method, params, { timeoutMs, signal })
+      return getClientForEnvironment(environment).call(method, params, {
+        timeoutMs,
+        signal,
+        ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {})
+      })
     },
     0,
     signal,
@@ -126,7 +133,7 @@ async function callPinnedToRuntime(
   timeoutMs: number | undefined,
   expectedEnvironmentRuntimeId: string | undefined,
   forceStatusProbe?: true,
-  callOptions?: { signal?: AbortSignal; onDispatched?: () => void }
+  callOptions?: { signal?: AbortSignal; onDispatched?: () => void; responseTimeoutMs?: number }
 ): Promise<RuntimeRpcResponse<unknown>> {
   if (method === 'status.get') {
     return probeRuntimeStatus(client, params, timeoutMs, forceStatusProbe, callOptions?.signal)
@@ -134,6 +141,9 @@ async function callPinnedToRuntime(
   if (expectedEnvironmentRuntimeId === undefined) {
     return client.call(method, params, {
       timeoutMs,
+      ...(callOptions?.responseTimeoutMs !== undefined
+        ? { responseTimeoutMs: callOptions.responseTimeoutMs }
+        : {}),
       signal: callOptions?.signal,
       onDispatched: callOptions?.onDispatched
     })
@@ -147,6 +157,9 @@ async function callPinnedToRuntime(
   }
   return client.call(method, params, {
     timeoutMs,
+    ...(callOptions?.responseTimeoutMs !== undefined
+      ? { responseTimeoutMs: callOptions.responseTimeoutMs }
+      : {}),
     signal: callOptions?.signal,
     expectedConnectionEpoch: probed.epoch,
     onDispatched: callOptions?.onDispatched
@@ -161,7 +174,7 @@ export async function callEnvironmentEnvelope<TResult = unknown>(
   expectedEnvironmentPairingRevision?: number,
   expectedEnvironmentRuntimeId?: string,
   forceStatusProbe?: true,
-  callOptions?: { signal?: AbortSignal; onDispatched?: () => void }
+  callOptions?: { signal?: AbortSignal; onDispatched?: () => void; responseTimeoutMs?: number }
 ): Promise<RuntimeRpcResponse<TResult>> {
   const environment = resolveEnvironment(selector)
   const assertPairing = () => assertEnvironmentPairing(selector, expectedEnvironmentPairingRevision)
@@ -202,10 +215,11 @@ export async function callRuntimeResult<TResult>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  responseTimeoutMs?: number
 ): Promise<TResult> {
   return unwrapRuntimeRpcResult(
-    await callRuntimeEnvelope<TResult>(method, params, timeoutMs, signal)
+    await callRuntimeEnvelope<TResult>(method, params, timeoutMs, signal, responseTimeoutMs)
   )
 }
 
@@ -268,6 +282,7 @@ export const callWebRuntimeEnvironment: PreloadApi['runtimeEnvironments']['call'
   method,
   params,
   timeoutMs,
+  responseTimeoutMs,
   expectedEnvironmentPairingRevision,
   expectedEnvironmentRuntimeId
 }) =>
@@ -277,7 +292,9 @@ export const callWebRuntimeEnvironment: PreloadApi['runtimeEnvironments']['call'
     params,
     timeoutMs,
     expectedEnvironmentPairingRevision,
-    expectedEnvironmentRuntimeId
+    expectedEnvironmentRuntimeId,
+    undefined,
+    responseTimeoutMs !== undefined ? { responseTimeoutMs } : undefined
   )
 
 export const getWebRuntimeStatus: PreloadApi['runtimeEnvironments']['getStatus'] = ({

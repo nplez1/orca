@@ -8,6 +8,7 @@ import type { FirstWorkRetryDeps } from './first-work-rename-retry'
 import type { FirstWorkDismissDeps } from './first-work-rename-dismiss'
 import { rememberBranchRenameFailureOutput } from './branch-rename-failure-output'
 import { renameWorktreeFolderOnFirstWork } from './first-work-folder-rename'
+import { firstWorkGenerationRuntime } from './first-work-generation-runtime'
 import { moveWorktree } from '../../git/worktrees/movement/worktree-move'
 import { isWslMoveFolderWorkspaceBlocked } from '../../persistence/moving-wsl-projects/orchestration/wsl-move-background-backoff'
 import type { Store } from '../../persistence/loading-store/store'
@@ -30,7 +31,15 @@ export function firstWorkRenameDeps(
     | 'updateFolderWorkspace'
   > &
     Partial<
-      Pick<Store, 'migrateWorktreeIdentity' | 'getWorktreeIdForTab' | 'getWorktreeMetaForHost'>
+      Pick<
+        Store,
+        | 'migrateWorktreeIdentity'
+        | 'getWorktreeIdForTab'
+        | 'getWorktreeMetaForHost'
+        | 'getProjects'
+        | 'getProjectGroups'
+        | 'getFolderWorkspaces'
+      >
     >,
   runtime: Pick<
     OrcaRuntimeService,
@@ -73,6 +82,7 @@ export function firstWorkRenameDeps(
     },
     getRepo: (repoId) => store.getRepo(repoId),
     getAgentEnvResolvers: () => runtime.getCommitMessageAgentEnvironmentResolvers(),
+    getGenerationRuntime: (worktreeId) => firstWorkGenerationRuntime(store, worktreeId),
     getCurrentDisplayName: (worktreeId) => {
       const scope = parseWorkspaceKey(worktreeId)
       return scope?.type === 'folder'
@@ -131,6 +141,19 @@ export function firstWorkRenameDeps(
         pendingFirstAgentMessageRename: false,
         firstAgentMessageRenameError: null
       })
+    },
+    getTaskFolder: (worktreeId) => {
+      const meta = localMeta(worktreeId)
+      return meta?.taskFolderRoot && meta.taskFolderMembers
+        ? { root: meta.taskFolderRoot, members: meta.taskFolderMembers }
+        : undefined
+    },
+    // Renames run on this host only, so write this host's row.
+    setTaskFolderMembers: (worktreeId, taskFolderMembers) => {
+      store.setWorktreeMeta(
+        hostWorktreeTarget({ id: worktreeId, hostId: LOCAL_EXECUTION_HOST_ID }),
+        { taskFolderMembers }
+      )
     },
     renameWorktreeFolder: ENABLE_FIRST_WORK_FOLDER_RENAME
       ? (worktreeId, newLeaf) =>

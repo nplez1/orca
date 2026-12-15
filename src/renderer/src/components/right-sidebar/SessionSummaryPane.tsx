@@ -7,7 +7,7 @@ import { resolveSessionSummaryHeaderState } from '@/components/activity/session-
 import { useSessionSummary } from '@/components/activity/use-session-summary'
 import { useSessionSummaryQuestions } from '@/components/activity/use-session-summary-questions'
 import { SessionSummaryQuestionComposer } from '@/components/activity/session-summary-questions-view'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   useSessionSummaryExecutionHostId,
   useSessionSummaryHostSupported,
@@ -30,8 +30,9 @@ function SessionSummarySubjectBody({
   // about the session outranks the folding side's row — which may be absent (a paired host
   // that only runs the PTY) or relayed without the agent's transcript path.
   const session = useSessionSummarySessionRef(paneKey)
-  const agentUpdatedAt = useAppStore(
-    (state) => state.agentStatusByPaneKey.get(paneKey)?.updatedAt ?? 0
+  const agentUpdatedAt = useAppStoreKey(
+    'agentStatusByPaneKey',
+    (agentStatusByPaneKey) => agentStatusByPaneKey.get(paneKey)?.updatedAt ?? 0
   )
   const { snapshot, refresh, refreshing } = useSessionSummary(
     paneKey,

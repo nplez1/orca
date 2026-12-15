@@ -37,7 +37,7 @@ export function renderAgentsSettingsSection(
       searchEntries={navigation.getSectionSearchEntries('agents')}
     >
       {view.isSectionMounted('agents') ? (
-        <div className="space-y-8">
+        <div className="space-y-10">
           {/* A web page's server is set from a desktop; its caption names "this computer". */}
           {scopeTarget !== null &&
           (model.showDesktopOnlySettings || scopeTarget.kind === 'local') ? (
@@ -69,17 +69,26 @@ export function renderMcpServersSettingsSection(
 ): React.JSX.Element {
   const { model, navigation, view } = context
   const scope = model.settingsHostScope
+  const unavailablePage = !scope.available ? model.mcpServerSubPage : null
   return (
     <SettingsSection
       id="mcp-servers"
-      title={t('settings.mcpServers.title', 'MCP servers')}
+      title={unavailablePage?.title ?? t('settings.mcpServers.title', 'MCP servers')}
+      back={
+        unavailablePage
+          ? {
+              label: t('settings.mcpServers.backToList', 'Back to MCP servers'),
+              onBack: () => model.setMcpServerSubPage(null)
+            }
+          : undefined
+      }
       description={t(
         'settings.mcpServers.description',
         'Servers your agents can use. Changes apply to new sessions.'
       )}
       searchEntries={navigation.getSectionSearchEntries('mcp-servers')}
       // A server's page draws its own header: its logo, name and address.
-      hideHeader={model.mcpServerSubPage !== null}
+      hideHeader={scope.available && model.mcpServerSubPage !== null}
     >
       {!view.isSectionMounted('mcp-servers') ? null : !isServerScope(scope) ? (
         <SettingsHostScopeMachineOnlyNotice hostLabel={scope.label} />
@@ -110,6 +119,7 @@ export function renderAccountsSettingsSection(
   return (
     <SettingsSection
       id="accounts"
+      hideHeader={scope.available}
       title={t('auto.components.settings.Settings.4198aae333', 'AI provider accounts')}
       description={t(
         'auto.components.settings.Settings.21f09426ea',

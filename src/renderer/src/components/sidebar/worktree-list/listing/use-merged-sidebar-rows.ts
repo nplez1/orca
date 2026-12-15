@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
@@ -35,7 +35,7 @@ export function useMergedSidebarRows(args: MergedSidebarRowsArgs): Row[] {
     defaultHostId,
     hostLabelById
   } = args
-  const mergeSameBranchWorkspaces = useAppStore((s) => s.mergeSameBranchWorkspaces)
+  const mergeSameBranchWorkspaces = useAppStoreKey('mergeSameBranchWorkspaces')
   return useMemo(() => {
     const built = rowPlan.render(rowCollapsedGroups)
     // Why: merging is only sound inside a project section. An explicit host filter

@@ -141,12 +141,12 @@ async function openWithSystemDefault(
   textInEditor: boolean,
   location?: RuntimeFileOpenPosition
 ): Promise<ShellOpenFileResult> {
-  if (!isLocallyOwned(ownerHostId)) {
-    return 'failed'
-  }
-  // Why not `validateLocalPathTarget`: this handler is reachable from a markdown link, so the file
-  // type decides whether the OS may execute it.
-  const target = await resolveDefaultAppOpenTarget(pathValue, store)
+  // Why not `validateLocalPathTarget` for a local target: this handler is reachable from a markdown
+  // link, so the file type decides whether the OS may execute it. A WSL host's file opens in place
+  // through its `\\wsl.localhost` share (D5).
+  const target = isLocallyOwned(ownerHostId)
+    ? await resolveDefaultAppOpenTarget(pathValue, store)
+    : await resolveOwnedPathTarget(pathValue, ownerHostId, store)
   if (!target.ok) {
     return 'failed'
   }

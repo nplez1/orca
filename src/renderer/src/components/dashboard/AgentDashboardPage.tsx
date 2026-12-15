@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { AgentKanbanBoard } from './board/AgentKanbanBoard'
 import type { DashboardRevealAgentArgs as AgentRevealArgs } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import { AgentDashboardSettingsMenu } from './settings/AgentDashboardSettingsMenu'
@@ -14,7 +15,7 @@ import { useLiveDashboardSnapshot } from './snapshot/useLiveDashboardSnapshot'
  */
 export default function AgentDashboardPage(): React.JSX.Element {
   const snapshot = useLiveDashboardSnapshot()
-  const closePage = useAppStore((s) => s.closeAgentDashboardPage)
+  const closePage = appStoreActions.closeAgentDashboardPage
   useAgentDashboardPageEscape(closePage)
 
   const handleAckAgent = useCallback((paneKey: string) => {

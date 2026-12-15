@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import type { DirCache } from './file-explorer-types'
 import {
   createFileExplorerRowProjectionFromParts,
@@ -49,9 +50,11 @@ export function useFileExplorerVisibleRowProjection(
   nameFilterExpandedPaths: Set<string>
   toggleGitIgnoredFiles: () => void
 } {
-  const settings = useAppStore((s) => s.settings)
-  const updateSettings = useAppStore((s) => s.updateSettings)
-  const showGitIgnoredFiles = settings?.showGitIgnoredFiles ?? true
+  const showGitIgnoredFiles = useAppStoreKey(
+    'settings',
+    (settings) => settings?.showGitIgnoredFiles ?? true
+  )
+  const updateSettings = appStoreActions.updateSettings
   // Why: when the host already classified the filtered page, re-asking git would launch an
   // uncancellable check-ignore over up to 5000 paths on every keystroke for a cosmetic dim.
   const hostIgnoredPaths = nameFilter?.ignoredRelativePaths

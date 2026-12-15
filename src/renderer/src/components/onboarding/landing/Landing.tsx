@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { AlertTriangle, ExternalLink, FolderPlus, GitBranchPlus, X } from 'lucide-react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import {
@@ -15,11 +15,14 @@ import { GitHubStarButton } from '@/components/GitHubStarButton'
 import { useOrcaStarState } from '@/components/orca-star-state'
 import { OrcaBrandMark } from '@/components/OrcaBrandMark'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { openProjectWindowCreateComposer } from '@/lib/workspace/creation/project-window-create-target'
+import { isProjectWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import {
   LANDING_ACTION_BUTTON_CLASS,
   LandingShortcutList,
   type LandingShortcutItem
 } from './landing-layout'
+import { appStoreActions } from '@/store/actions'
 import { useTranslate } from '@/i18n/use-translate'
 
 function dismissedPreflightIssueIds(issues: PreflightIssue[], repos: readonly Repo[]): Set<string> {
@@ -100,8 +103,8 @@ function PreflightBanner({
 
 export default function Landing(): React.JSX.Element {
   const t = useTranslate()
-  const repos = useAppStore((s) => s.repos)
-  const openModal = useAppStore((s) => s.openModal)
+  const repos = useAppStoreKey('repos')
+  const openModal = appStoreActions.openModal
 
   const createActionLabel =
     repos.length > 0 && repos.every((repo) => isGitRepoKind(repo))
@@ -135,6 +138,14 @@ export default function Landing(): React.JSX.Element {
     previousWorktreeShortcut
   ])
 
+  const projectScoped = isProjectWindow()
+  const handleCreateWorkspace = (): void => {
+    if (projectScoped && openProjectWindowCreateComposer('unknown')) {
+      return
+    }
+    openModal('new-workspace-composer', { telemetrySource: 'unknown' })
+  }
+
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-background">
       <div className="w-full max-w-lg px-6">
@@ -156,15 +167,14 @@ export default function Landing(): React.JSX.Element {
           </p>
 
           <div className="flex items-center justify-center gap-2.5 flex-wrap">
-            <button className={LANDING_ACTION_BUTTON_CLASS} onClick={() => openModal('add-repo')}>
-              <FolderPlus className="size-3.5" />
-              {t('auto.components.Landing.f9eaa9e12d', 'Add project')}
-            </button>
+            {!projectScoped && (
+              <button className={LANDING_ACTION_BUTTON_CLASS} onClick={() => openModal('add-repo')}>
+                <FolderPlus className="size-3.5" />
+                {t('auto.components.Landing.f9eaa9e12d', 'Add project')}
+              </button>
+            )}
 
-            <button
-              className={LANDING_ACTION_BUTTON_CLASS}
-              onClick={() => openModal('new-workspace-composer', { telemetrySource: 'unknown' })}
-            >
+            <button className={LANDING_ACTION_BUTTON_CLASS} onClick={handleCreateWorkspace}>
               <GitBranchPlus className="size-3.5" />
               {createActionLabel}
             </button>

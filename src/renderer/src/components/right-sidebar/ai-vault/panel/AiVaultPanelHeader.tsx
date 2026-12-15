@@ -136,6 +136,10 @@ export function AiVaultPanelHeader({
             type="button"
             variant="ghost"
             size="icon-xs"
+            title={t(
+              'auto.components.right.sidebar.AiVaultPanel.refreshSessionHistory',
+              'Refresh Session History'
+            )}
             aria-label={t(
               'auto.components.right.sidebar.AiVaultPanel.refreshSessionHistory',
               'Refresh Session History'
@@ -189,7 +193,9 @@ export function AiVaultPanelHeader({
           }}
           spellCheck={false}
         />
-        {loading ? <LoaderCircle className="size-3 animate-spin text-muted-foreground" /> : null}
+        {searching && loading ? (
+          <LoaderCircle className="size-3 animate-spin text-muted-foreground" />
+        ) : null}
         {query ? (
           <Button
             type="button"

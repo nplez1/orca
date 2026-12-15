@@ -1,4 +1,4 @@
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { restoreAgentTabFocusAfterPanelBackgroundClick } from '@/lib/agent-tab-focus-policy'
@@ -40,10 +40,8 @@ export function RightSidebarPanelContent({
   focusVaultSearch,
   onVaultSearchFocusHandled
 }: RightSidebarPanelContentProps): React.JSX.Element {
-  const isFolderWorkspace = useAppStore((state) =>
-    state.activeWorkspaceKey
-      ? physicalWorkspaceOf(state.activeWorkspaceKey).startsWith('folder:')
-      : false
+  const isFolderWorkspace = useAppStoreKey('activeWorkspaceKey', (activeWorkspaceKey) =>
+    activeWorkspaceKey ? physicalWorkspaceOf(activeWorkspaceKey).startsWith('folder:') : false
   )
   return (
     <div

@@ -10,7 +10,7 @@ import type {
   ProjectHostSetupResult
 } from '../../../../../../shared/project/project-types'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { resolveWorktreeLayoutMode } from '../../../../../../shared/worktree/paths/orca-workspace-layout'
 import { useCloneParentDefault } from '../../../sidebar/project-admission/create/use-clone-parent-default'
 import { Button } from '../../../ui/button'
@@ -81,7 +81,7 @@ export function RepositoryHostSetupActions({
   const [isSettingUp, setIsSettingUp] = useState(false)
   const [isCloning, setIsCloning] = useState(false)
   const [isCreatingPendingSetup, setIsCreatingPendingSetup] = useState(false)
-  const settings = useAppStore((state) => state.settings)
+  const settings = useAppStoreKey('settings')
   const [handledAddHostRequest, setHandledAddHostRequest] = useState<ProjectHostAddRequest | null>(
     null
   )

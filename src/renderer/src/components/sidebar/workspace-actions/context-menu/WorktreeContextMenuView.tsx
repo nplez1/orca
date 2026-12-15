@@ -1,7 +1,33 @@
-import { useId, useState } from 'react'
+/* eslint-disable max-lines -- Why: upstream-owned file the 2026-12 sync pushed over the budget through merged lines; splitting costs a permanent sync hunk. */
+import React, { useEffect, useId, useState } from 'react'
+import { useAppStore } from '@/store/index'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  getRepoExecutionHostId,
+  normalizeExecutionHostId
+} from '../../../../../../shared/execution-host/execution-host'
+import {
+  MAIN_WINDOW_KEY,
+  type WindowClaims,
+  type WorkspaceWindowClaim
+} from '../../../../../../shared/window-ownership/window-claims'
+import type { WindowMoveDestinationsResult } from '../../../../../../shared/window-ownership/window-ownership-contracts'
+import {
+  folderWorkspaceKey,
+  parseWorkspaceKey
+} from '../../../../../../shared/workspace/identity/workspace-scope'
+import { readHostBots } from '@/lib/bot-catalog-snapshot'
+import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
+import {
+  getWindowMoveDestinations,
+  ownerWindowKeyOfProject
+} from '@/lib/workspace/ownership/window-ownership-client'
+import { WorktreeBatchWindowMenuItems } from './WorktreeBatchWindowMenuItems'
+import { WorktreeWindowMenuItems } from './WorktreeWindowMenuItems'
+import { AgentRowAwareMenuContent } from './AgentRowMenuItems'
+import { AgentRowMenuTargetContext, type AgentRowMenuTarget } from './agent-row-menu-target'
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -23,8 +49,10 @@ import { WorktreeStatusMenuItems } from '../../workspace-status/presentation/Wor
 import { WorktreeWslHostStartMenuItem } from '../../workspace-card/host/WorktreeWslHostStartMenuItem'
 import { WorktreeContextMenuOverlays } from './WorktreeContextMenuOverlays'
 import { WorktreeNotificationMuteMenuItem } from './WorktreeNotificationMuteMenuItem'
-import { WslMovedWorkspaceUseHereMenuItem } from '@/components/wsl-move/WslMovedUseHereMenuItem'
-import { WslMoveFolderWorkspaceMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
+import {
+  WslMoveFolderWorkspaceMenuItem,
+  WslMoveProjectMenuItem
+} from '@/components/wsl-move/WslMoveProjectMenuItem'
 import { WorktreeContextMenuDeleteItems } from './WorktreeContextMenuDeleteItems'
 import {
   shouldShowWorktreeContextMenuDeleteShortcut,
@@ -47,8 +75,11 @@ import {
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
 import { WorktreeHandToBotMenuItem } from '@/components/bots/hand-to-bot/WorktreeHandToBotMenuItem'
 
+const AGENT_ROW_MENU_OPEN_ATTR = 'data-agent-row-menu-open'
+
 export default function WorktreeContextMenuView({ model }: { model: WorktreeContextMenuModel }) {
   const {
+    activeContextWorktrees,
     batchDeleteWorktrees,
     children,
     contentClassName,
@@ -93,6 +124,28 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
   const t = useTranslate()
   const portalScope = useId()
   const [openedFromAgentRow, setOpenedFromAgentRow] = useState(false)
+  const [openedWorkspaceClaim, setOpenedWorkspaceClaim] = useState<WorkspaceWindowClaim | null>(
+    null
+  )
+  const [windowDestinations, setWindowDestinations] = useState<WindowMoveDestinationsResult | null>(
+    null
+  )
+  // Match by event (capture and portal opens order the report differently); outlives close for focus return.
+  const [openEvent, setOpenEvent] = useState<Event | null>(null)
+  const [reportedRow, reportAgentRow] = useState<AgentRowMenuTarget | null>(null)
+  const matchedRow = reportedRow?.event === openEvent ? reportedRow : null
+  const agentRow = menuOpen ? matchedRow : null
+  useEffect(() => {
+    const row = agentRow?.element
+    row?.setAttribute(AGENT_ROW_MENU_OPEN_ATTR, '')
+    return () => row?.removeAttribute(AGENT_ROW_MENU_OPEN_ATTR)
+  }, [agentRow])
+  function handleMenuOpenChange(open: boolean): void {
+    if (!open) {
+      setWindowDestinations(null)
+    }
+    setMenuOpenState(open)
+  }
   // Why here rather than in WorktreeContextMenuPopup: this view is the menu this fork renders, so
   // the shortcut has to be bound by the component that holds `menuOpen`.
   useWorktreeContextMenuDeleteShortcut({
@@ -122,19 +175,77 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
     event.preventDefault()
     contextMenuOpenedAtRef.current = Date.now()
     window.dispatchEvent(new Event(CLOSE_ALL_CONTEXT_MENUS_EVENT))
+    const nextWorktrees = fromPortal
+      ? [worktree]
+      : (onContextMenuSelect?.(event) ?? effectiveSelectedWorktrees)
     setDeveloperMenuRevealed(event.altKey)
     setOpenedFromAgentRow(fromPortal || isFromWorkspaceAgentRow(event.currentTarget, event.target))
-    setContextWorktrees(
-      fromPortal ? [worktree] : (onContextMenuSelect?.(event) ?? effectiveSelectedWorktrees)
-    )
+    setOpenEvent(event.nativeEvent)
+    setContextWorktrees(nextWorktrees)
     const bounds = event.currentTarget.getBoundingClientRect()
     setMenuPoint({ x: event.clientX - bounds.left, y: event.clientY - bounds.top })
+    if (nextWorktrees.length > 1 || worktree.isArchived) {
+      setOpenedWorkspaceClaim(null)
+      setWindowDestinations(null)
+      setMenuOpenState(true)
+      return
+    }
+    const state = useAppStore.getState()
+    const hostId =
+      normalizeExecutionHostId(worktree.hostId) ??
+      (repo ? getRepoExecutionHostId(repo) : null) ??
+      getResolvedExecutionHostIdForWorktree(state, worktree.id) ??
+      LOCAL_EXECUTION_HOST_ID
+    const workspaceClaim: WorkspaceWindowClaim = {
+      kind: 'workspace',
+      hostId,
+      workspaceKey: worktree.id,
+      ...(worktree.instanceId ? { instanceId: worktree.instanceId } : {})
+    }
+    const isBotHome =
+      parseWorkspaceKey(worktree.id)?.type === 'folder' &&
+      readHostBots(hostId).some((bot) => folderWorkspaceKey(bot.folderWorkspaceId) === worktree.id)
+    const projectOwnerKey = repo ? ownerWindowKeyOfProject(hostId, repo.id) : MAIN_WINDOW_KEY
+    const enclosingProjectWindow =
+      repo && projectOwnerKey !== MAIN_WINDOW_KEY
+        ? { windowKey: projectOwnerKey, label: repo.displayName }
+        : null
+    const describeWindow = (entry: WindowClaims): string | null => {
+      const primary = entry.claims[0]
+      if (!primary) {
+        return null
+      }
+      if (primary.kind === 'project') {
+        const ownerRepo = state.repos.find(
+          (candidate) =>
+            candidate.id === primary.repoId && getRepoExecutionHostId(candidate) === primary.hostId
+        )
+        return ownerRepo?.displayName ?? null
+      }
+      if (primary.kind === 'workspace') {
+        const ownerWorktree = state.getKnownWorktreeById(primary.workspaceKey, primary.hostId)
+        return ownerWorktree?.displayName || null
+      }
+      if (primary.kind === 'bot') {
+        return readHostBots(primary.hostId).find((bot) => bot.id === primary.botId)?.name ?? null
+      }
+      return null
+    }
+    setOpenedWorkspaceClaim(workspaceClaim)
+    setWindowDestinations(
+      getWindowMoveDestinations(workspaceClaim, {
+        isBotHome,
+        enclosingProjectWindow,
+        describeWindow
+      })
+    )
     setMenuOpenState(true)
   }
   return (
     <div
       ref={scopeRef}
       className="relative"
+      data-agent-row-menu-scope={agentRow ? '' : undefined}
       {...{ [WORKTREE_CONTEXT_MENU_SCOPE_ATTR]: 'worktree' }}
       onContextMenuCapture={(event) => {
         if (
@@ -161,9 +272,11 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
       }}
     >
       <WorktreeContextMenuPortalScope.Provider value={portalScope}>
-        {children}
+        <AgentRowMenuTargetContext.Provider value={reportAgentRow}>
+          {children}
+        </AgentRowMenuTargetContext.Provider>
       </WorktreeContextMenuPortalScope.Provider>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpenState} modal={false}>
+      <DropdownMenu open={menuOpen} onOpenChange={handleMenuOpenChange} modal={false}>
         <DropdownMenuTrigger asChild>
           <button
             aria-hidden
@@ -172,7 +285,11 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
             style={{ left: menuPoint.x, top: menuPoint.y }}
           />
         </DropdownMenuTrigger>
-        <DropdownMenuContent
+        <AgentRowAwareMenuContent
+          agentRow={agentRow}
+          worktreeId={worktree.id}
+          openedFromKeyboard={openEvent instanceof PointerEvent && openEvent.pointerType === ''}
+          onClose={() => handleMenuOpenChange(false)}
           className={cn('min-w-52', contentClassName)}
           sideOffset={0}
           align="start"
@@ -252,12 +369,25 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
             onAssignWorkspaceStatus={handleAssignWorkspaceStatus}
             workspaceStatuses={workspaceStatuses}
           />
+          {isMultiContext && (
+            <WorktreeBatchWindowMenuItems
+              worktrees={activeContextWorktrees}
+              disabled={deletingContext}
+            />
+          )}
           {!isMultiContext && (
             <WorktreeHandToBotMenuItem worktree={worktree} disabled={isDeleting} />
           )}
           {!isMultiContext && (
             <>
               <DropdownMenuSeparator />
+              {openedWorkspaceClaim ? (
+                <WorktreeWindowMenuItems
+                  claim={openedWorkspaceClaim}
+                  resolved={windowDestinations}
+                  disabled={isDeleting}
+                />
+              ) : null}
               <WorktreeRowOpenInSubMenu
                 worktree={worktree}
                 connectionId={repo?.connectionId ?? null}
@@ -268,8 +398,10 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
               <WorktreeProjectGroupSubMenu model={model} />
               {folderWorkspaceId ? (
                 <WslMoveFolderWorkspaceMenuItem folderWorkspaceId={folderWorkspaceId} />
+              ) : repo ? (
+                // Why: the repo header's menu shows only when grouped by project (#53572).
+                <WslMoveProjectMenuItem repo={repo} />
               ) : null}
-              <WslMovedWorkspaceUseHereMenuItem worktree={worktree} />
             </>
           )}
           {isMultiContext && hasAnyContextLineage ? (
@@ -287,7 +419,7 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
               <WorktreeDeveloperMenu worktreeId={worktree.id} disabled={isDeleting} />
             </>
           ) : null}
-        </DropdownMenuContent>
+        </AgentRowAwareMenuContent>
       </DropdownMenu>
       <WorktreeContextMenuOverlays model={model} />
     </div>

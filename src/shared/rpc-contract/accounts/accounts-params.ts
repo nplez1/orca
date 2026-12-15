@@ -156,6 +156,7 @@ export const ExplicitUsageRefreshProvider = lazyZodSchema(() =>
     'claude',
     'codex',
     'antigravity',
+    'kimi',
     'grok',
     'cursor',
     'copilot',

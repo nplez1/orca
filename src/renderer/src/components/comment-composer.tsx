@@ -14,7 +14,7 @@ import {
 } from './editor/rich-markdown/instance/rich-markdown-spellcheck'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import './comment-composer.css'
 
@@ -126,7 +126,10 @@ export function CommentComposer({
   className
 }: CommentComposerProps): React.JSX.Element {
   const t = useTranslate()
-  const spellcheckEnabled = useAppStore((s) => s.settings?.richMarkdownSpellcheckEnabled ?? true)
+  const spellcheckEnabled = useAppStoreKey(
+    'settings',
+    (settings) => settings?.richMarkdownSpellcheckEnabled ?? true
+  )
   const applyingExternalValueRef = useRef(false)
   const lastSyncedMarkdownRef = useRef(value)
   /** The `value` prop as of the previous render, so "became empty" is distinguishable from "is empty". */

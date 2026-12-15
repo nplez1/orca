@@ -1,5 +1,5 @@
 import { LayoutDashboard } from 'lucide-react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { cn } from '@/lib/class-names'
 import { SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME } from '@/components/sidebar/chrome/sidebar-nav-controls'
 import { AgentQuestionIcon } from '@/components/agent/status/AgentQuestionIcon'
@@ -10,6 +10,7 @@ import {
 import { useAgentBucketCounts } from '@/components/dashboard/bucket-counts/useAgentBucketCounts'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { appStoreActions } from '@/store/actions'
 
 const DASHBOARD_BUCKET_DOT_CLASS: Record<'working' | 'done' | 'idle', string> = {
   working: 'bg-yellow-500',
@@ -67,9 +68,12 @@ function DashboardBucketCounts({
 export default function AgentDashboardSidebarEntry(): React.JSX.Element {
   const t = useTranslate()
   const dashboardBucketCounts = useAgentBucketCounts()
-  const showIdle = useAppStore((s) => s.settings?.experimentalAgentDashboardShowIdle === true)
-  const openAgentDashboardPage = useAppStore((s) => s.openAgentDashboardPage)
-  const active = useAppStore((s) => s.activeView === 'dashboard')
+  const showIdle = useAppStoreKey(
+    'settings',
+    (settings) => settings?.experimentalAgentDashboardShowIdle === true
+  )
+  const openAgentDashboardPage = appStoreActions.openAgentDashboardPage
+  const active = useAppStoreKey('activeView', (activeView) => activeView === 'dashboard')
 
   return (
     <button

@@ -4,7 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import type { editor as monacoEditor } from 'monaco-editor'
 import { buildPRCommentInlineFromComments } from '@/components/pr-comment-inline/worktree-pr-comment-inline'
 import { isPRCommentsInlineEnabled } from '@/lib/pr-comment-inline-setting'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useCombinedDiffSectionIndexMap } from '../../editor/combined-diff/resolve-changes/use-combined-diff-section-index-map'
 import { handleCombinedDiffFileTreeNavigation } from '../../editor/combined-diff/browse-files/combined-diff-file-tree-navigation'
 import { getDiffSectionRowEstimatedHeight } from '@/components/editor/diff/sections/diff-section-layout'
@@ -18,6 +18,7 @@ import {
   PR_DIFF_OVERSCAN,
   getPRFileSectionKey,
   gitHubPRFileToBranchEntry,
+  indexPRFiles,
   type PRFilesCombinedDiffViewerProps
 } from '@/components/github/pr-file-diff-mapping'
 import { PRViewedCheckbox } from '@/components/github/PRViewedCheckbox'
@@ -116,14 +117,16 @@ function PRFilesCombinedDiffSections({
       largeDiffRenderLimit: null
     }))
   )
-  const fileByPath = useMemo(() => new Map(files.map((file) => [file.path, file])), [files])
+  const { fileByPath, viewedSectionKeys } = useMemo(() => indexPRFiles(files), [files])
   // Why: an inline arrow here re-keys every mounted row's comment decorator on every render.
   const getCommentableLineNumbers = useCallback(
     (section: DiffSection): readonly number[] | undefined =>
       fileByPath.get(section.path)?.reviewCommentLineNumbers,
     [fileByPath]
   )
-  const prCommentsInlineEnabled = useAppStore((s) => isPRCommentsInlineEnabled(s.settings))
+  const prCommentsInlineEnabled = useAppStoreKey('settings', (settings) =>
+    isPRCommentsInlineEnabled(settings)
+  )
   // Why: this surface renders the pull request's own diff at its head commit, so the comments are
   // anchored to exactly what is on screen and the worktree head rule does not apply.
   const prCommentReview = useMemo(
@@ -215,10 +218,6 @@ function PRFilesCombinedDiffSections({
 
   const allSectionsCollapsed = sections.length > 0 && sections.every((section) => section.collapsed)
   const sectionIndexByKey = useCombinedDiffSectionIndexMap({ entrySignature: signature, sections })
-  const viewedSectionKeys = useMemo(
-    () => new Set(files.filter(isPRFileViewed).map((file) => getPRFileSectionKey(file.path))),
-    [files]
-  )
 
   const virtualizer = useVirtualizer({
     count: sections.length,
@@ -316,11 +315,14 @@ function PRFilesCombinedDiffSections({
     [fileByPath, onViewedChange, pendingViewedPaths]
   )
 
+  const imageUploadAddress = useCallback(
+    () => githubCommentImageUploadAddress({ repoPath, repoId, sourceContext, type: 'pr', prRepo }),
+    [prRepo, repoId, repoPath, sourceContext]
+  )
+
   return (
     <PRFilesCombinedDiffBody
-      imageUploadAddress={() =>
-        githubCommentImageUploadAddress({ repoPath, repoId, sourceContext, type: 'pr', prRepo })
-      }
+      imageUploadAddress={imageUploadAddress}
       files={files}
       repoPath={repoPath}
       repoId={repoId}

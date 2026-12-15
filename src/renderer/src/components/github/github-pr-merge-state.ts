@@ -233,6 +233,13 @@ function presentMergeChipKind(
   }
 }
 
+export function viewerMergeDeniedTooltip(t: Translate = translate): string {
+  return t(
+    'auto.components.github.pr.merge.state.viewerMergeDenied',
+    "Your GitHub account can't merge into this repository"
+  )
+}
+
 /** The verdict before the viewer's own bypass privilege is taken into account. */
 type GitHubPRMergeStateCore = Omit<GitHubPRMergeStatePresentation, 'adminBypassRequired'>
 
@@ -242,8 +249,11 @@ export function presentGitHubPRMergeState(
 ): GitHubPRMergeStatePresentation {
   const decision = resolveGitHubPRMergeState(item)
   const chip = getGitHubPRMergeChip(decision.kind, item)
+  const chipCopy = presentMergeChipKind(chip.kind, t)
   const core: GitHubPRMergeStateCore = {
-    ...presentMergeChipKind(chip.kind, t),
+    label: chipCopy.label,
+    // The label keeps the PR's state; the tooltip names what blocks the merge action.
+    tooltip: decision.viewerMergeDenied ? viewerMergeDeniedTooltip(t) : chipCopy.tooltip,
     tone: TONE_CLASSES[chip.tone],
     directMergeAvailable: decision.directMergeAvailable,
     autoMergeAction: presentAutoMergeAction(decision.autoMergeAction, t)

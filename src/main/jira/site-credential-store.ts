@@ -1,7 +1,10 @@
-import { credentialFileExists, inCredentialFileOrder } from '../credentials/credential-file-io'
+import {
+  inCredentialFileOrder,
+  credentialFileExists,
+  replaceCredentialMetadataFile
+} from '../credentials/credential-file-io'
 import { mkdir, readFile, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { durableWriteTempPath, writeFileDurable } from '../filesystem/durable-file-write'
 import {
   adoptLegacyHomeStore,
   resolveLegacyHomeStore,
@@ -227,9 +230,7 @@ export async function writeSiteFile(file: JiraSiteFile): Promise<void> {
     await ensureOrcaDir()
     const path = getSiteFilePath()
     const next = await selectableSiteFile(file)
-    // Why the durable helper: a crash mid-write left truncated JSON, which the next launch read as "no
-    // sites" and the next save then persisted.
-    await writeFileDurable(durableWriteTempPath(path), path, JSON.stringify(next, null, 2), 0o600)
+    await replaceCredentialMetadataFile(path, JSON.stringify(next, null, 2))
     siteFileCache.invalidate()
   })
 }

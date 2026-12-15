@@ -118,12 +118,19 @@ export function AgentLaunchSettingsCatalog({
     isRefreshing,
     refresh
   } = useDetectedAgents(detectionTarget, 'all')
+  const localWorktreeId = detectionTarget.kind === 'local' ? detectionTarget.worktreeId : undefined
+  const isLocalTarget = detectionTarget.kind === 'local'
   // Why: this pane is where a user goes to see whether an install was noticed, and a
   // cache read would answer with the list from before it. `refresh` changes identity
   // only when the host does, so switching hosts re-reads the new one.
   useEffect(() => {
     void refresh()
   }, [refresh])
+  useEffect(() => {
+    if (isLocalTarget) {
+      void useAppStore.getState().refreshDetectedAgentsIfStale(localWorktreeId, true)
+    }
+  }, [isLocalTarget, localWorktreeId])
   const detectedIds = useMemo(() => (detected ? new Set(detected) : null), [detected])
   const hostAgentsVersion = useHostStructuredAgentsVersion()
   const installedHere = useAppStateValue(readNativeDetectedAgents)

@@ -1,5 +1,10 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at 297 of its 300-line budget at the sync base; the fork's ORCA_CLI_COMMAND and managed WSL launcher-name routing ride inside it, and splitting costs a permanent sync hunk. */
-import { applyClaudeAgentViewEnv, stripInheritedClaudePluginDir } from './claude-agent-view'
+import {
+  applyClaudeAgentViewEnv,
+  applyClaudeHookPluginEnv,
+  applyWslClaudeAgentViewEnv,
+  stripInheritedClaudePluginDir
+} from './claude-agent-view'
 import { resolveSetupAgentSequenceLaunchCommand } from '../../../../shared/agent-launch/startup/setup-agent-sequencing'
 import {
   detectExplicitPiAgentKindFromCommand,
@@ -14,7 +19,7 @@ import { wslInteropHealthMonitor } from '../../../wsl/execution/wsl-interop-heal
 import { piTitlebarExtensionService } from '../../../pi/managed-extensions/titlebar-extension-service'
 import { prependOrcaCliDirToChildPath } from '../../../cli/launchers/orca-cli-child-path'
 import { CLI_COMMAND_NAME } from '../../../cli/installation/cli-install-constants'
-import { appendManagedAgentDirsToChildPath } from '../../../managed-agent-cli/managed-agent-cli-registry'
+import { appendAgentFallbackDirsToChildPath } from '../../../managed-agent-cli/managed-agent-cli-registry'
 import { resolveTerminalBrowserCommand } from './terminal-browser-command'
 import { getManagedWslCliDir, getManagedWslCliLauncherName } from '../../../cli/wsl/wsl-managed-cli'
 import { stripLegacyTerminalShimEnv } from '../../../pty/shell-startup/legacy-terminal-shim-dir'
@@ -36,7 +41,6 @@ import {
 import { restoreOrStripOverlayEnv } from '../../../../shared/agent-launch/startup/agent-overlay-env'
 import { AGENT_HOOK_RUNTIME_ENV_KEYS } from './spawn-env-keys'
 import { CLAUDE_HOOK_PLUGIN_DIR_ENV } from '../../../../shared/agent-hook-listener/providers/claude/claude-hook-plugin'
-import { getClaudeHookPluginDir } from '../../../claude/hooks/claude-hook-plugin'
 import { applyManagedDataAccountEnvironment } from '../../../managed-data-accounts/launch-environment'
 import { applyOpenCodeStatusPluginEnv, captureOpenCodeSourceConfig } from './opencode-config'
 import { applyRemoteViewerClipboardEnv } from './remote-viewer-clipboard-env'
@@ -127,9 +131,7 @@ export function buildPtyHostEnv(
   }
   if (opts.agentStatusHooksEnabled) {
     Object.assign(baseEnv, agentHookServer.buildPtyEnv())
-    if (opts.isWsl !== true && isTuiAgentEnabled('claude', opts.disabledTuiAgents)) {
-      baseEnv[CLAUDE_HOOK_PLUGIN_DIR_ENV] = getClaudeHookPluginDir(opts.userDataPath)
-    }
+    applyClaudeHookPluginEnv(baseEnv, opts)
     const wslHookRelay =
       opts.isWsl === true ? (opts.wslHookRelay ?? getLoadedWslHookRelayManager()) : null
     if (opts.isWsl === true && wslHookRelay) {
@@ -144,15 +146,7 @@ export function buildPtyHostEnv(
       if (guestEndpoint) {
         baseEnv.ORCA_AGENT_HOOK_ENDPOINT = guestEndpoint
       }
-      const claude =
-        opts.claudeSubagentNavigationEnabled !== false &&
-        isTuiAgentEnabled('claude', opts.disabledTuiAgents)
-          ? wslHookRelay.getClaudeAgentView(distro)
-          : null
-      if (claude) {
-        baseEnv.ORCA_CLAUDE_AGENT_VIEW_PLUGIN_DIR = claude.pluginDir
-        baseEnv.ORCA_CLAUDE_CONFIG_DIR = claude.configDir
-      }
+      applyWslClaudeAgentViewEnv(baseEnv, opts, wslHookRelay, distro)
       // OpenCode must load status hooks from its guest-resident overlay.
       const opencodeOverlayDir = openCodeAgent
         ? wslHookRelay.getOpenCodeOverlayDir(distro, openCodeAgent)
@@ -313,7 +307,9 @@ export function buildPtyHostEnv(
     userDataPath: opts.userDataPath,
     resourcesPath: opts.resourcesPath
   })
-  appendManagedAgentDirsToChildPath(baseEnv)
+  appendAgentFallbackDirsToChildPath(baseEnv, process.platform, {
+    includeCodexAppFallback: !opts.isWsl
+  })
   // Why: this app's skill stubs resolve the CLI from ORCA_CLI_COMMAND first, and a native PTY is
   // where an agent normally reads them; without it the ladder falls through to a bare `orca` that
   // belongs to an official install.

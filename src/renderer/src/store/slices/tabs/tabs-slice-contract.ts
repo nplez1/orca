@@ -9,6 +9,7 @@ import type {
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { WorkspaceSessionState } from '../../../../../shared/workspace-session/workspace-session-state-types'
 import type { WorkspaceSessionHydrationOptions } from '@/lib/workspace/persistence/workspace-session-hydration-keys'
+import type { TabLabelUpdate } from './tab-group-state'
 
 export type TabPinOptions = { recordInteraction?: boolean; layoutOwnerHandled?: boolean }
 
@@ -133,6 +134,7 @@ export type TabsSlice = {
     }
   ) => void
   setTabLabel: (tabId: string, label: string) => void
+  setTabLabels: (updates: readonly TabLabelUpdate[]) => void
   setTabViewMode: (tabId: string, mode: 'terminal' | 'chat') => void
   /** Flip a tab between terminal and native-chat renderings; the live TerminalPane stays mounted. */
   toggleTabViewMode: (tabId: string) => void
@@ -158,7 +160,9 @@ export type TabsSlice = {
       tabId: string
       targetGroupId?: string
       precedingTabIds: readonly string[]
-    }
+    },
+    /** A fresh id instead of the root id, which a tab window may hold while this window has no group. */
+    options?: { freshId?: boolean }
   ) => string
   focusGroup: (worktreeId: string, groupId: string) => void
   closeEmptyGroup: (worktreeId: string, groupId: string) => boolean
@@ -200,8 +204,6 @@ export type TabsSlice = {
     renderableTabCount: number
     activeRenderableTabId: string | null
   }
-  /** Reconciles many workspaces through one store write instead of one per workspace. */
-  reconcileWorktreeTabModels: (worktreeIds: readonly string[]) => void
   hydrateTabsSession: (
     session: WorkspaceSessionState,
     options?: WorkspaceSessionHydrationOptions

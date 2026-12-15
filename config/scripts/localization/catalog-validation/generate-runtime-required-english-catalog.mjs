@@ -10,7 +10,10 @@ import {
   readRuntimeRequiredCatalogsForSurface,
   writeForkRuntimeRequiredCatalogForSurface
 } from './fork-english-catalog.mjs'
-import { collectLocalizationReferences } from './verify-localization-catalog.mjs'
+import {
+  collectLocalizationReferences,
+  reportRawElementTranslationViolations
+} from './verify-localization-catalog.mjs'
 import { readLocalizationSurface } from './localization-surfaces.mjs'
 
 // i18next resolves CLDR plural suffixes only from catalog, never defaultValue.
@@ -115,6 +118,9 @@ export async function main(root = process.cwd(), argv = process.argv.slice(2), s
   const catalogEntries = flattenCatalogEntries(await readEnglishCatalogForSurface(root, surface))
   const references =
     sharedReferences ?? (await collectLocalizationReferences(root, surface.sourceRoots))
+  if (reportRawElementTranslationViolations(references)) {
+    return 1
+  }
   const requiredKeys = collectRuntimeRequiredKeys(
     catalogEntries,
     references,

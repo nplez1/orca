@@ -5,7 +5,7 @@ import { ExternalLink, RefreshCw, Settings } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { JENKINS_INTEGRATION_SETTINGS_TARGET_ID } from '@/components/settings/navigation/settings-navigation-types'
 import { rendersEveryStep } from '../../../../../../shared/check-step-visibility'
 import type { CheckDetailsErrorAction } from '@/lib/check-details-error-action'
@@ -117,7 +117,7 @@ export function CheckRunDetailsPanel({
   viewStateScopeId?: string
   contextKey?: string
 }): React.JSX.Element {
-  const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
+  const openSettingsTarget = appStoreActions.openSettingsTarget
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const {

@@ -254,6 +254,7 @@ export function queueWorkspaceDelete<T>(
     Pick<RemoveManagedWorktreeOptions, 'deleteBranch'> & {
       deleteRemoteBranch?: boolean
       approvedNestedWorktrees?: readonly NestedWorktreeRemovalApproval[]
+      replyBeforeCallerStop?: boolean
     },
   resolve: () => Promise<RuntimeWorktreeRemovalTarget>,
   /** Called with the resolved target and the normalized flags, plus the caller's host when it named one. */
@@ -277,7 +278,10 @@ export function queueWorkspaceDelete<T>(
   const options: LifecycleDeleteOptions = {
     // Why keyed: deleting and keeping the branch differ; a retry must not join the other's reply.
     // A reviewed nested delete must not share a plain delete's reply, which refuses the nesting.
-    key: `${getRuntimeWorktreeRemovalOptionsKey({ ...removal, deleteRemoteBranch })}${requested.approvedNestedWorktrees ? `:nested:${JSON.stringify(requested.approvedNestedWorktrees)}` : ''}`,
+    // A caller-first delete owns its own early-reply callback and must never coalesce with another.
+    key: requested.replyBeforeCallerStop
+      ? null
+      : `${getRuntimeWorktreeRemovalOptionsKey({ ...removal, deleteRemoteBranch })}${requested.approvedNestedWorktrees ? `:nested:${JSON.stringify(requested.approvedNestedWorktrees)}` : ''}`,
     force: removal.allowUnverifiedPtyStop,
     label: getExplicitWorktreeIdSelector(selector) ?? selector
   }

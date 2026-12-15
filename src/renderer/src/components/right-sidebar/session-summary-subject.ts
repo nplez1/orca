@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { isSessionSummaryHostSupported } from '../../../../shared/session-summary-host'
@@ -45,7 +46,7 @@ export function selectSessionSummaryPaneKey(
 }
 
 export function useSessionSummaryPaneKey(): string | null {
-  const worktreeId = useAppStore((state) => state.activeWorktreeId)
+  const worktreeId = useAppStoreKey('activeWorktreeId')
   return useAppStore((state) => selectSessionSummaryPaneKey(state, worktreeId))
 }
 
@@ -57,7 +58,7 @@ export function useSessionSummaryPaneKey(): string | null {
  * connection, so the request is the only thing that says the session is not local.
  */
 export function useSessionSummaryExecutionHostId(): ExecutionHostId | null {
-  const worktreeId = useAppStore((state) => state.activeWorktreeId)
+  const worktreeId = useAppStoreKey('activeWorktreeId')
   return useAppStore((state) =>
     worktreeId ? getExecutionHostIdForWorktree(state, worktreeId) : null
   )
@@ -148,14 +149,14 @@ function resolveParkedSessionRef(
 export function useSessionSummarySessionRef(
   paneKey: string | null
 ): SessionSummarySessionRef | null {
-  const live = useAppStore((state) =>
-    paneKey ? state.agentStatusByPaneKey.get(paneKey) : undefined
+  const live = useAppStoreKey('agentStatusByPaneKey', (agentStatusByPaneKey) =>
+    paneKey ? agentStatusByPaneKey.get(paneKey) : undefined
   )
-  const sleeping = useAppStore((state) =>
-    paneKey ? state.sleepingAgentSessionsByPaneKey[paneKey] : undefined
+  const sleeping = useAppStoreKey('sleepingAgentSessionsByPaneKey', (byPaneKey) =>
+    paneKey ? byPaneKey[paneKey] : undefined
   )
-  const retained = useAppStore((state) =>
-    paneKey ? state.agentConversationsByPaneKey[paneKey] : undefined
+  const retained = useAppStoreKey('agentConversationsByPaneKey', (byPaneKey) =>
+    paneKey ? byPaneKey[paneKey] : undefined
   )
   return useMemo(
     () => resolveSessionSummarySessionRef({ live, sleeping, retained }),

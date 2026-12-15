@@ -36,7 +36,9 @@ export async function materializeRuntimeLocalWorktree<T>(args: {
   request: RuntimeManagedWorktreeCreateArgs
   repo: Repo
   store: RuntimeStore
-  settings: Parameters<typeof getWorktreeCreationLayout>[1]
+  settings: Parameters<typeof getWorktreeCreationLayout>[1] & {
+    refreshLocalBaseRefOnWorktreeCreate?: boolean
+  }
   created: GitWorktreeInfo
   remoteTrackingBase: RemoteTrackingBase | null
   sparseDirectories: string[]
@@ -54,7 +56,12 @@ export async function materializeRuntimeLocalWorktree<T>(args: {
   taskFolderRootPath?: string
   onMetadataPersisted: (worktree: Worktree) => T
   timing: WorktreeCreateTimingRecorder
-}): Promise<{ worktree: Worktree; metadataResult: T; materializationWarning?: string }> {
+}): Promise<{
+  worktree: Worktree
+  metadataResult: T
+  staleBaseWarning?: string
+  materializationWarning?: string
+}> {
   const {
     request,
     repo,
@@ -86,6 +93,7 @@ export async function materializeRuntimeLocalWorktree<T>(args: {
         taskRootPath: args.taskFolderRootPath,
         anchorCheckoutPath: created.path,
         branchName,
+        refreshRemoteBase: settings.refreshLocalBaseRefOnWorktreeCreate,
         memberBaseBranches: request.memberBaseBranches
       })
     } catch (error) {
@@ -174,11 +182,10 @@ export async function materializeRuntimeLocalWorktree<T>(args: {
         ...(request.pendingFirstAgentMessageRename === true && effectiveCreatedWithAgent
           ? { pendingFirstAgentMessageRename: true }
           : {}),
-        ...(request.automationProvenance
-          ? { automationProvenance: request.automationProvenance }
-          : {}),
-        ...(request.cliProvenance ? { cliProvenance: request.cliProvenance } : {}),
-        ...(request.botOwner ? { botOwner: request.botOwner } : {}),
+        automationProvenance: request.automationProvenance,
+        cliProvenance: request.cliProvenance,
+        orchestrationProvenance: request.orchestrationProvenance,
+        botOwner: request.botOwner,
         creatorProvenance: request.creatorProvenance ?? { kind: 'host' },
         ...(request.comment !== undefined ? { comment: request.comment } : {}),
         ...(request.manualOrder !== undefined ? { manualOrder: request.manualOrder } : {}),
@@ -216,7 +223,14 @@ export async function materializeRuntimeLocalWorktree<T>(args: {
     localWorktreeGitOptions,
     timing
   )
-  return { worktree, metadataResult, ...(materializationWarning ? { materializationWarning } : {}) }
+  return {
+    worktree,
+    metadataResult,
+    ...(materializedTaskFolder?.staleBaseWarning
+      ? { staleBaseWarning: materializedTaskFolder.staleBaseWarning }
+      : {}),
+    ...(materializationWarning ? { materializationWarning } : {})
+  }
 }
 
 /** Repo-configured files a fresh checkout lacks: symlinks, shared directories and .worktreeinclude copies. */

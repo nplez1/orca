@@ -78,6 +78,8 @@ export type ProcessResult = {
   deadlineOverrunMs?: number
   /** True when stdout or stderr exceeded `maxOutputBytes` and was clipped. */
   outputTruncated?: boolean
+  stdoutTruncated?: boolean
+  stderrTruncated?: boolean
 }
 
 export const DEFAULT_PROCESS_TIMEOUT_MS = 30_000

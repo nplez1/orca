@@ -9,7 +9,7 @@ import {
   type CheckoutRegistrationAfterTrash
 } from '../../../workspaces/removal/worktree-registration-after-trash'
 import { prepareRegisteredLocalWorktreeRemoval } from './registered-local-worktree-preflight'
-import { getWorktreeSharedLinkPaths } from '../../../git/worktrees/content-paths/worktree-shared-directories'
+import { getWorktreeSharedLinkPathsAsync } from '../../../git/worktrees/content-paths/worktree-shared-directories'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { usesNativeWindowsRemoval } from '../../../git/worktrees/removal/windows-worktree-removal'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -65,7 +65,8 @@ export async function removeRegisteredLocalWorktree(
   archiveHookOutcome?: Pick<
     RemoveWorktreeResult,
     'archiveHookOverride' | 'archiveHookRan' | 'archiveHookSkipped'
-  >
+  >,
+  preloadedLinkedPaths?: string[]
 ): Promise<RemoveWorktreeResult> {
   const canonicalWorktreePath = registeredWorktree.path
   await assertStoredWorktreeCompanionsClean(
@@ -75,7 +76,7 @@ export async function removeRegisteredLocalWorktree(
     args.force,
     removalHostId
   )
-  const linkedPaths = getWorktreeSharedLinkPaths(repo)
+  const linkedPaths = preloadedLinkedPaths ?? (await getWorktreeSharedLinkPathsAsync(repo))
   const includePaths = await getConfiguredWorktreeIncludePaths(repo.path)
   await removeStaleWorktreeMaterializationStagingDirectories(canonicalWorktreePath, [
     ...linkedPaths,
@@ -89,7 +90,8 @@ export async function removeRegisteredLocalWorktree(
     localOptions: localWorktreeGitOptions,
     hasLocalOptions: hasLocalWorktreeGitOptions,
     linkedPaths,
-    prelistedWorktrees: !args.expectedCheckout ? prelistedWorktrees : undefined,
+    prelistedWorktrees:
+      !args.expectedCheckout && preloadedLinkedPaths ? prelistedWorktrees : undefined,
     beforeUnlockCheck: (refreshed) => {
       if (args.expectedCheckout) {
         assertNestedWorktreeRemovalApproval([refreshed], [args.expectedCheckout])

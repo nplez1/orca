@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { HostedReviewInfo } from '../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
@@ -75,11 +76,11 @@ export function useWorkspaceReviewSelection({
   worktree: Worktree | null | undefined
 }): WorkspaceReviewSelection {
   const worktreeId = worktree?.id ?? null
-  const storedKey = useAppStore((s) =>
-    worktreeId ? s.workspaceReviewSelectionByWorktree[worktreeId] : undefined
+  const storedKey = useAppStoreKey('workspaceReviewSelectionByWorktree', (selectionByWorktree) =>
+    worktreeId ? selectionByWorktree[worktreeId] : undefined
   )
-  const selectWorkspaceReview = useAppStore((s) => s.selectWorkspaceReview)
-  const fetchHostedReviewForBranch = useAppStore((s) => s.fetchHostedReviewForBranch)
+  const selectWorkspaceReview = appStoreActions.selectWorkspaceReview
+  const fetchHostedReviewForBranch = appStoreActions.fetchHostedReviewForBranch
 
   const activeProvider = activeReview?.provider ?? null
   const activeNumber = activeReview?.number ?? null
@@ -116,7 +117,9 @@ export function useWorkspaceReviewSelection({
         : null,
     [selectedAttachment, worktree, repo, runtimeVersion]
   )
-  const cacheEntry = useAppStore((s) => (request ? s.hostedReviewCache[request.key] : undefined))
+  const cacheEntry = useAppStoreKey('hostedReviewCache', (hostedReviewCache) =>
+    request ? hostedReviewCache[request.key] : undefined
+  )
   const canRead =
     request !== null && canReadWorkspaceReferenceReview(request, activeReview?.provider)
   // Why the workspace's own review is excluded: the pane's branch path already fetched it, and a

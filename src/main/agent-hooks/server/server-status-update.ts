@@ -76,6 +76,7 @@ export abstract class AgentHookServerStatusUpdate extends AgentHookServerScreenP
       return undefined
     }
     if (rootContext.exited) {
+      this.noteQuitHook(payload.paneKey, incoming)
       this.reconcileEndedProcessForPaneKeys([payload.paneKey], {
         preserveResumeIdentity: true,
         endedPresence: payload.agentPresence

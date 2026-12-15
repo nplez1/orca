@@ -17,7 +17,8 @@ import {
 } from '../../../../shared/jira/jira-board-selection'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { useTranslate } from '@/i18n/use-translate'
 import { useJiraBoardRuntimeSettingsForHost, useJiraBoardSearch } from '../jira-board-search'
 import { SearchableSetting } from './section-layout/SearchableSetting'
@@ -36,8 +37,8 @@ export function JiraBoardSettings({
   updateSettingsOrThrow
 }: JiraBoardSettingsProps): React.JSX.Element {
   const t = useTranslate()
-  const jiraStatus = useAppStore((state) => state.jiraStatus)
-  const checkJiraConnection = useAppStore((state) => state.checkJiraConnection)
+  const jiraStatus = useAppStoreKey('jiraStatus')
+  const checkJiraConnection = appStoreActions.checkJiraConnection
   useEffect(() => {
     void checkJiraConnection()
   }, [checkJiraConnection])

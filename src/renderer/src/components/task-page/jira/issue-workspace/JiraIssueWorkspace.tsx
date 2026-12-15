@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from 'react'
 import * as VisuallyHidden from 'radix-ui/visually-hidden'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { JiraIssue } from '../../../../../../shared/jira/jira-types'
 import {
   getTaskSourceCacheScope,
@@ -65,7 +65,7 @@ export default function JiraIssueWorkspace({
     (target: JiraIssue) => onUse(target, sourceContext),
     [onUse, sourceContext]
   )
-  const jiraStatus = useAppStore((s) => s.jiraStatus)
+  const jiraStatus = useAppStoreKey('jiraStatus')
   const providerSettings: RuntimeJiraSettings = sourceContext
   // Why derived rather than resolved twice: the image target and the RPC source must name the
   // same host, or the detail renders one server's issue beside another server's images. Why the

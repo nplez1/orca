@@ -117,6 +117,16 @@ export async function listAiVaultSessions(
         includeAntigravitySummaryReaders: true,
         includeAntigravityIdeSessions: args?.includeAntigravityIdeSessions === true
       })
+      const scanProgressWithAliases: LocalAiVaultScanProgressHandle = {
+        ...scanProgress,
+        partialSessions: (sessions) => {
+          const aliased = attachAiVaultScopeCwdAliases(
+            { sessions, issues: [], scannedAt: '' },
+            scope
+          ).sessions
+          scanProgress.partialSessions?.(aliased)
+        }
+      }
       const scanned = await scanAiVaultSessionsInBackground(
         {
           includeAntigravityIdeSessions: args?.includeAntigravityIdeSessions,
@@ -138,7 +148,7 @@ export async function listAiVaultSessions(
           ...(args?.force === true ? { refresh: true } : {}),
           ...(query ? { query } : {})
         },
-        scanProgress
+        scanProgressWithAliases
       )
       const result = carryOverUnconfirmedWslSessions(
         key,

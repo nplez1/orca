@@ -1,6 +1,7 @@
 import { realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import { markQoderWorkspaceTrusted } from '../../qoder/workspace-trust'
 import { markQwenWorkspaceTrusted } from '../../qwen-code/workspace-trust'
 import {
@@ -18,6 +19,7 @@ import {
   type ClaudeTrustConfigTarget,
   grantClaudeWorkspaceTrust
 } from '../../claude/configuration/claude-folder-trust-file'
+import { resolveClaudeGitTrustRoot } from '../../claude/configuration/claude-git-trust-root'
 import { isTooBroadToPreTrust } from '../../../shared/agent-launch/permissions/workspace-pretrust-scope'
 
 /** Resolve trust on the agent’s execution host, including WSL guests and SSH relays. */
@@ -43,7 +45,13 @@ export type WorkspaceTrustHost = {
 export function launchedAgentHome(
   launchEnv: Record<string, string | undefined> | undefined
 ): string {
-  return (process.platform === 'win32' ? launchEnv?.USERPROFILE : launchEnv?.HOME) || homedir()
+  return (
+    readEnvironmentVariable(
+      launchEnv ?? {},
+      process.platform === 'win32' ? 'USERPROFILE' : 'HOME',
+      process.platform
+    ) || homedir()
+  )
 }
 
 /** Never prewrite home/root trust for agents whose trust lookup includes descendants. */
@@ -99,13 +107,19 @@ async function wouldTrustAHome(storedPath: string, homes: readonly string[]): Pr
 async function writePreset(
   preset: AgentTrustPreset,
   storedPath: string,
-  host: WorkspaceTrustHost
+  host: WorkspaceTrustHost,
+  homes: readonly string[]
 ): Promise<void> {
   switch (preset) {
     case 'claude': {
       const target = await host.claudeConfig()
       if (target) {
-        await grantClaudeWorkspaceTrust(target, storedPath)
+        const gitRoot = await resolveClaudeGitTrustRoot(storedPath)
+        const extraPaths =
+          gitRoot && gitRoot !== storedPath && !(await wouldTrustAHome(gitRoot, homes))
+            ? [gitRoot]
+            : []
+        await grantClaudeWorkspaceTrust(target, storedPath, extraPaths)
       }
       return
     }
@@ -139,10 +153,10 @@ async function writePreset(
 async function writePresetAfterHomeGuard(
   preset: AgentTrustPreset,
   storedPath: string,
-  host: WorkspaceTrustHost
+  host: WorkspaceTrustHost,
+  homes: readonly string[]
 ): Promise<void> {
   if (AGENT_TRUST_INHERITS_FROM_A_HOME[preset] || AGENT_TRUST_UNSAFE_AT_A_HOME.has(preset)) {
-    const homes = host.homes.filter((home): home is string => Boolean(home))
     if (homes.length === 0 || (await wouldTrustAHome(storedPath, homes))) {
       return
     }
@@ -151,11 +165,11 @@ async function writePresetAfterHomeGuard(
   // behind them, and a late grant still runs in queue order.
   if (preset === 'antigravity') {
     await runExclusivelyForCodexTrustConfig(getAntigravityTrustLedgerPath(), () =>
-      writePreset(preset, storedPath, host)
+      writePreset(preset, storedPath, host, homes)
     )
     return
   }
-  await writePreset(preset, storedPath, host)
+  await writePreset(preset, storedPath, host, homes)
 }
 
 /**
@@ -170,8 +184,9 @@ export async function applyWorkspaceTrustOnThisHost(
 ): Promise<void> {
   try {
     const host = describeHost()
+    const homes = host.homes.filter((home): home is string => Boolean(home))
     await awaitAgentTrustWriteWithinDeadline(
-      writePresetAfterHomeGuard(preset, workspacePath, host),
+      writePresetAfterHomeGuard(preset, workspacePath, host, homes),
       { preset, workspacePath, deadlineMs: host.deadlineMs }
     )
   } catch (error) {

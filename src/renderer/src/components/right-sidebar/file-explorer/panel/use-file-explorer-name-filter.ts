@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getFileExplorerOperationOwnerFromState } from '../navigation/file-explorer-operation-owner'
 import {
   useRuntimeFileListForWorktree,
@@ -50,7 +51,10 @@ export function useFileExplorerNameFilter({
 }): UseFileExplorerNameFilterResult {
   const hasNameFilterQuery = query.trim().length > 0
   const queryTooLarge = useMemo(() => isNameFilterQueryTooLarge(query), [query])
-  const showGitIgnoredFiles = useAppStore((state) => state.settings?.showGitIgnoredFiles ?? true)
+  const showGitIgnoredFiles = useAppStoreKey(
+    'settings',
+    (settings) => settings?.showGitIgnoredFiles ?? true
+  )
   const operationOwnerForLease = useAppStore(
     useShallow((state) => getFileExplorerOperationOwnerFromState(state, activeWorktreeId))
   )

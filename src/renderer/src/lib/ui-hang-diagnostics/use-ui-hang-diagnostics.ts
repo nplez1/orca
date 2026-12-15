@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { UiHangSurface } from '../../../../shared/ui-hang-diagnostics-types'
-import { useAppStore } from '../../store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { startUiHangProbe } from './probe'
 
 /**
@@ -9,7 +9,10 @@ import { startUiHangProbe } from './probe'
  * happens to be open.
  */
 export function useUiHangDiagnostics(surface: UiHangSurface = 'main'): void {
-  const enabled = useAppStore((state) => state.settings?.uiHangDiagnosticsEnabled === true)
+  const enabled = useAppStoreKey(
+    'settings',
+    (settings) => settings?.uiHangDiagnosticsEnabled === true
+  )
 
   useEffect(() => {
     if (!enabled) {

@@ -1,3 +1,4 @@
+import { getAccountsGeminiSearchEntries } from '../accounts-gemini-search'
 import { translate } from '../../../../i18n/i18n'
 import type { Translate } from '../../../../i18n/use-translate'
 import { Label } from '../../../ui/label'
@@ -5,7 +6,7 @@ import { Switch } from '../../../ui/switch'
 import { useAppStore } from '../../../../store'
 import { AgentIcon } from '../../../agent/icons/AgentIcon'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
-import { SettingsGroup } from '../../section-layout/SettingsGroup'
+import { AccountProvider } from '../account-provider'
 import type { AccountsPaneSectionModel } from '../accounts-pane-types'
 
 /**
@@ -28,15 +29,7 @@ export function GeminiCliCredentialsSetting({
         'auto.components.settings.AccountsPane.d676c41fc6',
         'Extracts OAuth credentials from your local Gemini CLI installation to authenticate with Google. This uses credentials issued to the Gemini CLI app, not Orca. May break if Google updates the CLI. Use at your own risk.'
       )}
-      keywords={[
-        'gemini',
-        'cli',
-        'oauth',
-        'credentials',
-        'experimental',
-        'rate limit',
-        'status bar'
-      ]}
+      keywords={getAccountsGeminiSearchEntries()[0]?.keywords}
       className="flex items-center justify-between gap-4 py-3"
     >
       <div className="space-y-0.5">
@@ -80,22 +73,27 @@ export function renderGeminiAccountsSection(
   model: AccountsPaneSectionModel,
   t: Translate = translate
 ): React.JSX.Element {
+  const { settings } = model
   return (
-    <div key="gemini" id="accounts-gemini" className="scroll-mt-6">
-      <SettingsGroup
-        title={
-          <span className="flex items-center gap-2">
-            <AgentIcon agent="gemini" size={16} />
-            {t('auto.components.settings.AccountsPane.0c64dc2a64', 'Gemini CLI (legacy)')}
-          </span>
-        }
-        description={t(
-          'auto.components.settings.AccountsPane.973741a871',
-          'Keep existing Gemini CLI sessions available. Gemini credentials do not sign you into Antigravity.'
-        )}
-      >
-        <GeminiCliCredentialsSetting model={model} t={t} />
-      </SettingsGroup>
-    </div>
+    <AccountProvider
+      key="gemini"
+      id="accounts-gemini"
+      usageOnly
+      name="Gemini CLI"
+      limits={model.geminiUsage}
+      configured={settings.geminiCliOAuthEnabled}
+      title={
+        <span className="flex items-center gap-2">
+          <AgentIcon agent="gemini" size={16} />
+          {t('auto.components.settings.AccountsPane.0c64dc2a64', 'Gemini CLI (legacy)')}
+        </span>
+      }
+      description={t(
+        'auto.components.settings.AccountsPane.973741a871',
+        'Keep existing Gemini CLI sessions available. Gemini credentials do not sign you into Antigravity.'
+      )}
+    >
+      <GeminiCliCredentialsSetting model={model} t={t} />
+    </AccountProvider>
   )
 }

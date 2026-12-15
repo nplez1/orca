@@ -18,6 +18,7 @@ import type {
 import type { PendingAgentStatusEvent } from './agent-status-bridge-types'
 import { isAgentStatusRoutingReady } from '../agent-status-routing-readiness'
 import { noteTerminalWorkerRestartOffers } from '../../../components/native-chat-recovery/offers/native-chat-resume-on-restart-store'
+import { clearAgentHookCompletionCoordinator } from '../../../components/terminal-pane/agent-completion/hook-lane/agent-hook-completion-notifications'
 
 /** An already delivered event for the pane naming a refused conversation would restore it. */
 function dropEventsRestoringRefused(
@@ -141,6 +142,7 @@ export function registerAgentStatusListeners(args: {
       ) {
         return
       }
+      clearAgentHookCompletionCoordinator(data.paneKey)
       store.removeAgentStatus(data.paneKey)
     }
   )

@@ -1,4 +1,11 @@
 import { useCallback } from 'react'
+import {
+  canHidePoppedOut,
+  isProjectWindow,
+  isSingleWorkspaceWindow,
+  isTabWindow
+} from '@/lib/workspace/ownership/window-ownership-client'
+import { getWorkspaceMarkerWindowKey } from '@/lib/workspace/ownership/window-ownership-index'
 import { useAppStore } from '@/store'
 import {
   selectSidebarFilterState,
@@ -137,43 +144,61 @@ function getRevealTargetHostId(state: AppState, worktree: Worktree, repo: Repo |
   return getWorktreeExecutionHostId(worktree, repo, defaultHostId)
 }
 
-/** Turn off the shared filters hiding one workspace; the fork's status filter is left alone. */
 export function revealWorkspaceRowFilters(worktree: Worktree): void {
   // Read per workspace: filterRepoIds appends, so a stale snapshot would drop earlier reveals.
   const state = useAppStore.getState()
   const repo = state.repos.find((candidate) => candidate.id === worktree.repoId)
+  const targetHostId = getRevealTargetHostId(state, worktree, repo)
   const context = {
     state,
     statuses: readRuntimeStatuses(),
     worktree,
     repo,
-    targetHostId: getRevealTargetHostId(state, worktree, repo)
+    targetHostId
   }
-  for (const key of activeWorkspaceRowFilterKeys(sidebarWorkspaceRowFilters(state))) {
+  const projectScoped = isProjectWindow() || isSingleWorkspaceWindow()
+  for (const key of activeWorkspaceRowFilterKeys(
+    sidebarWorkspaceRowFilters(state, { ignoreProjectAndHost: projectScoped })
+  )) {
     REVEAL_WORKSPACE[key](context)
+  }
+  if (
+    canHidePoppedOut() &&
+    state.hidePoppedOutWorkspaces &&
+    getWorkspaceMarkerWindowKey(worktree.id, targetHostId) !== null
+  ) {
+    state.setHidePoppedOutWorkspaces(false)
+  }
+  // The status filter is fork-only and not a shared filter key, so it reveals separately.
+  if (
+    worktree.workspaceStatus &&
+    state.hiddenWorkspaceStatusIds.includes(worktree.workspaceStatus)
+  ) {
+    state.setHiddenWorkspaceStatusIds(
+      state.hiddenWorkspaceStatusIds.filter((id) => id !== worktree.workspaceStatus)
+    )
   }
 }
 
 export function useSidebarWorktreeFilters() {
+  const tabWindow = isTabWindow()
+  const projectScoped = isProjectWindow() || isSingleWorkspaceWindow()
+  const ignorePoppedOut = !canHidePoppedOut()
   const filterState = useAppStore(selectSidebarFilterState)
 
-  const revealWorkspaceFilters = useCallback((worktree: Worktree) => {
-    revealWorkspaceRowFilters(worktree)
-    // The status filter is fork-only and not a shared filter key, so it reveals separately.
-    const state = useAppStore.getState()
-    if (
-      worktree.workspaceStatus &&
-      state.hiddenWorkspaceStatusIds.includes(worktree.workspaceStatus)
-    ) {
-      state.setHiddenWorkspaceStatusIds(
-        state.hiddenWorkspaceStatusIds.filter((id) => id !== worktree.workspaceStatus)
-      )
-    }
-  }, [])
+  const revealWorkspaceFilters = useCallback(
+    (worktree: Worktree) => revealWorkspaceRowFilters(worktree),
+    []
+  )
 
   return {
     filterState,
-    hasFilters: sidebarHasActiveFilters(filterState),
+    hasFilters: tabWindow
+      ? false
+      : sidebarHasActiveFilters(filterState, {
+          ignoreProjectAndHost: projectScoped,
+          ignorePoppedOut
+        }),
     clearFilters: clearSidebarFiltersKeepingActiveRow,
     revealWorkspaceFilters
   }

@@ -125,7 +125,9 @@ export function runProcess(
           ...(spec.captureStderrAsBytes ? { stderrBytes: stderr.buffer() } : {}),
           timedOut,
           ...deadlineOverrunField(deadlineOverrunMs),
-          outputTruncated: stdout.truncated() || stderr.truncated()
+          outputTruncated: stdout.truncated() || stderr.truncated(),
+          stdoutTruncated: stdout.truncated(),
+          stderrTruncated: stderr.truncated()
         })
       )
 

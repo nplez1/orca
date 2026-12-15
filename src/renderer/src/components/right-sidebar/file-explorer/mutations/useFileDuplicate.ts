@@ -6,6 +6,7 @@ import { copyFileIntoDir, fileExplorerGuardContext } from './file-explorer-copy-
 import { extractIpcErrorMessage } from './useFileExplorerMoveDrop'
 import { captureFileExplorerOperationGuard } from '../navigation/file-explorer-operation-owner'
 import { translate } from '@/i18n/i18n'
+import { dropFileExplorerHistoryThrough, getFileExplorerHistoryMark } from './fileExplorerUndoRedo'
 
 type UseFileDuplicateParams = {
   activeWorktreeId: string | null
@@ -36,6 +37,7 @@ export function useFileDuplicate({
         )
 
       const run = async (): Promise<void> => {
+        const historyMark = getFileExplorerHistoryMark()
         try {
           const operationGuard = captureFileExplorerOperationGuard(
             activeWorktreeId,
@@ -51,6 +53,8 @@ export function useFileDuplicate({
           toast.error(failedMessage(err))
           return
         }
+
+        dropFileExplorerHistoryThrough(historyMark)
 
         // Refresh failures must not report an already-successful copy as failed.
         try {

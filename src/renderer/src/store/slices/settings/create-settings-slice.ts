@@ -1,9 +1,6 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
-import {
-  runtimeStatusSubscriptionsFor,
-  type RuntimeStatuses
-} from '../runtime-status/views/runtime-status-subscriptions'
+import { runtimeStatusSubscriptionsFor } from '../runtime-status/views/runtime-status-subscriptions'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { toast } from 'sonner'
 import {
@@ -18,7 +15,10 @@ import {
   enablesNewTuiAgents,
   refreshDetectedAgentInventories
 } from '../agent-enablement-redetection'
-import { isRuntimeCatalogListingStale } from '../runtime-status/runtime-status-hydration'
+import {
+  hasCompleteRuntimeStatusCoverage,
+  isRuntimeCatalogListingStale
+} from '../runtime-status/runtime-status-hydration'
 import { bumpProviderRuntimeSessionGeneration } from '@/runtime/hosts/observations/provider-runtime-context'
 import { translate } from '@/i18n/i18n'
 import {
@@ -125,17 +125,6 @@ async function persistSettingsUpdates(
     onAcknowledged,
     set
   })
-}
-
-/** Every known host has a recorded status entry, and no entry survives for a host that is gone. */
-function hasCompleteRuntimeStatusCoverage(
-  runtimeEnvironments: AppState['runtimeEnvironments'],
-  statuses: RuntimeStatuses
-): boolean {
-  return (
-    new Set(runtimeEnvironments.map(({ id }) => id)).size === statuses.size &&
-    runtimeEnvironments.every(({ id }) => statuses.has(id))
-  )
 }
 
 async function verifyRuntimeEnvironmentReachable(environmentId: string | null): Promise<void> {

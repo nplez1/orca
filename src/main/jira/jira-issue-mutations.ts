@@ -11,7 +11,7 @@ import { acquire, release } from './request-queue'
 import { apiBasePath, jiraRequest, JiraApiError } from './authenticated-request'
 import { clearToken, getClients, isAuthError } from './client'
 import { JIRA_AGILE_API } from './jira-agile-api'
-import { issueUrl, toBodyText } from './jira-issue-mapping'
+import { issueUrl, toBodyText, toCustomFieldValue } from './jira-issue-mapping'
 import { markdownCommentBody } from './jira-comment-body'
 import type { JiraRecord } from './jira-record-pages'
 import {
@@ -75,7 +75,7 @@ function applyCustomFieldValues(
       continue
     }
     if (value !== null && value !== '') {
-      target[fieldKey] = value
+      target[fieldKey] = mode === 'create' ? toCustomFieldValue(site, fieldKey, value) : value
     } else if (mode === 'update') {
       target[fieldKey] = value
     }

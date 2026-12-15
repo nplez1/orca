@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react'
 import { detectLanguage } from '../../../../shared/editor-language/editor-language-detect'
 import { joinPath } from '@/lib/path'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { getOpenedEditFileIdAfterOpen } from '@/store/slices/editor/file-ids/editor-file-ids'
 import type {
   GitBranchChangeEntry,
@@ -143,11 +144,11 @@ export function usePRCommentCodeNavigation({
   /** The review's base branch; a compare against any other base is not the review's diff. */
   reviewBaseRefName: string | null | undefined
 }): (comment: PRComment) => boolean {
-  const openFile = useAppStore((s) => s.openFile)
-  const openBranchDiff = useAppStore((s) => s.openBranchDiff)
-  const setEditorViewMode = useAppStore((s) => s.setEditorViewMode)
-  const setPendingEditorReveal = useAppStore((s) => s.setPendingEditorReveal)
-  const setScrollToDiffCommentId = useAppStore((s) => s.setScrollToDiffCommentId)
+  const openFile = appStoreActions.openFile
+  const openBranchDiff = appStoreActions.openBranchDiff
+  const setEditorViewMode = appStoreActions.setEditorViewMode
+  const setPendingEditorReveal = appStoreActions.setPendingEditorReveal
+  const setScrollToDiffCommentId = appStoreActions.setScrollToDiffCommentId
   const pendingRevealFramesRef = useRef<number[]>([])
 
   return useCallback(

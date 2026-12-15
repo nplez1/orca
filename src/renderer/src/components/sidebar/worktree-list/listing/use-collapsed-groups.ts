@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { shouldMergeSameBranchCards } from '../grouping/same-branch-row-merge'
 import type { WorktreeOccurrencePlan } from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
 import { getWorktreeRevealCollapsedGroupKeys } from '../navigation/worktree-reveal-group-keys'
@@ -58,9 +58,9 @@ export function useEffectiveCollapsedGroups(args: {
     folderWorkspaces,
     defaultHostId
   } = args
-  const mergeSameBranchWorkspaces = useAppStore((s) => s.mergeSameBranchWorkspaces)
-  const workspaceHostScope = useAppStore((s) => s.workspaceHostScope)
-  const visibleWorkspaceHostIds = useAppStore((s) => s.visibleWorkspaceHostIds)
+  const mergeSameBranchWorkspaces = useAppStoreKey('mergeSameBranchWorkspaces')
+  const workspaceHostScope = useAppStoreKey('workspaceHostScope')
+  const visibleWorkspaceHostIds = useAppStoreKey('visibleWorkspaceHostIds')
   const mergeSameBranchCards = shouldMergeSameBranchCards({
     groupBy,
     mergeSameBranchWorkspaces,

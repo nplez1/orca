@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { jiraGetIssue } from '../runtime/jira/runtime-jira-client'
 import type { RuntimeJiraSettings } from '@/runtime/jira/runtime-jira-target'
 import type { JiraIssue } from '../../../shared/jira/jira-types'
@@ -30,7 +30,7 @@ export function useJiraIssueWorkspaceRefresh({
   refreshSignal: number
   setFullIssue: (issue: JiraIssue | null) => void
 }): { refreshIssue: () => Promise<void>; refresh: () => Promise<void>; refreshing: boolean } {
-  const patchJiraIssue = useAppStore((s) => s.patchJiraIssue)
+  const patchJiraIssue = appStoreActions.patchJiraIssue
   const [refreshing, setRefreshing] = useState(false)
   const lastRefreshSignalRef = useRef(refreshSignal)
   // Why the issue, not the request: a refresh issued for one issue must never land on

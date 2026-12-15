@@ -17,6 +17,7 @@ import {
   type CodexBackendRequest
 } from './codex-backend-auth'
 import type { CodexRateLimitFetchOptions } from './codex-rate-limit-fetch-options'
+import { mapCodexCredits } from './codex-credit-balance'
 import { mapCodexRateLimitWindow } from './codex-rate-limit-window-mapper'
 import { mapBackendRateLimitResetCredits } from './codex-reset-credit-client'
 import { parseUsageRetryAfterMs } from '../usage-retry-after'
@@ -36,6 +37,7 @@ type BackendUsageResponse = {
     secondary_window?: BackendRateLimitWindow | null
   } | null
   spend_control?: BackendSpendControl | null
+  credits?: { has_credits?: boolean; unlimited?: boolean; balance?: string | number } | null
   rate_limit_reset_credits?: Parameters<typeof mapBackendRateLimitResetCredits>[0]
 }
 
@@ -226,6 +228,11 @@ export async function requestCodexBackendUsage(
   // account. A normal ChatGPT plan keeps its 5h/7d bars and must not grow a monthly one.
   const spend =
     session || weekly ? { monthly: null, allowance: null } : mapCodexSpendControl(payload)
+  const extraUsage = mapCodexCredits({
+    hasCredits: payload.credits?.has_credits,
+    unlimited: payload.credits?.unlimited,
+    balance: payload.credits?.balance
+  })
   return {
     provider: 'codex',
     session,
@@ -233,6 +240,7 @@ export async function requestCodexBackendUsage(
     ...(spend.monthly ? { monthly: spend.monthly } : {}),
     ...(spend.allowance ? { allowance: spend.allowance } : {}),
     planType: payload.plan_type,
+    ...(extraUsage ? { extraUsage } : {}),
     ...(payload.rate_limit_reset_credits !== undefined
       ? {
           rateLimitResetCredits:

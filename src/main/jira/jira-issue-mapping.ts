@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file the 2026-12 sync pushed over the budget through merged lines; splitting costs a permanent sync hunk. */
 import type {
   JiraCreateField,
   JiraCreateFieldAllowedValue,
@@ -10,7 +11,9 @@ import type {
   JiraUser
 } from '../../shared/jira/jira-types'
 import { renderedJiraHtmlToBody, type RenderedJiraHtmlOptions } from './jira-rendered-html'
+import { buildJiraCreateTextAdf } from '../../shared/jira/jira-create-adf'
 import { adfToMarkdownText, type AdfToMarkdownOptions } from './adf-markdown'
+import { isAdfInlineNode } from './adf-nodes'
 import {
   asRecord,
   asString,
@@ -210,6 +213,31 @@ export function mapJiraBody(
     return renderedJiraHtmlToBody(html, { siteUrl: site.siteUrl, ...renderedOptions })
   }
   return adfToMarkdownText(rawBody, adfOptions)
+}
+
+/** Callers do not know the site type, so paragraph fields get the format its REST version accepts here. */
+export function toCustomFieldValue(site: JiraSite, fieldKey: string, value: unknown): unknown {
+  if (fieldKey === 'environment' && typeof value === 'string') {
+    // The dialog's Environment is plain text, so Markdown marks in it stay literal.
+    return site.authType === 'server' ? value : buildJiraCreateTextAdf(value)
+  }
+  if (site.authType === 'server' && asRecord(value).type === 'doc') {
+    return adfPlainText(value)
+  }
+  return value
+}
+
+function adfPlainText(node: unknown): string {
+  const { type, text, content, attrs } = asRecord(node)
+  if (type === 'hardBreak') {
+    return '\n'
+  }
+  if (!Array.isArray(content)) {
+    // Mentions, emoji and inline cards keep their text in attrs, as adf-text-marks.ts reads them.
+    const { text: label, shortName, url } = asRecord(attrs)
+    return asString(text) || asString(label) || asString(shortName) || asString(url)
+  }
+  return content.map(adfPlainText).join(content.every(isAdfInlineNode) ? '' : '\n')
 }
 
 /** Site-specific custom field ids for agile data; discovered per site, see jira-agile-fields.ts. */

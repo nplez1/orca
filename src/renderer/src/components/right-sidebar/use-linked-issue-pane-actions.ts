@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { useActiveWorktree } from '../../store/workspaces/selection/use-selected-worktree'
 import { openHttpLink } from '../../lib/browser/navigation/http-link-routing'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
@@ -35,8 +35,8 @@ export type LinkedIssuePaneTarget = Pick<SupportedWorkspaceLinkedIssue, 'provide
 export function useLinkedIssuePaneActions(target?: LinkedIssuePaneTarget): LinkedIssuePaneActions {
   const t = useTranslate()
   const worktree = useActiveWorktree()
-  const updateWorktreeMeta = useAppStore((s) => s.updateWorktreeMeta)
-  const openModal = useAppStore((s) => s.openModal)
+  const updateWorktreeMeta = appStoreActions.updateWorktreeMeta
+  const openModal = appStoreActions.openModal
   const isMac = navigator.userAgent.includes('Mac')
   const worktreeId = worktree?.id
   // Why: a folder workspace stores its issue only through the creation-time

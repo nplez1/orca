@@ -32,6 +32,8 @@ export type ComposerModalData = {
   initialGitHubWorkItem?: GitHubWorkItem | null
   taskSourceContext?: TaskSourceContext | null
   initialWorkspaceTarget?: WorkspaceCreationTargetHint | null
+  /** Fix the project (and host) in project windows so created workspaces always belong to this window. */
+  lockProject?: boolean
   initialBaseBranch?: string
   /** Set when an existing workspace is being copied to another host: the name and branch are
    *  implied by that workspace, so the composer shows them as fixed facts. */

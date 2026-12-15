@@ -29,6 +29,7 @@ export type PersistedUIWriteBaseline = {
   hideDetachedHeadWorkspaces: boolean
   hiddenWorkspaceStatusIds: readonly string[]
   hideWorkspacesFromOtherDevices: boolean
+  hidePoppedOutWorkspaces: boolean
   mergeSameBranchWorkspaces: boolean
   alwaysShowDefaultBranchWorkspace: boolean
   explorerDisplayRootByWorktree: Record<string, string>
@@ -67,6 +68,7 @@ const PERSISTED_UI_WRITE_BASELINE_FIELD_SET = {
   hideDetachedHeadWorkspaces: true,
   hiddenWorkspaceStatusIds: true,
   hideWorkspacesFromOtherDevices: true,
+  hidePoppedOutWorkspaces: true,
   mergeSameBranchWorkspaces: true,
   alwaysShowDefaultBranchWorkspace: true,
   explorerDisplayRootByWorktree: true,
@@ -82,15 +84,52 @@ export const PERSISTED_UI_WRITE_BASELINE_FIELDS = Object.keys(
   PERSISTED_UI_WRITE_BASELINE_FIELD_SET
 ) as readonly (keyof PersistedUIWriteBaseline)[]
 
+/** A hydrated mirror: the write baseline plus the workspace choices a bot page's panel stands in for. */
+type PersistedUIWriteSource = PersistedUIWriteBaseline & {
+  rightSidebarOpenBeforeBots?: boolean | null
+  rightSidebarTabBeforeBots?: PersistedUIState['rightSidebarTab'] | null
+}
+
+/** A bot page's panel and tab are not the workspace choice; persist the choice they stand in for. */
+function persistedFieldValue(
+  source: PersistedUIWriteSource,
+  field: keyof PersistedUIWriteBaseline
+): unknown {
+  if (field === 'rightSidebarOpen') {
+    return source.rightSidebarOpenBeforeBots ?? source.rightSidebarOpen
+  }
+  if (field === 'rightSidebarTab') {
+    return source.rightSidebarTabBeforeBots ?? source.rightSidebarTab
+  }
+  return source[field]
+}
+
 /** Pick the writer-owned fields off a hydrated mirror (a structural superset). */
 export function capturePersistedUIWriteBaseline(
-  mirror: PersistedUIWriteBaseline
+  mirror: PersistedUIWriteSource
 ): PersistedUIWriteBaseline {
   const captured = {} as Record<string, unknown>
   for (const field of PERSISTED_UI_WRITE_BASELINE_FIELDS) {
-    captured[field] = mirror[field]
+    captured[field] = persistedFieldValue(mirror, field)
   }
   return captured as PersistedUIWriteBaseline
+}
+
+export function createPersistedUIWriteSelector() {
+  let previous: PersistedUIWriteBaseline | undefined
+  return (state: PersistedUIWriteSource): PersistedUIWriteBaseline => {
+    if (previous) {
+      for (const field of PERSISTED_UI_WRITE_BASELINE_FIELDS) {
+        if (!Object.is(previous[field], persistedFieldValue(state, field))) {
+          previous = capturePersistedUIWriteBaseline(state)
+          break
+        }
+      }
+    } else {
+      previous = capturePersistedUIWriteBaseline(state)
+    }
+    return previous
+  }
 }
 
 function shallowRecordEqual(

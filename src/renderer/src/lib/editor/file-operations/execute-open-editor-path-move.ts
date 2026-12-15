@@ -6,7 +6,10 @@ import {
   beginEditorPathMove,
   settleEditorPathMove
 } from '@/components/editor/file-ownership/editor-path-move-inflight'
-import { remapOpenEditorTabsForPathChange } from '@/lib/editor/file-operations/remap-open-editor-tabs-for-path-change'
+import {
+  followsWorkingFileMove,
+  remapOpenEditorTabsForPathChange
+} from '@/lib/editor/file-operations/remap-open-editor-tabs-for-path-change'
 import { isPathInsideOrEqual } from '../../../../../shared/file-access/cross-platform-path'
 import { verifyLatchedMoveDestinations } from '@/hooks/useEditorExternalWatch'
 import { notifyHostOfMirroredEditorClose } from '@/runtime/web-session-tabs-sync/closing/close-mirrored-editor-tab'
@@ -17,11 +20,23 @@ import {
 } from '@/lib/editor/file-operations/open-editor-move-owner'
 import { documentFolderAccess } from '@/lib/files/access/local-file-access'
 import { contentRekeyOutcome } from '@/runtime/workspace-layout/intents/layout-owner-content-rekeys'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
+import { translate } from '@/i18n/i18n'
+import type { RekeyOpenFilesResult } from '@/store/slices/editor/types/open-file-path-rekey'
 
 let moveOperationCounter = 0
 
 export class EditorPathMoveRetargetError extends Error {}
+
+function formatRekeyFailureReason(
+  reason: Extract<RekeyOpenFilesResult, { ok: false }>['reason']
+): string {
+  switch (reason) {
+    case 'collision':
+      return translate('auto.lib.editor.fileOperations.retargetReasonCollision', 'collision')
+    case 'stale':
+      return translate('auto.lib.editor.fileOperations.retargetReasonStale', 'stale')
+  }
+}
 
 /** Quiesce saves, suppress source events, rename disk, rekey sessions atomically and verify destination echoes. Failed rename leaves store state untouched and releases suppression. */
 export async function executeOpenEditorPathMove(args: {
@@ -85,7 +100,9 @@ export async function executeOpenEditorPathMove(args: {
   try {
     // Capture host-close IDs before rekey changes them, but send only after commit.
     const mirrorState = useAppStore.getState()
-    const mirroredAffected = affected.filter((f) => f.mirroredFromRuntimeSession)
+    const mirroredAffected = affected.filter(
+      (f) => f.mirroredFromRuntimeSession && followsWorkingFileMove(f)
+    )
 
     let rekeyResult = remapOpenEditorTabsForPathChange({
       fromPath,
@@ -95,11 +112,7 @@ export async function executeOpenEditorPathMove(args: {
       owner,
       moveOperationId: operationId
     })
-    if (
-      ORCA_LAYOUT_OWNER_IS_MAIN &&
-      rekeyResult.ok &&
-      !(await contentRekeyOutcome(affected.map((file) => file.id)))
-    ) {
+    if (rekeyResult.ok && !(await contentRekeyOutcome(affected.map((file) => file.id)))) {
       rekeyResult = { ok: false, reason: 'stale' }
     }
     if (!rekeyResult.ok) {
@@ -115,12 +128,22 @@ export async function executeOpenEditorPathMove(args: {
       } catch (err) {
         rollbackError = err
       }
-      const base = `Could not retarget open editors for the move (${rekeyResult.reason}).`
+      const base = translate(
+        'auto.lib.editor.fileOperations.retargetOpenEditorsFailed',
+        'Could not retarget open editors for the move ({{reason}}).',
+        { reason: formatRekeyFailureReason(rekeyResult.reason) }
+      )
       throw new EditorPathMoveRetargetError(
         rollbackError
-          ? `${base} The on-disk move could not be undone and the file may remain at the new path: ${
-              rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
-            }`
+          ? translate(
+              'auto.lib.editor.fileOperations.retargetOpenEditorsRollbackFailed',
+              '{{base}} The on-disk move could not be undone and the file may remain at the new path: {{error}}',
+              {
+                base,
+                error:
+                  rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
+              }
+            )
           : base
       )
     }

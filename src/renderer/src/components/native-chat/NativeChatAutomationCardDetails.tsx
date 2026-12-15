@@ -11,7 +11,11 @@ import { openBotAutomation } from '@/components/bots/bot-automation-open'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { getAutomationRunnerLabel } from '@/components/automations/automation-runner-label'
 import { botResultsPlace } from '../../../../shared/automation-bot-target'
-import { botTargetChatTitle } from '@/components/automations/authoring/automation-bot-runs-in-chat'
+import {
+  automationAgentLabel,
+  botRunsInChatLabel
+} from '@/components/automations/authoring/automation-bot-runs-in-chat'
+import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { eventTriggerLine } from '@/components/automations/authoring/AutomationBotEventsField'
 import { formatUiAutomationScheduleDescriptor } from '@/components/automations/details/automation-schedule-label'
 import {
@@ -129,6 +133,10 @@ function ReadyDetails({
   onRan: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const botName = useBots(useBotsEnabled() && automation.bot !== undefined).find(
+    (bot) => bot.id === automation.bot?.botId
+  )?.name
+  const runsIn = automation.bot ? botRunsInChatLabel(automation.bot, botName) : null
   // Kept with the chat tab: a card released mid-request returns still disabled.
   const [saving, setSaving] = useNativeChatViewGuard(`automation-save:${automation.id}`, false)
   const [running, setRunning] = useNativeChatViewGuard(`automation-run:${automation.id}`, false)
@@ -161,9 +169,9 @@ function ReadyDetails({
               <div key={line}>{line}</div>
             ))}
           </NativeChatCardFact>
-          {automation.bot?.chat ? (
+          {runsIn ? (
             <NativeChatCardFact label={t('automations.botTarget.runsIn', 'Runs in')}>
-              {botTargetChatTitle(automation.bot.chat)}
+              {runsIn}
             </NativeChatCardFact>
           ) : null}
           <NativeChatCardFact
@@ -178,7 +186,9 @@ function ReadyDetails({
                 : t('automations.command.runs', 'Runs')
             }
           >
-            {getAutomationRunnerLabel(automation, t)}
+            {automation.agentId
+              ? automationAgentLabel(automation)
+              : getAutomationRunnerLabel(automation, t)}
           </NativeChatCardFact>
         </dl>
         <RecentRuns

@@ -1,4 +1,5 @@
 import { GENERAL_SETTING_ANCHORS } from './general-setting-anchors'
+import { getGeneralWorkspaceSettingKeywords } from './general-search'
 import type React from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { clearHostSettingOverrideForIds } from '../../../../../shared/execution-host/host-setting-overrides'
@@ -48,7 +49,7 @@ export function WorkspaceDirectorySetting({
         'auto.components.settings.GeneralWorkspaceSettingsSection.a246f5ce6f',
         'Root directory where workspace folders are created.'
       )}
-      keywords={['workspace', 'folder', 'path', 'worktree', 'host', 'override']}
+      keywords={getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.folder) ?? []}
       localCaption={t(
         'auto.components.settings.WorkspaceDirectorySetting.6f7a8b9cad',
         'Use a relative path (e.g. .orca/worktrees) for a per-project location, or an absolute path for one shared folder.'

@@ -132,7 +132,7 @@ export function CommentRow({
   const trimmedDraft = draft.trim()
   const canSaveEdit =
     !images.pending && !submittingEdit && trimmedDraft.length > 0 && trimmedDraft !== comment.body
-  const relativeTime = formatPrCommentRelativeTime(comment.createdAt, now)
+  const relativeTime = formatPrCommentRelativeTime(comment.createdAt, now, t)
   // Why: an outdated thread's line belongs to an older diff, so the sidebar must not offer a jump
   // that would land the reader on unrelated code.
   const canOpenInCode =

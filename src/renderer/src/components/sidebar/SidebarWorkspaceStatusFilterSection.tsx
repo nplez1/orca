@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuSub,
@@ -19,9 +20,9 @@ const SidebarWorkspaceStatusFilterSection = React.memo(
     preserveWorkspaceBoardOpen = false
   }: SidebarWorkspaceStatusFilterSectionProps) {
     const t = useTranslate()
-    const workspaceStatuses = useAppStore((s) => s.workspaceStatuses)
-    const hiddenWorkspaceStatusIds = useAppStore((s) => s.hiddenWorkspaceStatusIds)
-    const setHiddenWorkspaceStatusIds = useAppStore((s) => s.setHiddenWorkspaceStatusIds)
+    const workspaceStatuses = useAppStoreKey('workspaceStatuses')
+    const hiddenWorkspaceStatusIds = useAppStoreKey('hiddenWorkspaceStatusIds')
+    const setHiddenWorkspaceStatusIds = appStoreActions.setHiddenWorkspaceStatusIds
 
     // Why derived from workspaceStatuses: a status removed elsewhere leaves a
     // stale id behind, and counting it would report a filter the user cannot see.

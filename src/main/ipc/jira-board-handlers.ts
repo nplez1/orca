@@ -1,11 +1,7 @@
 import { ipcMain } from 'electron'
 import type { JiraBoardIssuePageRequest, JiraSiteSelection } from '../../shared/jira/jira-types'
-import {
-  getBoardOverview,
-  getIssueSprintAssignment,
-  listBoardIssues,
-  listBoards
-} from '../jira/issues'
+import { getBoardOverview, listBoardIssues, listBoards } from '../jira/jira-board-queries'
+import { getIssueSprintAssignment } from '../jira/jira-sprint-queries'
 
 function normalizeBoardSiteSelection(value: unknown): JiraSiteSelection | undefined {
   if (typeof value !== 'string') {

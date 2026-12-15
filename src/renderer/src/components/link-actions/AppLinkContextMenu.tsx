@@ -6,7 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { openContextualHttpLink } from '@/lib/contextual-http-link'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 
 type LinkContextMenuRequest = {
   url: string
@@ -66,7 +66,7 @@ function contextMenuLinkUrl(event: MouseEvent): { url: string; origin: HTMLEleme
 export function AppLinkContextMenu(): React.JSX.Element {
   const t = useTranslate()
   const [request, setRequest] = useState<LinkContextMenuRequest | null>(null)
-  const activeWorktreeId = useAppStore((state) => state.activeWorktreeId)
+  const activeWorktreeId = useAppStoreKey('activeWorktreeId')
   const { copyText, status: copyStatus } = useClipboardTextCopyFeedback(request?.url ?? '')
   const contentRef = useRef<HTMLDivElement>(null)
 

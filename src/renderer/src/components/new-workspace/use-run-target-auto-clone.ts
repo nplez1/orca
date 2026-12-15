@@ -4,7 +4,7 @@ import type { WorktreeLayoutMode } from '../../../../shared/worktree/paths/orca-
 import { joinHostPath } from '../../../../shared/host-path-join'
 import { getProjectHostSetupSelectionKey } from '@/lib/workspace/creation/project-host-setup-options'
 import type { NeedsSetupProjectHostOption } from '@/lib/workspace/creation/project-host-setup-options'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { getProjectCloneCheckTarget } from '@/store/projects/project-host-routing'
 import { readIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { translate } from '@/i18n/i18n'
@@ -93,7 +93,7 @@ export function useRunTargetAutoClone({
   layoutMode: WorktreeLayoutMode | undefined
   onProvisioned: (setupId: string, provisioning: ProjectHostSetupProvisioning) => void
 }): RunTargetAutoClone {
-  const setupProjectClone = useAppStore((state) => state.setupProjectClone)
+  const setupProjectClone = appStoreActions.setupProjectClone
   const [status, setStatus] = useState<RunTargetCloneStatus>({ kind: 'idle' })
   const [overrides, setOverridesState] = useState<RunTargetCloneOverrides>({
     url: '',

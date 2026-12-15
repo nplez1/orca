@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream-owned file the 2026-12 sync pushed over the budget through merged lines; splitting costs a permanent sync hunk. */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import {
@@ -12,7 +13,6 @@ import { isConnectedRuntimeHostState } from '../../../../../shared/remote-runtim
 import type { HostOwnedIntegration } from '../../../../../shared/settings/host-owned-integrations'
 import { errorMessage } from '../../../../../shared/errors/error-message'
 import {
-  READ_INTEGRATION_WRITES,
   resolveIntegrationHostAdmission,
   resolveIntegrationHostKey,
   resolveIntegrationHostLabel,
@@ -24,6 +24,7 @@ import {
   type SettingsHostScope
 } from '../../settings/host-scope/settings-host-scope'
 import { useServerSettingValue } from '../../settings/host-scope/use-host-setting'
+import { integrationWriteCapability } from './integration-card-connection'
 
 type HostRead<Status> =
   | { state: 'loading' }
@@ -45,7 +46,7 @@ export type HostIntegrationConnection<Status, ConnectArg, ConnectResult, TestArg
   unreachableNote: string | null
   /** Why access cannot be changed or tested on this host from here, or null when it can. */
   writeBlockedNote: string | null
-  recheck: () => void
+  recheck: (options?: { supersedePending: boolean }) => void
   /** A read or change of this host is out; Re-check is off until it answers. */
   rechecking: boolean
   connect: (arg: ConnectArg) => Promise<ConnectResult>
@@ -60,7 +61,8 @@ export type HostIntegrationAdapter<
   TestArg,
   DisconnectArg
 > = {
-  integration: HostOwnedIntegration
+  integration?: HostOwnedIntegration
+  refreshOnReconnect?: boolean
   notConnected: Status
   readStatus: (
     target: RuntimeClientTarget,
@@ -102,13 +104,21 @@ export function useHostIntegrationConnection<
     readPairingRevision,
     readPairingRevision
   )
-  const hostKey = resolveIntegrationHostKey(environmentId, pairingRevision)
+  const connectionEpoch = useRuntimeHostStatusSelector(
+    adapter.refreshOnReconnect ? environmentId : null,
+    (entry) =>
+      entry?.connectionGeneration || entry?.hostContactEpoch
+        ? `${entry.connectionGeneration ?? 0}:${entry.hostContactEpoch ?? 0}`
+        : undefined
+  )
+  const hostKeyBase = resolveIntegrationHostKey(environmentId, pairingRevision)
+  const hostKey = connectionEpoch ? `${hostKeyBase}/${connectionEpoch}` : hostKeyBase
   const serverName = useScopeServerName(target ?? LOCAL_SETTINGS_HOST_SCOPE.target)
   const hostLabel = resolveIntegrationHostLabel(hostScope, serverName)
   const hostConnected = useRuntimeHostStatusSelector(environmentId, (entry) =>
     environmentId ? isConnectedRuntimeHostState(runtimeHostConnectionStateForEntry(entry)) : true
   )
-  // Contact lost while the card is open shows as unavailable; nothing is re-read by itself.
+  // Losing contact hides the previous answer before a reconnect can replace it.
   const [contact, setContact] = useState({ hostKey, connected: hostConnected, lost: false })
   if (contact.hostKey !== hostKey) {
     setContact({ hostKey, connected: hostConnected, lost: false })
@@ -116,10 +126,11 @@ export function useHostIntegrationConnection<
     setContact({ hostKey, connected: hostConnected, lost: !hostConnected })
   }
   // A paired browser changes its own server as before, so it asks nothing first.
-  const gatedEnvironmentId = isWebClientLocation() ? null : environmentId
+  const gatedEnvironmentId = !adapter.integration || isWebClientLocation() ? null : environmentId
   const writes = useServerSettingValue({
     environmentId: available ? gatedEnvironmentId : null,
-    read: READ_INTEGRATION_WRITES[adapter.integration],
+    connectionEpoch,
+    read: integrationWriteCapability(adapter.integration),
     updateFailedMessage: ''
   })
   const [read, setRead] = useState<ShownRead<Status>>(null)
@@ -200,13 +211,16 @@ export function useHostIntegrationConnection<
 
   // Read once per host shown; afterwards only Re-check reads again.
   const opened = useRef<string | null>(null)
+  const activeKey = useRef<string | null>(null)
   useLayoutEffect(() => {
+    activeKey.current = available ? hostKey : null
     const leaving = new AbortController()
     left.current = leaving
     outNow.current = 0
     setOut(0)
     // Leaving the host (or the page) drops every answer still on its way: no update, no re-read.
     return () => {
+      activeKey.current = null
       visit.current += 1
       leaving.abort()
       // A remount of the same host (React re-running effects) must read again: its first read is dropped.
@@ -271,9 +285,9 @@ export function useHostIntegrationConnection<
     writeBlockedNote:
       gated && writes.setting.state === 'ready' && !writes.setting.value ? unsupportedNote : null,
     rechecking: out > 0,
-    recheck: () => {
-      // One request at a time: more clicks on a slow host would only queue more of the same read.
-      if (!available || outNow.current > 0) {
+    recheck: (options) => {
+      const busy = outNow.current > 0 && !options?.supersedePending
+      if (!available || activeKey.current !== hostKey || busy) {
         return
       }
       writes.retry()

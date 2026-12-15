@@ -13,6 +13,7 @@ import {
 import { getWorktreeMirrorDistro } from '../execution-host/project-runtime-git-options'
 import type { ProjectRuntimeResolutionStore } from '../execution-host/local-project-runtime-resolution'
 import { blockedWslDistroForPath } from '../../wsl/filesystem/wsl-unc-access-gate'
+import { newDriveProjectPinSettled } from '../../wsl/filesystem/wsl-drive-project-pending-pin'
 
 // `localWindowsRuntimeDefault` is listed because the mirror distro is resolved
 // from it plus the project catalog: a store that omits it prepares a different
@@ -35,6 +36,8 @@ export async function prepareLocalWorktreeRootForRepo(
   if (getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID || isFolderRepo(repo)) {
     return
   }
+  // A new drive project may be pinned to Windows by its drive lookup; the root follows that runtime.
+  await newDriveProjectPinSettled(repo.id)
 
   try {
     const root = await computeWorkspaceRootAsync(

@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { RightPanelCommentSubmitResult } from '../right-sidebar/checks-panel/comments/right-panel-comment-composer'
 import { normalizePRCommentPath } from './pr-comment-inline-comments'
 import type { PRCommentInlineThread } from './pr-comment-inline-threads'
@@ -25,8 +26,8 @@ export type PRCommentInlineSurface = {
 export function usePRCommentInlineReviewActions(
   review: WorktreePRCommentInline | null
 ): Pick<PRCommentInlineSurface, 'onReply' | 'onResolveThread'> {
-  const addPRReviewCommentReply = useAppStore((s) => s.addPRReviewCommentReply)
-  const resolveReviewThread = useAppStore((s) => s.resolveReviewThread)
+  const addPRReviewCommentReply = appStoreActions.addPRReviewCommentReply
+  const resolveReviewThread = appStoreActions.resolveReviewThread
   const target = review?.reviewTarget ?? null
 
   // Why: replying reuses the store's own optimistic-then-reconcile path, so the Checks pane —
@@ -85,8 +86,8 @@ export function usePRCommentInlineSurface(
   alternatePath?: string | null
 ): PRCommentInlineSurface | null {
   const { onReply, onResolveThread } = usePRCommentInlineReviewActions(review)
-  const scrollToDiffCommentId = useAppStore((s) => s.scrollToDiffCommentId)
-  const setScrollToDiffCommentId = useAppStore((s) => s.setScrollToDiffCommentId)
+  const scrollToDiffCommentId = useAppStoreKey('scrollToDiffCommentId')
+  const setScrollToDiffCommentId = appStoreActions.setScrollToDiffCommentId
   const scope = review?.scope ?? null
   const enabled = review?.enabled ?? false
   const threads = useMemo(() => {

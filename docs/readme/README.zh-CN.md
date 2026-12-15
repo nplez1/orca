@@ -312,7 +312,7 @@ Orca NP 可与官方 Orca 并存安装，并通过本仓库的发布自动更新
 - **上游社区：** 本 fork 继承的部分由上游 Orca 的渠道覆盖 —— [Discord](https://discord.gg/fzjDKHxv8Q)、[X 上的 @orca_build](https://x.com/orca_build)，以及在官方 Orca 中同样可复现的 bug 请提交到[上游 Issue](https://github.com/stablyai/orca/issues)。
 - **上游微信群:** 扫码加入 Orca 社区微信群。
 
-  <img src="../assets/wechat-qr.jpg" alt="Orca 社区微信群 24 群二维码" width="160" />
+  <img src="../assets/wechat-qr.png" alt="Orca 社区微信群 29 群二维码" width="160" />
 
 - **文档：** [orca.dev/docs](https://orca.dev/docs) 是上游 Orca 的文档。
 - **支持我们：** 给本仓库点个 [Star](https://github.com/nplez1/orca) 以关注这个 fork，或给[上游](https://github.com/stablyai/orca)点 Star。

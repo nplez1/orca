@@ -7,7 +7,7 @@ import {
   executeOpenEditorPathMove
 } from '@/lib/editor/file-operations/execute-open-editor-path-move'
 import { runtimePathExists } from '@/runtime/files/metadata/runtime-file-metadata-client'
-import { commitFileExplorerOp } from './fileExplorerUndoRedo'
+import { commitFileExplorerOp, getFileExplorerHistoryMark } from './fileExplorerUndoRedo'
 import type { FileExplorerOperationOwner } from '../tree/file-explorer-types'
 import { captureFileExplorerOperationGuard } from '../navigation/file-explorer-operation-owner'
 import { classifyMoveDestination } from './file-explorer-move-copy-paths'
@@ -87,6 +87,7 @@ export async function moveFileExplorerPath(
   }
 
   try {
+    const historyMark = getFileExplorerHistoryMark()
     const operationGuard = captureFileExplorerOperationGuard(activeWorktreeId, operationOwner)
     const context = fileExplorerGuardContext(operationGuard, activeWorktreeId, worktreePath)
     if (await runtimePathExists(context, newPath)) {
@@ -100,7 +101,7 @@ export async function moveFileExplorerPath(
       worktreeId: activeWorktreeId,
       worktreePath
     })
-    commitFileExplorerOp({
+    commitFileExplorerOp(historyMark, {
       undo: async () => {
         operationGuard.assertCurrent()
         await executeOpenEditorPathMove({

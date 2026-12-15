@@ -1,9 +1,7 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget (300/300); the fork's +3-line delta rides inside it, and splitting costs a permanent sync hunk. */
+import { agentCliAutoUpdate } from './runtime-agent-cli-auto-update'
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import {
-  isTeammateViewDevice,
-  viewerDeviceOfView
-} from '../../bots/team-share/teammate-view-caller'
+import * as teammate from '../../bots/team-share/teammate-view-caller'
 import { collectLocalSavedStructuredAgentSessionIds } from '../agent-session/lifecycle/saved-structured-agent-session-restoration'
 import type {
   RuntimeConstructionBindings as Bindings,
@@ -102,6 +100,7 @@ export abstract class OrcaRuntimeWithStateFields extends OrcaRuntimeWithBotSessi
   declare protected readonly resolveCodexStructuredLaunchHomeFn: HostServices['resolveCodexStructuredLaunchHomeFn']
   declare protected readonly prepareCodexCatalogProbeHomeFn: HostServices['prepareCodexCatalogProbeHomeFn']
   declare protected readonly agentSessionClaimSigner: HostServices['agentSessionClaimSigner']
+  readonly agentCliAutoUpdate = agentCliAutoUpdate
   declare protected readonly store: IdentityState['store']
   declare protected readonly clientSettings: IdentityState['clientSettings']
   declare protected readonly automation: IdentityState['automation']
@@ -280,7 +279,7 @@ export abstract class OrcaRuntimeWithStateFields extends OrcaRuntimeWithBotSessi
     const pairedDeviceName = deps?.getPairedDeviceName ?? (() => null)
     // The owner's view of a teammate's workspace is a device on this computer, named as it is.
     this.getPairedDeviceNameFn = (pairedDeviceId) =>
-      isTeammateViewDevice(pairedDeviceId) && !viewerDeviceOfView(pairedDeviceId)
+      teammate.isTeammateViewDevice(pairedDeviceId) && !teammate.viewerDeviceOfView(pairedDeviceId)
         ? this.machineName.read()
         : pairedDeviceName(pairedDeviceId)
     this.getPairedDeviceAccountFn = deps?.getPairedDeviceAccount ?? (() => null)
@@ -319,7 +318,7 @@ export abstract class OrcaRuntimeWithStateFields extends OrcaRuntimeWithBotSessi
   }
 }
 
-// oxlint-disable-next-line typescript/consistent-type-definitions -- SAFETY: This merge models the constructor-installed canonical methods.
+// oxlint-disable-next-line typescript/consistent-type-definitions, typescript/no-unsafe-declaration-merging -- SAFETY: This merge models the constructor-installed canonical methods.
 export interface OrcaRuntimeWithStateFields
   extends
     RuntimeFileCommandSurface,

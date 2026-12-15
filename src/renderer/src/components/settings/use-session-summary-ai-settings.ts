@@ -15,6 +15,8 @@ import {
   type AiGenerationSelection
 } from '@/lib/ai-generation-settings'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 
 export type SessionSummaryAiDiscoveryStatus = 'idle' | 'discovering' | 'unavailable'
 
@@ -38,8 +40,8 @@ export type SessionSummaryAiSettingsViewModel = AiGenerationSelection & {
  *  agent and the answer is cached — host-keyed on disk, resolved for the local host,
  *  because that is where the fold spawns the agent. */
 export function useSessionSummaryAiSettings(): SessionSummaryAiSettingsViewModel {
-  const settings = useAppStore((s) => s.settings)
-  const updateSettings = useAppStore((s) => s.updateSettings)
+  const settings = useAppStoreKey('settings')
+  const updateSettings = appStoreActions.updateSettings
   const [selectPortalRoot, setSelectPortalRoot] = useState<HTMLElement | null>(null)
   const [discoveryStatus, setDiscoveryStatus] = useState<SessionSummaryAiDiscoveryStatus>('idle')
   const setSelectPortalHost = useCallback((node: HTMLDivElement | null) => {

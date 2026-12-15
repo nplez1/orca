@@ -7,6 +7,7 @@ import {
   hasAdvancedConnectionValues,
   type EditingTarget
 } from '../../../ssh-host-form/ssh-target-draft'
+import { formatSshErrorOrFallback } from '../../../settings/ssh/targets/ssh-user-facing-error'
 import {
   SSH_CONFIG_HOST_RESULT_LIMIT,
   type SshConfigHostSummary,
@@ -142,12 +143,13 @@ export async function saveNewSshHostFromForm<T extends SshTargetIdentity>({
     return 'saved'
   } catch (error) {
     toast.error(
-      error instanceof Error
-        ? error.message
-        : translate(
-            'auto.components.sidebar.AddRemoteHostDialog.sshSaveFailed',
-            'Failed to add SSH host.'
-          )
+      formatSshErrorOrFallback(
+        error,
+        translate(
+          'auto.components.sidebar.AddRemoteHostDialog.sshSaveFailed',
+          'Failed to add SSH host.'
+        )
+      )
     )
     return 'failed'
   }
@@ -215,12 +217,13 @@ export async function addAllSshConfigHostsToOrca({
     return { kind: 'added', count: result.targets.length }
   } catch (error) {
     toast.error(
-      error instanceof Error
-        ? error.message
-        : translate(
-            'auto.components.sidebar.AddRemoteHostDialog.sshImportFailed',
-            'Failed to import SSH config.'
-          )
+      formatSshErrorOrFallback(
+        error,
+        translate(
+          'auto.components.sidebar.AddRemoteHostDialog.sshImportFailed',
+          'Failed to import SSH config.'
+        )
+      )
     )
     return { kind: 'failed' }
   }
@@ -245,13 +248,13 @@ export async function loadSshConfigHostsForPicker(
   } catch (error) {
     return {
       ok: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : translate(
-              'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerLoadFailed',
-              'Failed to read ~/.ssh/config.'
-            )
+      error: formatSshErrorOrFallback(
+        error,
+        translate(
+          'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerLoadFailed',
+          'Failed to read ~/.ssh/config.'
+        )
+      )
     }
   }
 }

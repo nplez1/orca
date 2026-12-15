@@ -9,16 +9,9 @@ import {
   hasOpenCodeGoConfiguredCredential,
   hasZcodeConfiguredCredential
 } from './provider-usage-gate'
-import {
-  applyOpenCodeGoApiKeyErrorFallback,
-  EMPTY_MINIMAX_CONFIG_RESULT,
-  EMPTY_OPENCODE_GO_CONFIG,
-  EMPTY_ZCODE_PLAN_CONFIG_RESULT,
-  hashMiniMaxConfig,
-  hashOpenCodeGoConfig,
-  hashZcodePlanConfig,
-  startFullCycleProviderFetches
-} from './service-full-cycle-fetchers'
+import * as fetchers from './service-full-cycle-fetchers'
+import { applyOpenCodeGoApiKeyErrorFallback } from './opencode-go-credential-fallback'
+import { hasUsageData } from '../../../shared/agent-usage/display/usage-provider-windows'
 
 export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServiceCycleFetchState {
   protected async prepareFetchAllCycle(
@@ -35,12 +28,9 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       disabled.has(p) || providerSignals[p].aborted || !this.isProviderUsageEnabled(p)
     this.resetDisabledProviderCredentialFlags(disabled)
     const claudeDisabledAtStart = isBlocked('claude')
-    const [opencodeGen0, miniMaxGen0, zcodeGen0] = [
-      this.opencodeFetchGeneration,
-      this.minimaxFetchGeneration,
-      this.zcodeFetchGeneration
-    ]
-    // Capture identities before awaits so a switch cannot reattribute the old credentials.
+    const opencodeGen0 = this.opencodeFetchGeneration
+    const miniMaxGen0 = this.minimaxFetchGeneration
+    const zcodeGen0 = this.zcodeFetchGeneration
     const claudeTarget = this.claudeFetchTarget
     const claudeGeneration = this.claudeFetchGeneration
     // Why before the awaits: the fork's open Retry-After belongs to the credential this cycle started
@@ -71,7 +61,6 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     const claudeProvenance = claudeAuthPreparation?.provenance ?? 'system'
     const codexTarget = this.codexFetchTarget
     const codexGeneration = this.codexFetchGeneration
-    // Gate only Codex, never siblings, when its runtime is skipped (#STA-4422).
     const codexDisabledBeforeProbe = isBlocked('codex')
     const codexHome = codexDisabledBeforeProbe
       ? { skip: true, homePath: null }
@@ -80,7 +69,6 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     if (signal.aborted) {
       return null
     }
-    // Evaluate configured-only policies right before each probe so mid-prep changes take effect.
     const shouldSkipProbe = (provider: 'opencode-go' | 'zcode'): boolean =>
       providerSignals[provider].aborted ||
       this.providerUsageGate.isConfiguredOnlyPreSkipped(
@@ -90,32 +78,31 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       )
     const opencodeBlockedBeforeProbe = shouldSkipProbe('opencode-go')
     const openCodeGoConfig = opencodeBlockedBeforeProbe
-      ? EMPTY_OPENCODE_GO_CONFIG
+      ? fetchers.EMPTY_OPENCODE_GO_CONFIG
       : await this.resolveOpenCodeGoConfig()
     if (signal.aborted) {
       return null
     }
     const miniMaxConfigResult = isBlocked('minimax')
-      ? EMPTY_MINIMAX_CONFIG_RESULT
+      ? fetchers.EMPTY_MINIMAX_CONFIG_RESULT
       : await this.resolveMiniMaxConfig()
     if (signal.aborted) {
       return null
     }
     const zcodeBlockedBeforeProbe = shouldSkipProbe('zcode')
     const zcodePlanConfigResult = zcodeBlockedBeforeProbe
-      ? EMPTY_ZCODE_PLAN_CONFIG_RESULT
+      ? fetchers.EMPTY_ZCODE_PLAN_CONFIG_RESULT
       : await this.resolveZcodePlanConfig()
     if (signal.aborted) {
       return null
     }
-    if (
+    const generationChanged =
       claudeGeneration !== this.claudeFetchGeneration ||
       codexGeneration !== this.codexFetchGeneration ||
       opencodeGen0 !== this.opencodeFetchGeneration ||
       miniMaxGen0 !== this.minimaxFetchGeneration ||
       zcodeGen0 !== this.zcodeFetchGeneration
-    ) {
-      // Retry through the existing queue with current account homes and credentials.
+    if (generationChanged) {
       this.fullFetchQueued ??= { force: options?.force ?? false }
       return null
     }
@@ -145,6 +132,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     const codexDisabled = isBlocked('codex')
     const opencodeSkipped =
       opencodeBlockedBeforeProbe || opencodeMissingCredential || isBlocked('opencode-go')
+    const kimiDisabled = isBlocked('kimi')
     const miniMaxDisabled = isBlocked('minimax')
     const grokDisabled = isBlocked('grok')
     const grokAuthReadResult = grokDisabled ? null : readGrokAuthSession()
@@ -160,7 +148,6 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     const codexProvenance = codexFetchGated
       ? null
       : this.getCodexProvenance(codexTarget, codexHomePath)
-    // Preserve live usage received while credentials were loading.
     const previousState = this.state
     const codexStateBeforeFetch =
       previousState.codex?.status === 'fetching' ? null : previousState.codex
@@ -179,38 +166,33 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       }),
       apiKeyCredentialError: (provider, message) => this.getApiKeyCredentialError(provider, message)
     })
-    // Probe auth during fetch, not hot renderer/mobile getState calls.
     if (grokAuthReadResult) {
       this.grokAuthConfigured = grokAuthReadResult.status === 'ok'
     } else if (disabled.has('grok')) {
       // A switched-off provider must stop reporting a live credential presence.
       this.grokAuthConfigured = false
     }
-    const nextOpencodeHash = opencodeSkipped ? null : hashOpenCodeGoConfig(openCodeGoConfig)
-    const opencodeConfigChanged =
-      nextOpencodeHash !== null && nextOpencodeHash !== this.lastOpencodeConfigHash
-    if (opencodeConfigChanged) {
-      this.lastOpencodeConfigHash = nextOpencodeHash
-      this.opencodeFetchGeneration += 1
-    }
-    const nextMiniMaxHash = miniMaxDisabled ? null : hashMiniMaxConfig(miniMaxConfigResult)
-    const miniMaxConfigChanged =
-      nextMiniMaxHash !== null && nextMiniMaxHash !== this.lastMiniMaxConfigHash
-    if (miniMaxConfigChanged) {
-      this.lastMiniMaxConfigHash = nextMiniMaxHash
-      this.minimaxFetchGeneration += 1
-    }
-    const nextZcodeHash = zcodeSkipped ? null : hashZcodePlanConfig(zcodePlanConfigResult)
-    const zcodeConfigChanged = nextZcodeHash !== null && nextZcodeHash !== this.lastZcodeConfigHash
-    if (zcodeConfigChanged) {
-      this.lastZcodeConfigHash = nextZcodeHash
-      this.zcodeFetchGeneration += 1
-    }
-    const [opencodeGeneration, miniMaxGeneration, zcodeGeneration] = [
-      this.opencodeFetchGeneration,
-      this.minimaxFetchGeneration,
-      this.zcodeFetchGeneration
-    ]
+    const opencodeConfigChanged = this.advanceConfigHash(
+      'lastOpencodeConfigHash',
+      'opencodeFetchGeneration',
+      opencodeSkipped,
+      () => fetchers.hashOpenCodeGoConfig(openCodeGoConfig)
+    )
+    const miniMaxConfigChanged = this.advanceConfigHash(
+      'lastMiniMaxConfigHash',
+      'minimaxFetchGeneration',
+      miniMaxDisabled,
+      () => fetchers.hashMiniMaxConfig(miniMaxConfigResult)
+    )
+    const zcodeConfigChanged = this.advanceConfigHash(
+      'lastZcodeConfigHash',
+      'zcodeFetchGeneration',
+      zcodeSkipped,
+      () => fetchers.hashZcodePlanConfig(zcodePlanConfigResult)
+    )
+    const opencodeGeneration = this.opencodeFetchGeneration
+    const miniMaxGeneration = this.minimaxFetchGeneration
+    const zcodeGeneration = this.zcodeFetchGeneration
     const zcodePlanCredential = resolveZcodePlanCredential(zcodePlanConfigResult)
     this.markProvidersFetching({
       previousState,
@@ -221,7 +203,10 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       codexFetchGated,
       codexStateBeforeFetch,
       opencodeSkipped,
-      opencodeMissingCredential,
+      opencodeMissingCredential:
+        opencodeMissingCredential ||
+        (this.providerUsageGate.isMissingCredentialSkip('opencode-go', this.usageViewers > 0) &&
+          !(previousState.opencodeGo && hasUsageData(previousState.opencodeGo))),
       opencodeConfigChanged,
       miniMaxDisabled,
       miniMaxConfigChanged,
@@ -255,7 +240,22 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     ) {
       this.lastActiveFailureRetryAtByProvider.claude = Date.now()
     }
-    const { resultsPromise, ...siblingResultPromises } = startFullCycleProviderFetches({
+    const claudeWatch = {
+      gated: claudeFetchGated,
+      runtime: claudeTarget.runtime,
+      configDir: this.lastClaudeAuthSnapshot?.configDir,
+      signal: providerSignals.claude
+    }
+    const codexWatch = {
+      gated: codexFetchGated,
+      runtime: codexTarget.runtime,
+      homePath: codexHomePath,
+      signal: providerSignals.codex
+    }
+    if (await this.credentialChangeWatcher.watchFullCycleHost(claudeWatch, codexWatch, signal)) {
+      return null
+    }
+    const { resultsPromise, ...siblingResultPromises } = fetchers.startFullCycleProviderFetches({
       force,
       previousState,
       cycleSignal: signal,
@@ -294,10 +294,11 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
           openCodeGoConfig.apiKeyError !== null ||
           openCodeGoConfig.apiKeyReadSkipped
       },
-      fetchKimi: () =>
+      kimiDisabled,
+      fetchKimi: (kimiSignal) =>
         disabled.has('kimi')
           ? Promise.resolve(this.disabledUsageProviderSnapshot('kimi'))
-          : this.fetchKimiWithResolvedHome(),
+          : this.fetchKimiWithResolvedHome(kimiSignal),
       miniMaxDisabled,
       miniMaxConfigResult,
       grokDisabled,
@@ -312,16 +313,11 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       zcodePlanConfigResult,
       zcodePlanCredential
     })
-    const [claudeResult, codexResult, opencodeGoResult, kimiResult, miniMaxResult] =
-      await resultsPromise
+    const results = await resultsPromise
     if (signal.aborted) {
       return null
     }
-    applyOpenCodeGoApiKeyErrorFallback(
-      opencodeGoResult,
-      opencodeSkipped,
-      openCodeGoConfig.apiKeyError
-    )
+    applyOpenCodeGoApiKeyErrorFallback(results[2], opencodeSkipped, openCodeGoConfig)
     return {
       claudeTarget,
       claudeGeneration,
@@ -338,6 +334,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       opencodeConfigChanged,
       opencodeGeneration,
       opencodeSkipped,
+      kimiDisabled,
       miniMaxConfigChanged,
       miniMaxGeneration,
       miniMaxDisabled,
@@ -350,7 +347,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       zcodeSkipped,
       claudeFetchGated,
       providerSignals,
-      results: [claudeResult, codexResult, opencodeGoResult, kimiResult, miniMaxResult],
+      results,
       ...siblingResultPromises
     }
   }

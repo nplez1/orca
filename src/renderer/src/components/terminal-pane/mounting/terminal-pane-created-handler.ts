@@ -167,7 +167,7 @@ export function createTerminalPaneCreatedHandler(
       ptyStartup: ptyDeps.startup
     })
 
-    context.applyAppearance(manager)
+    context.applyAppearance(manager, pane)
     const onQueuedStartupSpawned = createQueuedStartupConsumer(
       ptyDeps.startup,
       startup,

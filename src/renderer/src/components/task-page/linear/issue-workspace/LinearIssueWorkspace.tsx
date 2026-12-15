@@ -4,7 +4,10 @@ import * as VisuallyHidden from 'radix-ui/visually-hidden'
 
 import { LinearIssueTextEditor } from '@/components/task-page/linear/issue-workspace/LinearIssueTextEditor'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { findLinearIssueWorkspaceAttachment } from '@/lib/work-items/linear/linear-issue-workspace-attachment'
+import {
+  findScopedLinearAttachment,
+  linearIssueWorkspaceCandidates
+} from '@/lib/work-items/linear/linear-issue-workspace-attachment'
 import { openLinearIssueWorkspaceOrStart } from '@/lib/work-items/linear/linear-issue-workspace-open'
 import { getWorktreeAttachmentLabel } from '@/lib/workspace/display/worktree-attachment-label'
 import { folderWorkspaceToWorktree } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
@@ -19,6 +22,7 @@ import { LinearIssueSubIssues } from './linear-issue-sub-issues'
 import { useLinearIssueWorkspaceDetail } from './linear-issue-workspace-detail-state'
 import { LinearIssueWorkspaceHeader } from './linear-issue-workspace-header'
 import { LinearIssueWorkspaceSidebar } from './linear-issue-workspace-sidebar'
+import { useShallow } from '@/store/shallow'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 
 type LinearIssueWorkspaceProps = {
@@ -58,21 +62,24 @@ function LinearIssueWorkspaceIssue({
   const providerSettings: RuntimeLinearSettings = sourceContext
   const allWorktrees = useAllWorktrees()
   const folderWorkspaces = useAppStore((state) => selectFolderWorkspaces(state))
-  // Why stamps: the open action ranks by live activity, so the label must name the same workspace.
-  const worktreeActivityStamps = useAppStore((state) => state.worktreeActivityStamps)
-  const folderActivityStamps = useAppStore((state) => state.folderActivityStamps)
-  const attachmentWorkspaces = useMemo(
-    () =>
-      withWorkspaceActivityStamps(
-        [...allWorktrees, ...folderWorkspaces.map(folderWorkspaceToWorktree)],
-        { worktreeActivityStamps, folderActivityStamps }
-      ),
-    [allWorktrees, folderWorkspaces, worktreeActivityStamps, folderActivityStamps]
-  )
   const detail = useLinearIssueWorkspaceDetail({ issue, providerSettings, requestKey })
+  const candidates = useMemo(
+    () =>
+      linearIssueWorkspaceCandidates(
+        [...allWorktrees, ...folderWorkspaces.map(folderWorkspaceToWorktree)],
+        detail.displayed.identifier
+      ),
+    [allWorktrees, folderWorkspaces, detail.displayed.identifier]
+  )
+  // Only a tie can change the winning workspace when activity changes.
+  const matches = useAppStore(
+    useShallow((state) =>
+      candidates.length > 1 ? withWorkspaceActivityStamps(candidates, state) : candidates
+    )
+  )
   const attachedWorkspace = useMemo(
-    () => findLinearIssueWorkspaceAttachment(attachmentWorkspaces, detail.displayed),
-    [attachmentWorkspaces, detail.displayed]
+    () => findScopedLinearAttachment(matches, detail.displayed),
+    [matches, detail.displayed]
   )
   const attachedWorkspaceLabel = attachedWorkspace
     ? getWorktreeAttachmentLabel(attachedWorkspace)

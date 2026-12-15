@@ -19,7 +19,7 @@ import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provi
 import { parseJiraStatusError } from '../../../../../shared/jira/jira-status-error'
 
 const CACHE_TTL = 60_000
-const MAX_CACHE_ENTRIES = 500
+const MAX_CACHE_ENTRIES = 150
 
 const pageInflightResets = new Set<() => void>()
 

@@ -43,7 +43,7 @@ export type OwnerUsageFailureReason = OwnerAccountsFailure | 'unsupported-owner'
 type UsageProviderKey = keyof typeof USAGE_PROVIDER_BY_STATE_KEY
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the keys of a Record<UsageProviderKey, …>.
-const USAGE_PROVIDER_KEYS = Object.keys(USAGE_PROVIDER_BY_STATE_KEY) as UsageProviderKey[]
+export const USAGE_PROVIDER_KEYS = Object.keys(USAGE_PROVIDER_BY_STATE_KEY) as UsageProviderKey[]
 
 export function mapProviders(
   build: (key: UsageProviderKey) => ProviderRateLimits | null
@@ -64,6 +64,13 @@ export function describeUnverifiableOwner(
     return t(
       'auto.components.status.bar.tooltip.unsupportedOwner',
       'Usage unavailable for {{server}}',
+      { server: ownerLabel }
+    )
+  }
+  if (reason === 'accounts-managed-by-desktop') {
+    return t(
+      'auto.components.status.bar.tooltip.remoteOwnerManagedByDesktop',
+      'Accounts for {{server}} are managed by its host desktop.',
       { server: ownerLabel }
     )
   }
@@ -116,8 +123,13 @@ export function isOwnerNotSetUpPlaceholder(provider: ProviderRateLimits): boolea
 
 export function isSetUpHere(local: RateLimitState, key: UsageProviderKey): boolean {
   const provider = local[key]
+  // Spend alone (an API-key login) is not a setup the owning host could be missing.
   return (
-    (provider != null && (isProviderConfigured(provider) || hasUsageData(provider))) ||
+    (provider != null &&
+      ((isProviderConfigured(provider) &&
+        provider.status !== 'unavailable' &&
+        provider.status !== 'fetching') ||
+        hasUsageData(provider))) ||
     hasUsageProviderSettingsForProvider(USAGE_PROVIDER_BY_STATE_KEY[key], local)
   )
 }
@@ -147,7 +159,7 @@ const NOT_SET_UP_NEEDS_REASON: ReadonlySet<UsageProviderKey> = new Set([
 /** Null may mean an unfinished or skipped fetch; only positive absence can establish missing host setup. */
 function isMissingOnHost(remote: RateLimitState, key: UsageProviderKey): boolean {
   const provider = remote[key]
-  if (provider?.status !== 'unavailable') {
+  if (provider?.status !== 'unavailable' || provider.apiSpend) {
     return false
   }
   const failureKind = provider.usageMetadata?.failureKind
@@ -158,7 +170,7 @@ function isMissingOnHost(remote: RateLimitState, key: UsageProviderKey): boolean
   )
 }
 
-// API-key billing and absent Claude login share a response, so describe missing usage without claiming missing setup.
+// Older hosts report API-key billing and absent Claude login alike, so describe missing usage without claiming missing setup.
 function isClaudeUnknownOnHost(remote: RateLimitState): boolean {
   return (
     remote.claude?.status === 'unavailable' &&
