@@ -11,6 +11,7 @@ import type {
 import { fetchActiveClaudeRateLimits } from '../providers/claude/claude-active-usage-fetch'
 import { fetchCodexRateLimits } from '../providers/codex/codex-fetcher'
 import { fetchKimiRateLimits } from '../providers/kimi/kimi-fetcher'
+import type * as CredentialChangeFingerprintModule from './credential-change-fingerprint'
 import { RateLimitService } from './rate-limit-service'
 
 const { unavailable } = vi.hoisted(() => ({
@@ -68,6 +69,33 @@ vi.mock('../../minimax/minimax-cookie-store', () => ({
 }))
 vi.mock('../../minimax/minimax-api-key-store', () => ({ hasMiniMaxApiKey: async () => false }))
 vi.mock('../../zcode/zcode-plan-api-key-store', () => ({ hasZcodePlanApiKey: async () => false }))
+
+vi.mock('./credential-change-fingerprint', async (importOriginal) => {
+  const actual = await importOriginal<typeof CredentialChangeFingerprintModule>()
+  const watcher = new actual.CredentialChangeWatcher()
+  return {
+    ...actual,
+    CredentialChangeWatcher: class {
+      clear(...args: Parameters<typeof watcher.clear>): void {
+        watcher.clear(...args)
+      }
+      watchHost(...args: Parameters<typeof watcher.watchHost>): Promise<void> {
+        void watcher.watchHost(...args)
+        return Promise.resolve()
+      }
+      watchFullCycleHost(...args: Parameters<typeof watcher.watchFullCycleHost>): Promise<boolean> {
+        void watcher.watchFullCycleHost(...args)
+        return Promise.resolve(false)
+      }
+      refreshChanged(...args: Parameters<typeof watcher.refreshChanged>): Promise<string[]> {
+        return watcher.refreshChanged(...args) as Promise<string[]>
+      }
+      refreshAndDispatch(...args: Parameters<typeof watcher.refreshAndDispatch>): Promise<void> {
+        return watcher.refreshAndDispatch(...args)
+      }
+    }
+  }
+})
 
 const start = Date.parse('2026-11-22T12:00:00Z')
 
