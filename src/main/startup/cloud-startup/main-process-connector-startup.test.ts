@@ -108,7 +108,7 @@ vi.mock('../../connector-cloud/connector-host-install', async () => {
           return wire.fetch(input, init)
         }
       })
-      return { refreshLinearLogins: () => {} }
+      return { refreshLinearLogins: () => {}, stop: () => {} }
     }
   }
 })
@@ -198,7 +198,8 @@ vi.mock('../../daemon/providers/lifecycle/daemon-provider-state', () => ({
 }))
 vi.mock('../../provider-relay/app-provider-relays', () => ({
   beginProviderRelayQuit: () => {},
-  providerRelayDetachesSettled: async () => {}
+  providerRelayDetachesSettled: async () => {},
+  registerReattachableProviderRelayAgent: () => {}
 }))
 vi.mock('../../browser/client-hosts/lifecycle/paired-runtime-browser-client-host-runtime', () => ({
   shutdownPairedRuntimeBrowserClientHosts: async () => {}

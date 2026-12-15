@@ -84,7 +84,7 @@ describe('orchestration CLI command resolution', () => {
         worktreeId: 'repo::\\\\wsl.localhost\\Ubuntu\\home\\alice\\repo',
         hostPlatform: 'win32'
       })
-    ).toBe('orca-ide')
+    ).toBe('orca-np')
 
     const baseAppEnv: AppEnvironment = originalAppEnv ?? {
       getPath: () => '/tmp',

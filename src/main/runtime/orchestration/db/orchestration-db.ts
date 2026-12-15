@@ -22,7 +22,7 @@ import {
 } from './runs/run-coordinator-mail-routing'
 import { createTables } from './schema/create-tables'
 import { createPeerRunQueueTriggers } from './peer-runs/peer-run-queue-sql'
-import { assertOrchestrationSchemaNotNewer, migrate } from './schema/migrate'
+import { migrate } from './schema/migrate'
 import { backfillStructuredWorkerOrcaSessionIds } from './schema/structured-worker-orca-session-backfill'
 import { reconcileSettledWorkerDispatches } from './worker-dispatch/worker-dispatch-settlement'
 import { installWorkerTerminalPriorOwnerIndex } from './worker-terminal/worker-terminal-prior-owner-index'
@@ -125,8 +125,6 @@ class OrchestrationDbCore {
     this.db.pragma('synchronous = NORMAL')
     // Truncate the WAL back to 8 MiB after a checkpoint, as the other app databases do; otherwise it stays at its high-water size.
     this.db.pragma('journal_size_limit = 8388608')
-    // Before any DDL: a newer build owns this schema, and creating its missing tables would be a write.
-    assertOrchestrationSchemaNotNewer(this.db)
     // Savepoint journals otherwise need a temp file; a full or unwritable temp dir then aborts the whole transaction (#38123).
     this.db.pragma('temp_store = MEMORY')
     // auto_vacuum before WAL and any table so a new file returns free pages in bounded steps.

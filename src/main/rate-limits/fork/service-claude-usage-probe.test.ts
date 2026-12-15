@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { RateLimitService } from '../service/rate-limit-service'
+import { ACTIVE_FAILURE_REFETCH_MS } from '../service/service-types'
 import { fetchActiveClaudeRateLimits } from '../providers/claude/claude-active-usage-fetch'
 import {
   asRateLimitWindow,
@@ -213,7 +214,7 @@ describe('Claude usage polling', () => {
       await vi.advanceTimersByTimeAsync(1000)
       expect((await service.getState()).claude?.status).toBe('error')
 
-      await vi.advanceTimersByTimeAsync(15 * 60 * 1000)
+      await vi.advanceTimersByTimeAsync(ACTIVE_FAILURE_REFETCH_MS + 1)
 
       expect(fetchActiveClaudeRateLimits).toHaveBeenCalledTimes(2)
       expect((await service.getState()).claude?.status).toBe('ok')

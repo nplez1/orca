@@ -76,7 +76,11 @@ describe('loading a corrupt workspace directory history (#14016)', () => {
     expect(settings.workspaceDir).toBe('/srv/orca-workspaces')
     expect(settings.workspaceDirHistory).toEqual([
       validLayout,
-      { path: '  /srv/orca-workspaces', nestWorkspaces: false }
+      {
+        path: '  /srv/orca-workspaces',
+        nestWorkspaces: false,
+        worktreeLayoutMode: 'project-folder'
+      }
     ])
   })
 })

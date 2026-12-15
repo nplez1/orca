@@ -470,7 +470,7 @@ it('waits five minutes to resend a login after a refresh throws', async () => {
   }
 })
 
-it('recovers a focused Claude stale-token failure on backoff and pauses timers while unwatched', async () => {
+it('recovers a focused Claude stale-token failure on backoff and stops timers once the window is gone', async () => {
   const claude = vi.mocked(fetchActiveClaudeRateLimits)
   const codex = vi.mocked(fetchCodexRateLimits)
   let claudeAttempt = 0
@@ -506,18 +506,15 @@ it('recovers a focused Claude stale-token failure on backoff and pauses timers w
   service.start({ fetchImmediately: false })
 
   try {
-    // Hidden and unfocused: no startup fetch and no idle poll wakes after 1h.
-    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
-    expect((await service.getState()).claude).toBeNull()
-
-    // Showing before focus bootstraps once; focusing admits one immediate retry, then scheduled backoff (60s for streak 2) recovers Claude alone.
-    visible = true
-    win.emit('show')
-    await vi.waitFor(() => expect(claude).toHaveBeenCalledTimes(1))
+    // fork-comment-ok: the fork polls an unwatched desktop window on the timer (LOCAL-PATCHES local(usage)).
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(claude).toHaveBeenCalledTimes(1)
     expect((await service.getState()).claude?.status).toBe('error')
     expect((await service.getState()).codex?.session?.usedPercent).toBe(15)
     expect(codex).toHaveBeenCalledTimes(1)
 
+    // Focusing admits one immediate retry, then scheduled backoff (60s for streak 2) recovers Claude alone.
+    visible = true
     focused = true
     win.emit('focus')
     await vi.advanceTimersByTimeAsync(0)
@@ -532,9 +529,10 @@ it('recovers a focused Claude stale-token failure on backoff and pauses timers w
     expect(codex).toHaveBeenCalledTimes(1)
     expect((await service.getState()).claude?.session?.usedPercent).toBe(42)
 
-    // Blurring stops further background polls even across an hour of idle time.
+    // fork-comment-ok: closing the window stops further background polls even across an hour of idle time.
     focused = false
     win.emit('blur')
+    win.emit('closed')
     codex.mockImplementation(async () => reading('codex', 99))
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
     expect((await service.getState()).codex?.session?.usedPercent).toBe(15)

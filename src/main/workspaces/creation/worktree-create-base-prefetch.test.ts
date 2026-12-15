@@ -8,7 +8,9 @@ vi.mock('../../git/refs/resolution/repo-default-base-ref', () => ({
   getDefaultBaseRefAsync: vi.fn()
 }))
 vi.mock('../../git/worktrees/creation/worktree-base-ref-probe', () => ({
-  hasLocalWorktreeBaseRef: vi.fn()
+  hasLocalWorktreeBaseRef: vi.fn(),
+  isTrackingCandidateFallbackUsable: vi.fn(async () => false),
+  resolveExactLocalBranchRef: vi.fn(async () => null)
 }))
 
 const TRACKING = {

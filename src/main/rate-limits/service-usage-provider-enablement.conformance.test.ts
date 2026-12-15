@@ -470,12 +470,14 @@ async function verifySwitchHonored(
     // #300: a disabled slot is null on every push, so a plan that counted one saw a null
     // slot and refetched every provider on every focus.
     window.emit('focus')
+    await vi.advanceTimersByTimeAsync(0)
     expect(service.fetchAllCalls).toBe(1)
 
     // Control: the same focus path does refetch once the throttle lapses, so the assertion
     // above is a gate and not a dead listener.
     await vi.advanceTimersByTimeAsync(MIN_REFETCH_MS + 1)
     window.emit('focus')
+    await vi.advanceTimersByTimeAsync(0)
     expect(service.fetchAllCalls).toBe(2)
     await service.inFlight
     const settledState = await service.getState()

@@ -77,15 +77,15 @@ export function formatUsageLimitResetClock(
   if (today) {
     return new Intl.DateTimeFormat(locale, timeFormat).format(at)
   }
+  const time = new Intl.DateTimeFormat(locale, timeFormat).format(at)
   if (options?.short && resetsAt >= now && resetsAt - now < SEVEN_DAYS_MS) {
     const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(at)
-    const time = new Intl.DateTimeFormat(locale, timeFormat).format(at)
     return `${weekday} ${time}`
   }
-  return new Intl.DateTimeFormat(
-    locale,
-    options?.short
-      ? { month: 'short', day: 'numeric', ...timeFormat }
-      : { weekday: 'short', month: 'short', day: 'numeric', ...timeFormat }
-  ).format(at)
+  const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(at)
+  if (options?.short) {
+    return `${date}, ${time}`
+  }
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(at)
+  return `${weekday}, ${date}, ${time}`
 }

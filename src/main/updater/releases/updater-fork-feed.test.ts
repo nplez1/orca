@@ -12,6 +12,12 @@ const { netFetchMock, netRequestMock } = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   net: { fetch: netFetchMock, request: netRequestMock }
 }))
+vi.mock('../../network/http-client', () => ({
+  getMainHttpClient: () => ({
+    fetch: (url: string, init?: RequestInit) => netFetchMock(url, init),
+    proxySession: () => null
+  })
+}))
 
 // LOCAL(nplez1): the feed is this fork's repo, pinned in the one reader the merge left behind —
 // `updater-release-feed-fetch.ts`, upstream's atom reader re-pointed at `nplez1/orca`. The fork's
