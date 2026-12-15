@@ -204,16 +204,6 @@ async function flushBatch(root: WatchedRoot): Promise<void> {
       }
     }
 
-    const payload: FsChangedPayload = {
-      worktreePath: root.rootPath,
-      events
-    }
-
-    for (const [, wc] of root.listeners) {
-      if (!wc.isDestroyed()) {
-        wc.send('fs:changed', payload)
-      }
-    }
     emitPayload(root, { worktreePath: root.rootPath, events })
   } finally {
     root.batch.flushing = null

@@ -9,6 +9,8 @@ import {
   type HostCommandTarget
 } from './command-runner'
 import { killLocalCommandProcessTree } from './command-process-tree-kill'
+import { resolveHookCommand } from '../../workspace-hooks/windows-hook-command'
+import { errorMessage } from '../../../shared/errors/error-message'
 
 /** Every precheck runs plainly, and names itself in a timeout message. */
 const PRECHECK_RUN = {
@@ -40,5 +42,22 @@ export async function runAutomationPrecheck(args: {
   precheck: AutomationPrecheck
   target: HostCommandTarget
 }): Promise<AutomationPrecheckResult> {
-  return await runHostCommand({ ...PRECHECK_RUN, command: args.precheck }, args.target)
+  if (args.target.type !== 'local') {
+    return await runHostCommand({ ...PRECHECK_RUN, command: args.precheck }, args.target)
+  }
+  const startedAt = Date.now()
+  try {
+    // fork-comment-ok: Windows cmd /c stops at the first line break; the runner script runs every line.
+    const runner = await resolveHookCommand(args.precheck.command, { failFast: false })
+    try {
+      return await runHostCommand(
+        { ...PRECHECK_RUN, command: { ...args.precheck, command: runner.command } },
+        args.target
+      )
+    } finally {
+      await runner.cleanup?.()
+    }
+  } catch (error) {
+    return failedPrecheckResult(args.precheck, startedAt, errorMessage(error))
+  }
 }

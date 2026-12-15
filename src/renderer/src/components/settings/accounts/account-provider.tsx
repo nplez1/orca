@@ -8,7 +8,20 @@ import { useSettingsTargetReveal } from '../section-layout/settings-target-highl
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { AccountUsageSummary } from './account-card-usage'
 import { ProviderName, useAccountFilter } from './account-filter'
+import { Switch } from '../../ui/switch'
+import type { DisableableProviderId } from '../../../../../shared/usage-provider-enablement'
 export { useAccountFilter }
+
+export type ProviderAccountsSwitchContextValue = {
+  providerId: DisableableProviderId
+  switchLabel: string
+  switchHint: string
+  enabled: boolean
+  onEnabledChange: (enabled: boolean) => void
+}
+
+export const ProviderAccountsSwitchContext =
+  createContext<ProviderAccountsSwitchContextValue | null>(null)
 
 export const ProviderDirectory = createContext<{
   expanded: string | null
@@ -50,6 +63,7 @@ export function AccountProvider({
   children: ReactNode
 }): React.JSX.Element {
   const directory = useContext(ProviderDirectory)
+  const providerSwitch = useContext(ProviderAccountsSwitchContext)
   const { query, match } = useAccountFilter(name)
   const reveal = useSettingsTargetReveal<HTMLDivElement>(() => directory?.reveal(id))
   const t = useTranslate()
@@ -141,6 +155,15 @@ export function AccountProvider({
                 data-provider-actions
                 className="absolute right-8 top-3 flex items-center gap-1 @max-[250px]/providers:right-5 @max-[250px]/providers:gap-0 empty:hidden @min-[596px]/providers:top-1/2 @min-[596px]/providers:-translate-y-1/2"
               >
+                {providerSwitch && (
+                  <Switch
+                    id={`usage-provider-enabled-${providerSwitch.providerId}`}
+                    aria-label={providerSwitch.switchLabel}
+                    title={providerSwitch.switchHint}
+                    checked={providerSwitch.enabled}
+                    onCheckedChange={providerSwitch.onEnabledChange}
+                  />
+                )}
                 {headerAction}
                 {directory.controls(id)}
               </div>

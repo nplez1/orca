@@ -60,6 +60,7 @@ export function assertOrchestrationSchemaNotNewer(db: Database.Database): void {
 }
 
 export function migrate(this: OrchestrationDb): void {
+  assertOrchestrationSchemaNotNewer(this.db)
   const storedVersion = this.db.pragma('user_version', { simple: true }) as number
   const current = resolveOrchestrationMigrationStartVersion(this.db, storedVersion, SCHEMA_VERSION)
   if (current >= SCHEMA_VERSION) {

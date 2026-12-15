@@ -14,17 +14,17 @@ vi.mock('electron', () => ({ net: { fetch: vi.fn(), request: netRequestMock } })
 
 const FEED_URL = 'https://github.com/nplez1/orca/releases/download/v1.4.306'
 
-describe('Windows bridge updater feed and readiness', () => {
+describe('Windows fork updater feed and readiness', () => {
   beforeEach(() => {
     netRequestMock.mockReset()
   })
 
-  it('selects stable and stable-arm64 generic channels on Windows main-repo feeds and leaves dev, macOS, and Linux unchanged', () => {
+  it('selects latest and latest-arm64 generic channels on Windows main-repo feeds and leaves dev, macOS, and Linux unchanged', () => {
     expect(getGenericUpdateFeedOptions(FEED_URL, { platform: 'win32', arch: 'x64' })).toEqual({
       provider: 'generic',
       url: FEED_URL,
       useMultipleRangeRequest: false,
-      channel: 'stable'
+      channel: 'latest'
     })
     expect(
       getGenericUpdateFeedOptions(FEED_URL, {
@@ -36,13 +36,13 @@ describe('Windows bridge updater feed and readiness', () => {
       provider: 'generic',
       url: FEED_URL,
       useMultipleRangeRequest: false,
-      channel: 'stable'
+      channel: 'latest'
     })
     expect(getGenericUpdateFeedOptions(FEED_URL, { platform: 'win32', arch: 'arm64' })).toEqual({
       provider: 'generic',
       url: FEED_URL,
       useMultipleRangeRequest: false,
-      channel: 'stable-arm64'
+      channel: 'latest-arm64'
     })
     expect(
       getGenericUpdateFeedOptions(FEED_URL, {
@@ -110,7 +110,7 @@ describe('Windows bridge updater feed and readiness', () => {
     }
   })
 
-  it('probes stable.yml and stable-arm64.yml for remote Windows hosts', async () => {
+  it('probes latest.yml and latest-arm64.yml for remote Windows hosts', async () => {
     const probedUrls: string[] = []
     netRequestMock.mockImplementation(({ url }: { url: string }) => {
       probedUrls.push(url)
@@ -118,7 +118,7 @@ describe('Windows bridge updater feed and readiness', () => {
         abort: () => {},
         end: () => {
           queueMicrotask(() => {
-            if (url.endsWith('/stable.yml') || url.endsWith('/stable-arm64.yml')) {
+            if (url.endsWith('/latest.yml') || url.endsWith('/latest-arm64.yml')) {
               request.emit('redirect', 302, 'GET', 'https://objects.githubusercontent.com/asset')
             } else {
               request.emit('response', { statusCode: 404 })
@@ -134,8 +134,8 @@ describe('Windows bridge updater feed and readiness', () => {
       probeRemoteServerTagReadiness('v1.4.306', { hostPlatform: 'win32' })
     ).resolves.toEqual({ readiness: 'ready', daemonProtocolVersion: null })
     expect(probedUrls.sort()).toEqual([
-      'https://github.com/nplez1/orca/releases/download/v1.4.306/stable-arm64.yml',
-      'https://github.com/nplez1/orca/releases/download/v1.4.306/stable.yml'
+      'https://github.com/nplez1/orca/releases/download/v1.4.306/latest-arm64.yml',
+      'https://github.com/nplez1/orca/releases/download/v1.4.306/latest.yml'
     ])
   })
 })

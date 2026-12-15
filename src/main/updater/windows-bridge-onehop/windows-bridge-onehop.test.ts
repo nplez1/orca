@@ -322,8 +322,8 @@ describe('validateOneHopUpdateInfo', () => {
 describe('runWindowsBridgeOneHop', () => {
   it('completes x64 and ARM64 one-hop, configures updater directly, and blocks retrigger via loop guard', async () => {
     for (const [arch, expectedChannel] of [
-      ['x64', 'stable'],
-      ['arm64', 'stable-arm64']
+      ['x64', 'latest'],
+      ['arm64', 'latest-arm64']
     ] as const) {
       const h = makeRunnerHarness({ arch })
       h.updater.downloadUpdateImpl = async () => {

@@ -627,7 +627,7 @@
       "class": "pool-crash",
       "owner": "unattributed",
       "evidence": "LOCAL-PATCHES.md: a node-runtime worker exited with SIGTRAP during the full run while it was on src/main/plugins/plugin-service-reconciliation.test.ts; that file passes 11/11 alone in 2.4 s, so the crash is pool/memory pressure across a 19-minute run, not a failing test.",
-      "match": "^Error: \\[vitest-pool\\]: Worker node-runtime emitted error\\.$"
+      "flaky": true
     },
     {
       "headline": "Canceled: Canceled",

@@ -42,17 +42,17 @@ describe('retired daily release channel', () => {
   })
 })
 
-describe('Windows bridge update manifests', () => {
-  it('routes Windows main-repo channels to stable*.yml while preserving dev channels, macOS, and Linux', () => {
-    expect(WINDOWS_X64_UPDATE_CHANNEL).toBe('stable')
-    expect(WINDOWS_ARM64_UPDATE_CHANNEL).toBe('stable-arm64')
+describe('Windows update manifests', () => {
+  it('routes Windows channels to latest*.yml matching fork-release assets while preserving dev channels, macOS, and Linux', () => {
+    expect(WINDOWS_X64_UPDATE_CHANNEL).toBe('latest')
+    expect(WINDOWS_ARM64_UPDATE_CHANNEL).toBe('latest-arm64')
 
-    expect(getUpdateManifestNamesForPlatform('win32', 'x64')).toEqual(['stable.yml'])
-    expect(getUpdateManifestNamesForPlatform('win32', 'x64', 'stable')).toEqual(['stable.yml'])
-    expect(getUpdateManifestNamesForPlatform('win32', 'x64', 'rc')).toEqual(['stable.yml'])
-    expect(getUpdateManifestNamesForPlatform('win32', 'arm64')).toEqual(['stable-arm64.yml'])
-    expect(getUpdateManifestNamesForPlatform('win32', 'arm64', 'rc')).toEqual(['stable-arm64.yml'])
-    expect(getUpdateManifestNamesForPlatform('win32')).toEqual(['stable.yml', 'stable-arm64.yml'])
+    expect(getUpdateManifestNamesForPlatform('win32', 'x64')).toEqual(['latest.yml'])
+    expect(getUpdateManifestNamesForPlatform('win32', 'x64', 'stable')).toEqual(['latest.yml'])
+    expect(getUpdateManifestNamesForPlatform('win32', 'x64', 'rc')).toEqual(['latest.yml'])
+    expect(getUpdateManifestNamesForPlatform('win32', 'arm64')).toEqual(['latest-arm64.yml'])
+    expect(getUpdateManifestNamesForPlatform('win32', 'arm64', 'rc')).toEqual(['latest-arm64.yml'])
+    expect(getUpdateManifestNamesForPlatform('win32')).toEqual(['latest.yml', 'latest-arm64.yml'])
 
     // Unsigned dev repos (orca-hourly / orca-adhoc) continue publishing latest.yml.
     expect(getUpdateManifestNamesForPlatform('win32', 'x64', 'hourly')).toEqual(['latest.yml'])
@@ -67,13 +67,13 @@ describe('Windows bridge update manifests', () => {
     ])
   })
 
-  it('accepts stable*.yml and pre-bridge latest*.yml for Windows main-repo installability and latest.yml for dev channels', () => {
+  it('accepts latest*.yml for Windows installability and rejects stable*.yml', () => {
     expect(hasInstallableArtifactForPlatform('win32', ['latest-mac.yml'], 'x64', 'stable')).toBe(
       false
     )
     expect(hasInstallableArtifactForPlatform('win32', ['latest.yml'], 'x64', 'stable')).toBe(true)
-    expect(hasInstallableArtifactForPlatform('win32', ['stable.yml'], 'x64', 'stable')).toBe(true)
-    expect(hasInstallableArtifactForPlatform('win32', ['stable.yml'], 'x64', 'rc')).toBe(true)
+    expect(hasInstallableArtifactForPlatform('win32', ['stable.yml'], 'x64', 'stable')).toBe(false)
+    expect(hasInstallableArtifactForPlatform('win32', ['latest.yml'], 'x64', 'rc')).toBe(true)
     expect(hasInstallableArtifactForPlatform('win32', ['latest.yml'], 'arm64', 'stable')).toBe(
       false
     )
@@ -82,7 +82,7 @@ describe('Windows bridge update manifests', () => {
     ).toBe(true)
     expect(
       hasInstallableArtifactForPlatform('win32', ['stable-arm64.yml'], 'arm64', 'stable')
-    ).toBe(true)
+    ).toBe(false)
     expect(hasInstallableArtifactForPlatform('win32', ['latest.yml'], 'x64', 'hourly')).toBe(true)
     expect(hasInstallableArtifactForPlatform('win32', ['latest.yml'], 'x64', 'adhoc')).toBe(true)
   })

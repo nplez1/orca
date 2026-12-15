@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import Database from '../../../../sqlite/sync-database'
 import { testOrcaSessionId } from '../../../../../shared/agent-session/identity/orca-session-address-test-fixture'
 import { OrchestrationDb } from '../orchestration-db'
+import { OrchestrationSchemaNewerThanBuildError } from './migrate'
 
 describe('v58 dispatch creator answer delivery ids', () => {
   const directories: string[] = []
@@ -63,16 +64,14 @@ describe('v58 dispatch creator answer delivery ids', () => {
     })
   }
 
-  it('tolerates creator_answer_delivery_id missing on a database stamped ahead without downgrading user_version', () => {
-    const { path, dispatchId } = seedWithoutColumn(59)
-    const db = new OrchestrationDb(path)
+  it('refuses a database stamped ahead before any DDL, without downgrading user_version', () => {
+    const { path } = seedWithoutColumn(59)
+    expect(() => new OrchestrationDb(path)).toThrow(OrchestrationSchemaNewerThanBuildError)
+    const raw = new Database(path)
     try {
-      expect(db.db.pragma('user_version', { simple: true })).toBe(59)
-      const row = db.getDispatchContextById(dispatchId)
-      expect(row?.creator_turn_source).toBe('connector')
-      expect(row?.creator_answer_delivery_id).toBeNull()
+      expect(raw.pragma('user_version', { simple: true })).toBe(59)
     } finally {
-      db.close()
+      raw.close()
     }
   })
 })

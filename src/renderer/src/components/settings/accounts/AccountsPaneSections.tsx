@@ -111,6 +111,7 @@ export function buildAccountsPaneSections(
           offNotice={entry.offNotice}
           enabled={!disabledProviders.includes(entry.id)}
           onEnabledChange={(enabled) => onProviderEnabledChange(entry.id, enabled)}
+          selfHeaded={entry.selfHeaded ?? false}
         >
           {entry.renderBody(accountContext)}
         </ProviderAccountsSection>
@@ -135,6 +136,11 @@ export function buildAccountsPaneSections(
           headerAction={provider.headerAction?.(providerContext)}
           enabled={!disabledProviders.includes(provider.id)}
           onEnabledChange={(enabled) => onProviderEnabledChange(provider.id, enabled)}
+          selfHeaded={
+            typeof provider.selfHeaded === 'function'
+              ? provider.selfHeaded(providerContext)
+              : (provider.selfHeaded ?? false)
+          }
         >
           {provider.renderBody?.(providerContext)}
         </ProviderAccountsSection>

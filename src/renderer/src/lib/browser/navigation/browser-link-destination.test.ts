@@ -54,10 +54,10 @@ function stateFor(placement: 'split' | 'tab', withBrowser: boolean): AppState {
 }
 
 describe('selectBrowserLinkDestination placement setting', () => {
-  it('Split splits beside a lone pane; Tab opens a tab in it', () => {
+  it("Split reuses a lone pane's group instead of splitting beside it; Tab opens a tab in it", () => {
     expect(selectBrowserLinkDestination(stateFor('split', false), destination, intent)).toEqual({
       status: 'ready',
-      split: { sourceGroupId: 'src', splitDirection: 'right', activate: false },
+      groupId: 'src',
       match: null
     })
     expect(selectBrowserLinkDestination(stateFor('tab', false), destination, intent)).toEqual({

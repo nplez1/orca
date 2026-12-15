@@ -286,7 +286,7 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
           />
         </DropdownMenuTrigger>
         <AgentRowAwareMenuContent
-          agentRow={agentRow}
+          agentRow={matchedRow}
           worktreeId={worktree.id}
           openedFromKeyboard={openEvent instanceof PointerEvent && openEvent.pointerType === ''}
           onClose={() => handleMenuOpenChange(false)}

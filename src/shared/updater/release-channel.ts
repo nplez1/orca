@@ -68,9 +68,9 @@ const DEV_CHANNEL_PLATFORMS: Readonly<Record<DedicatedRepoChannel, readonly Node
 /** Shared availability copy must stay aligned with the platform table. */
 export const DEV_CHANNEL_PLATFORM_LABEL = 'macOS, Windows, and Linux'
 
-/** Bridge update channels for signed Windows stable/RC builds; pre-bridge clients keep `latest*.yml`. */
-export const WINDOWS_X64_UPDATE_CHANNEL = 'stable'
-export const WINDOWS_ARM64_UPDATE_CHANNEL = 'stable-arm64'
+/** fork-comment-ok: LOCAL(nplez1) fork-release publishes only `latest*.yml`; upstream's bridge `stable*.yml` is never produced here. */
+export const WINDOWS_X64_UPDATE_CHANNEL = 'latest'
+export const WINDOWS_ARM64_UPDATE_CHANNEL = 'latest-arm64'
 export const LEGACY_WINDOWS_X64_UPDATE_CHANNEL = 'latest'
 export const LEGACY_WINDOWS_ARM64_UPDATE_CHANNEL = 'latest-arm64'
 
@@ -242,29 +242,13 @@ export function getPlatformUpdateManifestName(
   return PLATFORM_UPDATE_MANIFESTS[platform]?.[0] ?? null
 }
 
-/** True when the release carries an artifact this platform's updater can install.
- *  Windows main-repo releases accept legacy `latest*.yml` alongside `stable*.yml` so compatible
- *  pre-bridge historical builds remain selectable in the release picker (pinned switching falls back
- *  to `latest*.yml` only when `stable*.yml` is 404). */
 export function hasInstallableArtifactForPlatform(
   platform: NodeJS.Platform,
   assetNames: readonly string[],
   arch?: string,
   channel?: ReleaseChannel
 ): boolean {
-  const manifests = [...getUpdateManifestNamesForPlatform(platform, arch, channel)]
-  if (platform === 'win32' && !(channel && hasDedicatedReleaseRepo(channel))) {
-    if (isWindowsArm64Build(platform, arch)) {
-      manifests.push(`${LEGACY_WINDOWS_ARM64_UPDATE_CHANNEL}.yml`)
-    } else if (arch) {
-      manifests.push(`${LEGACY_WINDOWS_X64_UPDATE_CHANNEL}.yml`)
-    } else {
-      manifests.push(
-        `${LEGACY_WINDOWS_X64_UPDATE_CHANNEL}.yml`,
-        `${LEGACY_WINDOWS_ARM64_UPDATE_CHANNEL}.yml`
-      )
-    }
-  }
+  const manifests = getUpdateManifestNamesForPlatform(platform, arch, channel)
   // Unknown platforms should fail with a download explanation rather than an empty picker.
   if (manifests.length === 0) {
     return true

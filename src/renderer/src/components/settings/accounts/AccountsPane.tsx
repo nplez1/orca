@@ -126,12 +126,10 @@ export function AccountsPane({
     settings,
     updateSettingsOrThrow
   })
-  // A desktop reads Grok/Cursor from its own files; the web client gets its server's meter.
-  const readsOwnerGrokCursor = !isRemoteAccountScope || isWebClientLocation()
-  const shownProviderSections = getProviderAccountsSections().filter(
-    (provider) =>
-      matchesSettingsSearch(searchQuery, provider.searchEntries()) &&
-      (readsOwnerGrokCursor || (provider.id !== 'grok' && provider.id !== 'cursor'))
+  // A desktop reads Grok/Cursor/Copilot from its own files; the web client gets its server's meter.
+  const readsOwnerLocalAccounts = !isRemoteAccountScope || isWebClientLocation()
+  const shownProviderSections = getProviderAccountsSections().filter((provider) =>
+    matchesSettingsSearch(searchQuery, provider.searchEntries())
   )
   const claudeSectionShown = shownProviderSections.some((provider) => provider.id === 'claude')
   const codexSectionShown = shownProviderSections.some((provider) => provider.id === 'codex')
@@ -311,6 +309,17 @@ export function AccountsPane({
     recordFeatureInteraction
   })
   const disabledUsageProviders = settings.disabledUsageProviders ?? []
+  const remoteCliUsage =
+    !readsOwnerLocalAccounts && scopeEnvironmentId
+      ? {
+          environmentId: scopeEnvironmentId,
+          hostLabel: remoteServerLabel ?? '',
+          rateLimits: remoteRateLimits,
+          loaded: roster.ownerUsage?.environmentId === scopeEnvironmentId,
+          onRefreshed: (provider: 'grok' | 'cursor' | 'copilot', next: typeof remoteRateLimits) =>
+            roster.applyRemoteUsageSnapshot(scopeEnvironmentId, provider, next)
+        }
+      : null
   const providerContext: ProviderAccountsSectionContext = {
     model,
     accountOwner,
@@ -318,7 +327,9 @@ export function AccountsPane({
     accountOwnerPlatform,
     usageCredentialHost,
     usageCredentialHostNamed,
-    usageHostSettings
+    usageHostSettings,
+    readsOwnerLocalAccounts,
+    remoteCliUsage
   }
   // Why its own context: these providers have no usage meter, so their sections read account state only.
   const accountContext: AccountProviderSectionContext = {
@@ -329,6 +340,8 @@ export function AccountsPane({
     accountRuntimeSentenceLabel,
     accountSwitchingEnabled: accountOrder !== undefined,
     reorderEnabled: automaticSwitching?.enabled === true,
+    antigravity: usage.antigravity,
+    renameHostLabel: usageCredentialHostNamed ? remoteServerLabel : null,
     ...(automaticSwitching?.pausedAccounts
       ? { pausedAccounts: automaticSwitching.pausedAccounts }
       : {})

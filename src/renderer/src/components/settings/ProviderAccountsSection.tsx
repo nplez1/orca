@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { openAppHttpLinkFromAnchor } from '../../lib/browser/navigation/app-http-link-open'
 import type { DisableableProviderId } from '../../../../shared/usage-provider-enablement'
 import { useTranslate } from '@/i18n/use-translate'
 import { Badge } from '../ui/badge'
 import { Switch } from '../ui/switch'
+import { ProviderAccountsSwitchContext } from './accounts/account-provider'
 
 export type ProviderAccountsIcon = (props: { size?: number }) => React.JSX.Element
 
@@ -53,6 +54,7 @@ export function ProviderAccountsSection({
   switchLabel,
   switchHint,
   offNotice,
+  selfHeaded = false,
   children
 }: {
   providerId: DisableableProviderId
@@ -68,6 +70,8 @@ export function ProviderAccountsSection({
   switchHint?: string
   /** Replaces the default off paragraph under the header. */
   offNotice?: string
+  /** True when the body owns an AccountProvider header and directory row. */
+  selfHeaded?: boolean
   children: ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
@@ -95,8 +99,29 @@ export function ProviderAccountsSection({
       '{{value0}} is off. Orca will not query it or read its sign-in from software installed on this computer.',
       { value0: title }
     )
+  const switchContext = useMemo(
+    () => ({
+      providerId,
+      switchLabel: switchLabelText,
+      switchHint: switchHintText,
+      enabled,
+      onEnabledChange
+    }),
+    [providerId, switchLabelText, switchHintText, enabled, onEnabledChange]
+  )
+  if (enabled && selfHeaded) {
+    return (
+      <ProviderAccountsSwitchContext.Provider value={switchContext}>
+        {children}
+      </ProviderAccountsSwitchContext.Provider>
+    )
+  }
   return (
-    <section id={`accounts-${providerId}`} className="space-y-4 scroll-mt-6">
+    <section
+      id={`accounts-${providerId}`}
+      data-provider-result=""
+      className="space-y-4 scroll-mt-6"
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <Switch

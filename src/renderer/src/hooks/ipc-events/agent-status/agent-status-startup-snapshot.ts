@@ -8,6 +8,7 @@ import {
   createAgentStatusPaneRoutingIndex,
   resolvePaneKeyFromRoutingIndex
 } from './agent-status-pane-routing-index'
+import { isAgentStatusRoutingReady } from '../agent-status-routing-readiness'
 
 type SnapshotSignal = {
   ready: boolean
@@ -130,7 +131,7 @@ export function loadMigrationUnsupportedSnapshotIfCurrent(isCurrent: () => boole
     .getMigrationUnsupportedSnapshot?.()
     .then((entries) => {
       const store = useAppStore.getState()
-      if (!isCurrent() || !store.workspaceSessionReady) {
+      if (!isCurrent() || !isAgentStatusRoutingReady(store)) {
         return
       }
       const index = createAgentStatusPaneRoutingIndex(store)

@@ -139,6 +139,14 @@ function installWillQuitHandler(): void {
     state.unsubscribeAgentAwakeStatusChanges = null
     stopQuitService('keep-awake', () => state.agentAwakeService?.dispose())
     state.agentAwakeService = null
+    // fork-comment-ok: a keychain-refused Claude OAuth rotation is the only copy of a working login (#212); quit must not wait on a keychain prompt.
+    void import('../../claude-accounts/claude-oauth-pending-rotations')
+      .then((rotations) =>
+        rotations.hasPendingClaudeOAuthRotations()
+          ? rotations.flushPendingClaudeOAuthRotations()
+          : undefined
+      )
+      .catch(() => {})
     // Not awaited: signals catalog git to stop without delaying quit; the startup sweep catches leftovers.
     void import('../../plugins/installation/plugin-git-repository')
       .then(({ abortPluginGitForShutdown }) => abortPluginGitForShutdown())

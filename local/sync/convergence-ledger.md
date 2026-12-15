@@ -60,6 +60,14 @@ tree was applied with `git read-tree` and the index stages pushed from the merge
   `en.overrides.json` records; the Linear-only `TaskPage` placeholder override was dropped because
   upstream now uses the same key for GitLab; stale tombstones pruned from every overlay; the Quick
   Open update message is translated in the fork's split search client.
+- Review repairs (2026-12-15, Opus 5.5 high on the effective-base synthetic merge): restored the fork
+  Windows `latest*.yml` updater channel (not upstream's unpublished `stable*.yml`), upstream's
+  Windows multi-line precheck runner, the fork schema-newer guard (and updated `migrate-v58`'s
+  stamped-ahead case to assert refusal), the will-quit Claude OAuth rotation flush, the single
+  `fs:changed` emission, accounts-pane single header owner with remote Grok/Cursor/Copilot meters and
+  Antigravity usage props, the `isAgentStatusRoutingReady` gate, the `WorktreeContextMenuView`
+  matched-row focus target, consistent fork split placement, and `orca-np` install text in every
+  locale overlay.
 
 **Do not:** trust `merge-base(tip, upstream/main)` as the sync base when the previous sync landed
 as a squash; check the last sync's commit message for the upstream sha it carried and use

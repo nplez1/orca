@@ -6,6 +6,7 @@ import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import type { SettingsSearchEntry } from './search/settings-search'
 import type { AccountsPanePaused } from './accounts/accounts-pane-types'
+import type { useProviderSummaryUsage } from './accounts/use-provider-summary-usage'
 import type { ProviderAccountsIcon } from './ProviderAccountsSection'
 import { ManagedDataAccountsSection } from './accounts/providers/ManagedDataAccountsSection'
 import { AntigravityAccountsSection } from './accounts/providers/AntigravityAccountsSection'
@@ -28,6 +29,10 @@ export type AccountProviderSectionContext = {
   reorderEnabled: boolean
   /** Absent where the host reports no automatic switching, which hides the pause control. */
   pausedAccounts?: AccountsPanePaused
+  /** Per-account usage readings and the header meter for Antigravity. */
+  antigravity?: ReturnType<typeof useProviderSummaryUsage>['antigravity']
+  /** Host label for account rename copy, or null on this computer. */
+  renameHostLabel?: string | null
 }
 
 /**
@@ -51,6 +56,8 @@ export type AccountProviderSectionEntry = {
   switchLabel: string
   switchHint: string
   offNotice: string
+  /** True when the body renders its own AccountProvider header row. */
+  selfHeaded?: boolean
   renderBody: (context: AccountProviderSectionContext) => ReactNode
 }
 
@@ -98,6 +105,7 @@ export const getAccountProviderSections = createLocalizedCatalog(
         description: managedDescription,
         Icon: OpenCodeIcon,
         searchEntries: getAccountsOpenCodeManagedSearchEntries,
+        selfHeaded: true,
         ...switchCopy(openCodeTitle),
         // The key remounts the body on an account-scope change, so one host's roster
         // cannot leak into another's.
@@ -115,6 +123,7 @@ export const getAccountProviderSections = createLocalizedCatalog(
         description: managedDescription,
         Icon: DevinIcon,
         searchEntries: getAccountsDevinManagedSearchEntries,
+        selfHeaded: true,
         ...switchCopy(devinTitle),
         renderBody: ({ accountOwner, accountOwnerKey }) => (
           <ManagedDataAccountsSection
@@ -148,6 +157,7 @@ export const getAccountProviderSections = createLocalizedCatalog(
         },
         Icon: AntigravityIcon,
         searchEntries: getAccountsAntigravitySearchEntries,
+        selfHeaded: true,
         ...switchCopy(antigravityTitle),
         renderBody: ({
           accountOwner,
@@ -157,7 +167,9 @@ export const getAccountProviderSections = createLocalizedCatalog(
           accountRuntimeSentenceLabel,
           accountSwitchingEnabled,
           reorderEnabled,
-          pausedAccounts
+          pausedAccounts,
+          antigravity,
+          renameHostLabel
         }) => (
           <AntigravityAccountsSection
             key={`antigravity:${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
@@ -168,6 +180,8 @@ export const getAccountProviderSections = createLocalizedCatalog(
             {...(pausedAccounts ? { pausedAccounts } : {})}
             target={{ runtime: accountRuntime.runtime, wslDistro: accountRuntime.wslDistro }}
             label={accountRuntimeSentenceLabel}
+            {...antigravity}
+            renameHostLabel={renameHostLabel ?? null}
             ownerPlatform={accountOwnerPlatform}
           />
         )

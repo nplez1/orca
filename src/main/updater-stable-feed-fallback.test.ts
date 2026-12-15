@@ -48,7 +48,7 @@ describe('latest stable release fallback', () => {
 
   it.each([
     { platform: 'darwin', arch: 'arm64', manifest: 'latest-mac.yml' },
-    { platform: 'win32', arch: 'x64', manifest: 'stable.yml' },
+    { platform: 'win32', arch: 'x64', manifest: 'latest.yml' },
     { platform: 'linux', arch: 'x64', manifest: 'latest-linux.yml' },
     { platform: 'linux', arch: 'arm64', manifest: 'latest-linux-arm64.yml' }
   ])(

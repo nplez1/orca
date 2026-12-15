@@ -2,7 +2,7 @@
   "note": "Report-only identity findings (LOCAL-PATCHES.md, local(identity)). Frozen per rule and per file; the set may only shrink, and only through --baseline-prune. Regenerate with `node local/sync/identity-sweep.mjs --baseline-init [--accept <reason>]`.",
   "base": "9f742836168b269e03f7794a985f31b6c10910e4",
   "accepted": "the 2026-12-15 sync brings upstream files that name the official Orca install; no fixable finding remains after --fix",
-  "total": 1062,
+  "total": 1052,
   "rules": {
     "app-data-root": {
       "config/docker/headless-serve-shutdown/run-signal-case.sh": 1,
@@ -66,7 +66,6 @@
       "src/shared/orchestration/workers/dispatch-brief-pointer.ts": 2
     },
     "bundle-id": {
-      "config/build-plugins/main-cjs-entry-shim.ts": 1,
       "config/electron-builder.config.cjs": 1,
       "config/scripts/computer-use-bundle-identity.test.mjs": 2,
       "config/scripts/diagnostics/macos-launch/macos-launch-diagnostics.sh": 2,
@@ -127,7 +126,6 @@
       "src/main/agent-hooks/installation/testing/windows-batch-hook-launchers.test.ts": 1,
       "src/main/bots/bot-home.test.ts": 3,
       "src/main/bots/profile-state-root.ts": 1,
-      "src/main/cli/launchers/cli-dev-launcher.test.ts": 3,
       "src/main/cli/launchers/cli-dev-launcher.win32.test.ts": 1,
       "src/main/fork/install-layout-names.ts": 1,
       "src/main/lark/lark-credential-store.test.ts": 1,
@@ -184,7 +182,7 @@
       "src/main/orcad/updates/orcad-remote-updater-eligibility.ts": 1,
       "src/main/orcad/updates/orcad-remote-updater-launch.performance.test.ts": 1,
       "src/main/provider-process/provider-process-launch.test.ts": 2,
-      "src/main/runtime/orchestration/workers/launch/orchestration-cli-command.test.ts": 2,
+      "src/main/runtime/orchestration/workers/launch/orchestration-cli-command.test.ts": 1,
       "src/main/runtime/orchestration/workers/launch/orchestration-cli-command.ts": 4,
       "src/main/runtime/orchestration/workers/launch/windows-brief-pointer-sandbox-hint.ts": 1,
       "src/main/runtime/terminal/launch/wsl-host-agent-terminal-launch.ts": 1,
@@ -385,7 +383,7 @@
       "src/main/claude/hooks/hook-settings.test.ts": 1,
       "src/main/codex/history/shared-store/codex-account-history-fastpath.ts": 1,
       "src/main/codex/history/shared-store/codex-account-memories-migration.ts": 1,
-      "src/main/cursor/hook-service.test.ts": 2,
+      "src/main/cursor/hook-service.test.ts": 1,
       "src/main/droid/hook-service.test.ts": 1,
       "src/main/fork/install-layout-names.test.ts": 1,
       "src/main/gemini/hook-service.ts": 1,
@@ -493,7 +491,6 @@
       "src/shared/agent-launch/startup/windows-compat-layer-env.ts": 1
     },
     "win-launcher-exe": {
-      "config/scripts/desktop-distribution/windows/windows-inner-signing-batch.test.mjs": 4,
       "config/scripts/electron-builder-np-config.test.mjs": 1,
       "src/cli/orchestration/recovery/older-runtime-run-binding.test.ts": 4,
       "src/cli/orchestration/recovery/runtime-compatibility.test.ts": 1,

@@ -42,6 +42,13 @@
           "2b3c4d5e6f": null,
           "3c4d5e6f7a": null,
           "4d5e6f7a8b": null
+        },
+        "CliSection": {
+          "installDescription": {
+            "darwin": null,
+            "linux": null,
+            "win32": null
+          }
         }
       },
       "onboarding": {

@@ -1,7 +1,9 @@
+/* eslint-disable max-lines -- Why: upstream-owned provider catalog; the fork's remote CLI usage routing rides inside it. */
 import type { ReactNode } from 'react'
 import type { DisableableUsageProviderId } from '../../../../shared/usage-provider-enablement'
 import { ZCODE_PLAN_SITE_CONSOLE_URLS } from '../../../../shared/agent-accounts/usage-credentials/zcode-plan-sites'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RateLimitState } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
@@ -53,10 +55,20 @@ import { renderFireworksAccountsSection } from './accounts-pane-fireworks-sectio
 import { renderCopilotAccountsSection } from './accounts-pane-copilot-section'
 import { GrokAccountsSection } from './accounts/providers/GrokAccountsSection'
 import { CursorAccountsSection } from './accounts/providers/CursorAccountsSection'
+import { RemoteCliUsageAccountsSection } from './accounts/providers/RemoteCliUsageAccountsSection'
+import type { RemoteCliUsageProvider } from './accounts/providers/remote-cli-usage-section-copy'
 import {
   ZcodePlanAccountsSection,
   resolveZcodePlanSite
 } from './accounts/usage/ZcodePlanAccountsSection'
+
+export type ProviderAccountsRemoteCliUsage = {
+  environmentId: string
+  hostLabel: string
+  rateLimits: RateLimitState | null
+  loaded: boolean
+  onRefreshed: (provider: RemoteCliUsageProvider, next: RateLimitState | null) => void
+}
 
 export type ProviderAccountsSectionContext = {
   model: AccountsPaneSectionModel
@@ -66,6 +78,48 @@ export type ProviderAccountsSectionContext = {
   usageCredentialHost: UsageCredentialHost
   usageCredentialHostNamed: boolean
   usageHostSettings: UsageHostSettingsModel
+  /** Desktop owners read Grok/Cursor/Copilot from local files; a remote owner reads its stream. */
+  readsOwnerLocalAccounts: boolean
+  remoteCliUsage: ProviderAccountsRemoteCliUsage | null
+}
+
+function remoteCliAuthConfigured(
+  rateLimits: RateLimitState | null,
+  provider: RemoteCliUsageProvider
+): boolean {
+  if (provider === 'grok') {
+    return rateLimits?.grokAuthConfigured === true
+  }
+  if (provider === 'cursor') {
+    return rateLimits?.cursorAuthConfigured === true
+  }
+  return rateLimits?.copilotAuthConfigured === true
+}
+
+function renderCliUsageSection(
+  provider: RemoteCliUsageProvider,
+  context: ProviderAccountsSectionContext,
+  local: ReactNode
+): ReactNode {
+  const { accountOwnerKey, readsOwnerLocalAccounts, remoteCliUsage } = context
+  if (readsOwnerLocalAccounts) {
+    return local
+  }
+  if (!remoteCliUsage) {
+    return null
+  }
+  return (
+    <RemoteCliUsageAccountsSection
+      key={`${provider}:${accountOwnerKey}`}
+      provider={provider}
+      environmentId={remoteCliUsage.environmentId}
+      hostLabel={remoteCliUsage.hostLabel}
+      usage={remoteCliUsage.rateLimits?.[provider] ?? null}
+      authConfigured={remoteCliAuthConfigured(remoteCliUsage.rateLimits, provider)}
+      loaded={remoteCliUsage.loaded}
+      onRefreshed={(next) => remoteCliUsage.onRefreshed(provider, next)}
+    />
+  )
 }
 
 /**
@@ -87,6 +141,8 @@ export type ProviderAccountsSectionEntry = {
   Icon: ProviderAccountsIcon
   searchEntries: () => SettingsSearchEntry[]
   headerAction?: (context: ProviderAccountsSectionContext) => ReactNode
+  /** True when the body renders its own AccountProvider header row. */
+  selfHeaded?: boolean | ((context: ProviderAccountsSectionContext) => boolean)
   /** Omitted only where the provider has nothing to configure in this pane. */
   renderBody?: (context: ProviderAccountsSectionContext) => ReactNode
 }
@@ -116,6 +172,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       Icon: ClaudeIcon,
       searchEntries: getAccountsClaudeSearchEntries,
+      selfHeaded: true,
       renderBody: ({ model }) => renderClaudeAccountsSection(model)
     },
     {
@@ -127,6 +184,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       Icon: OpenAIIcon,
       searchEntries: getAccountsCodexSearchEntries,
+      selfHeaded: true,
       renderBody: ({ model }) => renderCodexAccountsSection(model)
     },
     {
@@ -150,6 +208,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       Icon: OpenCodeGoIcon,
       searchEntries: getAccountsOpencodeSearchEntries,
+      selfHeaded: true,
       renderBody: ({ model }) => renderOpenCodeAccountsSection(model)
     },
     {
@@ -172,6 +231,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       Icon: MiniMaxIcon,
       searchEntries: getAccountsMiniMaxSearchEntries,
+      selfHeaded: true,
       headerAction: ({ usageHostSettings }) => (
         <ProviderHeaderLink
           href={getMiniMaxConsoleUrl(usageHostSettings.settings)}
@@ -276,6 +336,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       Icon: CopilotIcon,
       searchEntries: getAccountsCopilotSearchEntries,
+      selfHeaded: (context) => !context.readsOwnerLocalAccounts,
       headerAction: () => (
         <ProviderHeaderLink
           href={COPILOT_TOKENS_URL}
@@ -285,7 +346,8 @@ export const getProviderAccountsSections = createLocalizedCatalog(
           )}
         />
       ),
-      renderBody: ({ model }) => renderCopilotAccountsSection(model)
+      renderBody: (context) =>
+        renderCliUsageSection('copilot', context, renderCopilotAccountsSection(context.model))
     },
     {
       id: 'grok',
@@ -296,6 +358,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       Icon: GrokIcon,
       searchEntries: getAccountsGrokSearchEntries,
+      selfHeaded: true,
       headerAction: () => (
         <ProviderHeaderLink
           href={GROK_CLI_DOCS_URL}
@@ -305,7 +368,8 @@ export const getProviderAccountsSections = createLocalizedCatalog(
           )}
         />
       ),
-      renderBody: () => <GrokAccountsSection key="grok" />
+      renderBody: (context) =>
+        renderCliUsageSection('grok', context, <GrokAccountsSection key="grok" />)
     },
     {
       id: 'cursor',
@@ -316,6 +380,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       Icon: CursorIcon,
       searchEntries: getAccountsCursorSearchEntries,
+      selfHeaded: true,
       headerAction: () => (
         <ProviderHeaderLink
           href={CURSOR_USAGE_DASHBOARD_URL}
@@ -325,7 +390,8 @@ export const getProviderAccountsSections = createLocalizedCatalog(
           )}
         />
       ),
-      renderBody: () => <CursorAccountsSection key="cursor" />
+      renderBody: (context) =>
+        renderCliUsageSection('cursor', context, <CursorAccountsSection key="cursor" />)
     },
     {
       id: 'zcode',
@@ -339,6 +405,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       Icon: ZcodeIcon,
       searchEntries: getAccountsZcodePlanSearchEntries,
+      selfHeaded: true,
       headerAction: ({ usageCredentialHost, usageHostSettings }) => {
         const site = resolveZcodePlanSite(usageHostSettings, usageCredentialHost)
         return site ? (
