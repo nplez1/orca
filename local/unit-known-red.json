@@ -36,8 +36,8 @@
     "kind": "full",
     "revision": "ef2897da2b",
     "subject": "the 2026-10-29 reconciliation: eight fork-local classes added after the base gate on this machine red 80 records; +1 on 2026-11-26 for the macOS-bound agent-cli-update-timeout case, which the release's Linux lane runs green (both counts move with the entry, per this file's note); +1 on 2026-12-01 for the macOS-bound native-chat StrictMode focus case, which passes in isolation (both counts move with the entry, per this file's note) +1 on 2026-12 for the origin/main probe case (v52-fork-upgrade), which cannot pass before the sync lands on main (both counts move with the entry, per the note recorded in this file); +3 on 2026-12-11 for the fs-watch and directory-watch cases that pass in isolation and red only under 16 workers (both counts move with the entry, per this file's note)",
-    "failingRecords": 176,
-    "allowlisted": 61,
+    "failingRecords": 177,
+    "allowlisted": 62,
     "upstreamQuarantined": 0,
     "fixed": 115,
     "repairedCases": [
@@ -734,6 +734,15 @@
       "owner": "upstream",
       "flaky": true,
       "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Same file and same write-watch delivery as the other three recorded cases here: it passes 8/8 in isolation on a quiet box and reds inside the full run, and which of the four cases reds changes from run to run. The match pins the assertion."
+    },
+    {
+      "file": "src/main/ipc/runtime-environments/runtime-environments-removed-transports.test.ts",
+      "test": "desktop: a server removed outside Settings stops redialing keeps the fresh socket of a server re-added under the same id",
+      "match": "expected true to be false",
+      "class": "foreign: upstream's own removal-scan test, machine-bound (watch delivery), macOS",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Fifth case from this file, same write-watch delivery class as its siblings there: it reds and clears across gate runs on one revision and passes when the file runs alone. The match pins the assertion."
     },
     {
       "file": "src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts",

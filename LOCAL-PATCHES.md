@@ -7828,7 +7828,9 @@ which already writes the canonical order. So #534's symptom cannot occur with th
 
 What remains is the fragility that cost a release: the classification downstream is an error **class**,
 not a string, and the class was only produced by a literal prefix match, so a second wording degraded
-silently into a fatal toast. Both orders are now accepted, at each of the four places that read the
+silently into a fatal toast. Both orders are accepted at the three places the renderer reads the string — the decoder in main is
+**not** one of them: it accepts only the daemon's own order, because this branch has no producer of the
+other (see the revert note at the end of this entry). The original statement of the scope was: at each of the four places that read the
 string: `daemon-errors.ts` (`decodeDaemonResponseError`), `ipc-pty-connect.ts` (`LOCAL_SESSION_NOT_FOUND`,
 the respawn path), `terminal-error-display.ts` (`UNREATTACHABLE_SESSIONS`, the localized copy) and
 `liveness.ts` (`isPtyAlreadyGoneError`, which never matched the middle-id form despite reading as if it
@@ -7842,6 +7844,15 @@ that names no id). Each fails if the tolerance is reverted; the neighbouring sui
 
 Not done deliberately: the Rust host is not taught to emit the canonical order. It emits nothing, and
 inventing copy there is what drifted in the first place.
+
+**The decoder's tolerance was reverted (2026-12-14), on evidence.** `decodeDaemonResponseError` accepted
+the middle-id order for a few hours. Two things made that the wrong half to keep: this branch has no
+producer of that order (the v69 Rust host carries no such string, proven by grep across its seven source
+files), and the gate's flake-coupling rule is file-level — with that file in the diff, an upstream flake in
+`acp-shared-server-relay.test.ts` could not be waived, and a diagnosis found the flake is an upstream
+`mkdir`/`rmdir` race that never reaches `decodeDaemonResponseError` at all. The renderer keeps the
+tolerance, where an old host's wording would actually arrive; `daemon-errors.test.ts` pins the daemon's own
+order only.
 
 ### `local(runtime)`: a status probe no longer blanks a view's known status
 

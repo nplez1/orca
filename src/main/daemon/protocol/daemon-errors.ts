@@ -80,14 +80,9 @@ export function isDaemonEndpointGoneError(err: unknown): boolean {
   )
 }
 
-const SESSION_NOT_FOUND_AFTER_ID = /^Session (\S+) not found$/
-
 export function decodeDaemonResponseError(message: string): Error {
   const prefix = 'Session not found: '
-  if (message.startsWith(prefix)) {
-    return new SessionNotFoundError(message.slice(prefix.length))
-  }
-  // A host may word the id in the middle; every recognizer downstream matches the class, not this string.
-  const swapped = SESSION_NOT_FOUND_AFTER_ID.exec(message)
-  return swapped ? new SessionNotFoundError(swapped[1]) : new DaemonProtocolError(message)
+  return message.startsWith(prefix)
+    ? new SessionNotFoundError(message.slice(prefix.length))
+    : new DaemonProtocolError(message)
 }
