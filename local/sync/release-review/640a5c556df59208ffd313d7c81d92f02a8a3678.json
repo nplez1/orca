@@ -1,0 +1,3326 @@
+{
+  "revision": "640a5c556df59208ffd313d7c81d92f02a8a3678",
+  "tree": "5989ce86a292a04a632abe104260042ec97f877b",
+  "base": "a5c8624d9059fcea17e1094704e5e2ec8bdbe5ea",
+  "upstream": "9f742836168b269e03f7794a985f31b6c10910e4",
+  "mergeCommit": "d6ee3992904444bc4240cf25c17b90740fbc1319",
+  "reviewer": {
+    "provider": "claude",
+    "alias": "opus",
+    "name": "Opus 5.5",
+    "thinking": "high"
+  },
+  "generatedBy": "node local/release-review-packets.mjs --write",
+  "artifact": {
+    "kind": "remerge-diff",
+    "path": "orca-review/sync-d6ee39929044/remerge-diff.patch",
+    "bytes": 1833378,
+    "files": 624,
+    "reviewedBytes": 1803136,
+    "excluded": {
+      "files": 6,
+      "bytes": 30242,
+      "rules": [
+        {
+          "id": "ratchet-baselines",
+          "covers": [
+            "gate-lint:check:main-blocking-helper-ratchet",
+            "gate-lint:check:main-sync-fs-ratchet",
+            "gate-lint:check:max-lines-ratchet",
+            "gate-lint:check:process-host-imports",
+            "gate-lint:check:recurring-timer-ratchet",
+            "gate-lint:check:workspace-path-sync-fs-ratchet"
+          ],
+          "files": 6,
+          "bytes": 30242,
+          "why": "a list of known offenders; its ratchet fails when the tree grows past it",
+          "residual": "an edit that raises an allowance still passes; the +/- counts show whether a list grew"
+        }
+      ]
+    },
+    "uncovered": []
+  },
+  "note": "5 slice(s) over the remerge diff of d6ee3992904, 1803136 of 1833378 bytes reviewed (30242 bytes in 6 files left to their verifying checks). Round 1: 1 BLOCKER, 8 SHOULD-FIX, 9 MINOR, 14 NIT. Sweep: 91 fine slice(s) by Opus 5.5, 86 finding(s): 2 BLOCKER, 15 SHOULD-FIX, 31 MINOR, 38 NIT. Adjudication: 8 packet(s) by Opus 5.5, 86 judgment(s) and 0 BLOCKER, 4 SHOULD-FIX, 1 MINOR, 1 NIT the sweep missed. 2 delta round(s) (delta a381bc664515..7bf0e3c2ba57; delta 7bf0e3c2ba57..640a5c556df5): 0 BLOCKER, 0 SHOULD-FIX, 4 MINOR, 1 NIT. 15/15 slices reported; $64.89 total.",
+  "slices": [
+    {
+      "id": "A",
+      "round": "R1",
+      "scope": "{.github … pnpm-lock.yaml} (11), src/cli, src/main/agent-hooks, src/main/agent-launch/trust/execution-host-workspace-trust.ts, src/main/{ai-vault-search,ai-vault,automations}",
+      "files": 89,
+      "bytes": 381339,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 1,
+      "minors": 2,
+      "nits": 3,
+      "unresolved": 0,
+      "costUsd": 5.5588923999999995,
+      "coverage": "Read the whole slice-A patch and checked the risky hunks against HEAD (command-runner, precheck test, runtime-session-scanner, workspace trust, session-scanner and service-entry paging, build/verify orcad scripts, the np electron-builder overlay, CLI specs, the localization allowlist reader, expected-deletion file presence); I did not run tests, and did not re-verify the full pnpm-lock regeneration or the raised blocking-helper allowances, which their own gates cover.",
+      "findings": [
+        {
+          "id": "A-1",
+          "severity": "SHOULD-FIX",
+          "file": "src/main/automations/dispatch/precheck-runner.ts",
+          "summary": "Upstream #68788's Windows multi-line precheck support (resolveHookCommand with failFast:false) was dropped: the fork's command-runner still runs `cmd /d /s /c \"<command>\"`, so only the first line runs.",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "A-2",
+          "severity": "MINOR",
+          "file": "src/main/automations/dispatch/command-runner.ts",
+          "summary": "The precheck/command output tail is still cut with content.slice(-MAX) instead of upstream #65561's surrogate-safe sliceTailAtCodeUnitLimit.",
+          "status": "open"
+        },
+        {
+          "id": "A-3",
+          "severity": "MINOR",
+          "file": "src/main/ai-vault/scan-service/session-scanner-service-entry.ts",
+          "summary": "filteredScanResult filters result.sessions, but for Unlimited scans the sessions go out through value.pages (and partialSessions), both unfiltered, so the fork's host query is skipped on that path.",
+          "status": "open"
+        },
+        {
+          "id": "A-4",
+          "severity": "NIT",
+          "file": "local/sync/expected-deletions.json",
+          "summary": "The reason text was copied from the dashboard entries ('upstream's change was still only the popout/drawer delivery') onto a feature-wall settings file.",
+          "status": "open"
+        },
+        {
+          "id": "A-5",
+          "severity": "NIT",
+          "file": "docs/site/content/docs/browser/overview.mdx",
+          "summary": "Upstream's 'Open links as' split/tab sentence was added, but the paragraph after it describes only the fork's tab-group behaviour and drops upstream's 'With Split selected' qualifier.",
+          "status": "open"
+        },
+        {
+          "id": "A-6",
+          "severity": "NIT",
+          "file": ".github/workflows/fork-main-gates.yml",
+          "summary": "Removing the anti-slop item left a dangling 'including `max-lines`;' clause in the header comment.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "round": "R1",
+      "scope": "src/main/bots, src/main/claude-accounts/runtime-auth/keychain.ts, src/main/cli, src/main/codex/configuration/homes/codex-home-paths.ts, src/main/connector-cloud/connector-thread-mute-saves.ts, src/main/cursor/hook-service.test.ts, src/main/daemon/executable-host/macos/macos-retired-daemon-recovery.ts, src/main/deepseek/deepseek-credential-commands.ts, src/main/{ephemeral-vm-runtime-context-menu.ts … jira} (10), src/main/network/http-client.ts, src/main/notifications/macos-notification-bundle-id.ts, src/main/observability/logs-directory.ts, src/main/orca-profiles/host-sync-settings-disposition.ts, src/main/{orcad,persistence}, src/main/plugins/consent/plugin-confirmation-copy.ts, src/main/provider-relay/host-daemon-provider-relay-route.test.ts, src/main/providers/accounts/provider-account-services.ts, src/main/{rate-limits … updater} (5)",
+      "files": 159,
+      "bytes": 362727,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 3,
+      "minors": 2,
+      "nits": 2,
+      "unresolved": 0,
+      "costUsd": 6.6399213999999995,
+      "coverage": "Read the full slice-B remerge patch and checked the risky hunks against the merged tree (watcher flush, orchestration DB open/migrate, quit handlers, rate-limit polling/scheduler, CLI command resolution, Electron manual-redirect fetch, bot reply/photon release, DeepSeek IPC moves, deleted-module importers, sidebar tab parsing, bundle-id contract); checked the fork side of the orchestration guard with git grep, but no further git grep or pipes were allowed, so the remaining older fork versions were judged from the packet.",
+      "findings": [
+        {
+          "id": "B-1",
+          "severity": "SHOULD-FIX",
+          "file": "src/main/ipc/filesystem/watchers/filesystem-watcher-local-events.ts",
+          "summary": "The resolution kept the fork's per-listener fs:changed send loop and also upstream's emitPayload(root, ...), so every batch is sent to each renderer twice.",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "B-2",
+          "severity": "SHOULD-FIX",
+          "file": "src/main/runtime/orchestration/db/orchestration-db.ts",
+          "summary": "A non-conflict hunk removed both fork calls to assertOrchestrationSchemaNotNewer, leaving the guard and OrchestrationSchemaNewerThanBuildError as dead code.",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "B-3",
+          "severity": "SHOULD-FIX",
+          "file": "src/main/startup/quit/main-process-quit.ts",
+          "summary": "The fork's will-quit flushPendingClaudeOAuthRotations (#212) was dropped; only the startup flush in index.ts remains.",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "B-4",
+          "severity": "MINOR",
+          "file": "src/main/runtime/orchestration/workers/launch/orchestration-cli-command.ts",
+          "summary": "Non-WSL resolution now uses upstream's nativeHostOrchestrationCliCommand, which returns `orca-ide` on packaged Linux.",
+          "status": "open"
+        },
+        {
+          "id": "B-5",
+          "severity": "MINOR",
+          "file": "src/main/rate-limits/service/service-polling.ts",
+          "summary": "collectActiveProviderStates now includes fireworks and deepinfra (merge-added), and the fork's forkStates appends them again, so both appear twice.",
+          "status": "open"
+        },
+        {
+          "id": "B-6",
+          "severity": "NIT",
+          "file": "src/main/ipc/register-fork-handlers.test.ts",
+          "summary": "Still mocks the deleted ./deepseek-credentials module and declares an unused registerDeepSeekCredentialsHandlers mock.",
+          "status": "open"
+        },
+        {
+          "id": "B-7",
+          "severity": "NIT",
+          "file": "src/main/runtime/orca-runtime-owned-controllers.ts",
+          "summary": "This @ts-nocheck file still passes resolveFolderConnectionId to RuntimeWorkspaceSessionController, which upstream removed from that constructor's dependencies.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "round": "R1",
+      "scope": "src/main/window, src/main/worker-threads/worker-thread-request-queue.ts, src/main/workspaces, src/packages/process-host/src/run-process.ts, src/preload, src/renderer/src/{App.tsx,app-shell}, src/renderer/src/components/{JiraIssueWorkspace.refreshSignal.test.tsx,JiraIssueWorkspace.workspaceLabel.test.tsx}, src/renderer/src/components/agent/launch-menu/AgentMenuItems.tsx, src/renderer/src/components/{automations … dashboard} (5), src/renderer/src/components/diff-comments/useDiffCommentDecorator.tsx, src/renderer/src/components/editor, src/renderer/src/components/feature-tips/use-session-search-tip-setup.ts, src/renderer/src/components/{feature-wall,file-actions}, src/renderer/src/components/floating-terminal/geometry/floating-terminal-titlebar-drag-target.ts, src/renderer/src/components/github-item-dialog/inspect-pull-request/pr-files-combined-diff-viewer.tsx, src/renderer/src/components/github/github-pr-merge-state.ts, src/renderer/src/components/{integrations … pr-comment-inline} (9), src/renderer/src/components/pull-request-page/files/combined-diff-viewer.tsx, src/renderer/src/components/right-sidebar",
+      "files": 133,
+      "bytes": 377098,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 1,
+      "nits": 5,
+      "unresolved": 0,
+      "costUsd": 5.9150376,
+      "coverage": "Read every hunk in the slice packet and checked the risky ones against the tree (close lifecycle, client-event relay vs process-runtime-notifier, persisted-UI baseline fields, agent-menu shortcut source, ai-vault refresh/view-options, bot status wrapping, integration host-target helpers, composer sections, floating-terminal restored file, worker queue options); did not re-verify every useAppStoreKey/appStoreActions swap beyond what a typecheck will catch.",
+      "findings": [
+        {
+          "id": "C-1",
+          "severity": "MINOR",
+          "file": "src/main/window/runtime-window-lifecycle.ts",
+          "summary": "The fork's client-event relay is kept alongside upstream's process-runtime-notifier subscription, so the main window receives linear:linkedIssueUpdated (and runtime:sidebarInputsChanged when gated on) twice.",
+          "status": "open"
+        },
+        {
+          "id": "C-2",
+          "severity": "NIT",
+          "file": "src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-session-refresh.ts",
+          "summary": "An orphaned comment is left where the ConditionalSnapshot alias was removed.",
+          "status": "open"
+        },
+        {
+          "id": "C-3",
+          "severity": "NIT",
+          "file": "src/renderer/src/components/right-sidebar/ai-vault/scope/use-persisted-ai-vault-view-options.ts",
+          "summary": "filterEnabledTuiAgents was replaced by listedAgentIds plus as-unknown-as casts with equivalent behavior.",
+          "status": "open"
+        },
+        {
+          "id": "C-4",
+          "severity": "NIT",
+          "file": "src/renderer/src/components/integrations/task-trackers/host-integration-target.ts",
+          "summary": "The exported READ_INTEGRATION_WRITES (bitbucket entry added in the resolution) now has no users.",
+          "status": "open"
+        },
+        {
+          "id": "C-5",
+          "severity": "NIT",
+          "file": "src/renderer/src/components/floating-terminal/geometry/floating-terminal-titlebar-drag-target.ts",
+          "summary": "The resolution restores a file upstream deleted; only a test of the unrendered FloatingTerminalTitlebarGrabHandle uses it.",
+          "status": "open"
+        },
+        {
+          "id": "C-6",
+          "severity": "NIT",
+          "file": "src/main/worker-threads/worker-thread-request-queue.ts",
+          "summary": "The queue carries both upstream getTransferList and fork transferList with the same meaning and a ?? fallback.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "round": "R1",
+      "scope": "src/renderer/src/components/{settings,sidebar}, src/renderer/src/components/stats/ShareUsageButton.tsx",
+      "files": 116,
+      "bytes": 379918,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 2,
+      "minors": 3,
+      "nits": 1,
+      "unresolved": 0,
+      "costUsd": 6.663762199999999,
+      "coverage": "Read the whole slice D packet and checked the merged tree for AccountsPane/AccountDirectory/AccountProvider/ProviderAccountsSection/provider registry, CliSection i18n overlays, AgentsPane, AgentLaunchSettingsCatalog, settings-search, the delete dialog and delete execution, the context-menu view, use-keyboard, visible-worktrees and the filter/listing hooks; could not render component fixtures (tool denied), so the accounts layout finding is from reading the code.",
+      "findings": [
+        {
+          "id": "D-1",
+          "severity": "SHOULD-FIX",
+          "file": "src/renderer/src/components/settings/accounts/AccountsPane.tsx",
+          "summary": "Each provider row from upstream (an AccountProvider collapsible row) is now wrapped in the fork's ProviderAccountsSection, giving two headers per provider and duplicate DOM ids (e.g. accounts-claude on both the outer section and the inner row).",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "D-2",
+          "severity": "SHOULD-FIX",
+          "file": "src/renderer/src/components/settings/cli/install/CliSection.tsx",
+          "summary": "The fork's hard-coded orca-np install text became translated keys, but only fork/en.json overrides them, so de/es/fr/ja/ko/pt/ru/tr/zh/zh-Hant show upstream's `orca`/`orca-ide`.",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "D-3",
+          "severity": "MINOR",
+          "file": "src/renderer/src/components/settings/agents/AgentsPane.tsx",
+          "summary": "The effect now depends on the target object itself, and useSettingsHostScope rebuilds it on every settings change.",
+          "status": "open"
+        },
+        {
+          "id": "D-4",
+          "severity": "MINOR",
+          "file": "src/renderer/src/components/settings/agents/launch/AgentLaunchSettingsCatalog.tsx",
+          "summary": "Both the fork's forced refresh() and upstream's refreshDetectedAgentsIfStale(localWorktreeId, true) run on mount for a local target.",
+          "status": "open"
+        },
+        {
+          "id": "D-5",
+          "severity": "MINOR",
+          "file": "src/renderer/src/components/settings/accounts/AccountsPane.tsx",
+          "summary": "The resolution drops upstream's remote Grok/Cursor usage (RemoteCliUsageAccountsSection, remoteCliUsage) and the Antigravity usage props ({...usage.antigravity}).",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "D-6",
+          "severity": "NIT",
+          "file": "src/renderer/src/components/sidebar/workspace-card/template/default-workspace-card.json",
+          "summary": "BranchHostSelect is now a bare sibling instead of sitting inside the right-aligned row with the star and delete buttons.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "round": "R1",
+      "scope": "src/renderer/src/components/{status-bar,tab-bar,tab-group,task-page}, src/renderer/src/components/terminal-pane/layout/close/use-terminal-pane-close-actions.ts, src/renderer/src/components/terminal, src/renderer/src/components/ui/badge.tsx, src/renderer/src/components/{use-jira-issue-workspace-mutation.ts,use-jira-issue-workspace-refresh.ts,workspace-empty-state}, src/renderer/src/components/worktree-jump/state/use-worktree-jump-palette-store-state.ts, src/renderer/src/{hooks … web} (7), src/shared, tests",
+      "files": 121,
+      "bytes": 302054,
+      "verdict": "reported",
+      "blockers": 1,
+      "shouldFix": 2,
+      "minors": 1,
+      "nits": 3,
+      "unresolved": 0,
+      "costUsd": 6.230955000000001,
+      "coverage": "Read the full slice-E remerge packet and checked the riskier hunks against the merged tree (release-channel/updater feed and fork-release.yml, browser-link placement history, agent-status startup snapshot, jira attachment ordering, TabGroupPanel store fields, BrowserTab menu, orcad artifacts, UsageRow, i18n overrides, wsl-move deletion); purely type- or lint-detectable import changes were not individually re-verified.",
+      "findings": [
+        {
+          "id": "E-1",
+          "severity": "BLOCKER",
+          "file": "src/shared/updater/release-channel.ts",
+          "summary": "Windows builds now read stable.yml/stable-arm64.yml from nplez1/orca, but fork-release.yml publishes and gates only latest.yml.",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "E-2",
+          "severity": "SHOULD-FIX",
+          "file": "src/renderer/src/lib/browser/navigation/browser-link-destination.ts",
+          "summary": "Upstream's split-beside placement is restored here while http-link-browser-placement.ts keeps the fork's open-in-active-group, so the default 'split' setting splits local links but not remote or foreground ones.",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "E-3",
+          "severity": "SHOULD-FIX",
+          "file": "src/renderer/src/hooks/ipc-events/agent-status/agent-status-ipc-bridge.ts",
+          "summary": "The fork's isAgentStatusRoutingReady gate became upstream's workspaceSessionReady-only check in loadMigrationUnsupportedSnapshotIfCurrent.",
+          "status": "resolved (delta-1)"
+        },
+        {
+          "id": "E-4",
+          "severity": "MINOR",
+          "file": "src/shared/agent-session/failures/agent-session-usage-limit.ts",
+          "summary": "Reset times are hand-concatenated as weekday, date, time with English commas instead of one locale-aware Intl format.",
+          "status": "open"
+        },
+        {
+          "id": "E-5",
+          "severity": "NIT",
+          "file": "src/renderer/src/lib/workspace/activation/initial-surface/worktree-initial-terminal-seeding.ts",
+          "summary": "New reseedEmptiedWorkspace option has no production caller, only a test.",
+          "status": "open"
+        },
+        {
+          "id": "E-6",
+          "severity": "NIT",
+          "file": "tests/e2e/terminal/layout/terminal-tab-menu.ts",
+          "summary": "Comment says 'Unforced so Playwright waits' but the menu-trigger branch clicks with force: true.",
+          "status": "open"
+        },
+        {
+          "id": "E-7",
+          "severity": "NIT",
+          "file": "src/shared/orca-profiles/persisted-ui-state-types.ts",
+          "summary": "dashboardPopoutBounds kept (moved) although the fork has no dashboard pop-out.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "adj-1",
+      "round": "adj-1",
+      "scope": "adjudication 1 of 8",
+      "files": 10,
+      "bytes": 73412,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 1,
+      "unresolved": 0,
+      "costUsd": 2.8491465999999996,
+      "coverage": "Read all nine resolution hunks in adj-1.patch and checked each claim against the merge and HEAD trees (same blobs for the judged files), local/lib/known-red.mjs and linux-parity.mjs, the grab-capture test and fixture, identity-sweep RULES and identity-baseline.mjs, deleted-fork-tests.mjs with sync-range pinnedUpstreamBase, the localization audit matcher, and the base ratchet files; I did not run any scanner, so the measured identity total of 1058 is derived from the regex and the file text, not from running the scan.",
+      "findings": [
+        {
+          "id": "adj-1-1",
+          "severity": "NIT",
+          "file": "local/sync/expected-deletions.json",
+          "summary": "The re-bind reason for AiCommitPrSettingsFields.tsx says upstream's change was 'still only the popout/drawer delivery the fork does not mount', text copied from the dashboard entries.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "adj-2",
+      "round": "adj-2",
+      "scope": "adjudication 2 of 8",
+      "files": 10,
+      "bytes": 66216,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 4.2227582,
+      "coverage": "Read every resolution hunk in adj-2.patch and the current tree for all nine files, plus the callers each claim depends on (result-stream/partial-stream/paged scanner, resolveHookCommand, electron-client-request-fetch and manual-redirect callers, register-core/backend agent-hook registration, upstream watcher file, deepseek-credential-commands, check-upstream-file-comments.mjs and the post-merge baseline commits); could not run the comment checker, so whether the 4773 total matches the tree is unverified.",
+      "findings": []
+    },
+    {
+      "id": "adj-3",
+      "round": "adj-3",
+      "scope": "adjudication 3 of 8",
+      "files": 11,
+      "bytes": 43662,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 3.0363932000000005,
+      "coverage": "Read all ten resolution hunks plus the resolved files and their callers: credential-file-io staging, the rate-limit poll scheduler and service constants, orchestration migrate, version-skew and database-access with the v58/v52 tests and commit ec68e9664e3, bots-delete-cleanup and photon-service, app-menu-paste-request and ui.ts, the quit fence and pending-rotation callers; I did not run tests or typecheck.",
+      "findings": []
+    },
+    {
+      "id": "adj-4",
+      "round": "adj-4",
+      "scope": "adjudication 4 of 8",
+      "files": 12,
+      "bytes": 79059,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 1,
+      "minors": 1,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 3.680068,
+      "coverage": "Read all 12 resolution hunks and the resulting files plus callers (process-runtime-notifier and targets, worker-thread-transport, worker-queue dispatchConcurrent/getTransferList callers, startup-worktree-refresh and the main barrier handler, automationAgentLabel and getAutomationRunnerLabel, AiGenerationFields callers, floating-terminal importers at the pre-sync and current revisions, READ_INTEGRATION_WRITES users, listedAgentIds, account-provider-sections, use-provider-summary-usage, accounts-pane-usage-sections, use-ai-vault-partial-sessions, aiVaultLocalScanKey); did not check whether the panel re-filters host-filtered AI Vault lists on the client.",
+      "findings": [
+        {
+          "id": "adj-4-1",
+          "severity": "SHOULD-FIX",
+          "file": "src/renderer/src/components/settings/accounts/AccountsPane.tsx",
+          "summary": "The registry-only resolution drops upstream #61581 (remote host Grok/Cursor/Copilot usage via RemoteCliUsageAccountsSection); renderAccountsUsageSections now has no caller.",
+          "status": "resolved (delta-2)"
+        },
+        {
+          "id": "adj-4-2",
+          "severity": "MINOR",
+          "file": "src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-session-refresh.ts",
+          "summary": "Upstream's currentLocalScanKey omits the fork's hostQuery, but main's aiVaultLocalScanKey includes the query in the scan scope.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "adj-5",
+      "round": "adj-5",
+      "scope": "adjudication 5 of 8",
+      "files": 10,
+      "bytes": 55254,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 2,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 3.7169924000000005,
+      "coverage": "Read all 10 resolution hunks plus the current tree of AccountsPane, AccountsPaneSections, account-directory, account-provider, ProviderAccountsSection, both provider registries, SettingsGroup, Collapse, Antigravity/Grok/Gemini sections, AgentsPane, settings-host-scope, the ClaudeSubagent test and AgentLaunchSettingsCatalog, and compared against fork pre-sync a5c8624d905 and upstream 9f742836168; I did not render the pane, so the layout conclusions come from reading the CSS selectors, the Collapse code and the DOM-shape test, not from a screenshot.",
+      "findings": [
+        {
+          "id": "adj-5-1",
+          "severity": "SHOULD-FIX",
+          "file": "src/renderer/src/components/settings/accounts/account-directory.tsx",
+          "summary": "Unconfigured providers' bodies are hidden and inert, and the 'More providers' toggle that would reveal them can never appear, so a fresh user cannot open MiniMax/DeepSeek/GLM/Grok/Cursor/OpenCode Go/OpenCode/Devin/Antigravity setup without searching.",
+          "status": "resolved (delta-2)"
+        },
+        {
+          "id": "adj-5-2",
+          "severity": "SHOULD-FIX",
+          "file": "src/renderer/src/components/settings/account-provider-sections.tsx",
+          "summary": "Antigravity loses upstream's account usage readings: AccountsPane computes usage.antigravity, but the registry renderBody never passes limits/accountUsage/inactiveReads to AntigravityAccountsSection.",
+          "status": "resolved (delta-2)"
+        }
+      ]
+    },
+    {
+      "id": "adj-6",
+      "round": "adj-6",
+      "scope": "adjudication 6 of 8",
+      "files": 12,
+      "bytes": 41760,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 1,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 4.604664000000001,
+      "coverage": "Read all 12 resolution hunks and the merged files, checked each claim against callers, the pre-sync fork tree, the merge base and upstream 9f742836 (search catalogs, SearchableSetting row matching, the cycle-origin selector and its consumers, worktree activation's view switch, listedAgentIds and the agent order, the browser-tab menu history, the agent-row menu's close path); I could not run the app or tests to watch focus or animation.",
+      "findings": [
+        {
+          "id": "adj-6-1",
+          "severity": "SHOULD-FIX",
+          "file": "src/renderer/src/components/sidebar/workspace-actions/context-menu/WorktreeContextMenuView.tsx",
+          "summary": "The inline menu passes the open-gated `agentRow` (menuOpen ? matchedRow : null) to AgentRowAwareMenuContent where upstream passed `matchedRow`, so it is null in onCloseAutoFocus and during the close.",
+          "status": "resolved (delta-2)"
+        }
+      ]
+    },
+    {
+      "id": "adj-7",
+      "round": "adj-7",
+      "scope": "adjudication 7 of 8",
+      "files": 11,
+      "bytes": 31916,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 4.5786658000000005,
+      "coverage": "Read all 11 resolution hunks and the merged files, both parents and the earlier syncs (7da96c11bd4, 07239b228d6, 198979ae39b, and #265/6f5e1b873be for link placement), plus the callers of selectBrowserLinkDestination, the Jira index lookup, formatUsageLimitResetClock, the locale overlay merge, and the fork routing-readiness gate; could not run git grep, so I read upstream locale values from the tree's locales/*.json rather than per-revision.",
+      "findings": []
+    },
+    {
+      "id": "adj-8",
+      "round": "adj-8",
+      "scope": "adjudication 8 of 8",
+      "files": 2,
+      "bytes": 9236,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 1.1998112,
+      "coverage": "Read both resolution hunks, the resolved tree regions, both parents' versions of the touched declarations, and every caller of orcadArtifactFilenames/orcadTemplateCommonFilenames/orcadTemplateTargetFilenames (including the fork-parent caller shapes); did not trace every hidePoppedOutWorkspaces consumer since that field is upstream-owned and unchanged by the resolution.",
+      "findings": []
+    },
+    {
+      "id": "delta-1",
+      "round": "delta-1",
+      "scope": "delta a381bc664515..7bf0e3c2ba57",
+      "files": 39,
+      "bytes": 61485,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 2,
+      "nits": 1,
+      "unresolved": 0,
+      "costUsd": 4.430199600000001,
+      "coverage": "Read the precheck runner and hook resolver, orchestration DB open and migrate guard against the pre-sync fork, release-channel and updater feed users, the filesystem watcher emit path, browser link placement and its setting copy, the accounts pane self-headed wiring (ProviderAccountsSection, AccountProvider, AccountDirectory, every provider body), the i18n tombstone semantics, the will-quit flush against 1f07dab0938, the context-menu focus target and the startup-snapshot gate; every BLOCKER and SHOULD-FIX is answered by id.",
+      "findings": [
+        {
+          "id": "delta-1-1",
+          "severity": "MINOR",
+          "file": "src/renderer/src/lib/browser/navigation/browser-link-destination.ts",
+          "summary": "With split placement removed from both link paths, the 'Open links as' Split option now does something its copy does not describe, and the change is not recorded in LOCAL-PATCHES.md.",
+          "status": "open"
+        },
+        {
+          "id": "delta-1-2",
+          "severity": "MINOR",
+          "file": "src/main/automations/dispatch/precheck-runner.ts",
+          "summary": "For a multi-line local precheck on Windows, the recorded AutomationPrecheckResult.command is the temporary runner path, not the user's precheck command.",
+          "status": "open"
+        },
+        {
+          "id": "delta-1-3",
+          "severity": "NIT",
+          "file": "config/scripts/release/publication/freeze-windows-legacy-manifests.mjs",
+          "summary": "The upstream bridge-ref guard now also accepts a ref that reads latest*.yml, which is the ref it exists to reject before freezing latest.yml, and its error text still says stable.yml.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "delta-2",
+      "round": "delta-2",
+      "scope": "delta 7bf0e3c2ba57..640a5c556df5",
+      "files": 5,
+      "bytes": 9836,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 2,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 1.5649321999999999,
+      "coverage": "Read every touched file's current text plus the known-red matcher (failureDetail, entryMatchProblems), the upstream-comment checker's max-lines exemption, the excluded max-lines baseline hunk, all selectSidebarCycleOrigin consumers, RateLimitService.stop, and spot-checked the untouched adj-4/5/6 fixes in the tree.",
+      "findings": [
+        {
+          "id": "delta-2-1",
+          "severity": "MINOR",
+          "file": "src/renderer/src/components/sidebar/worktree-list/listing/WorktreeList.tsx",
+          "summary": "WorktreeList subscribes to activeView only to pass it into selectSidebarCycleOrigin, which no longer reads it.",
+          "status": "open"
+        },
+        {
+          "id": "delta-2-2",
+          "severity": "MINOR",
+          "file": "src/renderer/src/components/sidebar/worktree-list/navigation/sidebar-keyboard-cycle-state.ts",
+          "summary": "No test pins the S-BV-1 fix that the cycle origin stays non-null when activeView is tasks or activity.",
+          "status": "open"
+        }
+      ]
+    }
+  ],
+  "sweep": {
+    "reviewer": {
+      "name": "cheap-tier"
+    },
+    "budgetBytes": 24576,
+    "slices": [
+      {
+        "id": "A",
+        "scope": "{.github,.gitignore,LOCAL-PATCHES.md,README.md}, config/build-plugins/main-cjs-entry-shim.ts, config/localization-coverage-allowlist.json",
+        "files": 8,
+        "bytes": 16586,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 2,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-A-1",
+            "severity": "NIT",
+            "file": ".github/workflows/ci-closed-pr-caches.yml",
+            "summary": "Keeping the fork's modified copy of an upstream-deleted workflow preserves fork intent but re-conflicts every sync and leaves a pull_request_target workflow in tree that must never be enabled.",
+            "status": "dismissed (adj-1)"
+          },
+          {
+            "id": "S-A-2",
+            "severity": "NIT",
+            "file": "config/localization-coverage-allowlist.json",
+            "summary": "The nine new kind-only entries omit the \"dynamic\": false field that every other entry in the file carries.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "B",
+        "scope": "config/main-blocking-helper-baseline.fork.txt, config/oxlint-plugins/app-store-action-keys.mjs, config/packaged-runtime-node-modules.cjs, config/scripts/{desktop-distribution,electron-builder-linux-config.test.mjs}",
+        "files": 8,
+        "bytes": 20912,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-B-1",
+            "severity": "NIT",
+            "file": "config/main-blocking-helper-baseline.fork.txt",
+            "summary": "The resolution deleted the trailing sync-note comment block that recorded the 2026-12 sync attribution and the reviewer sign-off for the raised rows.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "C",
+        "scope": "config/scripts/{localization,orcad-distribution}",
+        "files": 5,
+        "bytes": 19225,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-C-1",
+            "severity": "NIT",
+            "file": "config/scripts/localization/source-extraction/localize-renderer-strings.mjs, config/scripts/localization/source-extraction/codemod-settings-search-keywords.mjs",
+            "summary": "Resolution accepted upstream's deletion of two dead codemod scripts, dropping the fork's overlay-aware edits to them.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "D",
+        "scope": "config/scripts/performance/check-job-log/check-job-log-byte-cap-benchmark.mjs (part 1 of 2)",
+        "files": 1,
+        "bytes": 24546,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "E",
+        "scope": "config/scripts/performance/check-job-log/check-job-log-byte-cap-benchmark.mjs, config/scripts/performance/native-chat/native-provider-line-gate-benchmark.mjs, config/scripts/performance/renderer-projection (part 2 of 2)",
+        "files": 4,
+        "bytes": 23118,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "F",
+        "scope": "config/scripts/performance/session-transcripts/{benchmark-transcript-reverse-lines.mjs,session-dedup-batches-benchmark.mjs,session-scan-cutoff-benchmark.mjs}",
+        "files": 3,
+        "bytes": 20341,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "G",
+        "scope": "config/scripts/performance/session-transcripts/session-timeline-benchmark.mjs, config/scripts/test-runtime/sqlite-admission/vitest-node-runtime-files.mjs, config/scripts/workflow/source-routing/pr-e2e-source-routing.mjs, config/{tsconfig.tc.web.json,vitest.config.ts,whole-hot-map-selector-baseline.fork.txt}",
+        "files": 6,
+        "bytes": 19676,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-G-1",
+            "severity": "MINOR",
+            "file": "config/whole-hot-map-selector-baseline.fork.txt",
+            "summary": "The four new overlay rows are not recorded in LOCAL-PATCHES.md, whose section the file's header names as the evidence and which still says the overlay has '4 rows'.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "H",
+        "scope": "{docs,electron.vite.config.ts}",
+        "files": 8,
+        "bytes": 20673,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "I",
+        "scope": "local/nightly-linux-known-red.json, local/sync/{convergence-ledger.md,expected-deletions.json}",
+        "files": 3,
+        "bytes": 22510,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 1,
+        "nits": 3,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-I-1",
+            "severity": "SHOULD-FIX",
+            "file": "local/nightly-linux-known-red.json",
+            "summary": "The new entry's match regex `^Error: Loaded page produced no frames$` can never match the failure detail the known-red matcher tests, so the entry absorbs nothing.",
+            "status": "resolved (delta-2)"
+          },
+          {
+            "id": "S-I-2",
+            "severity": "MINOR",
+            "file": "local/sync/convergence-ledger.md",
+            "summary": "The conflicted-path class breakdown sums to 387 (238+109+21+11+6+2), not the 389 stated.",
+            "status": "open"
+          },
+          {
+            "id": "S-I-3",
+            "severity": "NIT",
+            "file": "local/nightly-linux-known-red.json",
+            "summary": "The note still says `Nothing is left to absorb, so an empty entries is the fail-closed state` while this hunk adds the first entry.",
+            "status": "open"
+          },
+          {
+            "id": "S-I-4",
+            "severity": "NIT",
+            "file": "local/sync/expected-deletions.json",
+            "summary": "Dropping this entry leaves LOCAL-PATCHES.md:7657-7658 claiming FileExplorerSearchOverlay.tsx is still recorded in expected-deletions.json as superseded by FileExplorerSearchPane.",
+            "status": "open"
+          },
+          {
+            "id": "S-I-5",
+            "severity": "NIT",
+            "file": "local/sync/convergence-ledger.md",
+            "summary": "The new ledger entry does not record that this sync dropped the host-scoped-setting-scope.ts expected-deletion and restored upstream's helper.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "J",
+        "scope": "local/sync/identity-sweep-baseline.json (part 1 of 2)",
+        "files": 1,
+        "bytes": 24294,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "K",
+        "scope": "local/sync/{identity-sweep-baseline.json,upstream-deleted-fork-tests-baseline.json}, local/upstream-file-comments-baseline.json (part 2 of 2)",
+        "files": 3,
+        "bytes": 15202,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 3,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-K-1",
+            "severity": "SHOULD-FIX",
+            "file": "local/sync/upstream-deleted-fork-tests-baseline.json",
+            "summary": "The baseline records total 0 with empty files/cases, but src/renderer/src/components/terminal-pane/links/files/terminal-file-link-markdown-preview.test.ts is modified between 81b3c26f and 9c83e830 and absent at HEAD.",
+            "status": "dismissed (adj-1)"
+          },
+          {
+            "id": "S-K-2",
+            "severity": "SHOULD-FIX",
+            "file": "local/sync/identity-sweep-baseline.json",
+            "summary": "win-launcher-exe records 4 matches for config/scripts/desktop-distribution/windows/windows-inner-signing-batch.test.mjs although the resolved file has zero lowercase orca.exe (all six upstream occurrences were renamed to orca-np.exe).",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-K-3",
+            "severity": "SHOULD-FIX",
+            "file": "local/upstream-file-comments-baseline.json",
+            "summary": "use-filters.ts is frozen at 5 fork comment lines while the diff against base 9f742836168 adds 4 counted lines (the fork-comment-ok marker line is exempt).",
+            "status": "resolved (delta-2)"
+          }
+        ]
+      },
+      {
+        "id": "L",
+        "scope": "{mobile,package.json}",
+        "files": 5,
+        "bytes": 15472,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "M",
+        "scope": "pnpm-lock.yaml (part 1 of 2)",
+        "files": 1,
+        "bytes": 22440,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "N",
+        "scope": "pnpm-lock.yaml, src/cli, src/main/agent-hooks (part 2 of 2)",
+        "files": 12,
+        "bytes": 21044,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "O",
+        "scope": "src/main/agent-launch/trust/execution-host-workspace-trust.ts, src/main/ai-vault-search, src/main/ai-vault/listing/cached-session-list.ts, src/main/ai-vault/parse-cache",
+        "files": 9,
+        "bytes": 22615,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "P",
+        "scope": "src/main/ai-vault/runtime-hosts/runtime-session-scanner.ts, src/main/ai-vault/scan-service/session-scanner-service-entry.ts, src/main/ai-vault/{scanners,session-scanner-service-index-answer.test.ts}",
+        "files": 6,
+        "bytes": 22537,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-P-1",
+            "severity": "MINOR",
+            "file": "src/main/ai-vault/scan-service/session-scanner-service-entry.ts",
+            "summary": "The scanner fallback applies the query filter to result.sessions but leaves upstream's lazy pages generator unfiltered.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "Q",
+        "scope": "src/main/ai-vault/session-scanner.ts, src/main/automations/{automation-due-runs.ts,automation-service.ts}, src/main/automations/dispatch/{command-runner.ts,precheck-runner.test.ts}",
+        "files": 5,
+        "bytes": 19889,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-Q-1",
+            "severity": "SHOULD-FIX",
+            "file": "src/main/automations/dispatch/command-runner.ts",
+            "summary": "Upstream #68788's resolveHookCommand wrapper for local prechecks was not ported, so Windows multi-line prechecks still run through cmd.exe /c and stop at the first line.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-Q-2",
+            "severity": "MINOR",
+            "file": "src/main/automations/dispatch/command-runner.ts",
+            "summary": "Upstream #65561's surrogate-safe sliceTailAtCodeUnitLimit was not ported into appendTail, which still uses content.slice(-MAX_AUTOMATION_PRECHECK_OUTPUT_CHARS).",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "R",
+        "scope": "src/main/automations/dispatch/precheck-runner.ts",
+        "files": 1,
+        "bytes": 19557,
+        "verdict": "reported",
+        "blockers": 1,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-R-1",
+            "severity": "BLOCKER",
+            "file": "src/main/automations/dispatch/precheck-runner.ts",
+            "summary": "Resolution keeps the fork runner side only and drops upstream's multi-line Windows precheck fix, so a multi-line Windows precheck runs only its first line while the merged tree still carries upstream's win32 test asserting all lines run.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-R-2",
+            "severity": "MINOR",
+            "file": "src/main/automations/dispatch/command-runner.ts",
+            "summary": "Upstream's surrogate-safe tail slice (87adbc250f1) is dropped: appendTail still uses content.slice(-MAX_AUTOMATION_PRECHECK_OUTPUT_CHARS), which can split a surrogate pair at the truncation boundary.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "S",
+        "scope": "src/main/automations/{launch,runtime-automation-service.ts}",
+        "files": 3,
+        "bytes": 11928,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "T",
+        "scope": "src/main/bots",
+        "files": 7,
+        "bytes": 20818,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "U",
+        "scope": "src/main/claude-accounts/runtime-auth/keychain.ts, src/main/cli, src/main/codex/configuration/homes/codex-home-paths.ts, src/main/connector-cloud/connector-thread-mute-saves.ts, src/main/cursor/hook-service.test.ts, src/main/daemon/executable-host/macos/macos-retired-daemon-recovery.ts, src/main/deepseek/deepseek-credential-commands.ts, src/main/{ephemeral-vm-runtime-context-menu.ts,ephemeral-vm-runtime-extend.ts}",
+        "files": 10,
+        "bytes": 15786,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "V",
+        "scope": "src/main/{git,github}",
+        "files": 10,
+        "bytes": 23196,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-V-1",
+            "severity": "NIT",
+            "file": "src/main/github/client/client-test-mocks.ts",
+            "summary": "The legacy-command mock factory is now an unused export after removing its only caller from the starred-write test.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "W",
+        "scope": "src/main/{host-sync,host,index.ts}, src/main/ipc/agent-hooks",
+        "files": 8,
+        "bytes": 21663,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-W-1",
+            "severity": "MINOR",
+            "file": "src/main/host/electron-manual-redirect-fetch.ts",
+            "summary": "No test asserts the fork's credentials-mode mapping (omit / same-origin with Origin / include by default) after the manual-redirect follower was rewritten onto fetchWithElectronClientRequest.",
+            "status": "open"
+          },
+          {
+            "id": "S-W-2",
+            "severity": "NIT",
+            "file": "src/main/ipc/agent-hooks/agent-hooks.ts",
+            "summary": "The new getAgentHookStatusCacheHydrationReady dependency and its await branch are never exercised by a test.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "X",
+        "scope": "src/main/ipc/{ai-vault … jira} (5)",
+        "files": 12,
+        "bytes": 24190,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-X-1",
+            "severity": "SHOULD-FIX",
+            "file": "src/main/ipc/filesystem/watchers/filesystem-watcher-local-events.ts",
+            "summary": "flushBatch now sends every fs:changed payload twice, once via the retained fork inline listener loop and once via upstream's emitPayload helper.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-X-2",
+            "severity": "MINOR",
+            "file": "src/main/ipc/deepseek-credentials.ts",
+            "summary": "Deleting the old DeepSeek credentials IPC module leaves a stale vi.mock('./deepseek-credentials') and hoisted mock entry in src/main/ipc/register-fork-handlers.test.ts.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "Y",
+        "scope": "src/main/ipc/notifications/notification-system-settings-link.ts, src/main/ipc/pty/host-env/assembly.ts, src/main/ipc/{register-core-handlers,register-fork-handlers.test.ts,register-fork-handlers.ts,repos}, src/main/ipc/runtime-environments/shared-host-session-retention.test.ts, src/main/ipc/shell-default-app-open.test.ts, src/main/ipc/shell/shell.ts, src/main/ipc/terminal-views/terminal-preview.ts",
+        "files": 12,
+        "bytes": 20148,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-Y-1",
+            "severity": "NIT",
+            "file": "src/main/ipc/register-fork-handlers.test.ts",
+            "summary": "The vi.mock for './deepseek-credentials' and its hoisted mock remain even though that module was deleted in this merge.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "Z",
+        "scope": "src/main/ipc/ui.ts",
+        "files": 1,
+        "bytes": 5959,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-Z-1",
+            "severity": "NIT",
+            "file": "src/main/window/editing/app-menu-paste-request.ts",
+            "summary": "consumePendingNativePaste now has no caller after the popout paste trust branch is dropped.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AA",
+        "scope": "src/main/ipc/worktrees, src/main/jenkins",
+        "files": 9,
+        "bytes": 23805,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AB",
+        "scope": "src/main/jira, src/main/network/http-client.ts, src/main/notifications/macos-notification-bundle-id.ts, src/main/observability/logs-directory.ts, src/main/orca-profiles/host-sync-settings-disposition.ts",
+        "files": 12,
+        "bytes": 23016,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AB-1",
+            "severity": "MINOR",
+            "file": "src/main/jira/site-credential-store.ts",
+            "summary": "Resolution replaces the fork's writeFileDurable with upstream's replaceCredentialMetadataFile, which is atomic but not fsynced.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AC",
+        "scope": "src/main/{orcad,persistence}, src/main/plugins/consent/plugin-confirmation-copy.ts, src/main/provider-relay/host-daemon-provider-relay-route.test.ts, src/main/providers/accounts/provider-account-services.ts",
+        "files": 9,
+        "bytes": 21370,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AD",
+        "scope": "src/main/rate-limits/{fork,providers,service-fork-provider-cycle.test.ts,service-usage-provider-enablement.conformance.test.ts}, src/main/rate-limits/service/{rate-limit-service.ts,service-account-refresh.ts}",
+        "files": 11,
+        "bytes": 22684,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AD-1",
+            "severity": "NIT",
+            "file": "src/main/rate-limits/service/service-account-refresh.ts",
+            "summary": "The retained eslint-disable max-lines comment still says the fork's DeepSeek credential invalidation rides inside this file, but the merge resolution left DeepSeek's invalidation in the upstream base class (service-polling.ts).",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AE",
+        "scope": "src/main/rate-limits/service/{service-activation-refresh.test.ts … service-poll-scheduler.ts} (8)",
+        "files": 8,
+        "bytes": 24296,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AE-1",
+            "severity": "MINOR",
+            "file": "src/main/rate-limits/service/service-poll-scheduler.ts",
+            "summary": "Adding deepinfra/fireworks to collectActiveProviderStates duplicates them against service-polling.ts's remaining forkStates append in getActiveProviderState().",
+            "status": "open"
+          },
+          {
+            "id": "S-AE-2",
+            "severity": "NIT",
+            "file": "src/main/rate-limits/service/service-activation-refresh.test.ts",
+            "summary": "The module mock fires the real watcher's watchHost/watchFullCycleHost without awaiting and shares one watcher instance across all tests in the file.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AF",
+        "scope": "src/main/rate-limits/service/{service-polling.ts,service-provider-cycles.ts,service-result-policy.ts,service-state.ts}, src/main/runtime/agent-conversations/agent-conversation-send-wait.test.ts",
+        "files": 5,
+        "bytes": 24013,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 2,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AF-1",
+            "severity": "MINOR",
+            "file": "src/main/rate-limits/service/service-polling.ts",
+            "summary": "The resolution concatenates collectActiveProviderStates with a forkStates list that adds fireworks and deepinfra again, so those two providers appear twice in the active-provider array.",
+            "status": "open"
+          },
+          {
+            "id": "S-AF-2",
+            "severity": "MINOR",
+            "file": "src/main/rate-limits/service/service-polling.ts",
+            "summary": "The resolution makes the poll scheduler tick on the fork's shouldTimerPoll() gate while runScheduledFailureRetries still self-guards on shouldBackgroundPoll(), so with an unfocused window failure-retry ticks silently no-op and resync re-arms a <=30s timer repeatedly.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AG",
+        "scope": "src/main/runtime/{agent-session,construction}, src/main/runtime/hosts/runtime-status.ts, src/main/runtime/integrations/automations/runtime-automation-batch-update.ts, src/main/runtime/{orca-runtime-bot-session-host.ts,orca-runtime-bots.ts,orchestration}, src/main/runtime/repositories/runtime-project-host-setup-controller.ts",
+        "files": 14,
+        "bytes": 21173,
+        "verdict": "reported",
+        "blockers": 1,
+        "shouldFix": 1,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AG-1",
+            "severity": "BLOCKER",
+            "file": "src/main/runtime/orchestration/db/orchestration-db.ts",
+            "summary": "The resolution removes the fork's pre-DDL assertOrchestrationSchemaNotNewer(this.db) call from open(), so a database stamped by a newer build proceeds into createTables, backfills, trigger creation and reconciliation.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-AG-2",
+            "severity": "SHOULD-FIX",
+            "file": "src/main/runtime/orchestration/db/schema/migrate.ts",
+            "summary": "migrate() also loses assertOrchestrationSchemaNotNewer(this.db), removing the last refusal point for a newer-schema database.",
+            "status": "resolved (delta-1)"
+          }
+        ]
+      },
+      {
+        "id": "AH",
+        "scope": "src/main/runtime/rpc, src/main/runtime/workspaces/catalog/runtime-worktree-selection.ts",
+        "files": 7,
+        "bytes": 17962,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AH-1",
+            "severity": "MINOR",
+            "file": "src/main/runtime/rpc/methods/bots.ts",
+            "summary": "Photon channel release now runs after deleteBotHandler instead of before runtime.bots.delete, so a throw in post-delete cleanup skips releasing the channel of an already-deleted bot.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AI",
+        "scope": "src/main/runtime/workspaces/creation, src/main/runtime/workspaces/lifecycle/workspace-lifecycle-commands.ts, src/main/runtime/workspaces/removal",
+        "files": 8,
+        "bytes": 19959,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AI-1",
+            "severity": "NIT",
+            "file": "src/main/runtime/workspaces/creation/runtime-folder-worktree-create.ts",
+            "summary": "The fork's conditional spread of automation/cli/orchestration/botOwner provenance was dropped in favour of upstream's unconditional assignment.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AJ",
+        "scope": "src/main/runtime/workspaces/startup",
+        "files": 2,
+        "bytes": 6094,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AK",
+        "scope": "src/main/{startup,updater-stable-feed-fallback.test.ts}",
+        "files": 9,
+        "bytes": 21359,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AK-1",
+            "severity": "SHOULD-FIX",
+            "file": "src/main/startup/quit/main-process-quit.ts",
+            "summary": "Resolution dropped the fork's guarded Claude OAuth pending-rotation flush at will-quit, with no upstream replacement.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-AK-2",
+            "severity": "NIT",
+            "file": "src/main/startup/pty-startup/main-process-pty-startup.ts",
+            "summary": "Max-lines exemption comment's line counts are stale after the sync (says 325 lines; file is 342).",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AL",
+        "scope": "src/main/updater, src/main/window/clipboard/clipboard-ipc-sender-trust.ts, src/main/window/{createMainWindow.ts,main-window,runtime-window-lifecycle.ts}",
+        "files": 10,
+        "bytes": 20205,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AM",
+        "scope": "src/main/window/runtime-window-lifecycle.ts (part 2 of 2)",
+        "files": 1,
+        "bytes": 22402,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AM-1",
+            "severity": "MINOR",
+            "file": "src/main/window/runtime-window-lifecycle.ts",
+            "summary": "Keeping the fork's client-event relay alongside upstream's process notifier double-delivers linear:linkedIssueUpdated and runtime:sidebarInputsChanged to the main window.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AN",
+        "scope": "src/main/worker-threads/worker-thread-request-queue.ts, src/main/workspaces, src/packages/process-host/src/run-process.ts, src/preload, src/renderer/src/App.tsx",
+        "files": 7,
+        "bytes": 16808,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AN-1",
+            "severity": "MINOR",
+            "file": "src/main/worker-threads/worker-thread-request-queue.ts",
+            "summary": "The concurrent registry is wired with only `options.transferList`, so the upstream `getTransferList` hook the resolution now accepts on the serial path is silently ignored for `dispatchConcurrent`.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AO",
+        "scope": "src/renderer/src/app-shell, src/renderer/src/components/{JiraIssueWorkspace.refreshSignal.test.tsx,JiraIssueWorkspace.workspaceLabel.test.tsx}, src/renderer/src/components/agent/launch-menu/AgentMenuItems.tsx",
+        "files": 9,
+        "bytes": 22061,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AO-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/app-shell/startup/use-app-startup-hydration.ts",
+            "summary": "Resolution keeps upstream's hoisted git-environment barrier promise and the fork's hydrateStartupWorktrees helper, which awaits awaitGitEnvironmentStartupBarrier again.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AP",
+        "scope": "src/renderer/src/components/automations/authoring, src/renderer/src/components/automations/details/AutomationDetail.tsx, src/renderer/src/components/automations/hosts/use-automation-host-catalog-source-state.ts, src/renderer/src/components/automations/listing",
+        "files": 8,
+        "bytes": 23014,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AP-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/automations/listing/automation-list-search-rows.ts",
+            "summary": "The agentId ternary in buildAutomationSearchFields is redundant since the merged automationAgentLabel already returns getAutomationRunnerLabel for agent-less automations.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AQ",
+        "scope": "src/renderer/src/components/automations/runs/AutomationRunDetailsPage.tsx",
+        "files": 1,
+        "bytes": 2986,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AR",
+        "scope": "src/renderer/src/components/{bots,comment-composer.test.tsx}",
+        "files": 11,
+        "bytes": 24449,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AS",
+        "scope": "src/renderer/src/components/{comment-composer.tsx,dashboard}",
+        "files": 8,
+        "bytes": 24338,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AT",
+        "scope": "src/renderer/src/components/diff-comments/useDiffCommentDecorator.tsx, src/renderer/src/components/editor, src/renderer/src/components/feature-tips/use-session-search-tip-setup.ts, src/renderer/src/components/feature-wall",
+        "files": 12,
+        "bytes": 21533,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AT-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/feature-wall/commit-pr-settings/ai-commit-pr-picker.ts",
+            "summary": "Resolution re-adds the static commitMessagePickerModel for the fork's replaced AiGenerationFields, so upstream's new useCommitMessagePickerDetection behaviour (agent readiness, loading rows, chat-unavailable annotation) is silently absent from the commit-message and session-summary settings pickers.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AU",
+        "scope": "src/renderer/src/components/file-actions, src/renderer/src/components/floating-terminal/geometry/floating-terminal-titlebar-drag-target.ts, src/renderer/src/components/github-item-dialog/inspect-pull-request/pr-files-combined-diff-viewer.tsx, src/renderer/src/components/github/github-pr-merge-state.ts",
+        "files": 6,
+        "bytes": 22280,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AU-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/floating-terminal/geometry/floating-terminal-titlebar-drag-target.ts",
+            "summary": "Merge re-adds a module upstream deleted; it is imported only by FloatingTerminalTitlebarGrabHandle.test.tsx and duplicates the live floating-terminal-panel-drag-target.ts selector with a narrower no-drag list.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AV",
+        "scope": "src/renderer/src/components/{integrations,jira-issue-workspace-detail-state.test.tsx,jira-issue-workspace-detail-state.ts}",
+        "files": 9,
+        "bytes": 23290,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-AV-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/integrations/task-trackers/host-integration-target.ts",
+            "summary": "The fork's exported READ_INTEGRATION_WRITES record is now unused after the hook switched to upstream's integrationWriteCapability.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "AW",
+        "scope": "src/renderer/src/components/{linear-issue-edit-rows.tsx,link-actions,native-chat}",
+        "files": 5,
+        "bytes": 7979,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AX",
+        "scope": "src/renderer/src/components/new-workspace/composer",
+        "files": 5,
+        "bytes": 20570,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AY",
+        "scope": "src/renderer/src/components/new-workspace/{project-location,use-run-target-auto-clone.ts}",
+        "files": 3,
+        "bytes": 14156,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "AZ",
+        "scope": "src/renderer/src/components/{onboarding,pr-comment-inline}, src/renderer/src/components/pull-request-page/files/combined-diff-viewer.tsx, src/renderer/src/components/right-sidebar/GithubLinkedIssuePane.test.tsx",
+        "files": 10,
+        "bytes": 24300,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BA",
+        "scope": "src/renderer/src/components/right-sidebar/{GithubLinkedIssuePane.tsx … SessionSummaryPane.tsx} (7)",
+        "files": 7,
+        "bytes": 9832,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BB",
+        "scope": "src/renderer/src/components/right-sidebar/ai-vault",
+        "files": 4,
+        "bytes": 21140,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 2,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BB-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/right-sidebar/ai-vault/scope/use-persisted-ai-vault-view-options.ts",
+            "summary": "The resolution rewrites the fork's direct filterEnabledTuiAgents call into listedAgentIds with an 'as unknown as AiVaultAgent[]' double cast and a new picker-layer import.",
+            "status": "open"
+          },
+          {
+            "id": "S-BB-2",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-session-refresh.ts",
+            "summary": "The resolution renamed the isAiVaultScanCancelledError import via an alias (isAiVaultScanCancellation) and added an explanatory comment, with no name collision forcing the rename.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BC",
+        "scope": "src/renderer/src/components/right-sidebar/checks-panel, src/renderer/src/components/right-sidebar/file-explorer/combined-search/CombinedSearchRowView.tsx",
+        "files": 9,
+        "bytes": 21028,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BC-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/right-sidebar/file-explorer/combined-search/CombinedSearchRowView.tsx",
+            "summary": "New inline max-lines exemption grows the shrink-only ratchet baseline by one row for an upstream-owned file the fork did not modify.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BD",
+        "scope": "src/renderer/src/components/right-sidebar/file-explorer/{mutations,panel}",
+        "files": 6,
+        "bytes": 21830,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BE",
+        "scope": "src/renderer/src/components/right-sidebar/file-explorer/tree/useFileExplorerVisibleRowProjection.ts, src/renderer/src/components/right-sidebar/{jenkins-check-row-details.test.tsx … useFileExplorerVisibleRowProjection.host-ignored.test.ts} (7), src/renderer/src/components/settings/{AccountsPane.fixture.tsx,BrowserLinkRoutingSetting.test.tsx,JiraBoardSettings.test.tsx,JiraBoardSettings.tsx}",
+        "files": 12,
+        "bytes": 23760,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BF",
+        "scope": "src/renderer/src/components/settings/accounts/{AccountsPane.tsx,AccountsPaneSections.test.tsx,account-directory.tsx}",
+        "files": 3,
+        "bytes": 21401,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 2,
+        "minors": 1,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BF-1",
+            "severity": "SHOULD-FIX",
+            "file": "src/renderer/src/components/settings/accounts/AccountsPane.tsx",
+            "summary": "The registry-only resolution drops upstream's new Antigravity usage wiring (usage.antigravity limits/accountUsage/inactiveReads) and renameHostLabel for AntigravityAccountsSection.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-BF-2",
+            "severity": "SHOULD-FIX",
+            "file": "src/renderer/src/components/settings/accounts/AccountsPane.tsx",
+            "summary": "Upstream's new remote CLI usage sections are unreachable after the resolution keeps only the fork registry path.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-BF-3",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/settings/accounts/AccountsPane.tsx",
+            "summary": "Dropping the AccountsPaneSections wrapper also drops SettingsSectionStack's space-y-10 spacing between provider sections.",
+            "status": "open"
+          },
+          {
+            "id": "S-BF-4",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/settings/accounts/account-directory.tsx",
+            "summary": "The automatic-switching switchless wrapper is always rendered even when AccountSwitchingBehavior returns null.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BG",
+        "scope": "src/renderer/src/components/settings/accounts/accounts-search.ts, src/renderer/src/components/settings/accounts/claude/accounts-pane-claude-section.tsx",
+        "files": 2,
+        "bytes": 23777,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BH",
+        "scope": "src/renderer/src/components/settings/accounts/codex/accounts-pane-codex-section.tsx, src/renderer/src/components/settings/accounts/provider-account-list.fixture.tsx, src/renderer/src/components/settings/accounts/providers/{AntigravityAccountsSection.tsx,CursorAccountsSection.tsx,GrokAccountsSection.tsx,ManagedDataAccountsSection.test.tsx}",
+        "files": 6,
+        "bytes": 24432,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 3,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BH-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/settings/accounts/providers/AntigravityAccountsSection.tsx",
+            "summary": "Antigravity now renders its description twice: the registry entry already supplies the identical windows/chats paragraph to the outer ProviderAccountsSection, and the restored local description renders the same copy again inside AccountProvider when the row is expanded.",
+            "status": "open"
+          },
+          {
+            "id": "S-BH-2",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/settings/accounts/providers/CursorAccountsSection.tsx",
+            "summary": "Cursor now shows the same subtitle sentence twice (outer ProviderAccountsSection description and AccountProvider description when expanded), plus a second Cursor heading inside the row.",
+            "status": "open"
+          },
+          {
+            "id": "S-BH-3",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/settings/accounts/providers/GrokAccountsSection.tsx",
+            "summary": "Grok now shows the same subtitle sentence twice (outer ProviderAccountsSection description and AccountProvider description when expanded), plus a second Grok heading inside the row.",
+            "status": "open"
+          },
+          {
+            "id": "S-BH-4",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/settings/accounts/providers/AntigravityAccountsSection.tsx",
+            "summary": "Defaulting renameHostLabel to null means the remote-host rename-unsupported message always falls back to the unnamed-host copy, even though the caller passes label (the runtime sentence label) that names the host.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BI",
+        "scope": "src/renderer/src/components/settings/accounts/providers/{ManagedDataAccountsSection.tsx,accounts-pane-gemini-section.tsx}, src/renderer/src/components/settings/accounts/usage",
+        "files": 4,
+        "bytes": 18724,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BI-1",
+            "severity": "SHOULD-FIX",
+            "file": "src/renderer/src/components/settings/accounts/providers/ManagedDataAccountsSection.tsx",
+            "summary": "The resolution wraps these sections in upstream's AccountProvider with title/description/action while the fork's ProviderAccountsSection wrapper still renders the same provider title, description and header action, so the merged Accounts pane shows each provider heading twice.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-BI-2",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/settings/accounts/providers/accounts-pane-gemini-section.tsx",
+            "summary": "renderGeminiAccountsSection was resolved onto AccountProvider but has no importer anywhere in the tree.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BJ",
+        "scope": "src/renderer/src/components/settings/agents",
+        "files": 6,
+        "bytes": 17762,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 2,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BJ-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/settings/agents/ClaudeSubagentNavigationSetting.test.tsx",
+            "summary": "The rerender-stability test now passes the shared LOCAL_SETTINGS_HOST_SCOPE constant instead of a fresh hostScope object, so it no longer exercises the 'fresh object for the same local host' case even though target is now in the effect dependency list.",
+            "status": "open"
+          },
+          {
+            "id": "S-BJ-2",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/settings/agents/launch/AgentLaunchSettingsCatalog.tsx",
+            "summary": "The new local AGENT_LAUNCH_ROUTE_INPUT_KEYS array duplicates AGENT_LAUNCH_ROUTE_STATE_KEYS from agent-launch-route-input.ts rather than sharing one list.",
+            "status": "open"
+          },
+          {
+            "id": "S-BJ-3",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/settings/agents/AgentsPane.tsx",
+            "summary": "For machine-only scopes (target null), the upstream SearchableSetting CLI-update group still renders while the server-only sections are hidden, so useConsentFleet resolves no selected host and the control shows a disabled 'Offline' state.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BK",
+        "scope": "src/renderer/src/components/settings/{bots,browser,chat}, src/renderer/src/components/settings/cli/install/CliSection.tsx, src/renderer/src/components/settings/floating-workspaces/FloatingWorkspacePane.tsx",
+        "files": 10,
+        "bytes": 23705,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BL",
+        "scope": "src/renderer/src/components/settings/form-controls",
+        "files": 2,
+        "bytes": 2852,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BM",
+        "scope": "src/renderer/src/components/settings/general",
+        "files": 5,
+        "bytes": 23581,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BM-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/settings/general/GeneralWorkspaceSettingsSection.tsx",
+            "summary": "The fork's extra search keywords 'layout', 'project folder' and 'flat' were dropped when the keywords prop was switched to getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.nesting).",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BN",
+        "scope": "src/renderer/src/components/settings/host-scope/use-settings-host-scope.ts, src/renderer/src/components/settings/{integrations,mobile}, src/renderer/src/components/settings/navigation/settings-search-results.test.ts",
+        "files": 6,
+        "bytes": 8880,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BN-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/settings/integrations/integrations-search.ts",
+            "summary": "The Jenkins search entry still lacks targetSectionId, so the newly added integrations-jenkins id is set on the ProviderRow but never referenced by the search result, which falls back to the unmatched settings-title:Jenkins Integration.",
+            "status": "open"
+          },
+          {
+            "id": "S-BN-2",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/settings/navigation/settings-search-results.test.ts",
+            "summary": "The added comment says the catalogs are upstream's bytes, but the fork ships its own partial i18n/fork/zh.json overlay.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BO",
+        "scope": "src/renderer/src/components/settings/{page,provider-accounts-sections.tsx}",
+        "files": 10,
+        "bytes": 23292,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BO-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/settings/page/settings-project-section-renderer.tsx",
+            "summary": "Optional chaining on non-nullable model.settingsHostScope.target is redundant.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BP",
+        "scope": "src/renderer/src/components/settings/repository, src/renderer/src/components/settings/search/settings-search.ts, src/renderer/src/components/settings/source-control/GitPane.tsx, src/renderer/src/components/settings/ssh",
+        "files": 7,
+        "bytes": 19579,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 2,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BP-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/settings/repository/worktrees/WorktreeSymlinksSection.tsx",
+            "summary": "Switching to sharedPathsSearch.keywords dropped the fork's four search aliases ('fallback', 'orca.yaml', 'sharedDirectories', 'skip') for the fork-only sharedDirectoriesMode control.",
+            "status": "open"
+          },
+          {
+            "id": "S-BP-2",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/settings/search/settings-search.ts",
+            "summary": "The isSectionHeader guard now covers only cross-field word and cross-field typo matches, so headers still take the upstream title word-prefix/compact and title-typo paths that the fork previously skipped.",
+            "status": "dismissed (adj-6)"
+          }
+        ]
+      },
+      {
+        "id": "BQ",
+        "scope": "src/renderer/src/components/settings/{terminal,use-session-summary-ai-settings.ts}, src/renderer/src/components/settings/workspace-cleanup/WorkspaceCleanupSettingsPane.fixture.tsx, src/renderer/src/components/settings/workspaces/directory/host-scoped-setting-scope.ts, src/renderer/src/components/sidebar/{AgentDashboardSidebarEntry.test.tsx … index.tsx} (5)",
+        "files": 11,
+        "bytes": 23828,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BR",
+        "scope": "src/renderer/src/components/sidebar/project-admission/dialog/AddRepoDialog.tsx, src/renderer/src/components/sidebar/sidebar-feedback/SidebarFeedbackDialog.tsx, src/renderer/src/components/sidebar/{use-delete-worktree-dialog-actions.ts,use-project-add-to-host.ts}, src/renderer/src/components/sidebar/workspace-actions/context-menu/WorktreeContextMenuView.tsx",
+        "files": 5,
+        "bytes": 22006,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 2,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BR-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/sidebar/sidebar-feedback/SidebarFeedbackDialog.tsx",
+            "summary": "The resolution adds an inline eslint-disable max-lines header, growing the max-lines ratchet.",
+            "status": "open"
+          },
+          {
+            "id": "S-BR-2",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/sidebar/workspace-actions/context-menu/WorktreeContextMenuView.tsx",
+            "summary": "The resolution adds an inline eslint-disable max-lines header, growing the max-lines ratchet.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BS",
+        "scope": "src/renderer/src/components/sidebar/workspace-actions/deletion, src/renderer/src/components/sidebar/workspace-actions/sleep/use-worktree-sleep-state.ts, src/renderer/src/components/sidebar/workspace-board/surface/use-visible-workspace-kanban-worktree-ids.ts",
+        "files": 5,
+        "bytes": 23840,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BT",
+        "scope": "src/renderer/src/components/sidebar/workspace-card/{activity,controller}, src/renderer/src/components/sidebar/workspace-card/details/use-worktree-card-review-details.ts, src/renderer/src/components/sidebar/workspace-card/identity/WorktreeLineageToggle.tsx, src/renderer/src/components/sidebar/workspace-card/surface/WorktreeCard.tsx",
+        "files": 7,
+        "bytes": 19528,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BU",
+        "scope": "src/renderer/src/components/sidebar/workspace-card/template, src/renderer/src/components/sidebar/worktree-list/controls",
+        "files": 5,
+        "bytes": 21559,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BV",
+        "scope": "src/renderer/src/components/sidebar/worktree-list/grouping, src/renderer/src/components/sidebar/worktree-list/listing/{WorktreeList.tsx … use-section-rows.ts} (6)",
+        "files": 8,
+        "bytes": 21225,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-BV-1",
+            "severity": "SHOULD-FIX",
+            "file": "src/renderer/src/components/sidebar/worktree-list/listing/WorktreeList.tsx",
+            "summary": "Keeping the fork's non-null activeCardWorktreeId while dropping selectSidebarCycleOrigin leaves the displayed card and the new keyboard cycle origin disagreeing in Tasks/Activity views.",
+            "status": "resolved (delta-2)"
+          },
+          {
+            "id": "S-BV-2",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/sidebar/worktree-list/listing/use-filters.ts",
+            "summary": "The resolution dropped the fork's doc comment on revealWorkspaceRowFilters that stated the fork's status filter is left alone there.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "BW",
+        "scope": "src/renderer/src/components/sidebar/worktree-list/listing/{use-visible-worktrees.ts,visible-worktrees.ts,worktree-list-lineage-card-test-fixtures.ts,worktree-list-lineage-card-test-harness.ts}, src/renderer/src/components/sidebar/worktree-list/navigation",
+        "files": 6,
+        "bytes": 23838,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BX",
+        "scope": "src/renderer/src/components/sidebar/worktree-list/rows, src/renderer/src/components/sidebar/worktree-list/viewport/VirtualizedWorktreeViewport.tsx, src/renderer/src/components/stats/ShareUsageButton.tsx",
+        "files": 4,
+        "bytes": 10813,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BY",
+        "scope": "src/renderer/src/components/status-bar/host-connections/SshStatusSegment.tsx, src/renderer/src/components/status-bar/updates/AgentCliUpdateList.tsx",
+        "files": 2,
+        "bytes": 22131,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "BZ",
+        "scope": "src/renderer/src/components/status-bar/usage",
+        "files": 4,
+        "bytes": 14997,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "CA",
+        "scope": "src/renderer/src/components/{tab-bar,tab-group}, src/renderer/src/components/task-page/jira/{Content.tsx,SettingsLink.tsx}",
+        "files": 9,
+        "bytes": 20258,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 2,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-CA-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/tab-bar/use-tab-bar-default-agent.ts",
+            "summary": "Added line uses a redundant `as Iterable<unknown>` assertion that will trip the changed-code-quality casting scan.",
+            "status": "open"
+          },
+          {
+            "id": "S-CA-2",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/tab-bar/browser-tabs/BrowserTab.tsx",
+            "summary": "Resolution dropped the fork's onCloseSplitPane pass-through, so browser tabs lose the fork's Close Split Pane context-menu item.",
+            "status": "dismissed (adj-6)"
+          },
+          {
+            "id": "S-CA-3",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/tab-group/TabGroupPanel.tsx",
+            "summary": "isTabDragActive is now an unused prop on TabGroupPanel after the inline useDroppable was extracted to TabGroupBodyDroppable.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "CB",
+        "scope": "src/renderer/src/components/task-page/jira/{boards,creation}",
+        "files": 4,
+        "bytes": 17650,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-CB-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/task-page/jira/creation/IssueDialog.tsx",
+            "summary": "Custom-field labels gained upstream's id={fieldLabelId} but the resolution's JiraSchemaFieldControl accepts no aria-labelledby, so upstream's label-control association is left dangling.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "CC",
+        "scope": "src/renderer/src/components/task-page/jira/issue-workspace, src/renderer/src/components/task-page/jira/listing/task-page-jira-issue-cells.tsx",
+        "files": 5,
+        "bytes": 21009,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "CD",
+        "scope": "src/renderer/src/components/task-page/linear",
+        "files": 9,
+        "bytes": 20744,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "CE",
+        "scope": "src/renderer/src/components/task-page/use-task-page-store-bindings.ts, src/renderer/src/components/terminal-pane/layout/close/use-terminal-pane-close-actions.ts, src/renderer/src/components/terminal, src/renderer/src/components/ui/badge.tsx, src/renderer/src/components/{use-jira-issue-workspace-mutation.ts,use-jira-issue-workspace-refresh.ts,workspace-empty-state}, src/renderer/src/components/worktree-jump/state/use-worktree-jump-palette-store-state.ts",
+        "files": 10,
+        "bytes": 23341,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 2,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-CE-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/ui/badge.tsx",
+            "summary": "The merged hostContext string carries both upstream's `outline-none` and the fork's `focus-visible:outline-none`.",
+            "status": "open"
+          },
+          {
+            "id": "S-CE-2",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/terminal/tab-lifecycle/running-terminal-close-guard.test.ts",
+            "summary": "The new module mock pins isProbeOfEmptyAgentSession to a constant false, so this suite no longer covers the empty-agent-session probe path.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "CF",
+        "scope": "src/renderer/src/hooks",
+        "files": 8,
+        "bytes": 13124,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-CF-1",
+            "severity": "SHOULD-FIX",
+            "file": "src/renderer/src/hooks/ipc-events/agent-status/agent-status-ipc-bridge.ts",
+            "summary": "Resolution adopts upstream's loadMigrationUnsupportedSnapshotIfCurrent call but drops the fork's isAgentStatusRoutingReady gate on the migration-unsupported snapshot load.",
+            "status": "resolved (delta-1)"
+          }
+        ]
+      },
+      {
+        "id": "CG",
+        "scope": "src/renderer/src/i18n",
+        "files": 13,
+        "bytes": 13825,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 1,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-CG-1",
+            "severity": "SHOULD-FIX",
+            "file": "src/renderer/src/i18n/fork/en.json",
+            "summary": "The CliSection installDescription fork override (orca-np) was added only to fork/en.json; none of the 10 non-English overlays overrides installDescription.darwin/linux/win32.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-CG-2",
+            "severity": "MINOR",
+            "file": "src/renderer/src/i18n/fork/de.json",
+            "summary": "The `340d6f7a85: null` tombstone is retained in all 10 non-English overlays (de, es, fr, ja, ko, pt, ru, tr, zh-Hant, zh) although the English overlay removed it and upstream's new add-account-menu.tsx:98 references the key.",
+            "status": "open"
+          },
+          {
+            "id": "S-CG-3",
+            "severity": "NIT",
+            "file": "src/renderer/src/i18n/fork/de.json",
+            "summary": "Pruning `a8ce626e4b` leaves empty `GeneralWorkspaceSettingsSection: {}` objects in de, pt, ru, tr, zh-Hant and zh overlays.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "CH",
+        "scope": "src/renderer/src/lib",
+        "files": 12,
+        "bytes": 23934,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 1,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-CH-1",
+            "severity": "SHOULD-FIX",
+            "file": "src/renderer/src/lib/browser/navigation/http-link-browser-placement.ts",
+            "summary": "The conflict resolution kept the fork's active-group-only body and dropped upstream's resolveLinkOpenSidePlacement split/neighbor placement.",
+            "status": "resolved (delta-1)"
+          },
+          {
+            "id": "S-CH-2",
+            "severity": "MINOR",
+            "file": "src/renderer/src/lib/work-items/jira/jira-issue-workspace-attachment.ts",
+            "summary": "findStrictJiraIssueWorkspaceAttachments' JSDoc still claims the index lookup shares it, but the resolution reverted findJiraIssueWorkspaceAttachmentsInIndex to upstream's duplicated inline filter.",
+            "status": "open"
+          },
+          {
+            "id": "S-CH-3",
+            "severity": "NIT",
+            "file": "src/renderer/src/lib/workspace/tabs/close/workspace-emptied-reaction.ts",
+            "summary": "The resolution dropped upstream's explanatory comment that a focused floating browser page counts because its <webview> is the panel's activeElement.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "CI",
+        "scope": "src/renderer/src/{popout.tsx,runtime}",
+        "files": 5,
+        "bytes": 19316,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "CJ",
+        "scope": "src/renderer/src/store",
+        "files": 12,
+        "bytes": 24275,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "CK",
+        "scope": "src/renderer/src/web, src/shared/{agent-session,ai-vault}, src/shared/connectors/external-conversation-link.ts, src/shared/execution-host/host-setting-overrides.ts, src/shared/orca-profiles/persisted-ui-state-types.ts",
+        "files": 12,
+        "bytes": 24421,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 2,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-CK-1",
+            "severity": "NIT",
+            "file": "src/shared/agent-session/failures/agent-session-usage-limit.ts",
+            "summary": "The resolution's manual `${weekday}, ${date}, ${time}` joining replaces the single CLDR-patterned Intl.DateTimeFormat call, which is identical for en-US but changes date ordering/punctuation for other locales (e.g. ja-JP).",
+            "status": "open"
+          },
+          {
+            "id": "S-CK-2",
+            "severity": "NIT",
+            "file": "src/shared/orca-profiles/persisted-ui-state-types.ts",
+            "summary": "_copilotStatusBarDefaultAdded was moved and lost its doc comment while _museStatusBarDefaultAdded kept one.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "CL",
+        "scope": "src/shared/plugins/languages/protected-copy-keys.json, src/shared/quick-open/quick-open-path-search.ts, src/shared/{remote-runtime,rpc-contract}, src/shared/secure-storage/integration-credential-errors.ts, src/shared/settings/default-global-settings.ts, src/shared/updater",
+        "files": 12,
+        "bytes": 22462,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-CL-1",
+            "severity": "NIT",
+            "file": "src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts",
+            "summary": "The kept upstream JSDoc still says mobileWebAssets comes from the slot's own page manifest, while the parameter was resolved to the fork's extraCommonFiles, which callers also pass spectrum-closure files through.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "CM",
+        "scope": "src/shared/wsl-move, tests",
+        "files": 4,
+        "bytes": 20567,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      }
+    ],
+    "costUsd": 0
+  },
+  "adjudication": {
+    "reviewer": {
+      "provider": "claude",
+      "alias": "opus",
+      "name": "Opus 5.5",
+      "thinking": "high"
+    },
+    "slices": [
+      {
+        "id": "adj-1",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "costUsd": 2.8491465999999996,
+        "judged": 12,
+        "missing": 0
+      },
+      {
+        "id": "adj-2",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "costUsd": 4.2227582,
+        "judged": 12,
+        "missing": 0
+      },
+      {
+        "id": "adj-3",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "costUsd": 3.0363932000000005,
+        "judged": 12,
+        "missing": 0
+      },
+      {
+        "id": "adj-4",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 1,
+        "nits": 0,
+        "costUsd": 3.680068,
+        "judged": 12,
+        "missing": 0
+      },
+      {
+        "id": "adj-5",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 2,
+        "minors": 0,
+        "nits": 0,
+        "costUsd": 3.7169924000000005,
+        "judged": 12,
+        "missing": 0
+      },
+      {
+        "id": "adj-6",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 1,
+        "minors": 0,
+        "nits": 0,
+        "costUsd": 4.604664000000001,
+        "judged": 12,
+        "missing": 0
+      },
+      {
+        "id": "adj-7",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "costUsd": 4.5786658000000005,
+        "judged": 12,
+        "missing": 0
+      },
+      {
+        "id": "adj-8",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "costUsd": 1.1998112,
+        "judged": 2,
+        "missing": 0
+      }
+    ],
+    "judged": [
+      {
+        "id": "S-A-1",
+        "real": false,
+        "severity": "NIT",
+        "why": "The resolution deleted the workflow: it is absent from the trees of d6ee3992904 and HEAD, so upstream's deletion was accepted and nothing will re-conflict; the two test references are made-up path strings that never read the file.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-A-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "findNewCandidates keys kind-only entries by kindSignature(filePath, kind) and never reads dynamic, so this is convention only; no fix needed.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-B-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "The four raised rows moved inline with 'raised from' reasons, but the record of the 2026-12 sync (a0e7ea01b03) and the reviewer sign-off is gone from the file; one comment line restores it.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-C-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "Neither script is referenced anywhere except local/sync/mergeability-plan.md; accepting upstream's deletion of dead codemods is correct, so no fix.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-G-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "The new rows only withdraw (0) or lower (WorktreeList 5 to 4, agent-dashboard-command 1 to 0) the base's allowances, which a down-only ratchet does not need evidence for; only the '4 rows' count at LOCAL-PATCHES.md:2027 is stale and should become 8.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-I-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "failureDetail strips a leading 'Error: ' (known-red.mjs:53), so '^Error: ...' can never match, and the first line of this test's failure is a Vitest AssertionError from the exit-code check or the toEqual, not the fixture's message; entryMatchesFailure still applies match to a flaky entry, so the Linux red is never absorbed. Fix: drop match (allowed because flaky is true).",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-I-2",
+        "real": true,
+        "severity": "MINOR",
+        "why": "238+109+21+11+6+2 = 387, not 389, and the next bullet's 40+24+21+326 = 411 also does not reconcile; recount and correct both in one hunk.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-I-3",
+        "real": true,
+        "severity": "NIT",
+        "why": "The manifest note still says entries is empty and there is nothing to absorb, while the hunk adds the first entry; append a dated clause about the 2026-12-15 entry.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-I-4",
+        "real": true,
+        "severity": "NIT",
+        "why": "Removing the entry is right (the file is absent at HEAD and upstream deleted it too), but LOCAL-PATCHES.md:7657 still says it is recorded in expected-deletions.json; reword that sentence.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-I-5",
+        "real": true,
+        "severity": "NIT",
+        "why": "The helper at HEAD is exactly upstream's blob 1684941176ee and TerminalPredictiveEchoSetting.tsx:38 imports it, so restoring it is correct; the ledger entry just does not record that a fork deletion was reversed.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-K-1",
+        "real": false,
+        "severity": "NIT",
+        "why": "The file is c9362c1 at both the effective base e7e41da896a1 and the fork tip 9c83e830, so the fork never modified it; the c315711 to c9362c1 change against 81b3c26 is upstream content that arrived through the #539 squash. The ledger already says these rows read 81b3c26 and must be re-run against the effective base, so the empty baseline is correct and needs no fix.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-K-2",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "The rule is a case-sensitive match on lowercase orca.exe, and the test file (the same blob 9f31939 at the merge and HEAD) contains only orca-np.exe and Orca.exe, so the real count is 0, not 4; the measured total is 1058 against the frozen 1062, compareIdentityBaseline sets shrunk and clean is false, and the post-sync identitySweep row fails. Fix: drop that row and set total to 1058, or run --baseline-prune.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-K-3",
+        "real": true,
+        "severity": "MINOR",
+        "why": "Baseline last written at 4381e6b when use-filters.ts counted 5; bec4c0b then turned one counted line into fork-comment-ok, so the diff against 9f742836168 now counts 4 (3 Why lines + 'Read per workspace') and the entry has one line of slack; it is lint tooling only, so not should-fix, and running --prune fixes it.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-P-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "sendAiVaultServiceResult streams value.pages (unfiltered UnlimitedSessionIndex pages) and replaces the filtered result's sessions with [], and partialSessions are unfiltered too, so an unlimited query scan with no index skips the fork's host-side filter; the desktop renderer filters locally, so on screen the bug is hidden.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-Q-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "Duplicate of S-R-1: command-runner spawns cmd.exe /d /s /c \"command\" with no resolveHookCommand under automations, so Windows multi-line prechecks run only their first line.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-Q-2",
+        "real": true,
+        "severity": "MINOR",
+        "why": "Duplicate of S-R-2: appendTail at command-runner.ts:61 still uses content.slice(-MAX), although sliceTailAtCodeUnitLimit exists in shared/text.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-R-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "The resolution took the fork runner and dropped upstream's resolveHookCommand .cmd wrapper, so a multi-line Windows precheck gate decides on its first line only and precheck-runner.test.ts:136 fails on win32; the pre-sync fork behaved the same and the test is skipped on macOS/Linux, so it is not a release-blocking regression; the same runner serves command automations, so fix it in runLocalCommand.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-R-2",
+        "real": true,
+        "severity": "MINOR",
+        "why": "Truncating to the tail by UTF-16 code units can leave a lone surrogate at the start of the captured output (shown as U+FFFD); cosmetic, and the fix is one hunk.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-V-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "githubLegacyCommandModuleMock has no references in src and upstream 9f742836168 no longer has it; dead test helper.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-W-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The mapping is correct (include is passed as same-origin, which the client turns back into include when there is no Origin header; omit and Origin cases are kept), but no host test asserts native credentials for the manual-redirect follower, so a slide back to omit would pass and break Jenkins cookie routes; favicon and web-store callers pass omit themselves.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-W-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "Wiring is correct and lazy (register-core-handlers.ts:128-129 reads mainProcessState at call time); the coverage gap predates the sync, since the pre-sync fork had no test for the hydration wait either.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-X-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "flushBatch builds a payload and sends fs:changed to every listener at lines 207-216, then calls emitPayload at line 217, which sends it again, so every non-overflow flush reaches each renderer twice; delete the fork loop.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-X-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "The vi.mock('./deepseek-credentials') factory plus its hoisted mock remain, but nothing imports that path any more, so Vitest never resolves it and the test does not fail; dead setup only (handlers moved to accounts/ and the shared commands, with noteReplicatedCredentialChanged kept).",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-Y-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "Duplicate of S-X-2; the leftover mock is dead setup and does not affect the registrations under test.",
+        "by": "adj-2"
+      },
+      {
+        "id": "S-Z-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "consumePendingNativePaste is referenced only by its own test; ui:performNativePaste gates on isFullTrustUIRenderer alone, which fits the fork having no dashboard pop-out, and the pending map is a WeakMap with a 10s TTL, so nothing leaks.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AB-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "replaceCredentialMetadataFile calls stageCredentialFile without durable, so neither the temp file nor its directory is fsynced; temp+rename still prevents the truncated-JSON-after-crash case the fork's comment named, so only power loss is exposed, and upstream's helper also handles a symlinked file correctly; record it or thread durable through.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AD-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "The resolution kept the fork's max-lines comment naming DeepSeek invalidation while dropping the duplicate method; the surviving base method in service-polling.ts:367 also clears the suspended reading and respects the disabled slot, so only the comment is stale.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AE-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "Same defect as S-AF-1: collectActiveProviderStates (service-poll-scheduler.ts:38-39) now emits deepinfra and fireworks, and service-polling.ts:108-122 appends them again; harmless today, since neither is individually refreshable and duplicate entries only re-stamp the retry time; fix by deleting forkStates.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AE-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "The mock creates one real watcher for the whole file, fires watchHost and watchFullCycleHost without awaiting them, and always returns false; this can only make tests in this file race or share entries, and no production code changes.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AF-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "Confirmed in service-polling.ts:108-123: the spread of collectActiveProviderStates plus forkStates lists fireworks and deepinfra twice; a one-hunk fix that removes forkStates and keeps the muse/disabled filter.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AF-2",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The scheduler's isWatched is shouldTimerPoll (a window that merely exists), but runScheduledFailureRetries returns early on !shouldBackgroundPoll, so lastActiveFailureRetryAt never advances and computeNextFailureRetryAt re-arms now+min(throttle, 30s) after every no-op tick; that is a persistent 30s wake loop while any claude/codex/kimi/grok/antigravity reading is in error and the window is unfocused; the regular fetchAll still runs, so no API budget is lost; fix by returning null from nextFailureRetryAt unless shouldBackgroundPoll(), rather than widening the retry guard.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AG-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "Commit ec68e9664e3 removed the check deliberately to adopt upstream's version-skew tolerance, which migrate-v58.test.ts pins ('tolerates ... stamped ahead without downgrading user_version'); it is not a BLOCKER because it matters only on downgrade and upstream supports that on purpose, but it silently reverts the fork's #214 D8 fix (#238), leaves OrchestrationSchemaNewerThanBuildError and the refusal cache in runtime-orchestration-database-access.ts:84-90 as dead code, and has no LOCAL-PATCHES record; the user must decide: either record the reversal and delete the dead refusal, or restore the open() check and allowlist upstream's ahead-stamped test.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AG-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "Same decision as S-AG-1: the constructor ran the open() check before migrate(), so the migrate() copy was redundant; it needs no separate fix beyond what S-AG-1's decision does.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AH-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "releaseDeletedPhotonChannel now runs after deleteBotHandler, whose post-delete steps (composio forget, dropUnreadBotRequests, composioSetupHomes forget) can throw after runtime.bots.delete has already removed the record, leaving a live Photon channel for a deleted bot; it cannot simply move before the handler, because refuseUnsavedFolderDrafts would then release on a refused delete; release once runtime.bots.delete succeeds, for example through an after-delete hook.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AI-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "Upstream assigns the provenance fields unconditionally and the resolution takes that and adds upstream's orchestrationProvenance; this is a freshly created worktree record with no prior meta to clear, and the only 'botOwner' in check (folder-workspace-operations.ts:253) applies to updates, not creation.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AK-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "hasPendingClaudeOAuthRotations() now has zero callers and only the app-ready flush remains (index.ts:254); 1f07dab0938 restored this will-quit flush on purpose and upstream's new will-quit has no replacement, so a keychain-refused rotation from this session can be spent by claude before Orca restarts (#212); put back the guarded, non-awaited import after the keep-awake stops.",
+        "by": "adj-3"
+      },
+      {
+        "id": "S-AK-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "The file is 342 lines and the comment says 325; it is still exempted inline and at config/max-lines-baseline.txt:110.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-AM-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "process-runtime-notifier.ts:288-297 sends both channels through sendToAllFull, which covers every full window including main, and relayClientEventNoticesToWindow sends them to main again; fix by dropping those two branches from client-event-notice-relay.ts and keeping worktreeSetupRunnerState.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-AN-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The concurrent registry gets only options.transferList, while pump aliases getTransferList ?? transferList. The only dispatchConcurrent caller (workspace-path-index) uses transferList, and cdp-screenshot uses getTransferList only on the serial path, so it is latent.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-AO-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "use-app-startup-hydration.ts:164-175 awaits the hoisted barrier, then hydrateStartupWorktrees (startup-worktree-refresh.ts:24) awaits it again under the same step name; safe because the main handler only awaits ready promises, but it doubles the IPC and the timing entry.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-AP-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "automationAgentLabel already returns getAutomationRunnerLabel for a missing agentId, except that it returns \"This chat's agent\" when runsOnChatAgent; the resolution's ternary turns that case into 'Script'. Search text only; fix is agent: automationAgentLabel(automation).",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-AT-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "ai-generation-fields.tsx:95 uses the static commitMessagePickerModel, so the feature-wall AI author card drops upstream's useCommitMessagePickerDetection readiness, loading and chat-unavailable rows. SessionSummaryAiSetting uses the select variant, so the sweep's session-summary claim is wrong.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-AU-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "Only FloatingTerminalTitlebarGrabHandle.test.tsx imports the helper, and the grab handle was already unrendered at the fork's pre-sync tip a5c8624, so the merge lost nothing; dead code only.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-AV-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "Nothing imports the exported READ_INTEGRATION_WRITES; integration-card-connection.ts:22 has its own private copy, which is the one in use.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-BB-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "listedAgentIds with detected=AI_VAULT_AGENTS, order=AI_VAULT_AGENTS and disabled=array returns the same set and order as filterEnabledTuiAgents; only the double cast and the needless rewrite are the issue.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-BB-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "The alias is cosmetic; the code still checks both result.cancelled and the rejected error, so behaviour is unchanged.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-BC-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "The file is 413 lines and the exemption follows the documented upstream-owned path at baseline line 141; record only.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-BF-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "The Antigravity renderBody in account-provider-sections.tsx passes no limits/accountUsage/inactiveReads/renameHostLabel, and AccountsPane computes usage.antigravity (use-provider-summary-usage.ts) and discards it, so per-account agy usage readings and the header limits meter disappear for users.",
+        "by": "adj-4"
+      },
+      {
+        "id": "S-BF-2",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "Nothing imports renderAccountsUsageSections or RemoteCliUsageAccountsSection now; shownProviderSections filters grok/cursor out on a remote desktop and copilot renders the fork's local credential form, so upstream's server-side Grok/Cursor/Copilot meters never mount. Fix: have the grok/cursor/copilot registry entries render RemoteCliUsageAccountsSection when !readsOwnerGrokCursor && scopeEnvironmentId, passing remoteRateLimits/roster through the context.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BF-3",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The ProviderAccountsSection nodes are now direct children of SettingsGroup's body div, which has no vertical spacing, instead of SettingsSectionStack; consecutive provider sections sit flush. It will be fixed by the same restructure as S-BI-1.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BF-4",
+        "real": true,
+        "severity": "NIT",
+        "why": "AccountSwitchingBehavior returns null when unavailable, but the hand-added wrapper div always renders, still taking a space-y-4 gap and carrying a switchless marker for nothing. Fix: render the wrapper only when automaticSwitching is non-null.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BH-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The registry entry gives ProviderAccountsSection the same description text, and AntigravityAccountsSection passes description={showSetup && description} to AccountProvider, so the copy appears twice when the row is expanded; the fork side had removed it. A symptom of S-BI-1.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BH-2",
+        "real": true,
+        "severity": "MINOR",
+        "why": "provider-accounts-sections already renders the Cursor title, subtitle and dashboard link; CursorAccountsSection's AccountProvider adds an icon+title row, the subtitle again when expanded, and a second dashboard link. A symptom of S-BI-1.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BH-3",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The same duplication for Grok: the outer header has title, description and docs link, and GrokAccountsSection's AccountProvider repeats all three (lines 73-100). A symptom of S-BI-1.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BH-4",
+        "real": true,
+        "severity": "NIT",
+        "why": "Upstream passed usageCredentialHostNamed ? remoteServerLabel : null; the registry omits renameHostLabel, so a named remote host's rename error falls back to unnamed-host copy. Error text only. Fix: add the named host label to AccountProviderSectionContext and pass it.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BI-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "13 provider bodies (Claude, Codex, ManagedData, Antigravity, Grok, Cursor, MiniMax, DeepSeek, Zcode, OpenCode Go...) render AccountProvider; inside AccountDirectory's ProviderDirectory context that draws a collapsible row with its own title, so every provider shows two headings in the merged pane. Fix: pick one header owner, either letting AccountProvider take the switch via headerAction or dropping ProviderAccountsSection's title row under the directory.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BI-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "A grep finds only the definition of renderGeminiAccountsSection; the registry mounts GeminiCliCredentialsSetting directly. Dead code: delete it or use it from the registry.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BJ-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The test passes the same LOCAL_SETTINGS_HOST_SCOPE constant twice while its comment still says 'fresh object'; production is safe because every scope's target comes from stableTarget or a constant, but the test no longer guards that. Fix: build the second scope with resolveSettingsHostScope, which yields a new scope object with the same stableTarget target, and correct the comment.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BJ-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "The list duplicates AGENT_LAUNCH_ROUTE_STATE_KEYS, but a key missing from the copy fails to compile at agentChoiceOpensAsChat({...state, hostStatuses}), so silent drift is unlikely. Fix: export and reuse the shared list.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BJ-3",
+        "real": true,
+        "severity": "NIT",
+        "why": "A machine-only scope (target null) now shows the upstream CLI-update row; useConsentFleet finds no host, so the row says 'Offline' beside the machine-only notice. No crash, and the row is upstream's.",
+        "by": "adj-5"
+      },
+      {
+        "id": "S-BM-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "The row-level 'flat'/'layout'/'project folder' keywords were dropped, but the pre-sync general-search.ts catalog never had them either, so 'flat' could not list the General pane before the sync; 'layout' is still in the row title and 'project folder' still matches the catalog title 'Folder per project' word by word. Fix if wanted: add 'flat' to the catalog entry, not the prop.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-BN-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The Jenkins catalog entry has no targetSectionId (it had none pre-sync either), and upstream's ProviderRow is now collapsible and expands only when its id is the target, so a Jenkins search hit lands on a collapsed row without highlight; fix is one line: targetSectionId: INTEGRATION_SETTING_TARGET_IDS.jenkins.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-BN-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "src/renderer/src/i18n/fork/zh.json exists, so 'the catalogs are upstream's bytes' is imprecise; the real reason is that those rows' keys are untranslated. The test change itself is sound.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-BO-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "model.settingsHostScope is non-optional everywhere else in page/*, so the `?.` is redundant; behaviour is identical.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-BP-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The pre-sync fork prop had 'fallback', 'orca.yaml', 'sharedDirectories', 'skip' and repository-git-worktree-search-entries.ts has none, so for example an 'orca.yaml' query (which lists the repo pane via OrcaYamlApprovalRow) now hides the fork's sharedDirectoriesMode section; one-hunk fix: add them to the sharedPaths catalog entry.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-BP-2",
+        "real": false,
+        "severity": "NIT",
+        "why": "The fork rule (test 'does not split words across a section header title and description') is about cross-field splitting, and the resolution blocks both cross-field paths for headers; the title-only word-prefix and typo paths are upstream's deliberate pane-title matching ('ai accounts' -> 'AI Provider Accounts'), and blocking them would remove that feature. No fix: correct as written.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-BR-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "Inline max-lines exemption added and listed in config/max-lines-baseline.txt; allowed by the LOCAL-PATCHES upstream-owned exemption rule. Record only.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-BR-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "Same as S-BR-1: a 427-line upstream-owned file with the fork's inline menu, exempted and listed in the baseline. Record only.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-BV-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The two origins do disagree in Tasks/Activity, but the first non-repeat press runs next.activate(), and activateWorktree switches activeView to 'terminal', so later repeats see matching origins and previews work; what remains is AttachedWorktreeCards and the empty-list WorktreeListShortcutKeyboard starting from null in those views. Fix: return getActiveSidebarWorkspaceId from selectSidebarCycleOrigin for every view (the fork's #364 intent), or record it.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-BV-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "The doc line is gone, but the status-filter contract lives in the hook (with a fork-comment-ok note) and its test; removing a fork comment from an upstream-owned file suits the comment ratchet. No fix needed.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-CA-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "After the `== null` guard the parameter is already Iterable<unknown>, so the cast is redundant, and check-changed-code-quality.mjs flags typescript(consistent-type-assertions) on changed lines in this fork-only file; Array.from(disabledAgents) suffices. Behaviour is otherwise the same: TUI_AGENT_AUTO_PICK_ORDER covers every agent (agent-catalog-entries.test.ts).",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-CA-2",
+        "real": false,
+        "severity": "NIT",
+        "why": "Close Split Pane on browser tabs was upstream code at merge base e7e41da (BrowserTabContextMenu imported CloseSplitPaneMenuItem), and upstream removed it on purpose in 90cef5fecd7 'simplify browser tab context menu (#67609)'; the merged tree matches upstream exactly and the menu is not a fork feature. No fix.",
+        "by": "adj-6"
+      },
+      {
+        "id": "S-CA-3",
+        "real": true,
+        "severity": "NIT",
+        "why": "isTabDragActive is declared (TabGroupPanel.tsx:162) but never read now that TabGroupBodyDroppable has no disabled flag; upstream 9f742836168 keeps the same unused prop, so this is not a merge artifact.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CB-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "JiraSchemaFieldControl (jira-schema-field.tsx:29-59) takes no aria-labelledby, so the field label id at IssueDialog.tsx:267 labels nothing; the pre-sync fork had the same gap, the fix touches two files (add the prop, pass fieldLabelId), so record it.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CE-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "outline-none and focus-visible:outline-none both sit in hostContext; redundant, and the focus ring still applies.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CE-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "No fix: the mock only completes the module shape; empty-agent-session-close.test.ts imports guardRunningTerminalClose with the real isProbeOfEmptyAgentSession (lines 16-17, 64, 109-111), so the probe path is still covered.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CF-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "The fork-only isAgentStatusRoutingReady gates the snapshot request (bridge:118), apply (:149) and the live listener (listeners:155), but the merged helper agent-status-startup-snapshot.ts:133 checks only workspaceSessionReady, so markers are dropped in the tabs-loaded-but-not-ready window and never re-requested (snapshotRequestedForReadyWindow stays true); fix by using isAgentStatusRoutingReady(store) there.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CG-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "The pre-sync fork's getInstallDescription returned hardcoded English naming orca-np; it is now translated and only fork/en.json overrides it, so non-English users get locales/de.json:10758-style text naming orca/orca-ide; add orca-np strings or null fallbacks for installDescription.{darwin,linux,win32} in all 10 overlays.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CG-2",
+        "real": true,
+        "severity": "MINOR",
+        "why": "mergeLocaleOverlay deletes 340d6f7a85 from each non-English catalog while add-account-menu.tsx:98 uses it and every locales/<lang>.json has a translation, so those users see English; drop the null in the 10 overlays.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CG-3",
+        "real": true,
+        "severity": "NIT",
+        "why": "An empty overlay object merges as a no-op in mergeLocaleOverlay (combined equals the existing section), and a8ce626e4b is not referenced anywhere.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CH-1",
+        "real": true,
+        "severity": "SHOULD-FIX",
+        "why": "The active-group-only body is the fork's deliberate #265 (6f5e1b873be), but the same merge took upstream's openLinksInAppPlacement (default 'split') plus resolveLinkOpenSidePlacement in browser-link-destination.ts, whose split result browser-link-open.ts:116 and workspace-browser-link-open.ts:139 drop; so 'Split' never splits, HTTP links ignore the setting, and multi-pane browser links now go to a neighbour pane, undoing #265. Pick one policy: a fork default of 'tab' with 'split' made to work or hidden, or upstream's body here plus passing split through again.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CH-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "Only the JSDoc at jira-issue-workspace-attachment.ts:102-104 is now false; upstream moved recency ordering into JiraLinkedWorkspaceAction.tsx:72-75, the only place the list is shown, so behaviour is unchanged.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CH-3",
+        "real": true,
+        "severity": "NIT",
+        "why": "The webview explanation comment was lost; panelOwned (workspace-emptied-reaction.ts:29) behaves as both parents intend.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CK-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "ec68e9664e3 replaced the single CLDR-patterned Intl call with a hand-joined weekday, date, time string; BotUsageLimitMark.tsx:55 and NativeChatUsageLimitCard.tsx:62 pass the user's locale, so CJK users get misordered labels, and no test pins the output; restore the single Intl call and fix the test expectation instead.",
+        "by": "adj-7"
+      },
+      {
+        "id": "S-CK-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "The resolution took upstream 9f742836168's status-bar block verbatim, and upstream itself has _copilotStatusBarDefaultAdded without a doc comment; persisted key unchanged, comment-only.",
+        "by": "adj-8"
+      },
+      {
+        "id": "S-CL-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "orcad-artifacts.ts:346 keeps upstream's JSDoc naming mobileWebAssets while the parameter is the fork's extraCommonFiles, which orcad-artifact-identity.ts:92 fills with mobile assets plus spectrum-closure files; documentation drift only, behaviour matches the fork contract.",
+        "by": "adj-8"
+      }
+    ]
+  },
+  "waiver": null
+}
