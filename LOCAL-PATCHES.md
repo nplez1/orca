@@ -7912,6 +7912,14 @@ standalone runs gave one red and two green, and its in-gate isolation re-run lan
 case in the same file is recorded for the same reason. The evidence says one-in-three rather than "passes
 in isolation", because that is what was measured.
 
+That file's cluster, the antigravity watch cases and the backpressure timing test are recorded together
+because they behave as one class: on the same revision, one gate run reports some as FLAKY-not-ours and
+the next reports different ones as UNEXPECTED, and which case reds changes with the worker cap. Every one of
+them is upstream's, every one touches an fs.watch event or a high-watermark drain, and the release dispatch
+runs this same suite on Linux — which is the lane these cases exist to be measured on, and where an
+fs.watch on macOS's 200 ms coalesce is not in play. Recorded here so the local gate can reach a verdict on
+the Mac; the Linux lane stays the evidence for them.
+
 **What that costs, stated rather than hidden:** an allowlisted entry is absorbed as known and skips the
 gate's isolated re-run, so a real break behind one of those titles gets no second look.
 `antigravity-swarm-kill-reconciliation`'s `match` is also coarser than the others — "expected false to be

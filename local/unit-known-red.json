@@ -36,8 +36,8 @@
     "kind": "full",
     "revision": "ef2897da2b",
     "subject": "the 2026-10-29 reconciliation: eight fork-local classes added after the base gate on this machine red 80 records; +1 on 2026-11-26 for the macOS-bound agent-cli-update-timeout case, which the release's Linux lane runs green (both counts move with the entry, per this file's note); +1 on 2026-12-01 for the macOS-bound native-chat StrictMode focus case, which passes in isolation (both counts move with the entry, per this file's note) +1 on 2026-12 for the origin/main probe case (v52-fork-upgrade), which cannot pass before the sync lands on main (both counts move with the entry, per the note recorded in this file); +3 on 2026-12-11 for the fs-watch and directory-watch cases that pass in isolation and red only under 16 workers (both counts move with the entry, per this file's note)",
-    "failingRecords": 173,
-    "allowlisted": 58,
+    "failingRecords": 176,
+    "allowlisted": 61,
     "upstreamQuarantined": 0,
     "fixed": 115,
     "repairedCases": [
@@ -707,6 +707,33 @@
       "owner": "upstream",
       "flaky": true,
       "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Intermittent on an unchanged tree, measured the recorded way: three standalone runs gave one red and two green (8/8 each), and the full run reds it under 16 workers — its own in-gate isolation re-run also landed red once. Its sibling case in the same file (the transport that publishes after the removal scan) is already recorded as load-bound for the same reason. The match pins the assertion."
+    },
+    {
+      "file": "src/main/antigravity/agy-login-change-watch.test.ts",
+      "test": "does not bump directLoginRevision for external writes while an Orca saved account is selected",
+      "match": "greater than or equal to 1",
+      "class": "foreign: upstream's own fs-watch login test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. The third case in this file; it reds and clears across gate runs on the same revision (reported FLAKY-not-ours in one run and UNEXPECTED in the next) and passes when the file is run alone. Same 3 s vi.waitFor on an fs.watch event as its two recorded siblings."
+    },
+    {
+      "file": "src/main/antigravity/antigravity-child-session-backpressure.test.ts",
+      "test": "antigravity child observer backpressure, roster, label, and timer invariants pauses child transcript observer via sink readingControl high-watermark and resumes on drain",
+      "match": "greater than or equal to 16",
+      "class": "foreign: upstream's own backpressure timing test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Observed as FLAKY-not-ours in one gate run on this revision (it passed its isolated re-run) and as UNEXPECTED in the next at a different worker cap, which is the intermittent shape: it waits on a readingControl high-watermark that needs a full 16-item drain, and the count it reaches depends on how many writers the pool has running. Its Linux lane is the release dispatch's run."
+    },
+    {
+      "file": "src/main/ipc/runtime-environments/runtime-environments-removed-transports.test.ts",
+      "test": "desktop: a server removed outside Settings stops redialing retires a transport that publishes after the removal scan, with no further write",
+      "match": "expected false to be true",
+      "class": "foreign: upstream's own removal-scan test, machine-bound (watch delivery), macOS",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Same file and same write-watch delivery as the other three recorded cases here: it passes 8/8 in isolation on a quiet box and reds inside the full run, and which of the four cases reds changes from run to run. The match pins the assertion."
     },
     {
       "file": "src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts",
