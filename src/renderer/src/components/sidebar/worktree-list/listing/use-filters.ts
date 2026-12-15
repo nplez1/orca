@@ -179,7 +179,7 @@ export function useSidebarWorktreeFilters() {
 
   const revealWorkspaceFilters = useCallback((worktree: Worktree) => {
     revealWorkspaceRowFilters(worktree)
-    // The status filter is fork-only and not a shared filter key, so it reveals separately.
+    // fork-comment-ok: the status filter is fork-only and not a shared filter key.
     const state = useAppStore.getState()
     if (
       worktree.workspaceStatus &&

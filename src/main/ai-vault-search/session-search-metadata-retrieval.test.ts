@@ -229,6 +229,7 @@ describe('with content on, the metadata tier is never consulted', () => {
   it('answers a title-only query from the title index with no evidence, and a body one with evidence', async () => {
     const { db, engine } = await open('ss-meta-content-on', { contentEnabled: true })
     addMetadataSession(db, { id: 1, title: 'harbor pilot manifest', text: 'marmoset in the body' })
+    // fork-comment-ok: pins the merged tier split this fork's test covers.
     // The title index serves every engine; the metadata tier's own fields (cwd,
     // branch, agent) stay unread while content is on.
     const titleOnly = engine.search({ query: 'harbor' })

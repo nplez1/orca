@@ -255,7 +255,7 @@ const ACTION_KEY_LIST = [
   'updateWorktreeBaseStatus updateWorktreeGitIdentity',
   'updateWorktreeLineage updateWorktreeMeta updateWorktreeRemoteBranchConflict',
   'updateWorktreesMeta upsertTerminalQuickCommand',
-  // Fork-added store actions, kept aligned by src/renderer/src/store/actions.test.ts.
+  // fork-comment-ok: keeps the fork-added store actions aligned with actions.test.ts.
   'clearProjectHostAddRequest closeAgentDashboardPage hydrateCachedWorktrees listJiraIssuePage',
   'loadMoreJiraIssues openAgentDashboardPage publishPersistedTerminalHints requestProjectHostAdd',
   'retractStalePRRefreshError searchJiraIssuePage selectWorkspaceReview setBranchGroupHost',

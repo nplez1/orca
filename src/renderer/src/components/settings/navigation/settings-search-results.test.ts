@@ -34,6 +34,7 @@ describe('Settings search with the shipped Chinese catalog', () => {
       expect(targetIds(query).filter((id) => id === 'accounts-deepseek')).toHaveLength(1)
     }
     const noisy = rankSettingsSearchResults('on us', results)
+    // fork-comment-ok: explains why this test excludes the fork's untranslated provider rows.
     // Why: the fork's added provider rows ship English copy only (the catalogs are upstream's bytes),
     // so their own words are real matches; every translated row must stay quiet.
     const untranslatedForkRows = new Set([
