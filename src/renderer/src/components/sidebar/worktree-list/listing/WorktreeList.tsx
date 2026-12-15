@@ -19,7 +19,6 @@ import {
   getRepoExecutionHostId,
   getSettingsFocusedExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-import { getActiveSidebarWorkspaceId } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { getPinnedWorktreeDisplayPolicy } from '../../../../../../shared/sidebar-list/row-types'
 import {
   getProjectGroupHeaderKey,
@@ -129,7 +128,12 @@ const WorktreeList = React.memo(function WorktreeList({
   const activeWorktreeId = useAppStoreKey('activeWorktreeId')
   const activeWorkspaceExecutionHostId = useAppStoreKey('activeWorkspaceExecutionHostId')
   const activeWorkspaceKey = useAppStoreKey('activeWorkspaceKey')
-  const currentSidebarWorktreeId = getActiveSidebarWorkspaceId(activeWorkspaceKey, activeWorktreeId)
+  const activeView = useAppStoreKey('activeView')
+  const currentSidebarWorktreeId = selectSidebarCycleOrigin({
+    activeView,
+    activeWorkspaceKey,
+    activeWorktreeId
+  })
   const groupBy = useAppStoreKey('groupBy')
   const boardStatuses = useWorkspaceBoardStatuses()
   const sortBy = useAppStoreKey('sortBy')
@@ -230,7 +234,7 @@ const WorktreeList = React.memo(function WorktreeList({
     )
   }, [allProjectsCollapsed, projectCollapseKeys, setCollapsedGroups])
   // Every view keeps its workspace card selected, full-page views included.
-  const activeCardWorktreeId = useAppStore(selectSidebarCycleOrigin)
+  const activeCardWorktreeId = currentSidebarWorktreeId
   const selection = useSidebarWorktreeSelection({
     sectionRows: markedSectionRows,
     pinnedDisplayPolicy,
