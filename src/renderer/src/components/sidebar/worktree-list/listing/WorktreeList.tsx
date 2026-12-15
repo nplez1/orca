@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: fork #364 keeps the selected card and keyboard cycle origin aligned inside upstream's list component. */
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { getProjectGroupingSettings } from '../../../../../../shared/project/grouping/project-grouping-settings'
 import React, { useCallback, useMemo } from 'react'

@@ -158,6 +158,7 @@ inline src/renderer/src/components/sidebar/workspace-actions/context-menu/Worktr
 inline src/renderer/src/components/sidebar/workspace-actions/deletion/DeleteWorktreeDialog.tsx
 inline src/renderer/src/components/sidebar/workspace-card/activity/worktree-title-derived-agent-rows.ts
 inline src/renderer/src/components/sidebar/workspace-card/surface/WorktreeCardStatusSlot.tsx
+inline src/renderer/src/components/sidebar/worktree-list/listing/WorktreeList.tsx
 inline src/renderer/src/components/sidebar/worktree-list/listing/use-section-rows.ts
 inline src/renderer/src/components/sidebar/worktree-list/viewport/VirtualizedWorktreeViewport.tsx
 inline src/renderer/src/components/status-bar/composition/use-status-bar-controller.ts
