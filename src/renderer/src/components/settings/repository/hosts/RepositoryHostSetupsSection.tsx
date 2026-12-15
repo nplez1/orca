@@ -7,9 +7,8 @@ import {
 } from '../../../../../../shared/execution-host/execution-host'
 import type { ProjectHostSetup } from '../../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
-import { useAppStore } from '../../../../store/index'
 import { appStoreActions } from '@/store/actions'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { getProjectHostSetupProjectionFromState } from '../../../../store/projects/project-host-setup-selector'
 import { cn } from '../../../../lib/class-names'
 import { Button } from '../../../ui/button'
@@ -84,8 +83,9 @@ export function RepositoryHostSetupsSection({
   const addHostRequest = useAppStoreKey('settingsProjectAddHostRequest')
   const clearProjectHostAddRequest = appStoreActions.clearProjectHostAddRequest
   const hostOptions = useConfiguredExecutionHostOptions()
-  const projectHostSetupProjection = useAppStore((state) =>
-    getProjectHostSetupProjectionFromState(state)
+  const projectHostSetupProjection = useAppStoreFields(
+    ['repos', 'projects', 'projectHostSetups'],
+    (state) => getProjectHostSetupProjectionFromState(state)
   )
   const repoProjectHostSetup = projectHostSetupProjection.setups.find(
     (setup) => setup.repoId === repo.id

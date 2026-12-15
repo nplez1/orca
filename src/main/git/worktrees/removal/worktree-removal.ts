@@ -187,7 +187,7 @@ async function performRemoveWorktree(
         try {
           await gitExecFileAsync(args, execOptions)
         } catch (error) {
-          // Git refuses every checkout holding submodules; force only after rechecking nothing would be lost.
+          // fork-comment-ok: Git refuses every checkout holding submodules; force only after rechecking nothing would be lost.
           const forceable =
             isSubmoduleWorktreeRemovalRefusal(readGitCommandFailureText(error)) &&
             (await recheckSubmoduleCheckoutBeforeForce(targetPath, cleanupOptions))

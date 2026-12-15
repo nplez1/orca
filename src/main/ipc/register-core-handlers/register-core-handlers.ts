@@ -22,6 +22,7 @@ import { registerLazyCrashReportingHandlers } from '../crash-reporting/lazy-cras
 import { registerStatsHandlers } from '../stats'
 import { registerRateLimitHandlers } from '../rate-limits'
 import { registerForkHandlers } from '../register-fork-handlers'
+import { mainProcessState } from '../../startup/main-process-state'
 import { registerRuntimeHandlers } from '../runtime'
 import { registerRuntimeHostHandlers } from './runtime-host-handler-registration'
 import { registerLazyEphemeralVmHandlers } from '../ephemeral-vm/lazy-ephemeral-vm-handlers'
@@ -123,7 +124,9 @@ export async function registerCoreHandlers(
     registerLazyCodexAccountHandlers(codexAccounts, () => store.getSettings())
     registerAgentHookHandlers(ipcMain, runtime, {
       getPtyIdForPaneKey,
-      tagSnapshot: (entries, event) => tagAgentStatusSnapshotForSender(entries, event?.sender)
+      tagSnapshot: (entries, event) => tagAgentStatusSnapshotForSender(entries, event?.sender),
+      getAgentHookStatusCacheHydrationReady: () =>
+        mainProcessState.agentHookStatusCacheHydrationReady
     })
     registerLazyClaudeAccountHandlers(claudeAccounts, (change, held) =>
       runtime.moveRunningClaudePanes(change, held)

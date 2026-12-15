@@ -1,9 +1,11 @@
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { WorktreeLineageSource } from '../../../../../../shared/sidebar-list/worktree-lineage-range'
-import type { LineageChildRef } from '../../../../../../shared/sidebar-list/row-types'
 import type { DraggedWorktreeCopies } from '../../worktree-list/drag/dragged-worktree-copies'
 
-import type { BranchGroupMember } from '../../../../../../shared/sidebar-list/row-types'
+import type {
+  BranchGroupMember,
+  LineageChildRef
+} from '../../../../../../shared/sidebar-list/row-types'
 import type React from 'react'
 
 import type { Repo } from '../../../../../../shared/repository/repo-types'

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../../store/index'
-import { useAppStoreKey } from '../../store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '../../store/use-app-store-keys'
 import type { AppState } from '../../store/types'
 import { TabGroupHeaderStrip } from './panel/TabGroupHeaderStrip'
 import {
@@ -213,13 +213,25 @@ export default function TabGroupPanel({
   // browser or editor close leaves a workspace record — and it survives restart. The other half is
   // emptied while on screen: that mark resets on leaving, so a retained pane cannot carry it into a
   // later visit (sleep, or re-seeding on return).
-  const hasNoContent = useAppStore((state) => hasNoRenderableWorkspaceContent(state, worktreeId))
-  const emptiedByRecordedClose = useAppStore((state) =>
-    isWorkspaceEmptiedForSeeding(
-      state,
-      worktreeId,
-      getAgentStatusEpochNow(state.agentStatusEpoch ?? 0)
-    )
+  const hasNoContent = useAppStoreFields(
+    ['tabsByWorktree', 'unifiedTabsByWorktree', 'browserTabsByWorktree', 'openFiles'],
+    (state) => hasNoRenderableWorkspaceContent(state, worktreeId)
+  )
+  const emptiedByRecordedClose = useAppStoreFields(
+    [
+      'tabsByWorktree',
+      'unifiedTabsByWorktree',
+      'browserTabsByWorktree',
+      'openFiles',
+      'closedTerminalTabTombstonesByTabId',
+      'agentStatusEpoch'
+    ],
+    (state) =>
+      isWorkspaceEmptiedForSeeding(
+        state,
+        worktreeId,
+        getAgentStatusEpochNow(state.agentStatusEpoch ?? 0)
+      )
   )
   const isOnScreen = useAppStoreKey('activeWorktreeId') === worktreeId
   const [hasShownContentOnScreen, setHasShownContentOnScreen] = useState(

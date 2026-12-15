@@ -37,7 +37,6 @@ import { replaceRetiredSpeechModelId } from '../../../speech/model-catalog'
 import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
 import type { VoiceSettings } from '../../../../shared/speech/speech-types'
 import { dictationShortcutModeSettings } from '../../../../shared/speech/dictation/dictation-shortcut-mode'
-import { resolveWorktreeLayoutMode } from '../../../../shared/worktree/paths/orca-workspace-layout'
 import { normalizeDisabledUsageProviders } from '../../../../shared/usage-provider-enablement'
 import type { PreparedLoadedTerminalSettings } from './prepare-loaded-terminal-settings'
 import type { PreparedLoadedProfileSettings } from './prepare-loaded-profile-settings'
@@ -46,7 +45,10 @@ import { ONE_SHOT_MIGRATION_MARKERS } from './new-profile-cohort-seeds'
 import { isTaskViewPresetId } from '../../../../shared/work-items/task-preset-query'
 import { normalizeAllowedUncHosts } from '../../../../shared/file-access/unc-host'
 import { normalizePausedAccounts } from '../../../../shared/settings/paused-accounts'
-import { normalizeWorkspaceDirHistory } from '../../../../shared/worktree/paths/orca-workspace-layout'
+import {
+  normalizeWorkspaceDirHistory,
+  resolveWorktreeLayoutMode
+} from '../../../../shared/worktree/paths/orca-workspace-layout'
 
 export function normalizeLoadedGlobalSettings(
   parsed: PersistedState,

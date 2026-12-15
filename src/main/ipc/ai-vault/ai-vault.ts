@@ -340,7 +340,7 @@ export function registerAiVaultHandlers(
   )
 }
 
-// "All hosts" is no person's ask of any one host, so a merged scan never wakes a runtime host.
+// fork-comment-ok: "All hosts" is no person's ask of any one host, so a merged scan never wakes a runtime host.
 function withoutAllHostsWake(args: AiVaultListArgs | undefined): AiVaultListArgs | undefined {
   return args ? { ...args, wake: undefined } : undefined
 }

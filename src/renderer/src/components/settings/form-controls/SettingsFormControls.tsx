@@ -9,7 +9,7 @@ import { SettingsDisabledControlTooltip } from './SettingsDisabledControlTooltip
 import { normalizeColor } from '@/lib/terminal/appearance/terminal-theme'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStateValue } from '@/store/retained-views/app-state-view'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { SettingScopeLabel } from '../host-scope/setting-scope-label'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 
@@ -278,7 +278,7 @@ export function NumberField({
   const t = useTranslate()
   const [draft, setDraft] = useState(Number.isFinite(value) ? String(value) : '')
   const [prevValue, setPrevValue] = useState(value)
-  const writeFailureRevision = useAppStateValue((state) => state.settingsWriteFailureRevision)
+  const writeFailureRevision = useAppStoreKey('settingsWriteFailureRevision')
   const [prevWriteFailureRevision, setPrevWriteFailureRevision] = useState(writeFailureRevision)
   // The draft this field last handed to a write, so a rejected write can drop just that value.
   const [attemptedDraft, setAttemptedDraft] = useState<string | null>(null)

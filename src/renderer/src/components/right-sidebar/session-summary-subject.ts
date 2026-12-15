@@ -1,12 +1,13 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { isSessionSummaryHostSupported } from '../../../../shared/session-summary-host'
 import type { SessionSummarySessionRef } from '../../../../shared/session-summary-types'
 import { getFocusedAgentPaneKeyForWorktree } from '../sidebar/workspace-card/activity/focused-agent-row-highlight'
 import { getExecutionHostIdForWorktree } from '../../lib/workspace/ownership/worktree-runtime-owner'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
+import { selectActiveTabForWorktree } from '@/store/slices/tabs/active-tab-selection'
 import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
 import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { AgentPaneConversationIdentity } from '@/store/slices/agent-status/conversation/agent-pane-conversation'
@@ -47,7 +48,28 @@ export function selectSessionSummaryPaneKey(
 
 export function useSessionSummaryPaneKey(): string | null {
   const worktreeId = useAppStoreKey('activeWorktreeId')
-  return useAppStore((state) => selectSessionSummaryPaneKey(state, worktreeId))
+  return useAppStoreFields(
+    [
+      'activeWorktreeId',
+      'activeTabType',
+      'activeTabId',
+      'tabsByWorktree',
+      'terminalLayoutsByTabId',
+      'agentStatusByPaneKey',
+      'agentConversationsByPaneKey',
+      'migrationUnsupportedByPtyId',
+      'activeGroupIdByWorktree',
+      'groupsByWorktree',
+      'unifiedTabsByWorktree'
+    ],
+    (state) =>
+      worktreeId
+        ? getFocusedAgentPaneKeyForWorktree(
+            { ...state, getActiveTab: (id) => selectActiveTabForWorktree(state, id) },
+            worktreeId
+          )
+        : null
+  )
 }
 
 /**
@@ -59,7 +81,7 @@ export function useSessionSummaryPaneKey(): string | null {
  */
 export function useSessionSummaryExecutionHostId(): ExecutionHostId | null {
   const worktreeId = useAppStoreKey('activeWorktreeId')
-  return useAppStore((state) =>
+  return useAppStoreFields(workspaceOwnerKeys, (state) =>
     worktreeId ? getExecutionHostIdForWorktree(state, worktreeId) : null
   )
 }

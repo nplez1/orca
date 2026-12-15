@@ -21,6 +21,10 @@ export type EphemeralVmReclaimStore = {
   getState: () => WorktreeOperationRouteState & Pick<WorktreeSlice, 'removeWorktree'>
 }
 
+const defaultEphemeralVmReclaimStore: EphemeralVmReclaimStore = {
+  getState: () => useAppStore.getState()
+}
+
 /**
  * What matching a reclaimed host to a workspace row needs.
  *
@@ -69,7 +73,7 @@ export function resolveReclaimedEphemeralVmWorkspaceHostId(
  */
 export async function forgetReclaimedEphemeralVmWorkspace(
   event: EphemeralVmReclaimMatchInput,
-  store: EphemeralVmReclaimStore = useAppStore
+  store: EphemeralVmReclaimStore = defaultEphemeralVmReclaimStore
 ): Promise<void> {
   const workspaceId = event.workspaceId
   if (!workspaceId) {
@@ -103,7 +107,7 @@ export async function forgetReclaimedEphemeralVmWorkspace(
  * rows would otherwise stay in the sidebar until the user removed them by hand.
  */
 export async function reconcileReclaimedEphemeralVmWorkspaces(
-  store: EphemeralVmReclaimStore = useAppStore
+  store: EphemeralVmReclaimStore = defaultEphemeralVmReclaimStore
 ): Promise<void> {
   const api = window.api?.ephemeralVm
   if (!api?.listRuntimes) {

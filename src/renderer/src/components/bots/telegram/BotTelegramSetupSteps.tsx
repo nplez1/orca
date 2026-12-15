@@ -199,6 +199,7 @@ export function TelegramConnectedStep(p: {
         <Button
           type="button"
           variant="outline"
+          data-link-url={telegramBotOpenUrl(p.status.botUsername)}
           onClick={() =>
             openAppHttpLink(telegramBotOpenUrl(p.status.botUsername), { destination: 'system' })
           }
@@ -256,6 +257,7 @@ export function TelegramTokenStep(p: {
             type="button"
             variant="link-underlined"
             size="inlineInherit"
+            data-link-url={BOTFATHER_URL}
             onClick={() => openAppHttpLink(BOTFATHER_URL, { destination: 'system' })}
           >
             @BotFather
@@ -354,6 +356,7 @@ export function TelegramClaimStep(p: {
           type="button"
           variant="link"
           size="inline"
+          data-link-url={telegramBotOpenUrl(p.botUsername)}
           onClick={() =>
             openAppHttpLink(telegramBotOpenUrl(p.botUsername), { destination: 'system' })
           }

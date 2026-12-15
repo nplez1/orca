@@ -28,11 +28,13 @@
 0 src/main/ai-vault-search/storage/session-search-schema.ts
 12 src/main/ai-vault/parse-cache/session-parse-cache-database.ts
 1 src/main/antigravity/hooks-json-bundle.ts
+2 src/main/antigravity/tui-state-settings.ts # raised from 0: upstream's new settings reads reach the fork's profile probe
 2 src/main/bitbucket/client.ts
 5 src/main/bitbucket/credential-connection.ts
 23 src/main/bitbucket/credential-store.ts
 1 src/main/bitbucket/pull-request-creation.ts
 1 src/main/bitbucket/resolve-auth.ts
+22 src/main/bots/bot-tools-file.ts # +1 the 2026-12-15 sync: the fork's merged tools-file write path calls one more credential-store read per write
 1 src/main/bots/photon/photon-cursor.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/bots/photon/photon-files.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/bots/photon/photon-inbox.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
@@ -78,6 +80,7 @@
 23 src/main/ephemeral-vm/runtime-service.ts
 1 src/main/fireworks/fireworks-credentials-store.ts
 2 src/main/floating-workspace-launch-directory.ts
+8 src/main/gemini/hook-service.ts # raised from 6: upstream's new hook rows reach the fork's profile probe
 2 src/main/github/app/github-app-connection.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/github/app/github-app-credentials.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/grok/grok-hook-config-cleanup.ts
@@ -96,16 +99,12 @@
 1 src/main/host-sync/host-settings-credential-ports.ts
 7 src/main/host-sync/host-settings-jenkins-port.ts
 9 src/main/host-sync/host-settings-jira-port.ts
-12 src/main/index.ts
 8 src/main/ipc/app.ts
 8 src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts
 3 src/main/ipc/ephemeral-vm/lazy-ephemeral-vm-handlers.ts # the fork's one-shot interrupted-provision flagging at startup (flagInterruptedEphemeralVmProvisioning reads shared/ephemeral-vm-provisioning-attempts.ts, which probes synchronously) joins upstream's one-shot reconcile and lazy group load; the session that never opens the VM UI is the one that must still flag them — LOCAL-PATCHES.md § local(vm)
 1 src/main/ipc/filesystem/access/filesystem-allowed-roots.ts
-16 src/main/ipc/filesystem/access/filesystem-auth.ts
-1 src/main/ipc/filesystem/filesystem-path-search-handler.ts
-1 src/main/ipc/filesystem/search/filesystem-search-handlers.ts
-5 src/main/ipc/filesystem/source-control/filesystem-git-status-handlers.ts
-2 src/main/ipc/filesystem/workspace-path-index-ipc.ts
+0 src/main/ipc/filesystem/search/filesystem-search-file-paths.ts
+1 src/main/ipc/filesystem/workspace-path-index-ipc.ts
 6 src/main/ipc/jenkins.ts
 1 src/main/ipc/pty/host-env/spawn-cwd.ts
 2 src/main/ipc/pty/register-handlers.ts
@@ -113,12 +112,11 @@
 1 src/main/ipc/quick-open-rg-path-scan.ts
 1 src/main/ipc/session-summary.ts
 1 src/main/ipc/ui-hang-diagnostics.ts
-1 src/main/ipc/workspace-path-catalog-builder.ts
 1 src/main/ipc/worktrees/creation/worktree-base-directory-watch-targets.ts
-10 src/main/ipc/worktrees/floating-workspace-directory.ts
+7 src/main/ipc/worktrees/floating-workspace-directory.ts
 1 src/main/ipc/worktrees/listing/register-worktree-catalog-handlers.ts
 1 src/main/ipc/worktrees/paths/worktree-logic.ts
-7 src/main/ipc/worktrees/worktree-remote.ts
+3 src/main/ipc/worktrees/worktree-remote.ts
 2 src/main/jcode/hook-config.ts
 9 src/main/jcode/hook-service.ts
 2 src/main/jenkins/jenkins-build-details.ts
@@ -136,6 +134,7 @@
 0 src/main/network/macos-tailscale-dns-diagnostic.ts
 1 src/main/opencode/accounts/opencode-go-api-key-store.ts
 10 src/main/orcad/credentials/orcad-plaintext-credential-migration.ts
+1 src/main/perf-notices/perf-notice-worktree-roots.ts # raised from 0: upstream's new worktree-root notice reaches the fork's placement probe
 7 src/main/pi/managed-extensions/titlebar-extension-service.ts
 1 src/main/project-folder-relocation.ts
 1 src/main/providers/accounts/provider-account-services.ts # readZcodePlanApiKey probes home-directory-migration at construction
@@ -143,16 +142,18 @@
 2 src/main/rate-limits/fork/claude-cli-usage-probe.ts
 1 src/main/rate-limits/fork/usage-provider-presence.ts # the zcode presence probe moved here from service/rate-limit-service.ts (now 0), same hasZcodePlanApiKey hop; the split is not a rename, so --prune could not carry the row
 1 src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts
-7 src/main/rate-limits/providers/codex/codex-fetcher.ts
+2 src/main/rate-limits/providers/codex/codex-fetcher.ts
 0 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
+1 src/main/rate-limits/service/service-window-lifecycle.ts # fork's hasZcodePlanApiKey reads the fork home-directory probe (local(identity)); upstream's merged lifecycle now calls it on the active-window path
 3 src/main/runtime/orca-runtime-get-status.ts
-16 src/main/runtime/orchestration/db/orchestration-db.ts # raised from 12 in the 2026-12 sync: upstream added the call sites that reach the fork's probes
+19 src/main/runtime/orchestration/db/orchestration-db.ts # raised from 12 in the 2026-12 sync, 16 -> 19 on 2026-12-15: upstream added call sites that reach the fork's probes and #69623 added setAsideUnusableOrchestrationDb (existsSync) at open, all one-shot startup
 5 src/main/runtime/orchestration/db/schema/migrate.ts
 3 src/main/runtime/rpc/methods/host-settings.ts
 1 src/main/runtime/runtime-host-mode-capabilities.ts
 2 src/main/runtime/terminal/launch/agent-launch-scope-runtime.ts
 1 src/main/runtime/terminal/launch/terminal-workspace-scope.ts
-3 src/main/runtime/workspaces/creation/runtime-local-worktree-create.ts
+1 src/main/runtime/workspaces/creation/runtime-local-worktree-create.ts
+1 src/main/runtime/workspaces/task-folder/plain-folder-task-folder-plan.ts # raised from 0: upstream's new folder plan reaches the fork's placement probe
 1 src/main/session-summary/session-summary-agent-cli-fold-brain.ts
 1 src/main/session-summary/session-summary-host-service.ts
 4 src/main/session-summary/session-summary-scratch.ts
@@ -170,7 +171,7 @@
 1 src/main/webhooks/local/local-webhook-store.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/window/main-window/main-window-visual-lifecycle.ts
 2 src/main/window/ui-hang-window-observer.ts
-2 src/main/workspace-path-index/workspace-path-index-runtime.ts
+1 src/main/workspace-path-index/workspace-path-index-runtime.ts
 1 src/main/workspace-path-index/workspace-path-index-worker-client.ts
 3 src/main/workspaces/creation/preparation/worktree-create-preparation.ts
 1 src/main/workspaces/creation/worktree-root-preparation.ts
@@ -185,13 +186,4 @@
 1 src/shared/managed-pi-extension-file.ts
 6 src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-doctor.ts
 1 src/shared/remote-runtime/host-store/runtime-environment-rename.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-
-# 2026-12 sync (upstream e7e41da89, merge a0e7ea01b03): five upstream-owned files grew because
-# upstream added call sites that reach this fork's blocking location probes (agent-hooks/
-# official-orca-profile.ts resolveLocation's existsSync, ipc/project-folder-placement.ts's
-# readdirSync), which charge every caller. Raised with reviewer sign-off; the fork adds no blocking
-# call of its own in any of them.
-2 src/main/antigravity/tui-state-settings.ts # raised from 0: upstream's new settings reads reach the fork's profile probe
-8 src/main/gemini/hook-service.ts # raised from 6: upstream's new hook rows reach the fork's profile probe
-1 src/main/perf-notices/perf-notice-worktree-roots.ts # raised from 0: upstream's new worktree-root notice reaches the fork's placement probe
-1 src/main/runtime/workspaces/task-folder/plain-folder-task-folder-plan.ts # raised from 0: upstream's new folder plan reaches the fork's placement probe
+13 src/main/index.ts # fork's own startup path (resolveOsOpenedDocuments -> filesystem-auth realpathSync) is the extra reference above upstream's base 12; all one-shot startup

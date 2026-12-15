@@ -1,6 +1,15 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's 18-code-line delta rides inside it, and splitting costs a permanent sync hunk. */
-import { useAppStateValue } from '@/store/retained-views/app-state-view'
-import { useAppStateValueWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
+import {
+  useAppStateValue,
+  useAppStateView,
+  useAppStateViewActive
+} from '@/store/retained-views/app-state-view'
+import {
+  useAppStateValueWithHostStatuses,
+  useRuntimeStatusByEnvironmentId
+} from '@/store/slices/runtime-status/views/use-runtime-status-view'
+import { readRuntimeStatusesForView } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { AgentCliUpdateButton } from '@/components/agent-cli-update/AgentCliUpdateButton'
 
 import { AgentLaunchChoiceEditor } from '@/components/agent/launch-settings/AgentLaunchChoiceEditor'
@@ -82,6 +91,23 @@ import { chatProgramInstalled } from '../../../../../../shared/agent-launch/pick
 
 export type AgentPermissionsRenderer = (props: AgentPermissionsSettingProps) => React.ReactNode
 
+const AGENT_LAUNCH_ROUTE_INPUT_KEYS = [
+  'settings',
+  'worktreesByRepo',
+  'folderWorkspaces',
+  'repos',
+  'detectedWorktreesByRepo',
+  'projectGroups',
+  'restoredRuntimeHostIdByWorkspaceSessionKey',
+  'activeWorktreeId',
+  'activeWorkspaceExecutionHostId',
+  'runtimeEnvironments',
+  'runtimeEnvironmentCatalogHydrated',
+  'removedRuntimeEnvironmentIds',
+  'activeRepoId',
+  'projects'
+] as const
+
 export function AgentLaunchSettingsCatalog({
   settings,
   mutate,
@@ -141,10 +167,16 @@ export function AgentLaunchSettingsCatalog({
   useChatProgramFacts(workspace, detectionTarget.kind !== 'ssh')
   const chosen = settings.defaultTuiAgent
   // The saved default reads as available where it opens as a chat without its CLI.
-  const defaultOpensAsChat = useAppStateValueWithHostStatuses((appState, statuses) => {
-    const state = agentLaunchRouteStoreFor(appState, statuses)
+  const liveHostStatuses = useRuntimeStatusByEnvironmentId()
+  const appView = useAppStateView()
+  const hostStatuses = useAppStateViewActive()
+    ? liveHostStatuses
+    : readRuntimeStatusesForView(appView)
+  const defaultOpensAsChat = useAppStoreFields(AGENT_LAUNCH_ROUTE_INPUT_KEYS, (state) => {
     const opensAsChat = chosen && chosen !== 'blank' && detectionTarget.kind !== 'ssh'
-    return opensAsChat ? agentChoiceOpensAsChat(state, chosen, workspace, detected) : false
+    return opensAsChat
+      ? agentChoiceOpensAsChat({ ...state, hostStatuses }, chosen, workspace, detected)
+      : false
   })
   // The chat-or-CLI choice is this computer's, so a paired host's page doesn't offer it.
   const chatAgents = local

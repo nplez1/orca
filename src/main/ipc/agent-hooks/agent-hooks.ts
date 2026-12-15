@@ -20,7 +20,6 @@ import {
 } from './agent-pane-authority-ipc'
 import { registerAgentStatusRowTeardownIpcHandlers } from './agent-status-row-teardown-ipc'
 import { createAgentPaneAuthorityOwnership } from './agent-pane-authority-ownership'
-import { mainProcessState as state } from '../../startup/main-process-state'
 import {
   enrichAgentStatusIpcPayload,
   type AgentStatusRuntimeEnrichment
@@ -33,6 +32,8 @@ export type AgentHookIpcRegistrar = IpcHandleRegistrar &
 
 type AgentHookHandlerDependencies = {
   getPtyIdForPaneKey?: (paneKey: string) => string | undefined
+  /** The desktop main supplies its status-cache hydration promise; the backend lane has none. */
+  getAgentHookStatusCacheHydrationReady?: () => Promise<unknown>
   tagSnapshot?: (
     entries: AgentStatusIpcPayload[],
     event: IpcMainInvokeEvent
@@ -66,12 +67,15 @@ export function registerAgentHookHandlers(
     ipc
   )
   ipc.handle('agentStatus:getSnapshot', async (event): Promise<AgentStatusIpcPayload[]> => {
-    await state.agentHookStatusCacheHydrationReady.catch((error) => {
-      console.warn(
-        '[agent-hooks] status-cache hydration failed; returning the current in-memory snapshot:',
-        error
-      )
-    })
+    const hydrationReady = dependencies.getAgentHookStatusCacheHydrationReady?.()
+    if (hydrationReady) {
+      await hydrationReady.catch((error) => {
+        console.warn(
+          '[agent-hooks] status-cache hydration failed; returning the current in-memory snapshot:',
+          error
+        )
+      })
+    }
     // Why: the renderer pulls this after workspace hydration, so startup cannot
     // lose replayed statuses while its local store is still empty. Match the
     // live push enrichment in main/index.ts so parent/child rows survive replay.

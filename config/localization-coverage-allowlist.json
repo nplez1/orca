@@ -503,5 +503,59 @@
     "dynamic": false,
     "count": 1,
     "reason": "Shape of a Telegram bot token, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/MarkdownReviewNotesSetting.tsx",
+    "kind": "jsx-attribute:keywords",
+    "count": 5,
+    "reason": "Search keyword literals (index terms, not rendered copy)."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/PRCommentsInlineSetting.tsx",
+    "kind": "jsx-attribute:keywords",
+    "count": 7,
+    "reason": "Search keyword literals (index terms, not rendered copy)."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/SessionSummaryAiSetting.tsx",
+    "kind": "jsx-attribute:keywords",
+    "count": 7,
+    "reason": "Search keyword literals (index terms, not rendered copy)."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/accounts-pane-copilot-section.tsx",
+    "kind": "jsx-attribute:keywords",
+    "count": 11,
+    "reason": "Search keyword literals (index terms, not rendered copy)."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/accounts-pane-deepinfra-section.tsx",
+    "kind": "jsx-attribute:keywords",
+    "count": 5,
+    "reason": "Search keyword literals (index terms, not rendered copy)."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/accounts-pane-deepseek-section.tsx",
+    "kind": "jsx-attribute:keywords",
+    "count": 5,
+    "reason": "Search keyword literals (index terms, not rendered copy)."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/accounts-pane-fireworks-section.tsx",
+    "kind": "jsx-attribute:keywords",
+    "count": 10,
+    "reason": "Search keyword literals (index terms, not rendered copy)."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/general/RepoRootSetting.tsx",
+    "kind": "jsx-attribute:keywords",
+    "count": 7,
+    "reason": "Search keyword literals (index terms, not rendered copy)."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/repository/hosts/RepositoryHostSetupsSection.tsx",
+    "kind": "jsx-attribute:keywords",
+    "count": 5,
+    "reason": "Search keyword literals (index terms, not rendered copy)."
   }
 ]

@@ -13,10 +13,9 @@
 3 src/main/codex/history/shared-store/codex-account-copy-checks.ts # sync 2026-12-01: merge
 1 src/main/codex/history/shared-store/codex-account-copy-roots.ts # sync 2026-12-01: merge
 2 src/main/lib/hidden-probe-cwd.ts # app data: the user-data directory of the hidden usage PTY, not a workspace path (moved out of hidden-rate-limit-pty-cwd.ts)
-2 src/main/node-runtime/managed-runtime-release-install.ts # app data: the fork managed runtime folder, not a workspace path
+1 src/main/node-runtime/managed-runtime-release-install.ts # app data: the fork managed runtime folder, not a workspace path
 2 src/main/node-runtime/managed-runtime-release.ts # app data: the fork managed runtime folder, not a workspace path
 1 src/main/persistence/restoring-sessions/floating-workspace-normalization.ts # realpaths persisted floating-workspace cwds during the synchronous persisted-state load
-1 src/main/persistence/tracking-repos/worktree-metadata-normalization.ts # the 30-day stale-meta GC runs inside the same synchronous persisted-state load
 1 src/main/provider-process/provider-executable-missing.ts # stats the launch cwd only after a spawn ENOENT, through a synchronous classifier; memoized once per process
 1 src/main/qwen-code/workspace-trust.ts # upstream: realpathSync.native to canonicalize the workspace path before pre-trusting a fresh worktree for Qwen (#44046); adopted at the 2026-11-20 sync (0c6207e3d7)
 1 src/main/runtime/rpc/methods/bots-tools.ts # upstream: probes a managed bot's sign-in folder before answering the RPC; adopted at the 2026-11-20 sync (0c6207e3d7)

@@ -10,7 +10,6 @@ import { PATH_OUTSIDE_ALLOWED_DIRECTORIES } from '../../../../shared/file-access
 import { getAllowedRoots } from './filesystem-allowed-roots'
 import { assertWslBridgePathOnline } from '../../../wsl/filesystem/wsl-unc-access-gate'
 import {
-  isDescendantOrEqual,
   isDescendantOrEqualAsync,
   isDescendantOrEqualExact,
   isDescendantOrEqualToAnyAsync,
@@ -83,7 +82,7 @@ export async function isPathAllowed(
     return true
   }
   for (const authorizedPath of authorizedExternalPaths) {
-    if (isDescendantOrEqual(resolvedTarget, authorizedPath)) {
+    if (await isDescendantOrEqualAsync(resolvedTarget, authorizedPath)) {
       return true
     }
   }

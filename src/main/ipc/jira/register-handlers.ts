@@ -294,5 +294,5 @@ export function registerJiraHandlers(ipc: IpcHandleRegistrar): void {
     }
   )
 
-  registerJiraBoardHandlers()
+  registerJiraBoardHandlers(ipc)
 }
