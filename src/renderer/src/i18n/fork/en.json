@@ -1602,10 +1602,8 @@
       "statusBar": {
         "fireworksToggleDescription": "Show Fireworks.ai rated spend in the status bar.",
         "deepinfraToggleDescription": "Show DeepInfra credit balance in the status bar.",
-        "deepseekLabel": "DeepSeek Balance",
         "fireworksLabel": "Fireworks.ai Spend",
-        "deepinfraLabel": "DeepInfra Balance",
-        "copilotLabel": "GitHub Copilot Usage"
+        "deepinfraLabel": "DeepInfra Balance"
       }
     },
     "sessionSummaryAi": {
