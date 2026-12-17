@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -31,10 +31,20 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
     const proc = join(root, 'p')
     const run = join(root, 'r')
     mkdirSync(run)
+    // fork-comment-ok: the walk starts at the shell's own pid, so the fake ancestor pids are
+    // derived from it — a fixed pid the shell happens to hold loops for ever, and a synchronous
+    // exec cannot be timed out when it does.
+    const shell = spawn('bash', [], { stdio: ['pipe', 'pipe', 'pipe'] })
+    cleanups.push(() => shell.kill('SIGKILL'))
+    const shellPid = shell.pid
+    if (shellPid === undefined) {
+      throw new Error('bash did not start')
+    }
+    const parentPid = shellPid + 1
+    const grandparentPid = shellPid + 2
     for (const [pid, parent] of [
-      ['4242', '4243'],
-      ['4243', '4244'],
-      ['4244', '1']
+      [String(parentPid), String(grandparentPid)],
+      [String(grandparentPid), '1']
     ]) {
       mkdirSync(join(proc, pid), { recursive: true })
       writeFileSync(
@@ -43,16 +53,29 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
       )
     }
     // The grandparent's session, not the farther one, carries this process's identity.
-    await listenAt(join(run, '4243_interop'))
-    await listenAt(join(run, '4244_interop'))
+    await listenAt(join(run, `${parentPid}_interop`))
+    await listenAt(join(run, `${grandparentPid}_interop`))
     const script = [
       'set -euo pipefail',
       shadow,
-      `mkdir -p "${proc}/$$"; printf 'Name:\\tbash\\nPPid:\\t4242\\n' > "${proc}/$$/status"`,
+      `mkdir -p "${proc}/$$"; printf 'Name:\\tbash\\nPPid:\\t${parentPid}\\n' > "${proc}/$$/status"`,
       'unset WSL_INTEROP',
       wslInteropRecoveryScript(proc, run),
       'printf %s "${WSL_INTEROP:-none}"'
     ].join('\n')
-    expect(execFileSync('bash', ['-c', script], { encoding: 'utf8' })).toBe(`${run}/4243_interop`)
+    let stdout = ''
+    let stderr = ''
+    shell.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk
+    })
+    shell.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr += chunk
+    })
+    const closed = new Promise<number | null>((resolve) =>
+      shell.on('close', (code) => resolve(code))
+    )
+    shell.stdin.end(script)
+    expect(await closed, stderr).toBe(0)
+    expect(stdout).toBe(`${run}/${parentPid}_interop`)
   })
 })

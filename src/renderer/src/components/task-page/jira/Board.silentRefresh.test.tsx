@@ -16,7 +16,11 @@ import type { TaskPageJiraBoardModel } from './Board'
 import { TaskPageJiraBoard } from './Board'
 import { buildJiraIssueWorkspaceAttachmentIndex } from '@/lib/work-items/jira/jira-issue-workspace-attachment'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { clearTaskPageJiraBoardCache } from '../../task-page-jira-board-cache'
+import {
+  clearTaskPageJiraBoardCache,
+  readTaskPageJiraBoardCache,
+  taskPageJiraBoardCacheKey
+} from '../../task-page-jira-board-cache'
 
 const mocks = vi.hoisted(() => ({
   jiraGetBoardOverview: vi.fn(),
@@ -91,6 +95,8 @@ const boardOverview = {
     { id: '88', name: 'October sprint', state: 'future' }
   ]
 }
+
+const boardCacheKey = taskPageJiraBoardCacheKey({ boardId: '42', siteId: 'site-1' })
 
 const model: TaskPageJiraBoardModel = {
   accountBackedTaskSourceHostId: 'runtime:board-owner',
@@ -281,6 +287,7 @@ describe('TaskPageJiraBoard silent reloads', () => {
     const refetch = holdSprintRefetch(boardPage([otherAssigneeIssue]))
     render(<RefreshHost />)
     const filteredEmpty = 'No issues match this filter in the active sprint.'
+    await waitFor(() => expect(readTaskPageJiraBoardCache(boardCacheKey)?.sprint).not.toBeNull())
     expect(await screen.findByText(filteredEmpty)).toBeTruthy()
 
     await act(async () => {
@@ -305,6 +312,7 @@ describe('TaskPageJiraBoard silent reloads', () => {
     const refetch = holdSprintRefetch(boardPage([]))
     render(<RefreshHost />)
     const emptySprint = 'No issues match this filter in the active sprint.'
+    await waitFor(() => expect(readTaskPageJiraBoardCache(boardCacheKey)?.sprint).not.toBeNull())
     expect(await screen.findByText(emptySprint)).toBeTruthy()
 
     await act(async () => {
