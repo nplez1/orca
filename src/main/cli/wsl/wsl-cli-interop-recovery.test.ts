@@ -36,9 +36,16 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
     // self-cycle that loops for ever, and a synchronous exec cannot be timed out.
     const shell = spawn('bash', [], { stdio: ['pipe', 'pipe', 'pipe'] })
     cleanups.push(() => shell.kill('SIGKILL'))
+    let stderr = ''
+    shell.on('error', (error) => {
+      stderr += error.message
+    })
+    shell.stdin.on('error', (error) => {
+      stderr += error.message
+    })
     const shellPid = shell.pid
     if (shellPid === undefined) {
-      throw new Error('bash did not start')
+      throw new Error(`bash did not start${stderr}`)
     }
     const parentPid = shellPid + 1
     const grandparentPid = shellPid + 2
@@ -66,18 +73,11 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
       'printf %s "${WSL_INTEROP:-none}"'
     ].join('\n')
     let stdout = ''
-    let stderr = ''
     shell.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
     })
     shell.stderr.setEncoding('utf8').on('data', (chunk: string) => {
       stderr += chunk
-    })
-    shell.on('error', (error) => {
-      stderr += error.message
-    })
-    shell.stdin.on('error', (error) => {
-      stderr += error.message
     })
     const closed = new Promise<number | null>((resolve) =>
       shell.on('close', (code) => resolve(code))
