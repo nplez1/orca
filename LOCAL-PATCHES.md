@@ -8014,3 +8014,13 @@ loaded Xvfb with DBus errors, ending in `Error: Loaded page produced no frames` 
 `verifyGrabExecutionRecovery`. Both the fixture and its helpers are upstream-owned with no fork hunk,
 and the same revision passed the local macOS unit gate. Recorded in
 `local/nightly-linux-known-red.json` as `flaky: true` with the exact error pinned by `match`.
+
+### `local(ci)`: the macOS node compile-cache timeout
+
+The v1.4.310-np.75 x64 macOS job's compile-cache generation took ~104s of its 120s budget,
+and np.76 timed out at 120s on both attempts (`[generate-node-compile-cache] generation timed
+out after 120000ms (ready=false)`). `config/scripts/generate-node-compile-cache.cjs` now allows
+300s; no test pins the default (tests pass their own timeouts) and Windows/Linux only wait longer
+on a real hang. The separate 60s in-app limit in `src/main/startup/main-compile-cache.ts` is a
+different phase and was not implicated; raise it if the next release fails with the app-ready
+message instead.
