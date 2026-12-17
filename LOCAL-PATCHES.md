@@ -6899,7 +6899,7 @@ tests, including a three-host simulation that drives the real protocol through a
 | `src/preload/api/{fork-preload-api,index,api-types}.ts`                                                                                         | the `window.api` surface                                              |
 | `src/renderer/src/components/settings/runtime-environments/…`                                                                                   | the Host mesh panel, its one switch, and the per-row mesh state/Eject |
 | `src/cli/{specs/index,hosts/host-handler-groups,dispatch/remote-selection-scope}.ts`                                                            | `orca group` registration                                             |
-| `src/main/startup/runtime-startup/main-process-runtime-launch.ts`                                                                               | the one `configureHostMeshRuntimeFromApp` call                        |
+| `src/main/startup/runtime-startup/main-process-runtime-launch.ts`                                                                               | `installHostMeshRuntime` and the mesh-owned-row pairing-toast guard   |
 
 **A host's name, and what it cost upstream (2026-11-26).** A name is a fact about the group rather than
 about the client showing it: `HostMeshSyncPayload.names` carries a versioned register, a rename on any

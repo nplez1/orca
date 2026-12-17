@@ -83,8 +83,8 @@ export const SEAMS = [
   },
   {
     path: 'src/main/startup/runtime-startup/main-process-runtime-launch.ts',
-    budget: 3,
-    why: 'one import, one installHostMeshRuntime call, and the max-lines directive upstream’s length forces'
+    budget: 6,
+    why: 'one import, one installHostMeshRuntime call, the max-lines directive upstream’s length forces, and one guard suppressing the desktop pairing toast for a mesh-owned device row — the mesh re-mints those rows itself, so every peer connection read as an unexpected remote client paired'
   },
   {
     path: 'src/main/ipc/runtime-environments/runtime-environment-connection-observation.ts',

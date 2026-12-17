@@ -39,3 +39,11 @@ export function meshOwnedDeviceRowIds(
     return new Set()
   }
 }
+
+/** Whether a pairing notice names a row the mesh manages, which the owner neither made nor can manage. */
+export function isMeshOwnedDeviceRow(
+  deviceId: string,
+  userDataPath: string = getCanonicalUserDataPath()
+): boolean {
+  return meshOwnedDeviceRowIds(userDataPath).has(deviceId)
+}
