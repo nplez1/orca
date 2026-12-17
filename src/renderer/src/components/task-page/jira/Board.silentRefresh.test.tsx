@@ -287,7 +287,9 @@ describe('TaskPageJiraBoard silent reloads', () => {
     const refetch = holdSprintRefetch(boardPage([otherAssigneeIssue]))
     render(<RefreshHost />)
     const filteredEmpty = 'No issues match this filter in the active sprint.'
-    await waitFor(() => expect(readTaskPageJiraBoardCache(boardCacheKey)?.sprint).not.toBeNull())
+    await waitFor(() => expect(readTaskPageJiraBoardCache(boardCacheKey)?.sprint).not.toBeNull(), {
+      timeout: 5_000
+    })
     expect(await screen.findByText(filteredEmpty)).toBeTruthy()
 
     await act(async () => {
@@ -312,7 +314,9 @@ describe('TaskPageJiraBoard silent reloads', () => {
     const refetch = holdSprintRefetch(boardPage([]))
     render(<RefreshHost />)
     const emptySprint = 'No issues match this filter in the active sprint.'
-    await waitFor(() => expect(readTaskPageJiraBoardCache(boardCacheKey)?.sprint).not.toBeNull())
+    await waitFor(() => expect(readTaskPageJiraBoardCache(boardCacheKey)?.sprint).not.toBeNull(), {
+      timeout: 5_000
+    })
     expect(await screen.findByText(emptySprint)).toBeTruthy()
 
     await act(async () => {

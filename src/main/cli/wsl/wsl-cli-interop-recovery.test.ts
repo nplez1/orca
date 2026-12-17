@@ -31,9 +31,9 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
     const proc = join(root, 'p')
     const run = join(root, 'r')
     mkdirSync(run)
-    // fork-comment-ok: the walk starts at the shell's own pid, so the fake ancestor pids are
-    // derived from it — a fixed pid the shell happens to hold loops for ever, and a synchronous
-    // exec cannot be timed out when it does.
+    // fork-comment-ok: this test is upstream's; the fake ancestor pids are derived from the
+    // shell's own pid because a fixed pid the shell happens to hold turns the walk into a
+    // self-cycle that loops for ever, and a synchronous exec cannot be timed out.
     const shell = spawn('bash', [], { stdio: ['pipe', 'pipe', 'pipe'] })
     cleanups.push(() => shell.kill('SIGKILL'))
     const shellPid = shell.pid
@@ -42,9 +42,11 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
     }
     const parentPid = shellPid + 1
     const grandparentPid = shellPid + 2
+    const fartherPid = shellPid + 3
     for (const [pid, parent] of [
       [String(parentPid), String(grandparentPid)],
-      [String(grandparentPid), '1']
+      [String(grandparentPid), String(fartherPid)],
+      [String(fartherPid), '1']
     ]) {
       mkdirSync(join(proc, pid), { recursive: true })
       writeFileSync(
@@ -53,8 +55,8 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
       )
     }
     // The grandparent's session, not the farther one, carries this process's identity.
-    await listenAt(join(run, `${parentPid}_interop`))
     await listenAt(join(run, `${grandparentPid}_interop`))
+    await listenAt(join(run, `${fartherPid}_interop`))
     const script = [
       'set -euo pipefail',
       shadow,
@@ -71,11 +73,17 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
     shell.stderr.setEncoding('utf8').on('data', (chunk: string) => {
       stderr += chunk
     })
+    shell.on('error', (error) => {
+      stderr += error.message
+    })
+    shell.stdin.on('error', (error) => {
+      stderr += error.message
+    })
     const closed = new Promise<number | null>((resolve) =>
       shell.on('close', (code) => resolve(code))
     )
     shell.stdin.end(script)
     expect(await closed, stderr).toBe(0)
-    expect(stdout).toBe(`${run}/${parentPid}_interop`)
+    expect(stdout).toBe(`${run}/${grandparentPid}_interop`)
   })
 })
