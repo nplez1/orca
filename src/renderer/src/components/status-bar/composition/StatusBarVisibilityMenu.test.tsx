@@ -82,7 +82,7 @@ it('hides the ZCode Usage toggle without the CLI or a saved plan key', () => {
 it('lists each upstream-rendered usage provider once', () => {
   renderMenu(false)
   expect(screen.getAllByRole('menuitemcheckbox', { name: 'DeepSeek Balance' })).toHaveLength(1)
-  expect(screen.getAllByRole('menuitemcheckbox', { name: 'Copilot Usage' })).toHaveLength(1)
+  expect(screen.getAllByRole('menuitemcheckbox', { name: /Copilot Usage/ })).toHaveLength(1)
 })
 
 it('keeps the Settings ZCode Usage toggle for a GLM plan key saved without the ZCode CLI', () => {
