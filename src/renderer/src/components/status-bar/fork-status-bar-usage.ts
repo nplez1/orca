@@ -67,6 +67,16 @@ export function withForkStatusBarUsage<T extends ForkStatusBarUsage>(
     controller.isEmptyUsageState && isUsageEmptyState(inputs.rateLimits, settings)
   const anyFetching =
     controller.anyFetching || snapshots.some((provider) => provider?.status === 'fetching')
+  // Why deduped: upstream adds providers this fork also lists (DeepSeek, Copilot), and one provider
+  // must render once in the bar and the Usage popover — first (upstream's) row keeps its order.
+  const seenProviders = new Set<ProviderRateLimits['provider']>()
+  const mergedRoster = [...controller.rosterProviders, ...forkProviders].filter((provider) => {
+    if (seenProviders.has(provider.provider)) {
+      return false
+    }
+    seenProviders.add(provider.provider)
+    return true
+  })
 
   return {
     ...controller,
@@ -74,9 +84,9 @@ export function withForkStatusBarUsage<T extends ForkStatusBarUsage>(
     anyVisible: hasVisibleUsageMeters || controller.anyVisible,
     hasVisibleUsageMeters,
     isEmptyUsageState,
-    // Why concat then sort: upstream's chips keep their order, and the bar collapses chips from the
+    // Why sort: upstream's chips keep their order, and the bar collapses chips from the
     // end, so a placeholder still gives way before a live meter.
-    rosterProviders: [...controller.rosterProviders, ...forkProviders].sort(
+    rosterProviders: mergedRoster.sort(
       (a, b) => Number(isOwnerNotSetUpPlaceholder(a)) - Number(isOwnerNotSetUpPlaceholder(b))
     ),
     // Why: the fork only ever narrows the empty state, so it can clear a callout upstream decided to

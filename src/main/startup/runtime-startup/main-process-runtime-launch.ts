@@ -6,7 +6,7 @@ import {
   migrateMobilePairingDataToCanonicalUserDataPath
 } from '../../persistence/loading-store/user-data-path'
 import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
-import { installHostMeshRuntime } from '../../host-mesh/host-mesh-startup'
+import { installHostMeshRuntime, isMeshOwnedDeviceRow } from '../../host-mesh/host-mesh-startup'
 import { resolveServePinnedBindHost } from '../serve-launch/serve-pinned-bind-host'
 import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
@@ -133,6 +133,9 @@ function installRuntimeRpc(
   // Surface CLI-minted pairing offers and first-time device connections on desktop.
   if (!serveOptions) {
     runtimeRpc.setOnDesktopPairingNotification((notification) => {
+      if (isMeshOwnedDeviceRow(notification.deviceId)) {
+        return
+      }
       const queue = state.core.pendingDesktopPairingNotifications
       const existingIndex = queue.findIndex((item) => item.deviceId === notification.deviceId)
       if (existingIndex !== -1) {

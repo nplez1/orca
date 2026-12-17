@@ -16,7 +16,7 @@ import { shouldShowPluginsStatusSegment } from '@/components/app-rail/plugins-ra
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
-import { CopilotIcon, DeepInfraIcon, DeepSeekIcon, FireworksIcon } from '../fork-usage-providers'
+import { DeepInfraIcon, FireworksIcon } from '../fork-usage-providers'
 import { ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from '../accounts/provider-icons'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -145,16 +145,6 @@ export function StatusBarVisibilityMenu({
           {t('auto.components.status.bar.StatusBar.3bbf140864', 'MiniMax Usage')}
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
-          checked={statusBarItems.includes('deepseek')}
-          onCheckedChange={() => {
-            recordFeatureInteraction('usage-tracking')
-            toggleStatusBarItem('deepseek')
-          }}
-        >
-          <DeepSeekIcon size={14} />
-          {t('settings.appearance.statusBar.deepseekLabel', 'DeepSeek Balance')}
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuCheckboxItem
           checked={statusBarItems.includes('fireworks')}
           onCheckedChange={() => {
             recordFeatureInteraction('usage-tracking')
@@ -173,16 +163,6 @@ export function StatusBarVisibilityMenu({
         >
           <DeepInfraIcon size={14} />
           {t('settings.appearance.statusBar.deepinfraLabel', 'DeepInfra Balance')}
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuCheckboxItem
-          checked={statusBarItems.includes('copilot')}
-          onCheckedChange={() => {
-            recordFeatureInteraction('usage-tracking')
-            toggleStatusBarItem('copilot')
-          }}
-        >
-          <CopilotIcon size={14} />
-          {t('settings.appearance.statusBar.copilotLabel', 'GitHub Copilot Usage')}
         </DropdownMenuCheckboxItem>
         {isStatusBarItemAvailable('grok', detectedAgentIds) && (
           <DropdownMenuCheckboxItem

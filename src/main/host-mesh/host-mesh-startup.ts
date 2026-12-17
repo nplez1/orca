@@ -3,6 +3,8 @@ import { startHostMeshAutoSync } from './host-mesh-auto-sync'
 import { configureHostMeshRuntimeFromApp } from './host-mesh-runtime-deps'
 import { migrateHostMeshFromPairings, syncHostMesh } from './host-mesh-runtime'
 
+export { isMeshOwnedDeviceRow } from './host-mesh-owned-device-rows'
+
 /**
  * Everything the group needs installed on the launch path, behind one call.
  *

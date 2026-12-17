@@ -137,6 +137,31 @@ describe('withForkStatusBarUsage', () => {
     expect(merge(rateLimits, { statusBarItems: [] }).rosterProviders).toStrictEqual([])
   })
 
+  it('does not duplicate a fork-listed provider upstream already renders', () => {
+    const merged = withForkStatusBarUsage(
+      {
+        ...NO_UPSTREAM_USAGE,
+        hasVisibleUsageMeters: true,
+        anyVisible: true,
+        isEmptyUsageState: false,
+        rosterProviders: [snapshot('deepseek'), snapshot('copilot')]
+      },
+      {
+        rateLimits: settled({
+          deepseek: snapshot('deepseek'),
+          copilot: snapshot('copilot')
+        }),
+        settings: {},
+        statusBarItems: ['deepseek', 'copilot']
+      }
+    )
+
+    expect(merged.rosterProviders.map((provider) => provider.provider)).toStrictEqual([
+      'deepseek',
+      'copilot'
+    ])
+  })
+
   it('keeps upstream’s chip order and collapses a placeholder before a live meter', () => {
     const merged = withForkStatusBarUsage(
       {

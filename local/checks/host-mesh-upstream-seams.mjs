@@ -83,8 +83,18 @@ export const SEAMS = [
   },
   {
     path: 'src/main/startup/runtime-startup/main-process-runtime-launch.ts',
-    budget: 3,
-    why: 'one import, one installHostMeshRuntime call, and the max-lines directive upstream’s length forces'
+    budget: 6,
+    why: 'one import, one installHostMeshRuntime call, the max-lines directive upstream’s length forces, and one guard suppressing the desktop pairing toast for a mesh-owned device row — the mesh re-mints those rows itself, so every peer connection read as an unexpected remote client paired'
+  },
+  {
+    path: 'src/renderer/src/components/status-bar/composition/StatusBarVisibilityMenu.tsx',
+    budget: 22,
+    why: 'NOT mesh surface: the hotfix branch also drops the fork’s duplicate DeepSeek and Copilot menu items after upstream added both providers; budget covers the removal and the import trim only'
+  },
+  {
+    path: 'src/renderer/src/components/status-bar/composition/StatusBarVisibilityMenu.test.tsx',
+    budget: 6,
+    why: 'NOT mesh surface: regression case pinning one DeepSeek Balance and one Copilot Usage item in the menu after upstream added the providers'
   },
   {
     path: 'src/main/ipc/runtime-environments/runtime-environment-connection-observation.ts',
