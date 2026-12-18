@@ -105,6 +105,7 @@ function createFleet(): { repo: Repo; worktrees: Worktree[]; root: string } {
   return { repo, worktrees, root }
 }
 
+// fork-comment-ok: 31s of its 30s cap on windows-2022; it counts reads and spawns, not time — LOCAL-PATCHES.md
 it('reads at most one budget of a 750-worktree fleet per pass, resumes where it stopped, and reads nothing once unchanged', async () => {
   const { repo, worktrees, root } = createFleet()
   // Clean, pushed and unlanded: the commonest kept row, and the one any fetch makes stale.
@@ -198,7 +199,7 @@ it('reads at most one budget of a 750-worktree fleet per pass, resumes where it 
   }
   expect([...refReads.values()].every((count) => count === 2)).toBe(true)
   expect((await runPass()).read).toBe(0)
-})
+}, 120_000)
 
 it('keeps a changed checkout ahead of the queue after one pass had no read left for it', async () => {
   const { repo, worktrees, root } = createFleet()

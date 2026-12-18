@@ -3927,6 +3927,19 @@ Three things that fixture has to keep doing, all learned the hard way:
   on a host whose own locale is Spanish would match even without the reset — the unit test above pins
   `de-DE` precisely so that half does not depend on the host.
 
+### `local(test)`: the workspace-cleanup budget perf contract allows for the Windows runner
+
+Anchor: the `fork-comment-ok` line directly above the first `it(...)` in
+`src/main/ipc/workspace-cleanup/workspace-cleanup-git-evidence-budget.performance.test.ts`, and its
+closing `, 120_000)` (upstream-owned, code plus that one exempt comment, required by
+`test-timeout-needs-reason`).
+
+**Why.** The contract counts reads and git spawns, not elapsed time. On its first Windows run
+(`fork-performance-contracts` run `50018999550`, 2026-12-17, job `154187334563`) its 750-worktree fleet
+pass took 31.1 s against the repo's 30 s `testTimeout` and timed out, reddening the lane on main; the
+second test in the file passed in 4.1 s. A per-test 120 s timeout matches the heavier contracts; raising the
+performance config's timeout would hide real hangs in every contract.
+
 ### `local(packaging)`: the packaged runtime carries `spectrum-ts`, and nests a second version where a dependent needs it
 
 `config/packaged-runtime-node-modules.cjs` is upstream-owned. The fork adds `spectrum-ts` to
