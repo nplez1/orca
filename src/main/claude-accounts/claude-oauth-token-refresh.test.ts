@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type * as FileUtils from '../filesystem/atomic-file-publication'
 import type * as GenericPassword from '../macos-keychain/generic-password'
 import { setMainHttpClient } from '../network/http-client'
@@ -64,6 +64,7 @@ import {
 } from './claude-oauth-token-refresh'
 
 setMainHttpClient({ fetch: fetchMock, proxySession: () => null })
+afterAll(() => setMainHttpClient(null))
 
 let pendingRotationPath = ''
 

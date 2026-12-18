@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setMainHttpClient } from '../../network/http-client'
 
 const { netFetchMock } = vi.hoisted(() => ({ netFetchMock: vi.fn() }))
@@ -7,6 +7,7 @@ const { netFetchMock } = vi.hoisted(() => ({ netFetchMock: vi.fn() }))
 // session's net.fetch (proxy guard included). Installing the port keeps that contract
 // and lets the module load under the runtime, where Electron is absent.
 setMainHttpClient({ fetch: netFetchMock, proxySession: () => null })
+afterAll(() => setMainHttpClient(null))
 
 import { fetchDeepInfraRateLimits } from './deepinfra-fetcher'
 
