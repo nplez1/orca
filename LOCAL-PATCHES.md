@@ -7863,7 +7863,8 @@ the middle-id order for a few hours. Two things made that the wrong half to keep
 producer of that order (the v69 Rust host carries no such string, proven by grep across its seven source
 files), and the gate's flake-coupling rule is file-level — with that file in the diff, an upstream flake in
 `acp-shared-server-relay.test.ts` could not be waived, and a diagnosis found the flake is an upstream
-`mkdir`/`rmdir` race that never reaches `decodeDaemonResponseError` at all. The renderer keeps the
+`mkdir`/`rmdir` race that never reaches `decodeDaemonResponseError` at all. That race is fixed on the
+release line by the `local(acp)` kept-temp-root entry below (ported upstream `663d06211cb`). The renderer keeps the
 tolerance, where an old host's wording would actually arrive; `daemon-errors.test.ts` pins the daemon's own
 order only.
 
@@ -8037,3 +8038,26 @@ out after 120000ms (ready=false)`). `config/scripts/generate-node-compile-cache.
 on a real hang. The separate 60s in-app limit in `src/main/startup/main-compile-cache.ts` is a
 different phase and was not implicated; raise it if the next release fails with the app-ready
 message instead.
+
+### `local(acp)`: the kept temp root's mkdir/rmdir race, ported from upstream ahead of the next sync
+
+The 2026-12-19 nightly (`Fork main unit tests` run 50445962221, head `93bc96caadf`, shard 29/32) failed
+one test — `src/main/acp/shared-server/acp-shared-server-relay.test.ts` › _Finding 3A_ — with
+`AgentSessionPreSpawnError: ENOENT ... mkdtemp '/tmp/oacp-1001/2509cf8dbacac9aa/run-VEtWpD'`. That is
+the upstream `mkdir`/`rmdir` race the `local(pty)` entry above records as an earlier diagnosis:
+`allocateAcpKeptTempFolder` made a run folder under the shared kept temp root while a
+fire-and-forget `release(true)` could `rmdir` that empty root between its `mkdir` and `mkdtemp`.
+
+Upstream fixed it on 2026-12-16 in `663d06211cb` (`fix(acp): guard the run directory against
+concurrent release (#71311)`), serializing the per-root allocate and `rmdir` through
+`runKeyedSerializedOperation` and retrying the create once on `ENOENT`/`EEXIST`. This line is cut from
+the 2026-12-15 sync, whose `src/main/acp/launch/acp-kept-temp-folders.ts` is byte-identical to that
+commit's parent, so the fix is a clean cherry-pick and the next sync merges the same blob with no hunk.
+
+The cherry-pick adds one upstream comment line to an upstream-owned file, which
+`check-upstream-file-comments` counts as +1 against the pre-sync base: re-frozen with
+`node local/check-upstream-file-comments.mjs --init --accept` (total 4773 -> 4774), naming the commit
+and that the allowance expires when the next sync moves the base past it (the total then returns to
+4773). The new fork test `src/main/acp/launch/acp-kept-temp-folders-root-race.test.ts` pins both
+halves — the retry (it fails with the exact CI `ENOENT` without the fix) and the serialized release
+order (it fails if `runKeyedSerializedOperation` is removed from either call site).
