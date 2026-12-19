@@ -131,6 +131,19 @@ Why the ancestry check matters: `main` names a different line on each remote. A 
 `upstream/main` and opened against the fork's `main` looks like a small diff locally but carries every
 fork-only patch as a reversion — that is where the ~300k-line PRs came from.
 
+## One owner per PR
+
+The rule is **one owner per pull request**: a PR has exactly one owner — whatever opened it, the
+driver or a person — and it keeps that owner until it is merged or closed. Nobody else pushes to its
+branch, force-pushes it, rebases it, or answers a reviewer in the owner's place. If you did not open
+it you may read it, review it, and comment on it; the change itself goes through its owner. Acting at
+the owner's explicit request is the owner acting; ownership changes only by an explicit handoff.
+Reviewers review, owners change. When two things both "help", the head moves under the reviewer and
+every round is against a different commit — that is what #520 cost.
+
+This is a written rule, not an automated check: nothing stops a second agent or person from pushing
+to someone else's PR branch.
+
 ## Branch state
 
 - `node local/branch-status.mjs` — live SHAs and PR state. **Source of truth.** The inventory is derived

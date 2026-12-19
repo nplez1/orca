@@ -45,6 +45,21 @@ the five-minute reconciler covers all three repos and backstops a delivery the l
    can supply), then merges; no shadow trial, the policy enforces.
 9. The merge is recorded, the item closes.
 
+## One owner per PR
+
+The rule is **one owner per pull request**: a PR has exactly one owner — the `workflow-monitor` item
+that opened it, or a person — and it keeps that owner until it is merged or closed. Nobody else
+pushes to its branch, force-pushes it, rebases it, or answers a reviewer in the owner's place. If you
+did not open it you may read it, review it, and comment on it; the change itself goes through its
+owner, and a worker the owner dispatches for that item acts as the owner. Acting at the owner's
+explicit request is the owner acting; ownership changes only by an explicit handoff. Reviewers
+review, owners change. When two things both "help", the head moves under the reviewer and every
+round is against a different commit — that is what #520 cost.
+
+This is a written rule, not an automated check: nothing stops a second agent or person from pushing
+to someone else's PR branch; `dispatch-guard`'s claim only stops a second dispatch for the same
+issue. See `AGENTS.md` § One owner per PR.
+
 ## Watch it
 
 | Step      | Command                                                                               | Healthy                                         |
