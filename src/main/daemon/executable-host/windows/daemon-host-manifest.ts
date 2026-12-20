@@ -54,6 +54,11 @@ export function daemonHostProcessPackageDir(sources: DaemonHostSources): string 
   return join(sources.resourcesPath, 'node_modules', '@orca', 'process-host')
 }
 
+/** The Codex trust worker's JSONC editor; the relocated daemon mirror carries it alongside process-host. */
+export function daemonHostJsoncParserPackageDir(sources: DaemonHostSources): string {
+  return join(sources.resourcesPath, 'node_modules', 'jsonc-parser')
+}
+
 export function daemonHostWindowsRegistryDir(sources: DaemonHostSources): string {
   return join(sources.resourcesPath, 'node_modules', '@orca', 'windows-registry')
 }
@@ -196,6 +201,12 @@ export function buildDaemonHostManifest(
     destRel: toPosixRelative(appDir, nodePtyDir),
     kind: 'dir',
     filter: isRuntimeNodePtyPath
+  })
+  const jsoncParserDir = daemonHostJsoncParserPackageDir(sources)
+  ops.push({
+    sourcePath: jsoncParserDir,
+    destRel: toPosixRelative(appDir, jsoncParserDir),
+    kind: 'dir'
   })
   // Mirror the thin Rust PTY bridge beside the relocated daemon so it stays off the install root.
   const rustPtyBin = daemonHostRustPtyBinPath(sources)

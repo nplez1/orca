@@ -1,4 +1,4 @@
-import { parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5'
+import type { DefaultTreeAdapterMap } from 'parse5'
 import { attachmentIdFromUrl } from './attachments/discovery'
 
 export type RenderedJiraHtmlOptions = {
@@ -117,11 +117,13 @@ function absolutizeRootRelative(parent: JiraHtmlParent, siteUrl: string): void {
  *  Why not the general HTML scan: on a Server/DC body these ids are the whole
  *  download list, so a link to a non-image attachment would take one of the twelve
  *  image slots and leave a real screenshot unresolved. */
-export function collectRenderedImageAttachmentIds(html: string): string[] {
+export async function collectRenderedImageAttachmentIds(html: string): Promise<string[]> {
   const body = html.trim()
   if (!body) {
     return []
   }
+  // Why dynamic: parse5 is shared with the worker markdown chunk, which the boot-loaded integrations lazy chunk must not pull.
+  const { parseFragment } = await import('parse5')
   const ids: string[] = []
   const seen = new Set<string>()
   const walk = (node: JiraHtmlNode): void => {
@@ -156,11 +158,16 @@ export function collectRenderedImageAttachmentIds(html: string): string[] {
  *  Parsed with a real fragment parser rather than scanned with patterns: the
  *  markup is Jira's own, but attribute values may contain `>`, quote styles vary,
  *  and entities have to be decoded once and re-encoded once. */
-export function renderedJiraHtmlToBody(html: string, options?: RenderedJiraHtmlOptions): string {
+export async function renderedJiraHtmlToBody(
+  html: string,
+  options?: RenderedJiraHtmlOptions
+): Promise<string> {
   const body = html.trim()
   if (!body) {
     return ''
   }
+  // Why dynamic: parse5 is shared with the worker markdown chunk, which the boot-loaded integrations lazy chunk must not pull.
+  const { parseFragment, serialize } = await import('parse5')
   const fragment = parseFragment(body)
   rewriteImages(fragment, options)
   if (options?.siteUrl) {

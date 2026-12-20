@@ -223,8 +223,10 @@ export async function listBoardIssues(
       isLast?: boolean
       nextPageToken?: string
     }>(entry, path)
-    const issues = (response.issues ?? []).map((issue) =>
-      mapJiraIssue(entry.site, issue, undefined, { ...selection.agile, roleFields })
+    const issues = await Promise.all(
+      (response.issues ?? []).map((issue) =>
+        mapJiraIssue(entry.site, issue, undefined, { ...selection.agile, roleFields })
+      )
     )
     const responseStartAt = asFiniteNumber(response.startAt) ?? startAt
     const total = asFiniteNumber(response.total)

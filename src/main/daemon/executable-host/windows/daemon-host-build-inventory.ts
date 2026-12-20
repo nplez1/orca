@@ -12,6 +12,7 @@ import {
 } from './daemon-host-inventory-roots'
 import {
   daemonHostExeName,
+  daemonHostJsoncParserPackageDir,
   daemonHostProcessPackageDir,
   daemonHostRustPtyBinPath,
   daemonHostWindowsRegistryDir,
@@ -161,6 +162,7 @@ export function daemonHostBuildRuntimeMatches(
   // Compute expected paths once, not once per inventory file.
   const registryRel = toPosixRelative(sources.appDir, daemonHostWindowsRegistryDir(sources))
   const processHostManifest = `${toPosixRelative(sources.appDir, daemonHostProcessPackageDir(sources))}/package.json`
+  const jsoncParserManifest = `${toPosixRelative(sources.appDir, daemonHostJsoncParserPackageDir(sources))}/package.json`
   const rustPtyBinRel = toPosixRelative(sources.appDir, daemonHostRustPtyBinPath(sources))
   const hasFile = (path: string): boolean => inventory.files.some((file) => file.path === path)
   return (
@@ -169,6 +171,7 @@ export function daemonHostBuildRuntimeMatches(
     inventory.entryRelPath === sources.entryRelPath &&
     WINDOWS_REGISTRY_REQUIRED.every((relative) => hasFile(`${registryRel}/${relative}`)) &&
     hasFile(processHostManifest) &&
+    hasFile(jsoncParserManifest) &&
     hasFile(rustPtyBinRel)
   )
 }

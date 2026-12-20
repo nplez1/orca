@@ -105,8 +105,8 @@ async function searchIssuePageForClient(
   if (requirePage && !Array.isArray(result.issues)) {
     throw new Error('Jira returned an invalid issue page.')
   }
-  const issues = (result.issues ?? []).map((issue) =>
-    mapJiraIssue(entry.site, issue, undefined, agileFields)
+  const issues = await Promise.all(
+    (result.issues ?? []).map((issue) => mapJiraIssue(entry.site, issue, undefined, agileFields))
   )
   const startAt = asFiniteNumber(result.startAt) ?? requestedStartAt
   const total = asFiniteNumber(result.total)

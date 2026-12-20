@@ -27,15 +27,15 @@ import {
 import { asRecord, asString, fetchPagedRecords, type JiraRecord } from './jira-record-pages'
 import type { RenderedJiraHtmlOptions } from './jira-rendered-html'
 
-function mapComment(
+async function mapComment(
   raw: JiraRecord,
   site: JiraSite,
   adfOptions?: AdfToMarkdownOptions,
   renderedOptions?: RenderedJiraHtmlOptions
-): JiraComment {
+): Promise<JiraComment> {
   return {
     id: asString(raw.id),
-    body: mapJiraBody(site, raw.body, raw.renderedBody, adfOptions, renderedOptions),
+    body: await mapJiraBody(site, raw.body, raw.renderedBody, adfOptions, renderedOptions),
     createdAt: asString(raw.created, new Date().toISOString()),
     updatedAt: asString(raw.updated) || undefined,
     user: mapUser(raw.author)
@@ -58,7 +58,7 @@ async function collectCommentMediaRequest(
     // Why image-only on a self-hosted site: those ids are the whole download list,
     // so a link to a non-image attachment must not take an image slot.
     const commentHtmlIds = useRenderedHtmlIdsOnly
-      ? collectRenderedImageAttachmentIds(renderedBody)
+      ? await collectRenderedImageAttachmentIds(renderedBody)
       : extractAttachmentContentIdsFromHtml(renderedBody)
     for (const id of commentHtmlIds) {
       if (!seen.has(id)) {
@@ -161,8 +161,10 @@ export async function getIssueComments(
     const prepared = mediaRequest
       ? await prepareMediaResolver(entry, mediaRequest, mediaFormat)
       : undefined
-    const mapped = comments.map((comment) =>
-      mapComment(comment, entry.site, prepared?.options, prepared?.htmlOptions)
+    const mapped = await Promise.all(
+      comments.map((comment) =>
+        mapComment(comment, entry.site, prepared?.options, prepared?.htmlOptions)
+      )
     )
     if (prepared) {
       flushMediaResolutionWarn(entry, prepared)
@@ -170,6 +172,6 @@ export async function getIssueComments(
     return mapped
   } catch (error) {
     console.warn('[jira] getIssueComments media load failed:', error)
-    return comments.map((comment) => mapComment(comment, entry.site))
+    return await Promise.all(comments.map((comment) => mapComment(comment, entry.site)))
   }
 }

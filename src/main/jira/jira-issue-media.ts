@@ -29,17 +29,17 @@ export type MediaRequest = {
 }
 
 /** Pooled: HTML/ADF selection only — no binary downloads. */
-export function collectIssueMediaRequest(
+export async function collectIssueMediaRequest(
   raw: JiraRecord,
   mediaFormat?: JiraMediaFormat,
   renderedHtmlOnly?: boolean
-): MediaRequest | undefined {
+): Promise<MediaRequest | undefined> {
   const fields = asRecord(raw.fields)
   const renderedFields = asRecord(raw.renderedFields)
   const renderedHtml = asString(renderedFields.description)
   const htmlIds =
     renderedHtmlOnly === true
-      ? collectRenderedImageAttachmentIds(renderedHtml)
+      ? await collectRenderedImageAttachmentIds(renderedHtml)
       : extractAttachmentContentIdsFromHtml(renderedHtml || undefined)
   const mediaAttrs = collectAdfMediaAttrs(fields.description)
   const selection = selectPreferredAttachmentIds({

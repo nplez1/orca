@@ -54,7 +54,11 @@ export async function getIssue(
         `${apiBasePath(entry.site)}/issue/${encodeURIComponent(key)}?${params.toString()}`
       )
       // Why: keep only JSON under the pool; binary downloads fan out after release.
-      mediaRequest = collectIssueMediaRequest(issue, mediaFormat, entry.site.authType === 'server')
+      mediaRequest = await collectIssueMediaRequest(
+        issue,
+        mediaFormat,
+        entry.site.authType === 'server'
+      )
     } catch (error) {
       if (isAuthError(error)) {
         await clearToken(entry)
@@ -82,7 +86,7 @@ export async function getIssue(
       const prepared = mediaRequest
         ? await prepareMediaResolver(entry, mediaRequest, mediaFormat)
         : undefined
-      const mapped = mapJiraIssue(
+      const mapped = await mapJiraIssue(
         entry.site,
         issue,
         prepared?.options,
@@ -95,7 +99,7 @@ export async function getIssue(
       return mapped
     } catch (error) {
       console.warn('[jira] getIssue media load failed:', error)
-      return mapJiraIssue(entry.site, issue, undefined, agileFields)
+      return await mapJiraIssue(entry.site, issue, undefined, agileFields)
     }
   }
   return null
@@ -129,7 +133,7 @@ export async function getIssueSummary(
         ),
         requestSignal
       )
-      return mapJiraIssue(entry.site, issue)
+      return await mapJiraIssue(entry.site, issue)
     } catch (error) {
       if (isAuthError(error)) {
         throw new JiraSummaryLookupError('auth', error)

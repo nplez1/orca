@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { resolveDaemonEntryClosureAsync } from './daemon-host-closure'
 import {
   buildDaemonHostManifest,
+  daemonHostJsoncParserPackageDir,
   daemonHostProcessPackageDir,
   daemonHostRustPtyBinPath,
   daemonHostWindowsRegistryDir,
@@ -68,6 +69,7 @@ function inventoryPlan(
 ): InventoryPlan {
   const processHostDir = daemonHostProcessPackageDir(sources)
   const packageRel = toPosixRelative(sources.appDir, processHostDir)
+  const jsoncParserDir = daemonHostJsoncParserPackageDir(sources)
   const registryDir = daemonHostWindowsRegistryDir(sources)
   const registryRel = toPosixRelative(sources.appDir, registryDir)
   const rustPtyBin = daemonHostRustPtyBinPath(sources)
@@ -85,6 +87,10 @@ function inventoryPlan(
       })),
       { sourcePath: join(processHostDir, 'package.json'), destRel: `${packageRel}/package.json` },
       { sourcePath: join(processHostDir, 'dist'), destRel: `${packageRel}/dist` },
+      {
+        sourcePath: jsoncParserDir,
+        destRel: toPosixRelative(sources.appDir, jsoncParserDir)
+      },
       ...WINDOWS_REGISTRY_REQUIRED.map((relative) => ({
         sourcePath: destPath(registryDir, relative),
         destRel: `${registryRel}/${relative}`

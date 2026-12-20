@@ -202,16 +202,16 @@ export async function toBodyText(site: JiraSite, text: string): Promise<unknown>
  *  `renderedFields`/`renderedBody`. Prefer that HTML; Cloud has no equivalent and
  *  keeps the ADF conversion. `renderedHtml` is empty on the summary paths, which
  *  do not read a body at all. */
-export function mapJiraBody(
+export async function mapJiraBody(
   site: JiraSite,
   rawBody: unknown,
   renderedHtml: unknown,
   adfOptions?: AdfToMarkdownOptions,
   renderedOptions?: RenderedJiraHtmlOptions
-): string {
+): Promise<string> {
   const html = asString(renderedHtml)
   if (site.authType === 'server' && html.trim()) {
-    return renderedJiraHtmlToBody(html, { siteUrl: site.siteUrl, ...renderedOptions })
+    return await renderedJiraHtmlToBody(html, { siteUrl: site.siteUrl, ...renderedOptions })
   }
   return adfToMarkdownText(rawBody, adfOptions)
 }
@@ -339,13 +339,13 @@ function mapStoryPoints(
   return { storyPoints: undefined, storyPointsFieldId: undefined }
 }
 
-export function mapJiraIssue(
+export async function mapJiraIssue(
   site: JiraSite,
   raw: JiraRecord,
   adfOptions?: AdfToMarkdownOptions,
   fieldIds: JiraIssueFieldIds = {},
   renderedOptions?: RenderedJiraHtmlOptions
-): JiraIssue {
+): Promise<JiraIssue> {
   const fields = asRecord(raw.fields)
   const key = asString(raw.key)
   return {
@@ -354,7 +354,7 @@ export function mapJiraIssue(
     siteId: site.id,
     siteName: site.displayName,
     title: asString(fields.summary, key || 'Untitled issue'),
-    description: mapJiraBody(
+    description: await mapJiraBody(
       site,
       fields.description,
       asRecord(raw.renderedFields).description,
