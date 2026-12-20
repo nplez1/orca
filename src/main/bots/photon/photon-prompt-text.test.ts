@@ -59,6 +59,32 @@ describe('showing a pending prompt on Photon', () => {
     )
   })
 
+  it('does not offer a comma list when a question is multi-select', () => {
+    const questions: AgentJournalQuestion[] = [
+      {
+        id: 'q1',
+        question: 'Which checks?',
+        multiSelect: true,
+        options: [
+          { id: 'unit', label: 'Unit' },
+          { id: 'lint', label: 'Lint' }
+        ]
+      },
+      {
+        id: 'q2',
+        question: 'Which database?',
+        multiSelect: false,
+        options: [
+          { id: 'pg', label: 'PostgreSQL' },
+          { id: 'sq', label: 'SQLite' }
+        ]
+      }
+    ]
+    const text = formatPhotonPrompt(promptOf(questionItem({ questions }).body))
+    expect(text).toContain('Reply with one line per question, in order.')
+    expect(text).not.toContain('comma-separated list')
+  })
+
   it('tells someone to use comma-separated numbers for a multi-select question', () => {
     const prompt = promptOf(
       questionItem({
@@ -104,9 +130,7 @@ describe('showing a pending prompt on Photon', () => {
     const text = formatPhotonPrompt(prompt)
     expect(text).toContain('Question 1 of 2 — Database')
     expect(text).toContain('Question 2 of 2')
-    expect(text).toContain(
-      'Reply with one line per question, or a comma-separated list in order (example: 1, 2).'
-    )
+    expect(text).toContain('Reply with one line per question, in order.')
   })
 
   it('renders an approval with its options numbered', () => {
@@ -246,13 +270,59 @@ describe('reading a Photon answer', () => {
       ],
       summary: '1: SQLite; 2: skipped'
     })
-    expect(parsePhotonPromptReply(prompt, '2, note for the agent')).toMatchObject({
+  })
+
+  it('accepts a comma-separated choice list across option questions', () => {
+    const questions: AgentJournalQuestion[] = [
+      {
+        id: 'q1',
+        question: 'Which database?',
+        multiSelect: false,
+        options: [
+          { id: 'pg', label: 'PostgreSQL' },
+          { id: 'sq', label: 'SQLite' }
+        ]
+      },
+      {
+        id: 'q2',
+        question: 'Which region?',
+        multiSelect: false,
+        options: [
+          { id: 'us', label: 'US' },
+          { id: 'eu', label: 'EU' }
+        ]
+      }
+    ]
+    const prompt = promptOf(questionItem({ questions }).body)
+    expect(parsePhotonPromptReply(prompt, '2, 1')).toMatchObject({
       kind: 'question',
       answers: [
         { questionId: 'q1', optionIds: ['sq'] },
-        { questionId: 'q2', optionIds: [], other: 'note for the agent' }
+        { questionId: 'q2', optionIds: ['us'] }
       ]
     })
+  })
+
+  it('does not split a comma-bearing free-text reply across questions', () => {
+    const questions: AgentJournalQuestion[] = [
+      {
+        id: 'q1',
+        question: 'Anything else?',
+        multiSelect: false,
+        options: [],
+        freeTextQuestionId: 'q1'
+      },
+      {
+        id: 'q2',
+        question: 'Any note?',
+        multiSelect: false,
+        options: [],
+        freeTextQuestionId: 'q2',
+        skippable: true
+      }
+    ]
+    const prompt = promptOf(questionItem({ questions }).body)
+    expect(parsePhotonPromptReply(prompt, 'Yes, go ahead')).toMatchObject({ kind: 'invalid' })
   })
 
   it('keeps a bare number prefix as the answer instead of stripping it away', () => {

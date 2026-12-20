@@ -135,10 +135,12 @@ export function photonChannel(runtime: OrcaRuntimeService): PhotonService {
       }
     },
     answerPrompt: async ({ botId, conversationId, chatId, text, messageId, person }) => {
-      runtime.getOrchestrationDb().recordBotConversationActsFor(chatId, { actsFor: [person] })
       const outcome = await prompts.answer(chatId, text)
       if (outcome.kind === 'none') {
         return null
+      }
+      if (outcome.kind === 'answered') {
+        runtime.getOrchestrationDb().recordBotConversationActsFor(chatId, { actsFor: [person] })
       }
       const service = built
       if (service) {

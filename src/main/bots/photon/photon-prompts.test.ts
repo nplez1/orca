@@ -60,11 +60,13 @@ function harness(
     livePending?: AgentJournalRenderItem[]
     respondOk?: boolean
     sendFailures?: number
+    sendGuard?: { wait: Promise<void>; started: () => void }
   } = {}
 ) {
   let published = options.pending ?? [pendingItem()]
   let live = options.livePending ?? published
   let sendFailures = options.sendFailures ?? 0
+  let guarded = false
   const respondToPrompt = vi.fn(async () =>
     options.respondOk === false
       ? { ok: false as const, refusal: { code: 'agent_session_item_revision_stale' } }
@@ -104,6 +106,11 @@ function harness(
     threads,
     chats,
     send: async (input) => {
+      if (options.sendGuard && !guarded) {
+        guarded = true
+        options.sendGuard.started()
+        await options.sendGuard.wait
+      }
       if (sendFailures > 0) {
         sendFailures -= 1
         throw new Error('socket down')
@@ -142,10 +149,16 @@ describe('Photon pending prompts', () => {
     expect(sent).toHaveLength(1)
   })
 
-  it('posts every pending prompt, not only the first', async () => {
+  it('posts one pending prompt at a time and the next after the first is answered', async () => {
     const { prompts, sent } = harness({ pending: [pendingItem('p1'), approvalItem('p2')] })
     expect(await prompts.postPendingPrompt('chat-1')).toBe(true)
-    expect(sent.map((item) => item.turnId)).toEqual(['prompt:p1:2', 'prompt:p2:1'])
+    expect(sent.map((item) => item.turnId)).toEqual(['prompt:p1:2'])
+    expect(await prompts.answer('chat-1', '2')).toMatchObject({
+      kind: 'answered',
+      promptId: 'p1'
+    })
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1]!.turnId).toBe('prompt:p2:1')
     expect(sent[1]!.text).toContain('Approve Bash?')
   })
 
@@ -204,7 +217,7 @@ describe('Photon pending prompts', () => {
     expect(respondToPrompt).toHaveBeenCalledTimes(1)
   })
 
-  it('posts a second prompt raised after the first was answered', async () => {
+  it('posts a newly raised prompt through notifyChatBound', async () => {
     const { prompts, sent, setPending } = harness()
     await prompts.postPendingPrompt('chat-1')
     expect(sent.map((item) => item.turnId)).toEqual(['prompt:p1:2'])
@@ -212,6 +225,29 @@ describe('Photon pending prompts', () => {
     prompts.notifyChatBound('chat-1')
     await vi.waitFor(() => expect(sent).toHaveLength(2))
     expect(sent[1]!.turnId).toBe('prompt:p2:1')
+  })
+
+  it('waits for an in-flight prompt post before binding a reply to it', async () => {
+    let release = (): void => {}
+    const wait = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let started = (): void => {}
+    const began = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    const { prompts, sent, subscribers } = harness({ sendGuard: { wait, started } })
+    prompts.startWatching()
+    subscribers[0]!.emit({
+      type: 'prompt',
+      prompt: { sessionId: 'chat-1', promptId: 'p1' }
+    })
+    await began
+    const answering = prompts.answer('chat-1', '2')
+    release()
+    expect(await answering).toMatchObject({ kind: 'answered', promptId: 'p1' })
+    expect(sent).toHaveLength(1)
+    prompts.stopWatching()
   })
 
   it('clears the posted mark when a send fails so the next attempt retries', async () => {

@@ -4,20 +4,15 @@
 // iMessage.
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import {
-  callerFor,
-  envelope,
   watchChatNews,
   type ConversationChat,
   type ConversationChatHost
 } from '../../external-conversations/external-conversation-chat'
+import { answerPhotonPrompt, type PhotonPromptAnswerOutcome } from './photon-prompt-answer'
 import type { PhotonSendOutcome } from './photon-send'
 import type { PhotonStore } from './photon-store'
 import type { PhotonThreadMap } from './photon-thread-map'
-import {
-  formatPhotonPrompt,
-  parsePhotonPromptReply,
-  photonPromptFromItem
-} from './photon-prompt-text'
+import { formatPhotonPrompt, photonPromptFromItem } from './photon-prompt-text'
 
 export type PhotonPromptsDeps = {
   store: Pick<PhotonStore, 'bots'>
@@ -32,20 +27,10 @@ export type PhotonPromptsDeps = {
   log?: (message: string, ...rest: unknown[]) => void
 }
 
-export type PhotonPromptAnswerOutcome =
-  | { kind: 'none' }
-  | { kind: 'answered'; promptId: string; summary: string }
-  | { kind: 'rejected'; promptId: string; message: string }
-
-function refusalMessage(code: string): string {
-  return code === 'agent_session_item_revision_stale' || code === 'agent_session_already_resolved'
-    ? 'That prompt is no longer pending.'
-    : 'That answer could not be delivered; open Orca to finish it.'
-}
-
 export class PhotonPrompts {
   private readonly log: (message: string, ...rest: unknown[]) => void
   private readonly posted = new Set<string>()
+  private readonly retired = new Set<string>()
   private readonly posting = new Map<string, Promise<void>>()
   private unwatch: (() => void) | null = null
 
@@ -72,7 +57,7 @@ export class PhotonPrompts {
 
   private async pendingItems(
     sessionId: string
-  ): Promise<{ chat: ConversationChat; items: AgentJournalRenderItem[] } | null> {
+  ): Promise<{ chat: ConversationChat; items: AgentJournalRenderItem[]; live: boolean } | null> {
     const chat = this.deps.chats.current()
     if (!chat) {
       return null
@@ -82,67 +67,91 @@ export class PhotonPrompts {
       // A live read that answered "nothing pending" is authoritative; the published copy can lag and
       // would otherwise turn an ordinary message into a stale-prompt rejection.
       if (work) {
-        return { chat, items: work.actionablePrompts() }
+        return { chat, items: work.actionablePrompts(), live: true }
       }
     } catch (error) {
       this.log('[photon] could not read the chat’s pending prompt', error)
     }
-    return { chat, items: chat.publishedWork(sessionId)?.actionablePrompts ?? [] }
+    return {
+      chat,
+      items: chat.publishedWork(sessionId)?.actionablePrompts ?? [],
+      live: false
+    }
   }
 
-  /** Sends every pending prompt not yet posted for a Photon chat, once each. */
+  /** The oldest pending prompt Photon can show, skipping one already answered from here. */
+  private showable(
+    chatId: string,
+    items: readonly AgentJournalRenderItem[]
+  ): {
+    item: AgentJournalRenderItem
+    prompt: NonNullable<ReturnType<typeof photonPromptFromItem>>
+    key: string
+  } | null {
+    for (const item of items) {
+      const prompt = photonPromptFromItem(item)
+      if (!prompt) {
+        continue
+      }
+      const key = this.keyOf(chatId, prompt.promptId)
+      if (this.retired.has(key)) {
+        continue
+      }
+      return { item, prompt, key }
+    }
+    return null
+  }
+
+  private prune(chatId: string, items: readonly AgentJournalRenderItem[], live: boolean): void {
+    if (!live) {
+      return
+    }
+    const liveKeys = new Set<string>()
+    for (const item of items) {
+      const prompt = photonPromptFromItem(item)
+      if (prompt) {
+        liveKeys.add(this.keyOf(chatId, prompt.promptId))
+      }
+    }
+    for (const key of this.posted) {
+      if (key.startsWith(`${chatId}:`) && !liveKeys.has(key)) {
+        this.posted.delete(key)
+      }
+    }
+    for (const key of this.retired) {
+      if (key.startsWith(`${chatId}:`) && !liveKeys.has(key)) {
+        this.retired.delete(key)
+      }
+    }
+  }
+
+  /** Sends the oldest unposted showable prompt; later prompts wait for this one to be answered. */
   async postPendingPrompt(chatId: string): Promise<boolean> {
     const conversation = await this.conversationForChat(chatId)
     if (!conversation) {
       return false
     }
     const pending = await this.pendingItems(chatId)
-    if (!pending || pending.items.length === 0) {
-      for (const key of this.posted) {
-        if (key.startsWith(`${chatId}:`)) {
-          this.posted.delete(key)
-        }
-      }
+    if (!pending) {
       return false
     }
-    const live = new Set<string>()
-    let postedAny = false
-    let failure: unknown = null
-    for (const item of pending.items) {
-      const prompt = photonPromptFromItem(item)
-      if (!prompt) {
-        continue
-      }
-      const key = this.keyOf(chatId, prompt.promptId)
-      live.add(key)
-      if (this.posted.has(key)) {
-        continue
-      }
-      this.posted.add(key)
-      try {
-        await this.deps.send({
-          ...conversation,
-          text: formatPhotonPrompt(prompt),
-          turnId: `prompt:${prompt.promptId}:${prompt.revision}`
-        })
-        postedAny = true
-      } catch (error) {
-        this.posted.delete(key)
-        failure ??= error
-      }
+    this.prune(chatId, pending.items, pending.live)
+    const next = this.showable(chatId, pending.items)
+    if (!next || this.posted.has(next.key)) {
+      return false
     }
-    for (const key of this.posted) {
-      if (key.startsWith(`${chatId}:`) && !live.has(key)) {
-        this.posted.delete(key)
-      }
+    this.posted.add(next.key)
+    try {
+      await this.deps.send({
+        ...conversation,
+        text: formatPhotonPrompt(next.prompt),
+        turnId: `prompt:${next.prompt.promptId}:${next.prompt.revision}`
+      })
+      return true
+    } catch (error) {
+      this.posted.delete(next.key)
+      throw error
     }
-    if (failure) {
-      if (!postedAny) {
-        throw failure
-      }
-      this.log('[photon] could not post one of the pending prompts', failure)
-    }
-    return postedAny
   }
 
   /** Watches prompts raised in native chats; one that belongs to a Photon chat goes to its conversation. */
@@ -191,6 +200,9 @@ export class PhotonPrompts {
   /** Reads a text reply as an answer to the chat's pending prompt, or says none is pending. */
   async answer(chatId: string, text: string): Promise<PhotonPromptAnswerOutcome> {
     const outcome = await this.answerCurrent(chatId, text)
+    if (outcome.kind === 'answered') {
+      this.retired.add(this.keyOf(chatId, outcome.promptId))
+    }
     if (outcome.kind !== 'none') {
       this.schedulePost(chatId)
     }
@@ -198,17 +210,17 @@ export class PhotonPrompts {
   }
 
   private async answerCurrent(chatId: string, text: string): Promise<PhotonPromptAnswerOutcome> {
+    // Let a prompt post in flight settle before deciding whether the person has seen it.
+    await this.posting.get(chatId)
     const pending = await this.pendingItems(chatId)
-    const item = pending?.items[0]
-    if (!pending || !item) {
+    if (!pending) {
       return { kind: 'none' }
     }
-    const { chat } = pending
-    const prompt = photonPromptFromItem(item)
-    if (!prompt) {
+    const next = this.showable(chatId, pending.items)
+    if (!next) {
       return { kind: 'none' }
     }
-    const key = this.keyOf(chatId, prompt.promptId)
+    const { item, prompt, key } = next
     if (!this.posted.has(key)) {
       const posted = await this.postPendingPrompt(chatId).catch((error: unknown) => {
         this.log('[photon] could not post the pending prompt', error)
@@ -222,81 +234,13 @@ export class PhotonPrompts {
           : 'That question could not be shown here; answer it in Orca.'
       }
     }
-    const parsed = parsePhotonPromptReply(prompt, text)
-    if (parsed.kind === 'invalid') {
-      return { kind: 'rejected', promptId: item.itemId, message: parsed.message }
-    }
-    const target = { itemId: item.itemId, expectedRevision: item.revision }
-    const caller = callerFor({ sessionId: chatId })
-    if (parsed.kind === 'approval') {
-      const fields = { ...target, optionId: parsed.optionId }
-      const mutation = envelope(
-        chat,
-        { sessionId: chatId },
-        'agentSession.respondTo:approval',
-        fields
-      )
-      if (!mutation) {
-        return {
-          kind: 'rejected',
-          promptId: item.itemId,
-          message: 'That prompt could not be answered; open Orca to finish it.'
-        }
-      }
-      try {
-        const result = await chat.respondToPrompt(caller, {
-          ...fields,
-          kind: 'approval',
-          envelope: mutation
-        })
-        return result.ok
-          ? { kind: 'answered', promptId: item.itemId, summary: parsed.summary }
-          : {
-              kind: 'rejected',
-              promptId: item.itemId,
-              message: refusalMessage(result.refusal.code)
-            }
-      } catch {
-        return {
-          kind: 'rejected',
-          promptId: item.itemId,
-          message: 'That answer could not be delivered; open Orca to finish it.'
-        }
-      }
-    }
-    const fields = { ...target, answers: parsed.answers }
-    const mutation = envelope(
-      chat,
-      { sessionId: chatId },
-      'agentSession.respondTo:question',
-      fields
-    )
-    if (!mutation) {
-      return {
-        kind: 'rejected',
-        promptId: item.itemId,
-        message: 'That prompt could not be answered; open Orca to finish it.'
-      }
-    }
-    try {
-      const result = await chat.respondToPrompt(caller, {
-        ...fields,
-        kind: 'question',
-        envelope: mutation
-      })
-      return result.ok
-        ? { kind: 'answered', promptId: item.itemId, summary: parsed.summary }
-        : {
-            kind: 'rejected',
-            promptId: item.itemId,
-            message: refusalMessage(result.refusal.code)
-          }
-    } catch {
-      return {
-        kind: 'rejected',
-        promptId: item.itemId,
-        message: 'That answer could not be delivered; open Orca to finish it.'
-      }
-    }
+    return answerPhotonPrompt({
+      chat: pending.chat,
+      chatId,
+      item,
+      prompt,
+      text,
+      onStale: () => this.retired.add(key)
+    })
   }
 }

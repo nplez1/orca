@@ -6531,7 +6531,7 @@ optional.
 | `pnpm-workspace.yaml`                                              | `allowBuilds`                            | `protobufjs: false`; 7.6.6's postinstall only warns, and pnpm 12 makes an undecided script fatal                     |
 | `pnpm-lock.yaml`                                                   | generated                                | the two additions and that override                                                                                  |
 
-**Fork-owned, all the logic** (`src/main/bots/photon/`, seventeen modules with tests):
+**Fork-owned, all the logic** (`src/main/bots/photon/`, eighteen modules with tests):
 
 - `photon-contract.ts` — the endpoint table as one file: the pinned `Photon-Version` (`2026-07-01`), the
   stream path and event names, and a zod schema for every shape Orca reads. A wrong guess about a Beta
@@ -6547,10 +6547,11 @@ optional.
 - `photon-provisioning.ts`, `photon-teardown.ts`, `photon-send.ts`, `photon-service.ts`,
   `photon-runtime.ts`, `photon-chat-replies.ts` — the saga and its reconciler, the two teardown weights, the
   send path, and the surface the RPC methods and the turn-end hook call.
-- `photon-prompt-text.ts`, `photon-prompts.ts` — a pending Orca question or approval rendered as an iMessage
-  with numbered choices, and a text reply (`1`, an option label, comma-separated numbers for multi-select,
-  free text, or one line per question) answered through the host's `respondToPrompt`; the turn-end sender
-  now strips the bot quiet marker, so a `NO_REPLY` turn never reaches the person.
+- `photon-prompt-text.ts`, `photon-prompts.ts`, `photon-prompt-answer.ts` — pending Orca questions and
+  approvals rendered as an iMessage with numbered choices, posted one at a time so a bare reply cannot
+  answer the wrong prompt; a text reply (`1`, an option label, comma-separated numbers for multi-select,
+  free text, or one line per question) is submitted through the host's `respondToPrompt`. The turn-end
+  sender now strips the bot quiet marker, so a `NO_REPLY` turn never reaches the person.
 
 **What this does not claim.** Beta is a **preview**: replay is limited to an unpublished retention window
 and is **not** exactly-once, which is why dedupe by message id is mandatory rather than an optimisation. A

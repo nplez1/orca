@@ -75,7 +75,12 @@ function optionLine(option: AgentJournalPromptOption, index: number): string {
 
 function questionInstruction(questions: readonly AgentJournalQuestion[]): string {
   if (questions.length > 1) {
-    return 'Reply with one line per question, or a comma-separated list in order (example: 1, 2).'
+    const listAllowed = questions.every(
+      (question) => !question.multiSelect && question.options.length > 0
+    )
+    return listAllowed
+      ? 'Reply with one line per question, or a comma-separated list in order (example: 1, 2).'
+      : 'Reply with one line per question, in order.'
   }
   const question = questions[0]!
   if (question.options.length === 0) {
@@ -270,7 +275,16 @@ export function parsePhotonPromptReply(prompt: PhotonPrompt, input: string): Pho
     questions.every((question) => !question.multiSelect)
   ) {
     const parts = lines[0]!.split(/[,;]+/).map((part) => part.trim())
-    if (parts.length === questions.length) {
+    const allChoices =
+      parts.length === questions.length &&
+      parts.every((part, index) => {
+        const question = questions[index]!
+        if (/^(?:skip|-)$/i.test(part)) {
+          return question.skippable === true
+        }
+        return matchOption(question.options, part) !== null
+      })
+    if (allChoices) {
       lines = parts
     }
   }
