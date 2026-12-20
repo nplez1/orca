@@ -24,6 +24,18 @@ vi.mock('./service-window-lifecycle', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   readPersistedCredentialFlags: async () => ({})
 }))
+// Why: this fork resolves credential presence per publication from its own module; keep the poll counts to WSL/vault traffic.
+vi.mock('../fork/usage-provider-presence', () => ({
+  resolveUsageProviderPresence: async () => ({
+    minimaxCookieConfigured: false,
+    minimaxApiKeyConfigured: false,
+    zcodePlanApiKeyConfigured: false,
+    deepseekApiKeyConfigured: false,
+    fireworksApiKeyConfigured: false,
+    deepinfraApiKeyConfigured: false,
+    copilotTokenConfigured: false
+  })
+}))
 
 export const ubuntu = { runtime: 'wsl', wslDistro: 'Ubuntu' } as const
 export const defaultWsl = { ...ubuntu, wslDistro: null }

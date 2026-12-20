@@ -24,10 +24,10 @@ export function isDateTimestamp(ms: number): boolean {
 /**
  * One timestamp from a transcript written by somebody else's agent.
  *
- * Why the bounds: a nanosecond epoch is ordinary format drift, and `new Date(1.7e18)` throws
- * `RangeError` inside the parse loop, which loses the whole session rather than one line. A
- * microsecond epoch is inside the Date range but lands in the year 55840, so it would pin its row
- * above every real session forever.
+ * A nanosecond epoch is ordinary format drift, and `new Date(1.7e18)` throws `RangeError` inside
+ * the parse loop, which loses the whole session rather than one line. A microsecond epoch is inside
+ * the Date range but lands in the year 55840, so it would pin its row above every real session
+ * forever.
  *
  * Why an impossible value is dropped rather than clamped to now: the row would still sort to the
  * top, and the same line would decode to a different instant on every read. Dropped, the other

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   getSettingsFocusedExecutionHostId,
+  parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { pickerExecutionHosts } from '../../../../../shared/execution-host/managed-orcad-execution-host'
@@ -18,14 +19,25 @@ export function useSettingsHostScope(args: {
   isWebClient: boolean
 }): { scope: SettingsHostScope; hosts: SettingsHostScopeHost[] } {
   const { hostOptions } = useSidebarHostScopeOptions()
-  // The resolver needs merged-away ids too, or a seeded server id cannot find the row that stands for it.
-  const hosts = useMemo(() => pickerExecutionHosts(hostOptions), [hostOptions])
   const settings = useAppStoreKey('settings')
   const catalogHydrated = useAppStoreKey('runtimeEnvironmentCatalogHydrated')
   // Key by IDs so status-only catalog changes cannot restart host-scoped loads.
   const savedEnvironmentIdsKey = useAppStoreKey('runtimeEnvironments', (runtimeEnvironments) =>
     runtimeEnvironments.map((environment) => environment.id).join('\n')
   )
+  // The resolver needs merged-away ids too, or a seeded server id cannot find the row that stands for it.
+  const hosts = useMemo(() => {
+    const pickerHosts = pickerExecutionHosts(hostOptions)
+    if (!catalogHydrated) {
+      return pickerHosts
+    }
+    // A server seen only in status is not a saved host once the catalog has loaded.
+    const saved = new Set(savedEnvironmentIdsKey ? savedEnvironmentIdsKey.split('\n') : [])
+    return pickerHosts.filter((host) => {
+      const parsed = parseExecutionHostId(host.id)
+      return parsed?.kind !== 'runtime' || saved.has(parsed.environmentId)
+    })
+  }, [catalogHydrated, hostOptions, savedEnvironmentIdsKey])
   const scope = useMemo(
     () =>
       resolveSettingsHostScope({

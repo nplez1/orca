@@ -6,10 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { WorktreeSymlinksSection } from './repository/worktrees/WorktreeSymlinksSection'
 
-vi.mock('../../store', () => ({
-  useAppStore: (selector: (state: { settingsSearchQuery: string }) => unknown) =>
-    selector({ settingsSearchQuery: '' })
-}))
+vi.mock('../../store', () => {
+  const getState = () => ({ settingsSearchQuery: '' })
+  return {
+    useAppStore: Object.assign(
+      (selector: (state: { settingsSearchQuery: string }) => unknown) => selector(getState()),
+      { getState, getInitialState: getState, subscribe: () => () => {} }
+    )
+  }
+})
 
 vi.mock('../ui/select', () => ({
   Select: ({

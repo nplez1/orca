@@ -29,13 +29,14 @@ afterEach(() => {
 })
 
 describe('markQoderWorkspaceTrusted', () => {
-  it('writes under the config root Qoder resolves from its env', () => {
+  // Why await: this fork's markQoderWorkspaceTrusted is async (a stalled realpath must not freeze launch).
+  it('writes under the config root Qoder resolves from its env', async () => {
     const { root, home, workspace } = makeLayout()
     const cliHome = join(root, 'cli-home')
 
-    markQoderWorkspaceTrusted(workspace, { QODERCN_CLI_HOME: cliHome }, home, '.qoder-cn')
+    await markQoderWorkspaceTrusted(workspace, { QODERCN_CLI_HOME: cliHome }, home, '.qoder-cn')
     // Qoder resolves a relative or `~` value against its cwd, so Orca keeps the default root.
-    markQoderWorkspaceTrusted(workspace, { QODER_CONFIG_DIR: '~/alt' }, home, '.qoder')
+    await markQoderWorkspaceTrusted(workspace, { QODER_CONFIG_DIR: '~/alt' }, home, '.qoder')
 
     expect(trustedDirectories(join(cliHome, '.qoder-cn'))).toEqual([workspace])
     expect(trustedDirectories(join(home, '.qoder'))).toEqual([workspace])

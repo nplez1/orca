@@ -65,16 +65,16 @@ own skills change without one, and only the rescan sees it. */
 export async function relinkedSkills(
   linkedSkills: BotTurnLinkedSkills,
   sessionId: string,
-  entry: BotTurnSkills
+  entry: BotTurnSkills,
+  rescan = true
 ): Promise<Pick<BotTurnSkills, 'skillProjects' | 'skillsNow'> | null> {
   const ids = linkedSkills.projects(entry.botId)
+  const skillProjects = linkedProjectsKey(ids, linkedSkills.disabledSkills?.(entry.botId))
+  if (!rescan && skillProjects === entry.skillProjects) {
+    return null
+  }
   const skillsNow = await linkedSkills
     .listed(entry.botId, ids ?? [], sessionId)
     .catch(() => undefined)
-  return skillsNow === undefined
-    ? null
-    : {
-        skillProjects: linkedProjectsKey(ids, linkedSkills.disabledSkills?.(entry.botId)),
-        skillsNow
-      }
+  return skillsNow === undefined ? null : { skillProjects, skillsNow }
 }

@@ -1,6 +1,7 @@
 // Bounded LRU registry and pure state helpers for per-bot own-skills watchers.
 import type { FSWatcher } from 'node:fs'
 import { BoundedMap } from '../../shared/collections/bounded-map'
+import { setOwnSkillsWatchActive } from './bot-skill-roots'
 
 export type SkillsWatchMode = 'attaching' | 'watching' | 'missing-skills-dir' | 'fallback'
 export type SkillsDirIdentity = { dev: bigint; ino: bigint }
@@ -84,6 +85,7 @@ export function topLevelSkillEntry(
 export function closeNativeSkillsWatcher(entry: BotSkillsWatch): void {
   const active = entry.watcher
   entry.watcher = null
+  setOwnSkillsWatchActive(entry.home, false)
   if (active) {
     try {
       active.close()

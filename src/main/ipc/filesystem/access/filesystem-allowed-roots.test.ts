@@ -61,6 +61,9 @@ describe('getAllowedRoots cache invalidation', () => {
     const store = createStore()
     const wsDirA = resolve('/workspaces-a')
     const wsDirB = resolve('/workspaces-b')
+    // Why: Orca NP's default project-folder layout allows the project container, not its parent root.
+    const wsRootA = resolve(wsDirA, 'Repo-A')
+    const wsRootB = resolve(wsDirB, 'Repo-A')
     const repoA = resolve('/repos/a')
     const repoB = resolve('/repos/b')
     const groupDir = resolve('/groups/g1')
@@ -80,7 +83,7 @@ describe('getAllowedRoots cache invalidation', () => {
     const initial = await getAllowedRoots(store)
     expect(Object.isFrozen(initial)).toBe(true)
     expect(initial).toContain(repoA)
-    expect(initial).toContain(wsDirA)
+    expect(initial).toContain(wsRootA)
 
     // Unrelated session and activity writes must keep the cached roots intact.
     const wt = hostWorktreeTarget({
@@ -143,8 +146,8 @@ describe('getAllowedRoots cache invalidation', () => {
     // Updating workspaceDir invalidates immediately.
     store.updateSettings({ workspaceDir: wsDirB })
     const afterSettings = await getAllowedRoots(store)
-    expect(afterSettings).toContain(wsDirB)
-    expect(afterSettings).not.toContain(wsDirA)
+    expect(afterSettings).toContain(wsRootB)
+    expect(afterSettings).not.toContain(wsRootA)
 
     // Adding and removing a taskFolderRoot on existing worktree metadata invalidates immediately.
     store.setWorktreeMeta(wt, { taskFolderRoot: taskFolderDir })
@@ -218,9 +221,14 @@ describe('getAllowedRoots cache invalidation', () => {
       const fallbackWorkspaceDir = 'C:\\workspaces'
       const ubuntuHome = '\\\\wsl.localhost\\Ubuntu\\home\\dev'
       const debianHome = '\\\\wsl.localhost\\Debian\\home\\dev'
-      const ubuntuMirroredRoot = resolve(win32.join(ubuntuHome, 'orca', 'workspaces'))
-      const debianMirroredRoot = resolve(win32.join(debianHome, 'orca', 'workspaces'))
-      const resolvedFallbackRoot = resolve(fallbackWorkspaceDir)
+      // Why: the default project-folder layout nests each project's container under the workspace root.
+      const ubuntuMirroredRoot = resolve(
+        win32.join(ubuntuHome, 'orca', 'workspaces', 'Repo-Ubuntu')
+      )
+      const debianMirroredRoot = resolve(
+        win32.join(debianHome, 'orca', 'workspaces', 'Repo-Debian')
+      )
+      const resolvedFallbackRoot = resolve(win32.join(fallbackWorkspaceDir, 'Repo-Ubuntu'))
 
       store.updateSettings({ workspaceDir: fallbackWorkspaceDir })
       store.addRepo({

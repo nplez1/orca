@@ -100,7 +100,8 @@ describe('markCopilotFolderTrusted', () => {
     })
   })
 
-  it('keeps a UTF-8 BOM and minified single-line layout when appending a trusted folder', () => {
+  // Why await: this fork's canonicalize() is async (a stalled volume must not freeze launch).
+  it('keeps a UTF-8 BOM and minified single-line layout when appending a trusted folder', async () => {
     const home = makeTempDir('orca-copilot-trust-home-')
     const workspace = makeTempDir('orca-copilot-trust-ws-')
     const configDir = join(home, '.copilot')
@@ -109,7 +110,7 @@ describe('markCopilotFolderTrusted', () => {
     const bom = String.fromCharCode(0xfeff)
     writeFileSync(configPath, `${bom}{"trustedFolders":["/existing/repo"]}`, { mode: 0o600 })
 
-    markCopilotFolderTrusted(workspace, home)
+    await markCopilotFolderTrusted(workspace, home)
 
     const updated = readFileSync(configPath, 'utf-8')
     const canonical = realpathSync.native(workspace)

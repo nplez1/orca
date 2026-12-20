@@ -11,7 +11,7 @@ const openUrl = vi.fn()
 const complete = vi.fn()
 
 vi.mock('@/i18n/i18n', () => ({
-  i18n: { language: 'en' },
+  i18n: { language: 'en', store: { on: () => {} } },
   translate: (_key: string, fallback: string) => fallback
 }))
 

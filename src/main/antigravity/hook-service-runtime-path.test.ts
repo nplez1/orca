@@ -44,8 +44,8 @@ describe('AntigravityHookService Windows runtime path', () => {
   })
 
   it('refreshes an orphaned Windows event wrapper without creating the core script or resolving runtime path', async () => {
-    const wrapperPath = join(home.dir, '.orca', 'agent-hooks', 'antigravity-pre-tool-use.cmd')
-    mkdirSync(join(home.dir, '.orca', 'agent-hooks'), { recursive: true })
+    const wrapperPath = join(hooksDir(), 'antigravity-pre-tool-use.cmd')
+    mkdirSync(hooksDir(), { recursive: true })
     writeFileSync(
       wrapperPath,
       '@echo off\r\nif /I "%ORCA_ANTIGRAVITY_EVENT%"=="PreToolUse" (\r\n  echo {"decision":"ask"}\r\n)\r\n'

@@ -82,13 +82,10 @@ function decodeByteTail(sink: CommandOutputSink, decode: (bytes: Buffer) => stri
 
 const decodeUtf8 = (bytes: Buffer): string => bytes.toString('utf8')
 
-function timeoutMessage(run: HostCommandRun): string {
-  return `${run.label} timed out after ${run.command.timeoutSeconds}s.`
-}
-
-function stoppedMessage(run: HostCommandRun): string {
-  return `${run.label} was stopped before it finished.`
-}
+const timeoutMessage = (run: HostCommandRun): string =>
+  `${run.label} timed out after ${run.command.timeoutSeconds}s.`
+const stoppedMessage = (run: HostCommandRun): string =>
+  `${run.label} was stopped before it finished.`
 
 function createCommandResult(
   run: HostCommandRun,
@@ -270,6 +267,7 @@ function runSshChannelCommand(
 
     const abort = (): void => {
       stopped = true
+      settle(null, errorMessage(run.signal?.reason))
       channel.close()
     }
 
@@ -295,9 +293,7 @@ function runSshChannelCommand(
     }, timeoutMs)
     run.signal?.addEventListener('abort', abort, { once: true })
 
-    const fail = (error: Error): void => {
-      settle(null, error.message)
-    }
+    const fail = (error: Error): void => settle(null, error.message)
     channel.on('error', fail)
     channel.stderr.on('error', fail)
     channel.on('data', stdout.write)
@@ -330,7 +326,9 @@ async function runSshCommand(
     return failedCommandResult(run, startedAt, 'SSH target is not connected.')
   }
   try {
-    const channel = await connection.execWithClosedStdin(remoteCommandLine(run, target))
+    const channel = await connection.execWithClosedStdin(remoteCommandLine(run, target), {
+      signal: run.signal
+    })
     return await runSshChannelCommand(run, { channel, startedAt })
   } catch (error) {
     return failedCommandResult(run, startedAt, errorMessage(error))

@@ -383,7 +383,7 @@ function stubLoopback() {
     finish: vi.fn(async () => {}),
     cancel: vi.fn(async () => {})
   }
-  vi.stubGlobal('api', { shell: { openUrl }, oauthLoopback })
+  vi.stubGlobal('api', { shell: { openUrl, openUrlInSystemBrowser: openUrl }, oauthLoopback })
   return { oauthLoopback, waited }
 }
 

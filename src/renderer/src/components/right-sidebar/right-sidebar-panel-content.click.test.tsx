@@ -12,9 +12,19 @@ vi.mock('@/lib/agent-tab-focus-policy', () => ({
 }))
 // Why: the panels themselves are lazy-loaded real components; this file is about the
 // panel body's own click wiring, so a stand-in panel keeps it to that.
-vi.mock('@/app-shell/startup/lazy-with-retry', () => ({
-  lazyWithRetry: () => () => createElement('div', null, 'panel body')
-}))
+vi.mock('@/app-shell/startup/lazy-with-retry', () => {
+  const Panel = () => createElement('div', null, 'panel body')
+  const PreloadablePanel = Object.assign(Panel, {
+    WithFallback: Panel,
+    preload: () => {},
+    isLoaded: () => true,
+    load: () => Promise.resolve(Panel)
+  })
+  return {
+    lazyWithRetry: () => Panel,
+    lazyWithPreload: () => PreloadablePanel
+  }
+})
 
 import { RightSidebarPanelContent } from './right-sidebar-panel-content'
 

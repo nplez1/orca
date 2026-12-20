@@ -7,11 +7,16 @@ import { join } from 'node:path'
 import { app, powerMonitor } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ShipItProcessListing from '../../../shared/desktop-distribution/macos/shipit-process-listing'
+import { APP_DATA_DIRECTORY_NAME } from '../../../shared/app-directory-names'
+import { LOCAL_BUILD_COMPATIBILITY_CONTRACT } from '../../../shared/remote-runtime/orcad-distribution/local-build-compatibility-contract'
 import { releaseSessionsForInstaller } from '../lifecycle/updater-installer-session-release'
 import { UpdaterSetup } from '../lifecycle/updater-setup'
 import { QUIT_AND_INSTALL_DELAY_MS } from '../lifecycle/updater-state'
 import type { TeamUpdatePolicy } from '../releases/updater-release-policy'
 import { armUpdateInstallExitWatchdog } from '../update-install-exit-watchdog'
+
+const APP_ID = LOCAL_BUILD_COMPATIBILITY_CONTRACT.appId
+const SHIPIT_BUNDLE = `${APP_ID}.ShipIt`
 
 const fault = vi.hoisted((): { call: 'access' | 'readdir' | null; code: string } => ({
   call: null,
@@ -19,12 +24,13 @@ const fault = vi.hoisted((): { call: 'access' | 'readdir' | null; code: string }
 }))
 vi.mock('node:fs/promises', async (original) => {
   const real = await original<typeof FsPromises>()
+  const shipItBundle = `${(await import('../../../shared/remote-runtime/orcad-distribution/local-build-compatibility-contract')).LOCAL_BUILD_COMPATIBILITY_CONTRACT.appId}.ShipIt`
   const failing = <Args extends unknown[], Result>(
     call: 'access' | 'readdir',
     run: (...args: Args) => Promise<Result>
   ) => {
     return async (...args: Args): Promise<Result> => {
-      if (fault.call === call && String(args[0]).includes('com.stablyai.orca.ShipIt')) {
+      if (fault.call === call && String(args[0]).includes(shipItBundle)) {
         throw Object.assign(new Error(fault.code), { code: fault.code })
       }
       return run(...args)
@@ -68,8 +74,7 @@ vi.mock('./macos-update-running-instances', () => ({
 
 const requireHere = createRequire(import.meta.url)
 const electronId = createRequire(requireHere.resolve('electron-updater')).resolve('electron')
-const SHIPIT_RUNNING =
-  '/Applications/Orca.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt com.stablyai.orca.ShipIt /state'
+const SHIPIT_RUNNING = `/Applications/Orca.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt ${SHIPIT_BUNDLE} /state`
 
 /** Squirrel.Mac as MacUpdater sees it. Electron announces the quit inside quitAndInstall, before closing windows. */
 class FakeSquirrel extends EventEmitter {
@@ -119,8 +124,14 @@ const { platform, execPath } = process
 
 beforeEach(async () => {
   home = mkdtempSync(join(tmpdir(), 'orca-mac-restart-'))
-  cache = join(home, 'Library', 'Caches', 'com.stablyai.orca.ShipIt')
-  coordination = join(home, 'Library', 'Application Support', 'orca', 'bundle-coordination')
+  cache = join(home, 'Library', 'Caches', SHIPIT_BUNDLE)
+  coordination = join(
+    home,
+    'Library',
+    'Application Support',
+    APP_DATA_DIRECTORY_NAME,
+    'bundle-coordination'
+  )
   vi.stubEnv('HOME', home)
   vi.stubEnv('USERPROFILE', home)
   Object.defineProperty(process, 'platform', { value: 'darwin' })

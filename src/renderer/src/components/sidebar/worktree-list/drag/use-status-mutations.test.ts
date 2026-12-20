@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import type { PublicKnownRuntimeEnvironment } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
@@ -102,7 +102,7 @@ beforeEach(() => {
 })
 
 describe('dropWorktreesOnWorkspaceBoard', () => {
-  it('reports the copy a column refuses while still moving the one it takes', () => {
+  it('reports the copy a column refuses while still moving the one it takes', async () => {
     const { mutations, updateWorktreesMeta } = renderMutations()
 
     act(() =>
@@ -118,7 +118,7 @@ describe('dropWorktreesOnWorkspaceBoard', () => {
       })
     )
 
-    expect(toastWarning).toHaveBeenCalledOnce()
+    await waitFor(() => expect(toastWarning).toHaveBeenCalledOnce())
     const [title, options] = toastWarning.mock.calls[0] ?? []
     expect(title).toContain('1 of 2')
     expect(options?.description).toContain('studio')
@@ -132,7 +132,7 @@ describe('dropWorktreesOnWorkspaceBoard', () => {
     )
   })
 
-  it('moves nothing and says why when the column refuses every dragged copy', () => {
+  it('moves nothing and says why when the column refuses every dragged copy', async () => {
     const { mutations, updateWorktreesMeta } = renderMutations()
 
     act(() =>
@@ -145,7 +145,7 @@ describe('dropWorktreesOnWorkspaceBoard', () => {
       })
     )
 
+    await waitFor(() => expect(toastWarning).toHaveBeenCalledOnce())
     expect(updateWorktreesMeta).not.toHaveBeenCalled()
-    expect(toastWarning).toHaveBeenCalledOnce()
   })
 })

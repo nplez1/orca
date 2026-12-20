@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the 2026-12-20 sync's fork own-skills scan cache additions pushed this upstream-owned file past its line budget. */
 // Coordinates session-level own-skill linking (launch + watched Windows Antigravity mid-chat sync).
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot, BotAgent } from '../../shared/bot-types'
@@ -22,6 +23,7 @@ import {
   type BotSkillsWatch
 } from './bot-own-skills-watch-store'
 import { botSessionAgent } from './bot-preamble'
+import { scanOwnSkills } from './bot-skill-roots'
 
 type TrackedRecord = Pick<AgentSessionRecord, 'sessionId' | 'provider' | 'location'>
 
@@ -267,6 +269,7 @@ export function createBotOwnSkillsTurnSync(deps: {
           activeLaunches.delete(bot.id)
         }
       }
+      await scanOwnSkills(bot).catch(() => undefined)
       if (!copyMode || disposed || isBotOwnSkillsSyncSuspended(bot.id)) {
         return
       }

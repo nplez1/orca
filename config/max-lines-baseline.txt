@@ -34,10 +34,13 @@ inline src/main/ai-vault/transcripts/session-transcript-reader.ts
 inline src/main/automations/automation-service.ts
 inline src/main/backend/core-runtime-activation.ts
 inline src/main/bots/bot-look-around-runner.ts
+inline src/main/bots/bot-own-skills-turn-sync.ts
+inline src/main/bots/bot-own-skills-watch.ts
 inline src/main/bots/bot-request-view.ts
 inline src/main/bots/bot-run-results.ts
 inline src/main/bots/bot-structured-session-wiring.ts
 inline src/main/bots/bot-tools-file.ts
+inline src/main/bots/bot-turn-context.ts
 inline src/main/claude/hooks/hook-settings.ts
 inline src/main/codex/configuration/homes/codex-home-paths.ts
 inline src/main/connector-cloud/connector-cloud-install.ts

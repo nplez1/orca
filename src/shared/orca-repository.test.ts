@@ -40,7 +40,6 @@ const PROJECT_LINK_SURFACES = [
   '../renderer/src/components/github-project/view/ProjectViewStates.tsx',
   '../renderer/src/components/settings/general/GeneralSupportSection.tsx',
   '../renderer/src/components/sidebar/sidebar-feedback/SidebarFeedbackDialog.tsx',
-  '../renderer/src/components/star-nag/StarNagToastHost.tsx',
   '../renderer/src/components/stats/ShareUsageButton.tsx',
   '../renderer/src/components/stats/share-card-utils.tsx',
   '../renderer/src/components/terminal-pane/errors/TerminalErrorToast.tsx'

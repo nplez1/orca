@@ -4,7 +4,6 @@ import { realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
-import { withoutByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { grantCodexProjectTrustOffMain } from '../../codex/trust/project-trust/codex-project-trust-worker-client'
 import { runExclusivelyForCodexTrustConfig } from '../../codex/trust/toml/codex-trust-config-mutation-queue'
@@ -133,9 +132,8 @@ function readTrustedConfig(configPath: string): TrustedConfigSource | null {
     return { text: null, config: {} }
   }
   try {
-    // Why the strip: a BOM is the editor's, not a syntax error; keeping it would make every later
-    // jsonc edit unverifiable and skip the grant.
-    const text = withoutByteOrderMark(readFileSync(configPath, 'utf-8'))
+    // Why raw: the editor's BOM must survive the edit, so the parser strips it only for validation.
+    const text = readFileSync(configPath, 'utf-8')
     // Why null and not `{}`: a top level that is not an object is not a config this path can extend,
     // and writing over it would drop whatever the agent keeps there. A corrupted config is the
     // user's to fix; the agent rewrites the file itself after the user accepts the prompt.
@@ -191,10 +189,11 @@ async function appendTrustedConfigEntry(args: TrustedEntryConfig): Promise<void>
       return
     }
     const existing = trustedEntries(source.config, args.key)
-    const nextText = existing.includes(absPath) ? null : withTrustedEntry(source, args.key, absPath)
-    if (nextText === null) {
+    const written = existing.includes(absPath) ? null : withTrustedEntry(source, args.key, absPath)
+    if (written === null) {
       return
     }
+    const nextText = written.endsWith('\n') ? written : `${written}\n`
     if (!existsSync(args.configDir)) {
       mkdirSync(args.configDir, { recursive: true, mode: 0o700 })
     }

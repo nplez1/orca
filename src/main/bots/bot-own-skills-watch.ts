@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the 2026-12-20 sync's fork own-skills scan cache additions pushed this upstream-owned file past its line budget. */
 // Per-bot recursive fs.watch attach and O(1) root identity probing for Windows Antigravity skills.
 import { watch } from 'node:fs'
 import { lstat, realpath } from 'node:fs/promises'
@@ -7,6 +8,7 @@ import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-a
 import { watchedDirectoryDeletionCheck } from '../../shared/file-watch/windows-deleted-directory-watch'
 import { realFolderUnderRoot } from '../filesystem/real-folder-under-root'
 import { isBotOwnSkillsSyncSuspended } from './bot-own-skills-suspend'
+import { invalidateOwnSkillsScan, setOwnSkillsWatchActive } from './bot-skill-roots'
 import {
   closeNativeSkillsWatcher,
   markSkillsWatchDirtyAll,
@@ -177,6 +179,7 @@ export function attachBotSkillsWatcher(
       entry.skillsDir = skillsDir
       const setNonWatching = (mode: 'missing-skills-dir' | 'fallback') => {
         closeNativeSkillsWatcher(entry)
+        setOwnSkillsWatchActive(entry.home, false)
         entry.skillsDirIdentity = null
         entry.mode = mode
         if (markDirtyOnAttach) {
@@ -216,6 +219,7 @@ export function attachBotSkillsWatcher(
             return
           }
           hooks.touchWatch(entry)
+          invalidateOwnSkillsScan(entry.home)
           if (isRootDeleted(eventType, filename)) {
             closeNativeSkillsWatcher(entry)
             entry.skillsDirIdentity = null
@@ -283,6 +287,7 @@ export function attachBotSkillsWatcher(
           return
         }
         entry.watcher = null
+        setOwnSkillsWatchActive(entry.home, false)
         entry.skillsDirIdentity = null
         entry.mode = 'missing-skills-dir'
         markSkillsWatchDirtyAll(entry)
@@ -291,6 +296,7 @@ export function attachBotSkillsWatcher(
       entry.watcher = nativeWatcher
       entry.skillsDirIdentity = identity
       entry.mode = 'watching'
+      setOwnSkillsWatchActive(entry.home, true)
       if (markDirtyOnAttach || entry.dirtyAll || entry.dirtyEntries.size > 0) {
         if (markDirtyOnAttach) {
           markSkillsWatchDirtyAll(entry)

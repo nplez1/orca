@@ -1,12 +1,12 @@
 import {
-  applyEdits,
   createScanner,
-  modify,
   parse as parseJsonc,
   parseTree,
   type Node,
   type ParseError
 } from 'jsonc-parser'
+import { editJsoncPath } from '../../../shared/json/jsonc-edit'
+import { withoutByteOrderMark } from '../../../shared/text/byte-order-mark'
 
 // Agents own these configs and may write them as JSONC (Copilot 1.0.105 heads its config.json with
 // `//` lines, #165), so edits touch only the trust array and keep comments, keys and line endings.
@@ -16,7 +16,7 @@ export type AgentTrustConfigKey = 'trustedFolders' | 'trustedWorkspaces'
 /** The config's top-level object, or null when it is not one. Throws, like JSON.parse, on a syntax error. */
 export function parseAgentTrustConfig(text: string): Record<string, unknown> | null {
   const errors: ParseError[] = []
-  const parsed: unknown = parseJsonc(text, errors)
+  const parsed: unknown = parseJsonc(withoutByteOrderMark(text), errors)
   if (errors.length > 0) {
     throw new SyntaxError(`Invalid JSONC at offset ${errors[0].offset}`)
   }
@@ -36,17 +36,11 @@ export function appendAgentTrustEntry(
     return null
   }
   const current = before[key]
-  const eol = text.includes('\r\n') ? '\r\n' : '\n'
-  const next = applyEdits(
+  const next = editJsoncPath(
     text,
-    modify(
-      text,
-      Array.isArray(current) ? [key, -1] : [key],
-      Array.isArray(current) ? entry : [entry],
-      {
-        formattingOptions: { insertSpaces: true, tabSize: 2, eol }
-      }
-    )
+    Array.isArray(current) ? [key, -1] : [key],
+    Array.isArray(current) ? entry : [entry],
+    Array.isArray(current) ? { isArrayInsertion: true } : undefined
   )
   const expected = [...(Array.isArray(current) ? current : []), entry]
   try {

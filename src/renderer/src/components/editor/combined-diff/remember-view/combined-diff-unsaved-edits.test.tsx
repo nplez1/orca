@@ -340,8 +340,33 @@ function editorOver(model: monaco.editor.ITextModel) {
     onDidDispose: noDispose,
     onDidChangeConfiguration: noDispose,
     getRawOptions: () => ({}),
+    getOption: () => 19,
     updateOptions: () => {},
+    getDomNode: () => container,
     getContainerDomNode: () => container,
+    getTopForLineNumber: (line: number) => (line - 1) * 19,
+    getScrollTop: () => 0,
+    setScrollTop: () => {},
+    getScrollHeight: () => 0,
+    getLayoutInfo: () => ({ height: 400, contentLeft: 60 }),
+    getSelection: () => null,
+    focus: () => {},
+    deltaDecorations: () => [],
+    createDecorationsCollection: () => ({ set: () => {}, clear: () => {} }),
+    changeViewZones: (
+      callback: (accessor: {
+        addZone: (zone: object) => string
+        removeZone: (id: string) => void
+        layoutZone: () => void
+      }) => void
+    ) => callback({ addZone: () => 'zone', removeZone: () => {}, layoutZone: () => {} }),
+    getTargetAtClientPoint: () => null,
+    onMouseMove: noDispose,
+    onMouseLeave: noDispose,
+    onMouseDown: noDispose,
+    onDidChangeCursorSelection: noDispose,
+    onDidLayoutChange: noDispose,
+    onDidScrollChange: noDispose,
     getAction: () => null
   }
 }

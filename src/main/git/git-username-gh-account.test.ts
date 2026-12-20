@@ -25,10 +25,11 @@ function gitConfig(
   overrides: Record<string, string> = {}
 ): (argv: string[]) => Promise<{ stdout: string; stderr: string }> {
   const values: Record<string, string> = {
-    remote: 'origin',
+    'remote -v':
+      'origin\tgit@github.com:acme/repo.git (fetch)\norigin\tgit@github.com:acme/repo.git (push)',
     'branch --show-current': 'feature',
     'config --get branch.feature.remote': 'origin',
-    'remote get-url origin': 'git@github.com:acme/repo.git',
+    'remote get-url -- origin': 'git@github.com:acme/repo.git',
     'config --get user.name': '',
     ...overrides
   }
@@ -72,7 +73,10 @@ describe('git username account binding', () => {
       username: 'ambient-user',
       authoritative: true
     })
-    expect(mocks.ghExec).toHaveBeenCalledWith(['api', 'user', '-q', '.login'], expect.anything())
+    expect(mocks.ghExec).toHaveBeenCalledWith(
+      ['api', '--cache', '60s', 'user', '-q', '.login'],
+      expect.anything()
+    )
   })
 
   it('keeps an explicit github.user config ahead of the binding', async () => {

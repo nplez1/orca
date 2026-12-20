@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the 2026-12-20 sync's fork own-skills scan cache additions pushed this upstream-owned file past its line budget. */
 // A running bot chat hears of outside memory changes and receipts its own committed writes.
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import {
@@ -74,6 +75,7 @@ export function createBotTurnContext(
   const readTopics = (folder: string): Promise<BotMemoryTopics> => readBotMemoryTopics(fs, folder)
   // Per session, in memory: after a host restart, `launched` says what the relaunched agent read.
   const given = new Map<string, Given>()
+  const listedThisTurn = new Set<string>()
   const compactions = new Map<string, number>()
   const compactionGeneration = (sessionId: string) => compactions.get(sessionId) ?? 0
   const turnEnd = createBotTurnEndWait(given, turnEndWaitMs)
@@ -98,12 +100,19 @@ export function createBotTurnContext(
     }
   }
   /** A project linked or unlinked since launch makes the list the agent should have now. */
-  const relinked = async (sessionId: string, entry: Given): Promise<Given> => {
-    const next = await relinkedSkills(linkedSkills, sessionId, entry)
+  const relinked = async (sessionId: string, entry: Given, rescan: boolean): Promise<Given> => {
+    const next = await relinkedSkills(linkedSkills, sessionId, entry, rescan)
     if (next) {
       update(sessionId, next)
     }
     return given.get(sessionId) ?? entry
+  }
+  const firstUpdateThisTurn = (sessionId: string): boolean => {
+    if (listedThisTurn.has(sessionId)) {
+      return false
+    }
+    listedThisTurn.add(sessionId)
+    return true
   }
   /** Orca's Tools and Rules, under the bot's current name, go first, where they outrank memory. */
   const withOrcaRules = (sessionId: string, entry: Given, held: Held, plan: TurnPlan | null) => {
@@ -118,6 +127,7 @@ export function createBotTurnContext(
   }
   return {
     launched: (sessionId, botId, folder, files, delivered, orcaRules, resumed, recordedKeys) => {
+      listedThisTurn.delete(sessionId)
       if (!resumed) {
         turnEnd.clear(sessionId)
         firstRunEnd.clear(sessionId)
@@ -180,8 +190,9 @@ export function createBotTurnContext(
       update(sessionId, rewoundBotTurnFiles(stored, held))
       const recorded = given.get(sessionId) ?? stored
       const receiptVersion = record.version(stored.botId)
+      const rescan = firstUpdateThisTurn(sessionId)
       const [entry, files, topics, unanswered] = await Promise.all([
-        relinked(sessionId, stored),
+        relinked(sessionId, stored, rescan),
         readBotHomeFiles(fs, stored.folder),
         readTopics(stored.folder),
         unansweredQuestionNote(sessionId, stored.botId, message, undefined, recorded).catch(
@@ -236,8 +247,9 @@ export function createBotTurnContext(
       update(sessionId, rewoundBotTurnFiles(stored, held))
       const recorded = given.get(sessionId) ?? stored
       const receiptVersion = record.version(stored.botId)
+      const rescan = firstUpdateThisTurn(sessionId)
       const [entry, files, work, topics, recent, unanswered] = await Promise.all([
-        relinked(sessionId, stored),
+        relinked(sessionId, stored, rescan),
         readBotHomeFiles(fs, stored.folder),
         workNote(sessionId, message).catch(() => null),
         readTopics(stored.folder),
@@ -289,10 +301,13 @@ export function createBotTurnContext(
         })
       })
     },
-    handedOver: (sessionId) =>
-      markTurnActive(sessionId, { memoryAtStart: null, topicsAtStart: null, receiptAtStart: null }),
+    handedOver: (sessionId) => {
+      listedThisTurn.delete(sessionId)
+      markTurnActive(sessionId, { memoryAtStart: null, topicsAtStart: null, receiptAtStart: null })
+    },
     turnRunning: (sessionId) => markTurnActive(sessionId),
     turnReplied: (sessionId, turnId, readItems) => {
+      listedThisTurn.delete(sessionId)
       const entry = given.get(sessionId)
       const done = entry?.firstRunRulesGiven
         ? firstRun.turnReplied(entry.botId, sessionId, turnId, readItems)
@@ -302,6 +317,7 @@ export function createBotTurnContext(
       }
     },
     turnEnded: (sessionId, turnId, readItems, writeNote, _ended, recordBotContextKeys) => {
+      listedThisTurn.delete(sessionId)
       const memory = { fs, chats, record, given, update, readTopics, compactionGeneration }
       const done = endBotTurnMemory(
         memory,
