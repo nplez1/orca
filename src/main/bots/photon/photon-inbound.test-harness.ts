@@ -46,6 +46,10 @@ export type HarnessOptions = {
   failSend?: boolean
   /** The clock the inbox judges its retry horizon by. */
   now?: () => number
+  /** A reply that answers a pending prompt; null leaves it as an ordinary message. */
+  answerPrompt?: (input: { chatId: string; text: string }) => Promise<{ promptId: string } | null>
+  /** Called once a new conversation is bound to its chat. */
+  chatBound?: (chatId: string) => void
 }
 
 export function inboundHarness(userDataPath: string, options: HarnessOptions = {}) {
@@ -90,6 +94,10 @@ export function inboundHarness(userDataPath: string, options: HarnessOptions = {
       }
       calls.push({ kind: 'send', chatId, text, person })
     },
+    ...(options.answerPrompt
+      ? { answerPrompt: ({ chatId, text }) => options.answerPrompt!({ chatId, text }) }
+      : {}),
+    ...(options.chatBound ? { chatBound: ({ chatId }) => options.chatBound!(chatId) } : {}),
     log: () => {}
   })
   return { inbound, calls, inbox, cursors, threads, store, unknownSenders, parked }
