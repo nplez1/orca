@@ -109,11 +109,12 @@ export const getAccountProviderSections = createLocalizedCatalog(
         ...switchCopy(openCodeTitle),
         // The key remounts the body on an account-scope change, so one host's roster
         // cannot leak into another's.
-        renderBody: ({ accountOwner, accountOwnerKey }) => (
+        renderBody: ({ accountOwner, accountOwnerKey, pausedAccounts }) => (
           <ManagedDataAccountsSection
             key={`opencode:${accountOwnerKey}`}
             provider="opencode"
             target={accountOwner}
+            {...(pausedAccounts ? { pausedAccounts } : {})}
           />
         )
       },
@@ -125,11 +126,12 @@ export const getAccountProviderSections = createLocalizedCatalog(
         searchEntries: getAccountsDevinManagedSearchEntries,
         selfHeaded: true,
         ...switchCopy(devinTitle),
-        renderBody: ({ accountOwner, accountOwnerKey }) => (
+        renderBody: ({ accountOwner, accountOwnerKey, pausedAccounts }) => (
           <ManagedDataAccountsSection
             key={`devin:${accountOwnerKey}`}
             provider="devin"
             target={accountOwner}
+            {...(pausedAccounts ? { pausedAccounts } : {})}
           />
         )
       },

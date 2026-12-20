@@ -177,8 +177,8 @@ export function useChecksDetailTimer({
                 // a wake is a foreground read), while `suppressLoading` is the fork's "rows already shown":
                 // it is only ever set true, and the callee's own default covers the rest.
                 fetchGitLabDetails({
-                  background: !shown,
-                  ...(prevChecksRef.current !== '' ? { suppressLoading: true } : {})
+                  background: true,
+                  suppressLoading: !shown || prevChecksRef.current !== ''
                 })
               : fetchChecks({
                   force,

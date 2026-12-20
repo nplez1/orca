@@ -225,6 +225,7 @@ patchedDependencies:
   monaco-editor@0.55.1: 3c6398e9fdb7857b798c8706317ea00b6b4fd7a948f7dcca6e19a7802da619dc
   node-pty@1.1.0: 29b6c2059f4933cdf4a167eea04b6c9f07a61b61ef825d8776f548f2b43510fd
   pdfjs-dist@6.3.289: 424fde648e16c965ce45c55bdda49ecb3a4aa992c856900714c841c3f13f8415
+  picomatch@4.0.4: 76f93480db68f4e3e460f56ccd209911ee596325ff3ae5fcf356a454d36536f8
   picomatch@4.0.7: 7c143f96c9f5a7cdcd18331c90fbedd016aef8b782982a2a6a015fa4087bf28c
   prosemirror-view@1.42.3: 3340ccbcc4e3302f3ae1c0eda3911015966add2e7e0df76abd89fbef4f3902f7
   serve-sim@0.1.50: 9a364f1fb9cb0ab28053784f3cef26e4b0bc3ca59571db7cc21fd5eb74802157
@@ -13580,7 +13581,7 @@ snapshots:
     dependencies:
       commander: 14.0.3
       listr2: 9.0.5
-      picomatch: 4.0.4
+      picomatch: 4.0.4(patch_hash=76f93480db68f4e3e460f56ccd209911ee596325ff3ae5fcf356a454d36536f8)
       string-argv: 0.3.2
       tinyexec: 1.1.2
       yaml: 2.9.1
@@ -14580,7 +14581,7 @@ snapshots:
 
   picocolors@1.1.1: {}
 
-  picomatch@4.0.4: {}
+  picomatch@4.0.4(patch_hash=76f93480db68f4e3e460f56ccd209911ee596325ff3ae5fcf356a454d36536f8): {}
 
   picomatch@4.0.7(patch_hash=7c143f96c9f5a7cdcd18331c90fbedd016aef8b782982a2a6a015fa4087bf28c): {}
 

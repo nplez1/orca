@@ -1,14 +1,11 @@
 import { classifyRemotePairingHostname } from './pairing/remote-pairing-address'
+import { isRemoteRuntimeUnreachableMessage } from './remote-runtime-client-error-classification'
 import { REMOTE_RUNTIME_CONNECT_FAILURE_PHRASE } from './remote-runtime-connect-bound'
 import { isTailscaleEndpoint } from './remote-runtime-tailscale-hint'
 
 /** Pure guidance shared by desktop/web presentation paths; keep copy out of error constructors consumed by CLI/logs/mobile. */
 
 const TAILSCALE_DOWNLOAD_URL = 'https://tailscale.com/download'
-
-// Only unreachable-runtime errors have a Tailscale remedy; preserve auth/protocol errors.
-export const REMOTE_RUNTIME_UNREACHABLE_RE =
-  /could not connect to the remote orca runtime|remote orca runtime closed the connection|timed out (?:waiting for|while connecting to) the remote orca runtime/i
 
 /** Tailnet endpoints need reachability guidance; saved tokens survive restarts, so re-pair only for new devices. */
 const TAILNET_ENDPOINT_HINT =
@@ -38,7 +35,8 @@ export function withRemoteRuntimeConnectionHint(
   message: string,
   endpoint: string | null | undefined
 ): string {
-  if (!REMOTE_RUNTIME_UNREACHABLE_RE.test(message)) {
+  // Only unreachable-runtime errors have a Tailscale remedy; preserve auth/protocol errors.
+  if (!isRemoteRuntimeUnreachableMessage(message)) {
     return message
   }
   // Deduplicate exact hint suffixes; the endpoint itself may contain “tailscale”.
