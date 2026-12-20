@@ -54,7 +54,7 @@
 2 src/main/codex/structured/launch/codex-structured-orca-hooks-off.ts
 12 src/main/codex/trust/hooks/codex-hook-hash-lookup.ts
 0 src/main/codex/trust/hooks/codex-hook-trust-derivation.ts
-16 src/main/codex/trust/hooks/hook-trust-promotion.ts
+14 src/main/codex/trust/hooks/hook-trust-promotion.ts
 0 src/main/codex/trust/toml/config-toml-project-trust.ts
 17 src/main/codex/trust/toml/config-toml-trust.ts
 8 src/main/command-code/hook-service.ts
@@ -99,8 +99,8 @@
 1 src/main/host-sync/host-settings-credential-ports.ts
 7 src/main/host-sync/host-settings-jenkins-port.ts
 9 src/main/host-sync/host-settings-jira-port.ts
-13 src/main/index.ts # fork's own startup path (resolveOsOpenedDocuments -> filesystem-auth realpathSync) is the extra reference above upstream's base 12; all one-shot startup
-8 src/main/ipc/app.ts
+12 src/main/index.ts # fork's own startup path (resolveOsOpenedDocuments -> filesystem-auth realpathSync) is the extra reference above upstream's base 12; all one-shot startup
+7 src/main/ipc/app.ts
 8 src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts
 3 src/main/ipc/ephemeral-vm/lazy-ephemeral-vm-handlers.ts # the fork's one-shot interrupted-provision flagging at startup (flagInterruptedEphemeralVmProvisioning reads shared/ephemeral-vm-provisioning-attempts.ts, which probes synchronously) joins upstream's one-shot reconcile and lazy group load; the session that never opens the VM UI is the one that must still flag them — LOCAL-PATCHES.md § local(vm)
 1 src/main/ipc/filesystem/access/filesystem-allowed-roots.ts
@@ -117,7 +117,7 @@
 7 src/main/ipc/worktrees/floating-workspace-directory.ts
 1 src/main/ipc/worktrees/listing/register-worktree-catalog-handlers.ts
 1 src/main/ipc/worktrees/paths/worktree-logic.ts
-3 src/main/ipc/worktrees/worktree-remote.ts
+2 src/main/ipc/worktrees/worktree-remote.ts
 2 src/main/jcode/hook-config.ts
 9 src/main/jcode/hook-service.ts
 2 src/main/jenkins/jenkins-build-details.ts
@@ -147,6 +147,8 @@
 0 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
 1 src/main/rate-limits/service/service-window-lifecycle.ts # fork's hasZcodePlanApiKey reads the fork home-directory probe (local(identity)); upstream's merged lifecycle now calls it on the active-window path
 3 src/main/runtime/orca-runtime-get-status.ts
+19 src/main/runtime/orchestration/db/orchestration-db.ts # fork schema-newer guard restored after review; one-shot startup
+5 src/main/runtime/orchestration/db/schema/migrate.ts
 3 src/main/runtime/rpc/methods/host-settings.ts
 1 src/main/runtime/runtime-host-mode-capabilities.ts
 2 src/main/runtime/terminal/launch/agent-launch-scope-runtime.ts
@@ -185,5 +187,3 @@
 1 src/shared/managed-pi-extension-file.ts
 6 src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-doctor.ts
 1 src/shared/remote-runtime/host-store/runtime-environment-rename.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-19 src/main/runtime/orchestration/db/orchestration-db.ts # fork schema-newer guard restored after review; one-shot startup
-5 src/main/runtime/orchestration/db/schema/migrate.ts

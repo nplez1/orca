@@ -8,6 +8,8 @@ export const rightSidebarPanelLoaders = {
   checks: () => import('./checks-panel/ChecksPanel'),
   ports: () => import('./ports/PortsPanel'),
   vault: () => import('./ai-vault/panel/AiVaultSidebarPanel'),
+  summary: () => import('./SessionSummaryPane'),
+  issue: () => import('./IssuePane'),
   workspaces: () => import('./folder-workspaces/FolderWorkspaceWorktreesPanel'),
   prChecks: () => import('./hosted-review/folder-checks/FolderWorkspacePrChecksPanel'),
   botActivity: () => import('../bots/BotActivityPanel'),
@@ -43,6 +45,12 @@ export function preloadRightSidebarPanel(
       break
     case 'vault':
       void rightSidebarPanelLoaders.vault().catch(ignore)
+      break
+    case 'summary':
+      void rightSidebarPanelLoaders.summary().catch(ignore)
+      break
+    case 'issue':
+      void rightSidebarPanelLoaders.issue().catch(ignore)
       break
     case 'workspaces':
       void rightSidebarPanelLoaders.workspaces().catch(ignore)

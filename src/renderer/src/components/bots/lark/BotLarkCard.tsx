@@ -259,6 +259,7 @@ export function BotLarkCard(p: {
               type="button"
               variant="link"
               size="inlineText"
+              data-link-url={larkAppPermissionsUrl(app.region, app.appId)}
               onClick={() => openAppHttpLink(larkAppPermissionsUrl(app.region, app.appId))}
             >
               {t('bots.lark.connection.openPermissions', 'Open {{service}} permissions', {

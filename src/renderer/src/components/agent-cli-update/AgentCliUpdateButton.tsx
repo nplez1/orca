@@ -124,6 +124,7 @@ function AgentCliOpenUpdateButton({
         type="button"
         variant="outline"
         size="xs"
+        data-link-url={url}
         aria-label={t('statusBar.attention.actionFor', '{{action}}, {{name}}', {
           action: t('agentCliUpdate.openInstructions', 'Open update instructions'),
           name: label

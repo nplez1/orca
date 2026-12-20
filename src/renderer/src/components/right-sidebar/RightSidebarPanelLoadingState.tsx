@@ -18,6 +18,10 @@ export function getRightSidebarTabLabel(
       return t('auto.components.right.sidebar.index.ports', 'Ports')
     case 'vault':
       return t('auto.components.right.sidebar.index.vault', 'AI Vault')
+    case 'summary':
+      return t('activity.sessionSummary.label', 'Session summary')
+    case 'issue':
+      return t('auto.components.right.sidebar.index.issue', 'Issue')
     case 'workspaces':
       return t('auto.components.right.sidebar.index.workspaces', 'Workspaces')
     case 'pr-checks':
