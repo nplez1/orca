@@ -6531,7 +6531,7 @@ optional.
 | `pnpm-workspace.yaml`                                              | `allowBuilds`                            | `protobufjs: false`; 7.6.6's postinstall only warns, and pnpm 12 makes an undecided script fatal                     |
 | `pnpm-lock.yaml`                                                   | generated                                | the two additions and that override                                                                                  |
 
-**Fork-owned, all the logic** (`src/main/bots/photon/`, fifteen modules with tests):
+**Fork-owned, all the logic** (`src/main/bots/photon/`, seventeen modules with tests):
 
 - `photon-contract.ts` — the endpoint table as one file: the pinned `Photon-Version` (`2026-07-01`), the
   stream path and event names, and a zod schema for every shape Orca reads. A wrong guess about a Beta
@@ -6547,6 +6547,10 @@ optional.
 - `photon-provisioning.ts`, `photon-teardown.ts`, `photon-send.ts`, `photon-service.ts`,
   `photon-runtime.ts`, `photon-chat-replies.ts` — the saga and its reconciler, the two teardown weights, the
   send path, and the surface the RPC methods and the turn-end hook call.
+- `photon-prompt-text.ts`, `photon-prompts.ts` — a pending Orca question or approval rendered as an iMessage
+  with numbered choices, and a text reply (`1`, an option label, comma-separated numbers for multi-select,
+  free text, or one line per question) answered through the host's `respondToPrompt`; the turn-end sender
+  now strips the bot quiet marker, so a `NO_REPLY` turn never reaches the person.
 
 **What this does not claim.** Beta is a **preview**: replay is limited to an unpublished retention window
 and is **not** exactly-once, which is why dedupe by message id is mandatory rather than an optimisation. A
@@ -6585,7 +6589,10 @@ ignored with the cursor still advanced, the cursor held when the turn could not 
 after a restart, a handled replay absorbed, a gap resumed), `photon-send.test.ts` (one send for sixteen
 progress items, a long answer folded to one attachment, a cold start refused, a failed send kept and
 retried with the same key), `photon-turn-result.test.ts` (the turn's own message, not a later turn's; a
-progress-only turn sending nothing), and `photon-service.test.ts` (creating before connecting refused with
+progress-only turn sending nothing; a quiet `NO_REPLY` turn and a trailing marker stripped),
+`photon-prompt-text.test.ts` (number/label/free-text/multi-select/multi-question/approval formatting and
+parsing), `photon-prompts.test.ts` (one post per pending prompt, answering through the host, stale and
+invalid answers, its own prompt-feed subscriber id), and `photon-service.test.ts` (creating before connecting refused with
 a sentence that says what to do, the opt-in key, one project, add and release, the `orca bot connectors`
 row, a bot delete keeping the project, and no row for a bot with no project). Everything network-facing ran
 against a **real loopback HTTP server** (`photon-fake-server.test-fixture.ts`) with knobs to fail a key

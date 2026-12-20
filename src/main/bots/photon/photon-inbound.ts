@@ -61,12 +61,25 @@ export type PhotonInboundDeps = {
     text: string
     person: BotRequestPerson
   }) => Promise<void>
+  /** A reply to the chat's pending prompt; null forwards the text as an ordinary message. */
+  answerPrompt?: (input: {
+    botId: string
+    conversationId: string
+    chatId: string
+    text: string
+    messageId: string
+    person: BotRequestPerson
+  }) => Promise<{ promptId: string } | null>
+  /** A conversation was just bound to the chat that answers it. */
+  chatBound?: (input: { botId: string; conversationId: string; chatId: string }) => void
   log?: (message: string, ...rest: unknown[]) => void
 }
 
 export type PhotonInboundOutcome =
   /** The message started a new chat, or continued the one its conversation already had. */
   | { kind: 'ran'; messageId: string; chatId: string; continued: boolean }
+  /** The message answered the chat's pending prompt instead of starting a turn. */
+  | { kind: 'answered'; messageId: string; chatId: string; promptId: string }
   /** A replay of something Orca already handled, or of a delivery already in hand; nothing ran. */
   | { kind: 'replayed'; messageId: string }
   /** Recorded, deliberately not acted on: the sender is not one of the bot's people. */
@@ -196,6 +209,19 @@ export class PhotonInbound {
     try {
       const known = await threads.chatIdFor(input.botId, input.message.conversationId)
       if (known) {
+        const answered = await this.deps.answerPrompt?.({
+          botId: input.botId,
+          conversationId: input.message.conversationId,
+          chatId: known,
+          text: input.message.text,
+          messageId,
+          person
+        })
+        if (answered) {
+          await inbox.markHandled(input.projectId, messageId)
+          await this.advance(input, messageId)
+          return { kind: 'answered', messageId, chatId: known, promptId: answered.promptId }
+        }
         await this.deps.sendToChat({
           botId: input.botId,
           chatId: known,
@@ -216,6 +242,11 @@ export class PhotonInbound {
       await threads.bind(input.botId, input.message.conversationId, {
         chatId: started.chatId,
         handle: normalisePhotonHandle(input.message.sender.handle)
+      })
+      this.deps.chatBound?.({
+        botId: input.botId,
+        conversationId: input.message.conversationId,
+        chatId: started.chatId
       })
       await inbox.markHandled(input.projectId, messageId)
       await this.advance(input, messageId)

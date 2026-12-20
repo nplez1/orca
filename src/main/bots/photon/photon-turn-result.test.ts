@@ -78,6 +78,28 @@ describe("a finished turn's answer", () => {
     expect(photonTurnResultText(rows([]))).toBeNull()
   })
 
+  it('treats the bot quiet marker as no answer, never as a message', () => {
+    const text = photonTurnResultText(
+      rows([
+        item('u1', asked('anything for me?')),
+        item('t1', turn('u1')),
+        item('a1', said('NO_REPLY'), 't1')
+      ])
+    )
+    expect(text).toBeNull()
+  })
+
+  it('strips a trailing quiet marker from an answer that also said something', () => {
+    const text = photonTurnResultText(
+      rows([
+        item('u1', asked('is it green?')),
+        item('t1', turn('u1')),
+        item('a1', said('The build is green.\n\nNO_REPLY'), 't1')
+      ])
+    )
+    expect(text).toBe('The build is green.')
+  })
+
   it('reads the record whose turn id matches, not the newest one, when a second text is queued', () => {
     // Deliveries queue, so turn 2 can write its record before turn 1's end is read — and the read sits
     // behind an `await`. Selecting the newest record and refusing when it is not ours dropped turn 1's

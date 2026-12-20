@@ -3,6 +3,7 @@
 // turn's last assistant message, and everything else about the turn — progress items, tool calls,
 // status lines — is not something to send. Nothing runs unless the chat is one this channel opened, so a
 // bot's ordinary chats never post anywhere.
+import { quietBotResultText } from '../../../shared/bot-quiet-result'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { rootAssistantProse } from '../../../shared/agent-session/requests/structured-agent-session-latest-request'
@@ -60,7 +61,7 @@ export function photonTurnResultText(rows: TurnEndedRows, turnId?: string): stri
   if (!mine) {
     return null
   }
-  const prose = turnAssistantMessage(rows.items, mine.itemId).trim()
+  const prose = quietBotResultText(turnAssistantMessage(rows.items, mine.itemId).trim()).trim()
   return prose.length > 0 ? prose : null
 }
 

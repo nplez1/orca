@@ -102,6 +102,48 @@ describe('an inbound message', () => {
     expect(test.calls[0]?.person.role).toBe('member')
   })
 
+  it('answers the chat’s pending prompt without starting a turn', async () => {
+    const test = harness({
+      answerPrompt: async ({ text }) => (text === '2' ? { promptId: 'p1' } : null)
+    })
+    await test.threads.bind('b1', 'conv_1', { chatId: 'chat_1', handle: '+15551230000' })
+    const outcome = await test.inbound.handle({
+      botId: 'b1',
+      projectId: 'p1',
+      seq: 41,
+      message: message({ text: '2' })
+    })
+
+    expect(outcome).toEqual({
+      kind: 'answered',
+      messageId: 'msg_1',
+      chatId: 'chat_1',
+      promptId: 'p1'
+    })
+    expect(test.calls).toEqual([])
+    expect(await test.cursors.read('p1')).toBe(41)
+  })
+
+  it('forwards a message as usual when no prompt takes it', async () => {
+    const test = harness({ answerPrompt: async () => null })
+    await test.threads.bind('b1', 'conv_1', { chatId: 'chat_1', handle: '+15551230000' })
+    await test.inbound.handle({
+      botId: 'b1',
+      projectId: 'p1',
+      seq: 41,
+      message: message({ text: 'and the tests?' })
+    })
+
+    expect(test.calls).toMatchObject([{ kind: 'send', chatId: 'chat_1', text: 'and the tests?' }])
+  })
+
+  it('tells the listener when a new conversation binds its chat, so a prompt raised during binding still posts', async () => {
+    const bound: string[] = []
+    const test = harness({ chatBound: (chatId) => bound.push(chatId) })
+    await test.inbound.handle({ botId: 'b1', projectId: 'p1', seq: 41, message: message() })
+    expect(bound).toEqual(['chat_1'])
+  })
+
   it('never turns an unknown handle into an instruction, and says the mirror is stale', async () => {
     const test = harness({ people: new Map() })
     const outcome = await test.inbound.handle({

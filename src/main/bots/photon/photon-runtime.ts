@@ -12,6 +12,7 @@ import type {
 } from '../../../shared/rpc-contract/bots-photon-params'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { runtimeBotChats, startBotSession } from '../bot-chat-session'
+import { runtimeChatHost } from '../../external-conversations/external-conversation-chat'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { PhotonApi } from './photon-api'
@@ -20,6 +21,7 @@ import { PhotonCursorStore } from './photon-cursor'
 import { PhotonInbound } from './photon-inbound'
 import { PhotonInbox } from './photon-inbox'
 import { PhotonOutbox } from './photon-outbox'
+import { PhotonPrompts } from './photon-prompts'
 import { PhotonProvisioner } from './photon-provisioning'
 import { PhotonSendPath } from './photon-send'
 import { PhotonService } from './photon-service'
@@ -69,6 +71,20 @@ export function photonChannel(runtime: OrcaRuntimeService): PhotonService {
   const threads = new PhotonThreadMap(store)
   const outbox = new PhotonOutbox(store)
   const api = new PhotonApi()
+  // Assigned once the service exists; the closures below only read it when a prompt or frame arrives.
+  let built: PhotonService | null = null
+  const prompts = new PhotonPrompts({
+    store,
+    threads,
+    chats: runtimeChatHost(runtime),
+    send: async (input) => {
+      const service = built
+      if (!service) {
+        throw new Error('the Photon channel is not ready')
+      }
+      return service.sendTurnResult(input)
+    }
+  })
   const inbound = new PhotonInbound({
     inbox,
     cursors,
@@ -117,7 +133,28 @@ export function photonChannel(runtime: OrcaRuntimeService): PhotonService {
           delivered.outcome.submission.reason ?? "The bot's chat did not take the prompt."
         )
       }
-    }
+    },
+    answerPrompt: async ({ botId, conversationId, chatId, text, messageId }) => {
+      const outcome = await prompts.answer(chatId, text)
+      if (outcome.kind === 'none') {
+        return null
+      }
+      const service = built
+      if (service) {
+        await service
+          .sendTurnResult({
+            botId,
+            conversationId,
+            text: outcome.kind === 'answered' ? `Selected: ${outcome.summary}` : outcome.message,
+            turnId: `prompt-reply:${messageId}`
+          })
+          .catch((error: unknown) =>
+            console.warn('[photon] could not confirm a prompt answer', error)
+          )
+      }
+      return { promptId: outcome.promptId }
+    },
+    chatBound: ({ chatId }) => prompts.notifyChatBound(chatId)
   })
 
   const spectrumSecrets = new PhotonSpectrumSecrets(getAppEnvironment().getPath('userData'))
@@ -154,8 +191,7 @@ export function photonChannel(runtime: OrcaRuntimeService): PhotonService {
       return { cancel: () => clearTimeout(handle) }
     }
   })
-  // Assigned once the service exists; the adapters below only read it when a frame arrives.
-  const built = new PhotonService({
+  const service = new PhotonService({
     store,
     api,
     inbox,
@@ -170,8 +206,10 @@ export function photonChannel(runtime: OrcaRuntimeService): PhotonService {
     spectrum,
     spectrumSecrets
   })
-  channels.set(runtime, built)
-  return built
+  built = service
+  channels.set(runtime, service)
+  prompts.startWatching()
+  return service
 }
 
 /** One row of the channel a bot has, as `orca bot connectors` and `bots.photon.status` read it. */
