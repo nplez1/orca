@@ -13,6 +13,7 @@ import type { PhotonSendOutcome } from './photon-send'
 export type PhotonConnectorReplyOutcome = {
   status: 'posted' | 'queued'
   place: string
+  local?: true
   notices?: string[]
 }
 
@@ -80,6 +81,7 @@ export async function postPhotonReply(
   return {
     status: 'queued',
     place: PLACE,
+    local: true,
     notices: [`Photon did not take it yet (${outcome.error}); it stays queued and retries.`]
   }
 }

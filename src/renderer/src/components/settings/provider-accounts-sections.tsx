@@ -331,7 +331,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       title: translate('auto.components.settings.CursorAccountsSection.title', 'Cursor'),
       description: translate(
         'auto.components.settings.CursorAccountsSection.subtitle',
-        'Shows your Cursor plan usage from the sign-in already on this computer. Orca only reads it — it never changes your Cursor login.'
+        'Orca reads plan usage from your local Cursor login without changing it.'
       ),
       Icon: CursorIcon,
       searchEntries: getAccountsCursorSearchEntries,
@@ -356,7 +356,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       description: translate(
         'auto.components.settings.ZcodePlanAccountsSection.subtitle',
-        'Track Z.AI or Zhipu (BigModel) GLM Coding Plan usage in the status bar. Save the plan API key here — no ZCode CLI setup needed.'
+        'Show GLM Coding Plan usage in the status bar with a Z.AI or Zhipu API key. No ZCode CLI required.'
       ),
       Icon: ZcodeIcon,
       searchEntries: getAccountsZcodePlanSearchEntries,
@@ -393,7 +393,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       // Why no body: Muse quota comes from the Muse CLI's own sign-in.
       description: translate(
         'settings.appearance.statusBar.museToggleDescription',
-        'Show Muse subscription quota from the Muse CLI.'
+        'Subscription quota from the Muse CLI.'
       ),
       Icon: MuseIcon,
       searchEntries: getAccountsMuseSearchEntries

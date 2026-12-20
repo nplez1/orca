@@ -11,9 +11,6 @@
         "1a06219d5c": null
       },
       "settings": {
-        "AccountsPane": {
-          "340d6f7a85": null
-        },
         "GeneralWorkspaceSettingsSection": {
           "0cda18153c": "Where each project's main checkout and its workspaces are created.",
           "9285cedcf2": "Flat",
@@ -207,6 +204,7 @@
     },
     "transitions": {
       "completeInJira": null,
+      "leadingWhitespace": null,
       "unsupported": null
     }
   }

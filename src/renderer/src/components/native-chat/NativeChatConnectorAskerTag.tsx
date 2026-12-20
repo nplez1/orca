@@ -23,7 +23,8 @@ export const CONNECTOR_SOURCE_ICONS: Record<
   discord: DiscordIcon,
   telegram: TelegramIcon,
   lark: LarkIcon,
-  imessage: IMessageIcon
+  imessage: IMessageIcon,
+  photon: IMessageIcon
 }
 
 /** "Sam Lee · Slack" over a message Orca delivered from a connector; opens where it was written. */

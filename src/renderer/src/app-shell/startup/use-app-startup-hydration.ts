@@ -10,6 +10,7 @@ import { useAppStore } from '../../store/index'
 import { hydrateStartupSessionStores, loadWorkspaceLayoutStreams } from './startup-session-stores'
 import { useStartupActions } from './use-app-startup-actions'
 import { waitForNativeChatDraftsAtStartup } from '../../components/native-chat/drafts/native-chat-draft-startup'
+import { createStartupWorktreeBatch } from '../../store/slices/worktrees/listing/worktree-refresh-pool'
 import { sweepRestoredCodexPanesForStaleAccounts } from '../../lib/agent-session/accounts/codex/codex-stale-pane-sweep'
 import { fetchWorkspaceSessionWithRuntimeHostOwners } from '../../lib/workspace/persistence/workspace-session-host-hydration'
 import { hydratePersistedUIAfterStartupRead } from './startup-ui-hydration'
@@ -184,8 +185,9 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
             sessionRead.runtimeHostIdByWorkspaceSessionKey,
             cachedWorktreeRepoIds
           )
+          const waitForStartupBatch = createStartupWorktreeBatch(hydrationRepos.length)
           await gitEnvironmentPromise
-          await hydrateStartupWorktrees(actions, hydrationRepos)
+          await hydrateStartupWorktrees(actions, hydrationRepos, waitForStartupBatch)
           return sessionRead
         })
         const layoutStreamsPromise = loadWorkspaceLayoutStreams()

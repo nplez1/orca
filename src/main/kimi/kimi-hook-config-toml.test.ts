@@ -180,7 +180,7 @@ it('round-trips hook examples in a user template when removing the real block', 
     START_MARKER,
     '[[hooks]]',
     'event = "Stop"',
-    'command = "/home/u/.orca/agent-hooks/kimi-hook.sh"',
+    'command = "/home/u/.orca-np/agent-hooks/kimi-hook.sh"',
     '# <<< orca-managed-kimi-hooks <<<',
     "'''",
     ''
@@ -192,7 +192,7 @@ it('round-trips hook examples in a user template when removing the real block', 
 it('never splices a command-owned header away from a multiline value it cannot delimit', () => {
   const text = [
     '[[hooks]]',
-    'command = "/home/u/.orca/agent-hooks/kimi-hook.sh"',
+    'command = "/home/u/.orca-np/agent-hooks/kimi-hook.sh"',
     'notes = """',
     '[[hooks]]',
     'event = "Stop"',

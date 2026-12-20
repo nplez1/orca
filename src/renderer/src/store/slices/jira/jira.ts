@@ -37,7 +37,10 @@ export const createJiraSlice: StateCreator<AppState, [], [], JiraSlice> = (set, 
       'lookupJiraIssueSummary',
       'fetchJiraIssue',
       'searchJiraIssues',
-      'listJiraIssues'
+      'listJiraIssues',
+      'searchJiraIssuePage',
+      'listJiraIssuePage',
+      'loadMoreJiraIssues'
     ],
     {
       checkJiraConnection: () => settleFailedJiraStatusCheck(set, get),

@@ -12,7 +12,10 @@ import {
 import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import { appliedWorktreeCatalogVersionPatch } from '../listing/worktree-catalog-version-state'
 import { translate } from '@/i18n/i18n'
-import { cleanupEphemeralVmRuntimesForDeleted } from '@/runtime/ephemeral-vm/ephemeral-vm-runtime-cleanup'
+import {
+  cleanupEphemeralVmRuntimesForDeleted,
+  type EphemeralVmCleanupSummary
+} from '@/runtime/ephemeral-vm/ephemeral-vm-runtime-cleanup'
 import { purgeOrphanedRuntimeSshProjects } from './orphaned-runtime-ssh-project-purge'
 import { completePreservedBranchCleanup } from './complete-preserved-branch-cleanup'
 import { preservedBranchCleanupKey } from '../../../../../../shared/git/branches/preserved-branch-cleanup'
@@ -20,7 +23,7 @@ import { preservedBranchRuntimeTargetByCleanupKey } from './preserved-branch-cle
 import { worktreeHostMatchOptions, worktreeMatchesHost } from '../listing/worktree-host-ownership'
 import { dropConfirmedHostRow } from './host-qualified-worktree-row-removal'
 
-type PreservedBranchWorktree = Pick<Worktree, 'displayName' | 'isMainWorktree'> | undefined
+type PreservedBranchWorktree = Pick<Worktree, 'displayName' | 'isMainWorktree' | 'path'> | undefined
 type RemoveWorktreeSliceResult = Awaited<ReturnType<WorktreeSlice['removeWorktree']>>
 
 /** Refuse remote collisions: older hosts strip hostId and may delete a different owner; local main ships with this renderer and honors it. TODO(STA-4343): gate worktree.rm host qualification like WORKTREE_CREATE_IDEMPOTENCY_RUNTIME_CAPABILITY. */
@@ -74,6 +77,8 @@ export async function completeSameIdHostScopedRemoval(args: {
   worktreeBeforeRemoval: PreservedBranchWorktree
   suppressPreservedBranchToast: boolean
   rowAlreadyDropped?: boolean
+  /** Reports the released machine, so this path narrates it exactly as the full one does. */
+  onRuntimeCleanup?: (cleanup: EphemeralVmCleanupSummary) => void
 }): Promise<Awaited<RemoveWorktreeSliceResult>> {
   const {
     set,
@@ -101,6 +106,7 @@ export async function completeSameIdHostScopedRemoval(args: {
   const runtimeCleanup = await cleanupEphemeralVmRuntimesForDeleted({
     hostScopedWorkspaces: [{ workspaceId: worktreeId, executionHostId: requiredExecutionHostId }]
   })
+  args.onRuntimeCleanup?.(runtimeCleanup)
   await purgeOrphanedRuntimeSshProjects(get, runtimeCleanup.destroyedSshTargetIds)
   if (!args.rowAlreadyDropped) {
     dropConfirmedHostRow(set, worktreeId, requiredExecutionHostId)

@@ -126,6 +126,7 @@ inline src/main/updater/lifecycle/updater-setup.ts
 inline src/main/window/clipboard/clipboard-ipc-handlers.ts
 inline src/main/worker-threads/worker-thread-request-queue.ts
 inline src/packages/process-host/src/run-process.ts
+inline src/preload/api/filesystem/filesystem-api.ts
 inline src/renderer/src/components/automations/hosts/automation-host-catalog.ts
 inline src/renderer/src/components/automations/runs/AutomationRunDetailsPage.tsx
 inline src/renderer/src/components/automations/runs/automation-run-error-copy.ts

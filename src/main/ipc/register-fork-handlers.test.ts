@@ -29,7 +29,7 @@ vi.mock('./session-summary', () => ({
 vi.mock('./ui-hang-diagnostics', () => ({
   registerUiHangDiagnosticsHandlers: mocks.registerUiHangDiagnosticsHandlers
 }))
-vi.mock('./deepseek-credentials', () => ({
+vi.mock('./accounts/deepseek-credentials', () => ({
   registerDeepSeekCredentialsHandlers: mocks.registerDeepSeekCredentialsHandlers
 }))
 vi.mock('./deepinfra-credentials', () => ({

@@ -39,7 +39,10 @@ export function notifyWorktreeCatalogChangedForPairedClients(repoId: string): vo
  * A catalog change this window made itself: the renderer already applied it, paired clients did
  * not. Shares this module's notifier with the watcher, the other producer of these changes.
  */
-export function notifyWorktreeCatalogChanged(mainWindow: BrowserWindow, repoId: string): void {
+export function notifyWorktreeCatalogChanged(
+  mainWindow: BroadcastableWindow | null,
+  repoId: string
+): void {
   notifyWorktreesChanged(mainWindow, repoId)
   notifyWorktreeCatalogChangedForPairedClients(repoId)
 }

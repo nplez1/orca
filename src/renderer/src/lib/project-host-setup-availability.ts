@@ -3,7 +3,7 @@ import {
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import type { ExecutionHostRegistryEntry } from '../../../shared/execution-host/execution-host-registry-entry'
-import { isHostLocalProjectId } from '../../../shared/project/host-setup/project-host-setup-projection'
+import { isRepoKeyedProjectId } from '../../../shared/project/host-setup/project-host-setup-projection'
 import {
   PROJECT_HOST_SETUP_RUNTIME_CAPABILITY,
   WORKSPACE_RUN_CONTEXT_RUNTIME_CAPABILITY
@@ -76,7 +76,7 @@ export function getProjectLocationUnavailableDetail(
   hostId: ExecutionHostId
 ): string | null {
   // Why: repo:<id> is a host-local key, so no other host can match the project it names.
-  if (isHostLocalProjectId(projectId)) {
+  if (isRepoKeyedProjectId(projectId)) {
     return translate(
       'auto.components.settings.RepositoryPane.projectNeedsRemote',
       'Add a remote to this project first'
@@ -90,22 +90,6 @@ export function getProjectLocationUnavailableDetail(
     )
   }
   return null
-}
-
-export function canSetProjectLocation(
-  projectId: string,
-  isAvailable: boolean,
-  pendingSetup: ProjectHostSetup | undefined,
-  hostId: ExecutionHostId
-): boolean {
-  // Cross-host setup links project identity; host-local repo:<id> has no match, so show status instead of a guaranteed error button.
-  if (!isAvailable || getProjectLocationUnavailableDetail(projectId, hostId) !== null) {
-    return false
-  }
-  if (!pendingSetup) {
-    return true
-  }
-  return pendingSetup.setupState === 'not-set-up' || pendingSetup.setupState === 'error'
 }
 
 export function getPendingSetupDetail(setup: ProjectHostSetup): string {

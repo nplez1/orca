@@ -11,7 +11,3 @@ export const SidebarBotsSection = lazyWithPreload(() =>
     default: module.SidebarBotsSection
   }))
 )
-
-export const AgentDashboardSidebarHost = lazyWithPreload(
-  () => import('../dashboard/sidebar/AgentDashboardSidebarHost')
-)

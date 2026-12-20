@@ -66,6 +66,8 @@ async function renderCard(
     root.render(
       <NewWorkspaceComposerCard
         quickAgent={null}
+        defaultTuiAgent={null}
+        onSetDefaultAgent={() => {}}
         onQuickAgentChange={() => {}}
         eligibleRepos={[]}
         repoId="repo-a"

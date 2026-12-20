@@ -16,7 +16,8 @@ import { watchRelayVouchingMachines } from '../runtime/hosts/relayed-wsl-hosts/r
 
 export async function hydrateStartupWorktrees(
   actions: Pick<AppState, 'fetchWorktrees'>,
-  repos: readonly Repo[]
+  repos: readonly Repo[],
+  waitForStartupBatch?: () => Promise<void>
 ): Promise<void> {
   if (repos.length === 0) {
     return
@@ -26,7 +27,10 @@ export async function hydrateStartupWorktrees(
   )
   await timeRendererStartupStep('fetch-hydration-worktrees', () =>
     mapWithConcurrency(repos, WORKTREE_REFRESH_CONCURRENCY, (repo) =>
-      actions.fetchWorktrees(repo.id, { executionHostId: getRepoExecutionHostId(repo) })
+      actions.fetchWorktrees(repo.id, {
+        executionHostId: getRepoExecutionHostId(repo),
+        ...(waitForStartupBatch ? { waitForStartupBatch } : {})
+      })
     )
   )
 }

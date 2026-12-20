@@ -19,6 +19,11 @@ import {
 import type { JiraConnectArgs, JiraConnectionStatus } from '../../../../../shared/jira/jira-types'
 import type { LinearConnectionStatus } from '../../../../../shared/linear/workspace-types'
 import type { SettingsHostScope } from '../../settings/host-scope/settings-host-scope'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
+import {
+  getProviderAccountScope,
+  type ProviderHostScope
+} from '../../provider-accounts/provider-account-scope'
 import type { JiraConnectDialogHost } from './jira-connect-dialog'
 import type { LinearApiKeyDialogHost } from './linear-api-key-dialog'
 import {
@@ -166,17 +171,20 @@ function toPickedCardConnection<
 >(
   hostScope: SettingsHostScope,
   host: HostIntegrationConnection<Status, ConnectArg, ConnectResult, TestArg, DisconnectArg>,
-  dialogHost: DialogHost
+  dialogHost: DialogHost,
+  scope: ProviderHostScope
 ): IntegrationCardConnection<Status, TestArg, DisconnectArg, DialogHost> {
+  // A machine-only host has no server endpoint, so its card says so instead of reading this computer.
+  const machineOnly = hostScope.target === null
   return {
     // A removed host closes its open dialog like a host switch does.
     hostKey: hostScope.available ? host.hostKey : 'unavailable',
     status: host.status,
     checking: host.checking,
-    connected: host.unreachableNote === null && host.status.connected,
-    unreachableNote: host.unreachableNote,
-    canRecheck: hostScope.available,
-    writeBlockedNote: host.writeBlockedNote,
+    connected: !machineOnly && host.unreachableNote === null && host.status.connected,
+    unreachableNote: machineOnly ? scope.description : host.unreachableNote,
+    canRecheck: machineOnly ? false : hostScope.available,
+    writeBlockedNote: machineOnly ? scope.description : host.writeBlockedNote,
     recheck: host.recheck,
     rechecking: host.rechecking,
     test: host.test,
@@ -185,15 +193,36 @@ function toPickedCardConnection<
   }
 }
 
+/** A machine-only host has no server endpoint, so its card says so instead of reading this computer. */
+function integrationHostScope(
+  hostScope: SettingsHostScope,
+  serverName: string | null,
+  t: Translate
+): ProviderHostScope {
+  if (hostScope.target) {
+    return getProviderAccountScope(hostScope.target, serverName, t)
+  }
+  return {
+    label: hostScope.label,
+    description: t(
+      'auto.components.settings.SettingsHostScopePicker.machineOnlyNotice',
+      '{{value0}} has no Orca server, so its server settings cannot be shown here. Choose this computer or one of its servers at the top of Settings.',
+      { value0: hostScope.label }
+    )
+  }
+}
+
 export function usePickedHostLinearConnection(
   hostScope: SettingsHostScope
 ): IntegrationCardConnection<LinearConnectionStatus, string, string, LinearApiKeyDialogHost> {
   const host = useHostLinearConnection(hostScope)
-  return toPickedCardConnection(hostScope, host, {
-    label: host.hostLabel,
-    remote: host.remote,
-    connect: host.connect
-  })
+  const t = useTranslate()
+  return toPickedCardConnection(
+    hostScope,
+    host,
+    { label: host.hostLabel, remote: host.remote, connect: host.connect },
+    integrationHostScope(hostScope, host.serverName, t)
+  )
 }
 
 export function usePickedHostJiraConnection(
@@ -205,10 +234,16 @@ export function usePickedHostJiraConnection(
   JiraConnectDialogHost
 > {
   const host = useHostJiraConnection(hostScope)
-  return toPickedCardConnection(hostScope, host, {
-    label: host.hostLabel,
-    remote: host.remote,
-    supportsScopedTokens: !host.remote || host.status.supportsScopedTokens === true,
-    connect: host.connect
-  })
+  const t = useTranslate()
+  return toPickedCardConnection(
+    hostScope,
+    host,
+    {
+      label: host.hostLabel,
+      remote: host.remote,
+      supportsScopedTokens: !host.remote || host.status.supportsScopedTokens === true,
+      connect: host.connect
+    },
+    integrationHostScope(hostScope, host.serverName, t)
+  )
 }

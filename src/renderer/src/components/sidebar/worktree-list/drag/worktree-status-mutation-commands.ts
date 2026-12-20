@@ -1,7 +1,8 @@
 import { useAppStore } from '@/store'
 import type {
   WorkspaceStatus,
-  WorkspaceStatusDefinition
+  WorkspaceStatusDefinition,
+  Worktree
 } from '../../../../../../shared/worktree/types'
 import '../../workspace-status/presentation/workspace-status'
 import {
@@ -34,6 +35,11 @@ import {
   uniqueDraggedKeys,
   type DraggedWorktreeCopies
 } from './dragged-worktree-copies'
+import {
+  notifyWorkspaceKanbanColumnRefusal,
+  partitionWorkspaceKanbanDropCards,
+  resolveWorkspaceKanbanColumnRefusal
+} from '../../workspace-board/drag/workspace-kanban-foreign-column-refusal'
 
 function readManualOrderCatalog(): WorktreeManualOrderCatalog {
   const state = useAppStore.getState()
@@ -53,6 +59,18 @@ function idsAcceptingStatus(
   return worktreeIds.filter((worktreeId) =>
     rowsFor.status(worktreeId).some((row) => isWorkspaceStatusAllowedOnHost(state, row, status))
   )
+}
+
+/** Cards in these ids that another paired host's column bars, so a refused drop can say why. */
+function refusedDropCards(
+  rowsFor: ReturnType<typeof dropWriteRows>,
+  worktreeIds: readonly string[],
+  status: WorkspaceStatus
+): { refused: Worktree[]; movableCount: number } {
+  const state = useAppStore.getState()
+  const cards = worktreeIds.flatMap((worktreeId) => rowsFor.status(worktreeId))
+  const { refused, movableCount } = partitionWorkspaceKanbanDropCards(state, cards, status)
+  return { refused, movableCount }
 }
 
 export type WorktreeStatusMutationContext = {
@@ -198,7 +216,13 @@ export function dropWorktreesOnWorkspaceBoard(
   { workspaceStatuses, sortBy }: WorktreeStatusMutationContext,
   dropArgs: WorktreeStatusDropAtIndexArgs
 ): void {
-  const rowsFor = dropWriteRows(useAppStore.getState(), dropArgs.draggedCopies)
+  const state = useAppStore.getState()
+  const rowsFor = dropWriteRows(state, dropArgs.draggedCopies)
+  // Why: the store drops a foreign column's write, so report it rather than letting the card snap back.
+  const { refused, movableCount } = refusedDropCards(rowsFor, dropArgs.worktreeIds, dropArgs.status)
+  notifyWorkspaceKanbanColumnRefusal(
+    resolveWorkspaceKanbanColumnRefusal(state, refused, dropArgs.status, movableCount)
+  )
   const worktreeIds = idsAcceptingStatus(rowsFor, dropArgs.worktreeIds, dropArgs.status)
   if (worktreeIds.length === 0) {
     return

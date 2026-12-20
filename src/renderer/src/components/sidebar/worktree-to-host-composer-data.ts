@@ -1,7 +1,7 @@
 import { getWorktreeExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
-import { isHostLocalProjectId } from '../../../../shared/project/host-setup/project-host-setup-projection'
+import { isRepoKeyedProjectId } from '../../../../shared/project/host-setup/project-host-setup-projection'
 import type { GitPushTarget, Worktree } from '../../../../shared/worktree/types'
 import { branchName } from '@/lib/source-control/branches/branch-name'
 import { resolveWorktreeBranchLabel } from '@/lib/workspace/display/worktree-default-display-name'
@@ -107,7 +107,7 @@ export function getAddWorktreeToAnotherHostAvailability({
     return { kind: 'hidden' }
   }
   // Why: repo:<id> is a host-local key, so no other host can match the project it names.
-  if (projectId !== null && isHostLocalProjectId(projectId)) {
+  if (projectId !== null && isRepoKeyedProjectId(projectId)) {
     return { kind: 'refused', reason: 'project-without-shared-remote' }
   }
   // Why: a branch only another host's remote holds cannot be fetched where that remote is absent.

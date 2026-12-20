@@ -5,6 +5,7 @@ import type {
   AiVaultSession,
   AiVaultSessionTitleKind
 } from '../../../shared/ai-vault/contracts/ai-vault-types'
+import { aiVaultSessionSortTime } from '../../../shared/ai-vault-session-sort'
 import { buildAiVaultResumeCommand } from '../../../shared/ai-vault/resume/ai-vault-resume-command'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -227,7 +228,7 @@ export { aiVaultSessionSortTime as sessionSortTime } from '../../../shared/ai-va
 export function sortSessionsByRecency(sessions: Iterable<AiVaultSession>): AiVaultSession[] {
   return Array.from(sessions, (session) => ({
     session,
-    activity: sessionSortTime(session),
+    activity: aiVaultSessionSortTime(session),
     modified: Date.parse(session.modifiedAt)
   }))
     .sort((left, right) => {

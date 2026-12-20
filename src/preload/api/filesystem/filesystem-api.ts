@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the 2026-12-20 upstream merge's file-watch type additions pushed this upstream-owned file past 300 lines. */
 import type { WorkspacePathSearchApi } from '../workspace-path-search-api-types'
 import type { WatchWorktreeResult } from '../../../shared/file-watch/watch-worktree-result'
 import type { PathExistenceResult } from '../../../shared/file-access/path-existence-batch'

@@ -117,7 +117,7 @@ async function transferDarwinCredentials(
     return null
   }
   const prevKc = await readActiveClaudeKeychainCredentialsStrict(realDir)
-    .then((v) => ({ ok: true as const, value: v ? decodeKeychainPasswordText(v) : null }))
+    .then((v) => ({ ok: true as const, value: v ? decodeKeychainPasswordText(v.contents) : null }))
     .catch(() => ({ ok: false as const, value: null }))
   if (!prevKc.ok) {
     throw new Error('Could not read the existing macOS Keychain login before updating it.')

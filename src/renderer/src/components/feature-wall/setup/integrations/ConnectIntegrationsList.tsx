@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Trans } from 'react-i18next'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import {
@@ -28,16 +28,14 @@ import {
   IntegrationCardGroup,
   IntegrationCardPresentationProvider
 } from '@/components/integrations/presentation/integration-card-presentation'
-import {
-  resolveSettingsHostScope,
-  type SettingsHostScope
-} from '@/components/settings/host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/components/settings/host-scope/settings-host-scope'
+import { useSettingsHostScope } from '@/components/settings/host-scope/use-settings-host-scope'
 import {
   SettingsHostScopePicker,
   shouldShowSettingsHostScopePicker
 } from '@/components/settings/host-scope/SettingsHostScopePicker'
 import { useIntegrationProviderStatusRefresh } from '@/runtime/hosts/observations/use-integration-provider-status-refresh'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { IntegrationStep } from './connect-integration-step'
 import {
@@ -150,34 +148,17 @@ export function ConnectIntegrationsList({
   defaultHost?: RuntimeClientTarget
 } = {}): React.JSX.Element {
   const t = useTranslate()
-  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
-  const runtimeEnvironmentCatalogHydrated = useAppStoreKey('runtimeEnvironmentCatalogHydrated')
-  const [hostChoice, setHostChoice] = useState<RuntimeClientTarget | null>(null)
+  const [hostChoice, setHostChoice] = useState<ExecutionHostId | null>(null)
   const isWebClient = isWebClientLocation()
-  const defaultRuntimeEnvironmentId =
-    defaultHost.kind === 'environment' ? defaultHost.environmentId : null
-  const savedEnvironmentIdsKey = runtimeEnvironments.map((environment) => environment.id).join('\n')
-  const localHostScope = useMemo(
-    () =>
-      resolveSettingsHostScope({
-        choice: isWebClient ? null : hostChoice,
-        defaultEnvironmentId: defaultRuntimeEnvironmentId,
-        savedEnvironmentIds: savedEnvironmentIdsKey ? savedEnvironmentIdsKey.split('\n') : [],
-        catalogHydrated: runtimeEnvironmentCatalogHydrated
-      }),
-    [
-      defaultRuntimeEnvironmentId,
-      hostChoice,
-      isWebClient,
-      runtimeEnvironmentCatalogHydrated,
-      savedEnvironmentIdsKey
-    ]
-  )
+  const { scope: localHostScope, hosts: localHosts } = useSettingsHostScope({
+    choice: hostChoice,
+    isWebClient
+  })
   const activeHostScope = providedHostScope ?? localHostScope
   const showHostPicker =
     providedHostScope === undefined &&
     !isWebClient &&
-    shouldShowSettingsHostScopePicker(activeHostScope, runtimeEnvironments)
+    shouldShowSettingsHostScopePicker(activeHostScope, localHosts)
   const cardHostScope = isWebClient ? undefined : activeHostScope
   const usesStorePreflight = useIntegrationProviderStatusRefresh(activeHostScope, cardHostScope)
   const pickedPreflight = usePickedPreflightCardStatuses(
@@ -185,8 +166,9 @@ export function ConnectIntegrationsList({
   )
   const reviewCardProps = { hostScope: cardHostScope, pickedPreflight }
   const defaultStatus = useIntegrationConnectionStatus()
+  const picked = activeHostScope.target
   const pickedIsDefault =
-    isWebClient || (activeHostScope.available && isSameHost(activeHostScope.target, defaultHost))
+    isWebClient || !picked || (activeHostScope.available && isSameHost(picked, defaultHost))
   const pickedLinear = usePickedHostLinearConnection(
     pickedIsDefault ? NO_PICKED_HOST : activeHostScope
   )
@@ -230,7 +212,7 @@ export function ConnectIntegrationsList({
           <div className="flex justify-end">
             <SettingsHostScopePicker
               scope={activeHostScope}
-              environments={runtimeEnvironments}
+              hosts={localHosts}
               onChoose={setHostChoice}
             />
           </div>

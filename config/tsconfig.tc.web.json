@@ -163,6 +163,8 @@
     "../src/main/window/activation/foreground-activation-policy.ts",
     "../src/main/window/activation/macos-app-activation.ts",
     "../src/main/window/main-window/pending-tray-close.ts",
+    "../src/main/filesystem/home-path-expansion.ts",
+    "../src/main/ipc/repos/default-create-project-parent.ts",
     "../src/main/ipc/project-folder-placement.ts",
     "../src/main/ipc/worktree-removal-errors.ts"
   ],

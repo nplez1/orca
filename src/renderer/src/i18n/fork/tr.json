@@ -2,9 +2,6 @@
   "auto": {
     "components": {
       "settings": {
-        "AccountsPane": {
-          "340d6f7a85": null
-        },
         "OpenAiTranscriptionKeyDialog": {
           "d246b2bdb3": "Yerel çalışma zamanı anahtarları, mevcut olduğunda Electron şifreli depolama kullanılarak ~/.orca-np içinde saklanır."
         },
@@ -186,6 +183,7 @@
     },
     "transitions": {
       "completeInJira": null,
+      "leadingWhitespace": null,
       "unsupported": null
     }
   }

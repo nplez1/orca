@@ -5,7 +5,6 @@ import {
   getRepoExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
-import { getProjectHostSetupsForProject } from '../../../../shared/project/host-setup/project-host-setup-projection'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
 import {
@@ -43,7 +42,7 @@ export function useProjectAddToHost(): ProjectAddToHostActions {
       byProjectId.set(
         setup.projectId,
         buildSetupHostOptions({
-          projectHostSetups: getProjectHostSetupsForProject(projection.setups, setup.projectId),
+          projectHostSetups: projection.setups.filter((row) => row.projectId === setup.projectId),
           hostOptions
         })
       )

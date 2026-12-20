@@ -389,7 +389,7 @@ export function GeneralEditorSettingsSection({
             )}
             description={t(
               'auto.components.settings.GeneralEditorSettingsSection.f80603d293',
-              'Show note controls in Markdown views and include notes in agent handoffs.'
+              'Show markdown note controls in every markdown view and include markdown notes in agent handoff actions.'
             )}
             checked={settings.markdownReviewToolsEnabled}
             onChange={() =>

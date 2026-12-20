@@ -1,4 +1,13 @@
 {
+  "accounts": {
+    "antigravity": {
+      "description": "Chats and agy in the terminal share agy's Google accounts. Chats can sign in with a Gemini API key or gcloud instead.",
+      "descriptionWindows": "Chats and agy in the terminal share agy's Google accounts. Switching applies to the host default agy credential. Chats can sign in with a Gemini API key or gcloud instead."
+    },
+    "managedData": {
+      "description": "Add accounts by running this command in a terminal on the Orca host. Selection applies to new explicit agent launches on that host; direct SSH relay and Windows-hosted WSL launches use their own credentials."
+    }
+  },
   "activity": {
     "sessionSummary": {
       "asOf": "(as of #{{index}})",
@@ -76,6 +85,7 @@
       },
       "JiraIssueWorkspace": {
         "anotherUpdatePending": "Another Jira update is still in progress.",
+        "commentTooLarge": "Comment is too large to submit safely.",
         "editFields": "Edit fields",
         "editFieldsDescription": "Custom fields Jira allows you to change on {{value0}}.",
         "editFieldsEmpty": "Jira reports no editable custom fields on this issue.",
@@ -501,12 +511,7 @@
           "5f986a9b92": "Set as default"
         },
         "BrowserDefaultZoomSetting": {},
-        "BrowserLinkRoutingBackgroundSetting": {
-          "description": "Links join the browser without taking focus from where you clicked."
-        },
         "BrowserLinkRoutingSetting": {
-          "description": "Open http(s) links in Orca's built-in browser — from anywhere in the app. {{shortcut}} always uses your system browser.",
-          "descriptionBase": "Open http(s) links in Orca's built-in browser — from anywhere in the app.",
           "destinationAriaLabel": "Default link destination",
           "inAppOption": "In-App Browser",
           "systemOption": "System Browser"
@@ -541,14 +546,14 @@
           "nativeChat": {}
         },
         "FloatingWorkspacePane": {
-          "81afb79785": "New floating terminals and agents start here. Floating markdown notes always live in the floating-workspace folder, next to its AGENTS.md instructions.",
           "revealFailed": "Could not open the floating workspace folder."
         },
         "GeneralEditorSettingsSection": {
           "34155c6ed5": "Draw each review thread below its commented line, with reply and resolve controls. When off, the thread stays reachable from a small marker in the gutter.",
           "7fea4145c9": "Show GitHub review threads on the lines they were left on in the code.",
           "9c020a16db": "PR Comments Inline",
-          "4edc104f0f": "Markdown Review Notes"
+          "4edc104f0f": "Markdown Review Notes",
+          "f80603d293": "Show markdown note controls in every markdown view and include markdown notes in agent handoff actions."
         },
         "GeneralWorkspaceSettingsSection": {
           "0cda18153c": "Where each project's main checkout and its workspaces are created.",
@@ -1542,6 +1547,7 @@
     },
     "transitions": {
       "completeInJira": null,
+      "leadingWhitespace": null,
       "unsupported": null
     },
     "workspace": {
@@ -1562,11 +1568,6 @@
     }
   },
   "settings": {
-    "navigation": {
-      "accounts": {
-        "description": "Optional account switching and usage setup for Claude, Codex, Gemini, Antigravity, OpenCode Go, MiniMax, Grok, DeepSeek, DeepInfra, Fireworks.ai, and GitHub Copilot."
-      }
-    },
     "agents": {
       "clearDefault": "Clear default agent",
       "defaultAutoBadge": "Default · Auto",

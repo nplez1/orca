@@ -5,13 +5,13 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { CloneFolderOverride } from './use-clone-folder-override'
 
 export function CloneFolderNameField({
-  attempted,
+  attempted = false,
   cloneFolder,
   disabled,
   onChange,
   onKeyDown
 }: {
-  attempted: boolean
+  attempted?: boolean
   cloneFolder: CloneFolderOverride
   disabled: boolean
   onChange: (name: string) => void

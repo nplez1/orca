@@ -23,7 +23,9 @@ function renderSection(provider: 'opencode' | 'devin'): void {
           reveal: () => {},
           all: true,
           searchingSettings: false,
-          controls: () => null
+          controls: () => null,
+          signIn: () => null,
+          revealAddition: () => {}
         }}
       >
         <ManagedDataAccountsSection provider={provider} target={{ kind: 'local' }} />

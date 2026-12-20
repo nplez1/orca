@@ -55,7 +55,9 @@ function registered(overrides: { repo?: Repo | undefined } = {}) {
   const runtime = { name: 'runtime' }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only getRepo and hands the runtime back to the injected prefetch.
   const context = { store, runtime } as unknown as WorktreeIpcContext
-  registerWorktreePrefetchHandler(context)
+  registerWorktreePrefetchHandler(context, {
+    handle: (channel, listener) => ipcMain.handle(channel, listener)
+  })
   return { store, runtime, handler: handlerFrom() }
 }
 

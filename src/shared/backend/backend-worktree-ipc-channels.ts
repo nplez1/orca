@@ -43,6 +43,7 @@ export const WORKTREE_METADATA_CHANNELS = [
 export const WORKTREE_HANDLER_CHANNELS = [
   'worktrees:listRetiredNames',
   'worktrees:listDetected',
+  'worktrees:listCached',
   ...WORKTREE_HOST_CATALOG_CHANNELS,
   'worktrees:cancelListDetected',
   'worktrees:scanStartingWslDistro',

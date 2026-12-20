@@ -40,6 +40,7 @@ function mountPanel(): HTMLElement {
     root.render(
       createElement(RightSidebarPanelContent, {
         effectiveTab: 'checks',
+        tabTitle: undefined,
         rightSidebarOpen: true,
         focusVaultSearch: false,
         onVaultSearchFocusHandled: () => {}

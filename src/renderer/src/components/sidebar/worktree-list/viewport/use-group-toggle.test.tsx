@@ -41,16 +41,18 @@ function renderToggle(activeSticky: Pick<ActiveStickyIndexes, 'groupIndex' | 'ho
     scrollAnchorRef.current = { ...recordedAnchor }
   })
   const toggleGroup = vi.fn()
+  const toggleGroups = vi.fn()
   const { result } = renderHook(() =>
     useGroupToggleWithScrollAnchor({
       scrollRef: { current: scrollElement },
       scrollAnchorRef,
       activeStickyRef: { current: { ...activeSticky, groupPush: null, hostPush: null } },
       renderRows,
-      toggleGroup
+      toggleGroup,
+      toggleGroups
     })
   )
-  return { result, scrollAnchorRef, toggleGroup }
+  return { result, scrollAnchorRef, toggleGroup, toggleGroups }
 }
 
 describe('useGroupToggleWithScrollAnchor', () => {
@@ -71,10 +73,12 @@ describe('useGroupToggleWithScrollAnchor', () => {
   })
 
   it('keeps lineage toggles on the visible-row fallbacks', () => {
-    const { result, scrollAnchorRef, toggleGroup } = renderToggle({ groupIndex: 1, hostIndex: 0 })
-    render(<button type="button" onClick={result.current.getLineageToggleHandler('lineage:a1')} />)
+    const { result, scrollAnchorRef, toggleGroups } = renderToggle({ groupIndex: 1, hostIndex: 0 })
+    render(
+      <button type="button" onClick={result.current.getLineageToggleHandler(['lineage:a1'])} />
+    )
     fireEvent.click(screen.getByRole('button'))
-    expect(toggleGroup).toHaveBeenCalledWith('lineage:a1')
+    expect(toggleGroups).toHaveBeenCalledWith(['lineage:a1'])
     expect(scrollAnchorRef.current).toEqual(recordedAnchor)
   })
 })

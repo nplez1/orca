@@ -9,7 +9,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  LOCAL_SETTINGS_HOST_SCOPE,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,
@@ -26,9 +29,9 @@ export function useWorkspaceDirSetting(
   updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
 ): ReturnType<typeof useHostSetting<'workspaceDir'>> {
   const t = useTranslate()
-  const hostLabel = useSettingsHostLabel(hostScope.target)
+  const hostLabel = useSettingsHostLabel(hostScope.target ?? LOCAL_SETTINGS_HOST_SCOPE.target)
   return useHostSetting({
-    owner: hostScope.target,
+    owner: hostScope.target ?? LOCAL_SETTINGS_HOST_SCOPE.target,
     available: hostScope.available,
     settingKey: 'workspaceDir',
     localSettings: settings,
@@ -48,7 +51,7 @@ export function RemoteWorkspaceDirectorySetting({
 }): React.JSX.Element {
   const t = useTranslate()
   const inputId = useId()
-  const hostLabel = useSettingsHostLabel(hostScope.target)
+  const hostLabel = useSettingsHostLabel(hostScope.target ?? LOCAL_SETTINGS_HOST_SCOPE.target)
   const workspaceDir = useWorkspaceDirSetting(hostScope, settings, updateSettings)
   const confirmedValue = workspaceDir.setting.state === 'ready' ? workspaceDir.setting.value : ''
   const isUnsupported =

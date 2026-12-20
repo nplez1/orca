@@ -2,9 +2,6 @@
   "auto": {
     "components": {
       "settings": {
-        "AccountsPane": {
-          "340d6f7a85": null
-        },
         "OpenAiTranscriptionKeyDialog": {
           "d246b2bdb3": "As chaves do runtime local são armazenadas em ~/.orca-np usando armazenamento criptografado do Electron quando disponível."
         },
@@ -186,6 +183,7 @@
     },
     "transitions": {
       "completeInJira": null,
+      "leadingWhitespace": null,
       "unsupported": null
     }
   }

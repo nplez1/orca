@@ -170,9 +170,28 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   nativeChatClaudeArtifactTool: 'replicated',
   nativeChatContinueInTerminalButton: 'replicated',
   openLinksInAppPlacement: 'replicated',
+  // Why hostLocal: cooldown bookkeeping against this host's usage observations, like `accountCooldowns`.
+  accountFallbackCooldowns: 'hostLocal',
+  // Why hostLocal: consent about hooks installed in this install's agent configs, like `pluginConsents`.
+  agentHookAdmission: 'hostLocal',
+  agentHookConsent: 'hostLocal',
+  agentHookPrompt: 'hostLocal',
+  // Why replicated: a bots behaviour preference, like other agent/bot defaults.
+  botFollowUps: 'replicated',
+  // Why replicated: a feature flag, like `experimentalConnectors`.
+  experimentalSlackQuestionCards: 'replicated',
+  // Why hostLocal: this install's Bun AOT rollout state, like `experimentalBunAotRuntime`.
+  bunAotRolloutEnrolledChannels: 'hostLocal',
+  experimentalBunAotRuntimeOptOut: 'hostLocal',
+  // Why replicated: feature and display/chat preferences, like `experimentalActivity` and `nativeChatIdleCompaction`.
+  experimentalThreadsView: 'replicated',
+  threadRowDisplay: 'replicated',
+  nativeChatBackgroundCompaction: 'replicated',
+  mobileEmulatorAndroidClipboardSync: 'replicated',
+  // Why hostLocal: a display/power decision of this machine, like `keepComputerAwakeWhileAgentsRun`.
+  keepScreenOn: 'hostLocal',
   // Why replicated: skip-confirmation choices, like every other `skip…Confirm` key.
   skipBotAgentSwitchConfirm: 'replicated',
-  skipForcePushConfirm: 'replicated',
   // Why replicated: terminal and card presentation preferences, like `terminalLigatures` and `worktreeCardDetailsRow`.
   terminalRemotePredictiveEcho: 'replicated',
   terminalRemotePredictiveEchoStyle: 'replicated',

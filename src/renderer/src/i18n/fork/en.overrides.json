@@ -1,19 +1,18 @@
 {
+  "accounts.antigravity.description": "Chats and agy share Google accounts. Chats can also use a Gemini API key or gcloud.",
+  "accounts.antigravity.descriptionWindows": "Chats and agy share Google accounts. Switching changes the host’s default agy login. Chats can also use a Gemini API key or gcloud.",
+  "accounts.managedData.description": "Run this command on the Orca host. Your choice applies to new explicit launches there. Direct SSH relay and Windows-hosted WSL launches use their own credentials.",
   "auto.components.right.sidebar.ChecksPanel.d00ebdc402": "Resolve {{value0}} Comments With AI",
-  "auto.components.settings.BrowserLinkRoutingBackgroundSetting.description": "Links from the terminal, chat, and markdown join the browser without taking focus from where you clicked.",
-  "auto.components.settings.BrowserLinkRoutingSetting.description": "Open http(s) links from anywhere in Orca in its built-in browser. Sign-in pages and {{shortcut}} always use your system browser.",
-  "auto.components.settings.BrowserLinkRoutingSetting.descriptionBase": "Open http(s) links from anywhere in Orca in its built-in browser. Sign-in pages still open in your system browser.",
   "auto.components.settings.CliSection.installDescription.darwin": "Register `orca` in /usr/local/bin.",
   "auto.components.settings.CliSection.installDescription.linux": "Register `orca-ide` in ~/.local/bin.",
   "auto.components.settings.CliSection.installDescription.win32": "Register `orca` in your user PATH.",
-  "auto.components.settings.ExperimentalPane.agentDashboard.description": "Kanban board for monitoring agents across worktrees, in-window or as a pop-out.",
-  "auto.components.settings.FloatingWorkspacePane.81afb79785": "New floating terminal tabs start here. Markdown notes are saved in Orca's app-owned floating workspace.",
+  "auto.components.settings.ExperimentalPane.agentDashboard.description": "Track agents across worktrees on a board or in a separate window.",
+  "auto.components.settings.GeneralEditorSettingsSection.f80603d293": "Show note controls in Markdown views and include notes in agent handoffs.",
   "auto.components.settings.OpenAiTranscriptionKeyDialog.d246b2bdb3": "Local runtime keys are stored in ~/.orca using Electron encrypted storage when available.",
   "auto.components.settings.ShortcutsPane.d8c988dab4": "~/.orca/keybindings.json",
-  "auto.components.settings.experimental.search.agentDashboard.description": "Kanban board for monitoring agents across worktrees, in-window or as a pop-out.",
+  "auto.components.settings.experimental.search.agentDashboard.description": "Track agents across worktrees on a board or in a separate window.",
   "auto.components.sidebar.WorkspaceKanbanSettingsMenu.4c2eaa78cc": "Moving a linked workspace updates its Linear issue status when a matching workflow state exists.",
   "auto.store.slices.worktrees.2e17f825d4": "Worktree deleted, branch kept",
   "auto.store.slices.worktrees.5366d13eec": "Workspace deleted, branch kept",
-  "auto.store.slices.worktrees.e50495aae6": "Force Delete Branch",
-  "settings.navigation.accounts.description": "Optional account switching and usage setup for Claude, Codex, Gemini, Antigravity, OpenCode Go, MiniMax, and Grok."
+  "auto.store.slices.worktrees.e50495aae6": "Force Delete Branch"
 }

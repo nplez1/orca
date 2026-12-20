@@ -2,9 +2,6 @@
   "auto": {
     "components": {
       "settings": {
-        "AccountsPane": {
-          "340d6f7a85": null
-        },
         "OpenAiTranscriptionKeyDialog": {
           "d246b2bdb3": "本機執行階段金鑰使用 Electron 加密儲存（如果可用）儲存在 ~/.orca-np 中。"
         },
@@ -186,6 +183,7 @@
     },
     "transitions": {
       "completeInJira": null,
+      "leadingWhitespace": null,
       "unsupported": null
     }
   }

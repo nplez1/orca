@@ -17,7 +17,7 @@ import type { AutomationRunWriter } from './run-writer'
 function resolveRunUsageSource(
   run: AutomationRun,
   automation: Automation
-): { agent: string; providerSessionId: string | null } {
+): { agent: string | null; providerSessionId: string | null } {
   const record =
     run.sessionKind === 'chat' && run.chatSessionId
       ? readAgentSessionRecordStore()?.getRecord(run.chatSessionId)
@@ -58,7 +58,9 @@ function createUnavailableAutomationUsage(
   }
 }
 
-function getAutomationUsageProvider(agent: string | undefined): AutomationRunUsage['provider'] {
+function getAutomationUsageProvider(
+  agent: string | null | undefined
+): AutomationRunUsage['provider'] {
   return agent === 'codex' || agent === 'claude' ? agent : null
 }
 

@@ -48,7 +48,7 @@ export function getProviderUsageStatusBarToggleEntries(): StatusBarToggleSearchE
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.claudeToggleDescription',
-        'Show Claude token and cost usage for the active workspace.'
+        'Tokens and cost for the active workspace.'
       )
     },
     {
@@ -74,7 +74,7 @@ export function getProviderUsageStatusBarToggleEntries(): StatusBarToggleSearchE
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.codexToggleDescription',
-        'Show Codex token and cost usage for the active workspace.'
+        'Tokens and cost for the active workspace.'
       )
     },
     {
@@ -109,7 +109,7 @@ export function getProviderUsageStatusBarToggleEntries(): StatusBarToggleSearchE
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.opencodeGoToggleDescription',
-        'Show OpenCode Go token and cost usage for the active workspace.'
+        'Tokens and cost for the active workspace.'
       )
     },
     {
@@ -137,7 +137,7 @@ export function getProviderUsageStatusBarToggleEntries(): StatusBarToggleSearchE
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.kimiToggleDescription',
-        'Show Kimi subscription usage for the active workspace.'
+        'Subscription usage for the active workspace.'
       )
     },
     getMiniMaxStatusBarToggleSearchEntry(),
@@ -162,7 +162,7 @@ export function getProviderUsageStatusBarToggleEntries(): StatusBarToggleSearchE
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.deepseekToggleDescription',
-        'Show DeepSeek API prepaid balance.'
+        'Prepaid API balance.'
       )
     },
     {
@@ -231,7 +231,7 @@ export function getProviderUsageStatusBarToggleEntries(): StatusBarToggleSearchE
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.copilotToggleDescription',
-        'Show remaining AI credits for your GitHub Copilot CLI account.'
+        'AI credits remaining on your Copilot CLI account.'
       )
     },
     getGrokStatusBarToggleSearchEntry(),

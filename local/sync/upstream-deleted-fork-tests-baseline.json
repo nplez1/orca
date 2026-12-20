@@ -1,8 +1,8 @@
 {
   "note": "Fork-modified test files that are gone at HEAD after a sync (deleted by upstream, or by the resolution). Bound to one sync range: a baseline whose base/tip do not match the range being checked records nothing. Regenerate with `node local/sync/lib/deleted-fork-tests.mjs --baseline-init [--accept <reason>]`: a range that adds a path or a case needs a reason, and every case needs one of its own.",
-  "base": "9f742836168b269e03f7794a985f31b6c10910e4",
-  "tip": "9c83e830d0aaffd01b8af2660546a0209e3e1502",
-  "accepted": "the 2026-12-15 sync baseline for the effective upstream base e7e41da896a1 (the #539 squash hid that ancestry from git); no fork-modified test file or fork-added case is gone at HEAD",
+  "base": "3ab02a344c7a5999fbf8561e486ba73715360be6",
+  "tip": "ac05cc91c681992c66d879915f033bc9e4d64f34",
+  "accepted": "2026-12-20 sync range 9f742836168..ac05cc91c68: 0 fork-modified test files gone, 0 fork-added cases gone",
   "total": 0,
   "files": {},
   "cases": {}

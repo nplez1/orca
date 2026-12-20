@@ -98,6 +98,7 @@ export function GHEditSectionPills({
       />
       <GHEditSectionLabelsPill
         localLabels={localLabels}
+        labelColors={item.labelColors}
         repoLabels={repoLabels}
         repositoryLabelsUrl={repositoryLabelsUrl}
         isPending={isLabelsPending}

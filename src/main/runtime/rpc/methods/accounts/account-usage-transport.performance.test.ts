@@ -356,7 +356,7 @@ it('publishes committed pause replacements without rebuilding the roster', async
     const frames: Frame[] = []
     streams.push(
       ACCOUNT_SUBSCRIPTION_METHOD.handler(
-        undefined,
+        {},
         {
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fixture implements the stream boundary.
           runtime: {

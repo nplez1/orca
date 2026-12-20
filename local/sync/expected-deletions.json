@@ -3166,6 +3166,90 @@
       "status": "expected-deletion",
       "supersededBy": "quickOpenRemoteUpdateRequiredMessage() in the same file (translated via auto.runtime.errors.quickOpenUpdateRequired)",
       "reason": "upstream ported this constant to a translated message in its copy of the search client; the fork's split file took the same change."
+    },
+    {
+      "path": "config/vitest.config.ts",
+      "symbol": "runtimeProject",
+      "status": "expected-deletion",
+      "supersededBy": "the same declaration inside defineConfig's callback in config/vitest.config.ts",
+      "reason": "the 2026-12-20 sync adopted upstream's defineConfig callback form; the fork's module-scope hoisting had no importer outside the config, and the declaration moved inside the callback unchanged."
+    },
+    {
+      "path": "config/vitest.config.ts",
+      "symbol": "nodeRuntimeFiles",
+      "status": "expected-deletion",
+      "supersededBy": "the same declaration inside defineConfig's callback in config/vitest.config.ts",
+      "reason": "the 2026-12-20 sync adopted upstream's defineConfig callback form; the declaration moved inside the callback unchanged."
+    },
+    {
+      "path": "config/vitest.config.ts",
+      "symbol": "sharedWorkerFiles",
+      "status": "expected-deletion",
+      "supersededBy": "the same declaration inside defineConfig's callback in config/vitest.config.ts",
+      "reason": "the 2026-12-20 sync adopted upstream's defineConfig callback form; the declaration moved inside the callback unchanged."
+    },
+    {
+      "path": "config/vitest.config.ts",
+      "symbol": "sharedProjects",
+      "status": "expected-deletion",
+      "supersededBy": "the same declaration inside defineConfig's callback in config/vitest.config.ts",
+      "reason": "the 2026-12-20 sync adopted upstream's defineConfig callback form; the declaration moved inside the callback unchanged."
+    },
+    {
+      "path": "config/vitest.config.ts",
+      "symbol": "projects",
+      "status": "expected-deletion",
+      "supersededBy": "the same declaration inside defineConfig's callback in config/vitest.config.ts",
+      "reason": "the 2026-12-20 sync adopted upstream's defineConfig callback form; the declaration moved inside the callback unchanged."
+    },
+    {
+      "path": "src/renderer/src/components/bots/bot-connector-entries.ts",
+      "symbol": "botConnectorEntries.words.photon",
+      "status": "expected-deletion",
+      "supersededBy": "still declared at bot-connector-entries.ts:185 inside the sharedBotConnectorEntries call argument",
+      "reason": "upstream moved the entries call behind a const, so this scan no longer sees the nested literal; the photon key is present and used by the fork's iMessage connector list."
+    },
+    {
+      "path": "src/cli/bots/bot-reply.ts",
+      "symbol": "REPLY_REFUSALS.no_review_on_imessage",
+      "status": "expected-deletion",
+      "supersededBy": "REPLY_REFUSALS in src/cli/bots/bot-reply-format.ts",
+      "reason": "upstream moved reply refusal formatting to bot-reply-format.ts in the 2026-12-20 sync; the fork's iMessage review refusal text was re-homed there."
+    },
+    {
+      "path": "src/main/runtime/rpc/methods/bots.ts",
+      "symbol": "localWebhookListFacts",
+      "status": "expected-deletion",
+      "supersededBy": "localWebhookListFacts in src/main/runtime/rpc/methods/bots-list.ts",
+      "reason": "upstream extracted bots.list out of bots.ts in the 2026-12-20 sync; the fork's local webhook list facts moved with it."
+    },
+    {
+      "path": "src/main/runtime/rpc/methods/bots.ts",
+      "symbol": "localWebhookListFacts.localWebhooks",
+      "status": "expected-deletion",
+      "supersededBy": "localWebhookListFacts.localWebhooks in src/main/runtime/rpc/methods/bots-list.ts",
+      "reason": "upstream extracted bots.list out of bots.ts in the 2026-12-20 sync; the fork's local webhook list facts moved with it."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/drag/use-status-mutations.ts",
+      "symbol": "refusedDropCards",
+      "status": "expected-deletion",
+      "supersededBy": "refusedDropCards in src/renderer/src/components/sidebar/worktree-list/drag/worktree-status-mutation-commands.ts",
+      "reason": "upstream split the status-mutation commands out of use-status-mutations.ts in the 2026-12-20 sync; the fork's foreign-column refusal helper was re-homed there."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/drag/use-status-mutations.ts",
+      "symbol": "refusedDropCards.refused",
+      "status": "expected-deletion",
+      "supersededBy": "refusedDropCards in src/renderer/src/components/sidebar/worktree-list/drag/worktree-status-mutation-commands.ts",
+      "reason": "upstream split the status-mutation commands out of use-status-mutations.ts in the 2026-12-20 sync; the fork's foreign-column refusal helper was re-homed there."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/drag/use-status-mutations.ts",
+      "symbol": "refusedDropCards.movableCount",
+      "status": "expected-deletion",
+      "supersededBy": "refusedDropCards in src/renderer/src/components/sidebar/worktree-list/drag/worktree-status-mutation-commands.ts",
+      "reason": "upstream split the status-mutation commands out of use-status-mutations.ts in the 2026-12-20 sync; the fork's foreign-column refusal helper was re-homed there."
     }
   ]
 }

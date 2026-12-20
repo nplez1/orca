@@ -8,6 +8,7 @@ import { useAppStore } from '@/store'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { translate } from '@/i18n/i18n'
 import { openAiVaultSessionLazily } from '@/lib/agent-session/open/open-ai-vault-session-lazily'
+import { resolveAiVaultSearchSettings } from '../../../../../shared/ai-vault/search/ai-vault-search-settings'
 import { watchChatOpenIntent } from '@/lib/agent-session/open/chat-open-intent'
 import {
   isAiVaultAgent,
@@ -76,7 +77,7 @@ export async function reopenThread(
           agent,
           provider,
           workspace.path,
-          host === 'local' && initial.settings?.aiVaultSearch?.enabled === true,
+          host === 'local' && resolveAiVaultSearchSettings(initial.settings).contentEnabled,
           signal,
           superseded,
           () =>

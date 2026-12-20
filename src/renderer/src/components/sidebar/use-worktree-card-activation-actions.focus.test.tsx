@@ -82,8 +82,7 @@ function Card(): React.JSX.Element {
     isDeleting: false,
     isSshDisconnected: false,
     updateWorktreeMeta: vi.fn(),
-    setWorkspaceUnreadByUser: vi.fn(),
-    openModal: vi.fn()
+    setWorkspaceUnreadByUser: vi.fn()
   })
   return (
     <div role="listbox" data-worktree-sidebar tabIndex={0}>

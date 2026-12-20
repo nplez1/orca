@@ -8,9 +8,6 @@
         "ShortcutsPane": {
           "d8c988dab4": "~/.orca-np/keybindings.json"
         },
-        "AccountsPane": {
-          "340d6f7a85": null
-        },
         "sshHostServer": {},
         "ExperimentalPane": {
           "agentDashboard": {
@@ -177,6 +174,7 @@
     },
     "transitions": {
       "completeInJira": null,
+      "leadingWhitespace": null,
       "unsupported": null
     }
   }

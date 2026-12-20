@@ -4,8 +4,10 @@ import { copyPath } from '../../shared/copy-path'
 import {
   ApfsCloneUnavailableError,
   canCloneWithApfs,
+  canCloneWithLinuxReflink,
   cloneWorktreePathWithApfs,
   defaultApfsCloneDeps,
+  tryCloneWorktreePathWithLinuxReflink,
   WorktreeLinkedPathTargetExistsError,
   type ApfsCloneDeps,
   type DarwinFilesystemCache
@@ -133,6 +135,38 @@ export async function createWorktreeLinkedPath(
       }
     }
   }
+  if (mode === 'copy' && options.platform === 'linux' && !options.cloneWorktreePath) {
+    try {
+      await materializeWorktreePathThroughStaging(
+        async (stagedTarget) => {
+          const cloned = await tryCloneWorktreePathWithLinuxReflink(
+            copySource,
+            stagedTarget,
+            target
+          )
+          if (cloned) {
+            return
+          }
+          if (!realCopyFallbackAllowed()) {
+            throw new WorktreeCopyBudgetFallbackError(target)
+          }
+          await copyWorktreePath(copySource, stagedTarget)
+        },
+        target,
+        sourceIsDirectory,
+        options.linkStagedFile
+      )
+      return 'materialized'
+    } catch (error) {
+      if (error instanceof WorktreeLinkedPathTargetExistsError) {
+        console.warn(
+          `[worktree-symlinks] Materialization target appeared before publish for "${target}"; preserving it`
+        )
+        return 'preserved-target'
+      }
+      throw error
+    }
+  }
   if (mode === 'copy') {
     await materializeWorktreePathThroughStaging(
       (stagedTarget) => copyWorktreePath(copySource, stagedTarget),
@@ -158,6 +192,9 @@ export async function copyIsCopyOnWrite(
   options: WorktreeLinkedPathOptions,
   apfsFilesystemCache: DarwinFilesystemCache
 ): Promise<boolean> {
+  if (options.platform === 'linux') {
+    return !options.cloneWorktreePath && canCloneWithLinuxReflink(source, worktreePath)
+  }
   if (options.platform !== 'darwin') {
     return false
   }

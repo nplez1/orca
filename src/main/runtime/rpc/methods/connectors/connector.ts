@@ -79,6 +79,9 @@ export const CONNECTOR_METHODS = [
           ? botOfSession(context.runtime.bots, chatSessionId)
           : null
       if (photon && photonBot && chatSessionId) {
+        if (!text) {
+          throw new InvalidArgumentError('Missing text')
+        }
         try {
           const local = await postPhotonReply(photon, {
             botId: photonBot.id,

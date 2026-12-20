@@ -76,9 +76,9 @@ export function ExperimentalPane({
   const showSlackQuestionCards = matchesSettingsSearch(searchQuery, [
     getExperimentalSearchEntry().slackQuestionCards
   ])
-  const hostLabel = useSettingsHostLabel(hostScope.target)
+  const hostLabel = useSettingsHostLabel(hostScope.target ?? LOCAL_SETTINGS_HOST_SCOPE.target)
   const slackQuestionCards = useHostSetting({
-    owner: hostScope.target,
+    owner: hostScope.target ?? LOCAL_SETTINGS_HOST_SCOPE.target,
     available: hostScope.available,
     settingKey: 'experimentalSlackQuestionCards',
     localSettings: settings,

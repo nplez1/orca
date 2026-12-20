@@ -3,10 +3,6 @@ import { parseExecutionHostId } from '../../../../../../shared/execution-host/ex
 import { runtimeTargetForOwnerEnvironment } from '../../../../runtime/rpc/targets/runtime-client-target'
 import { forgetHugeRepoWarningDismissalsForWorktrees } from '@/lib/source-control/warnings/source-control-huge-repo-warning-dismissals'
 import { forgetWorktreeSleepIntent } from '@/lib/workspace/sleep/worktree-sleep-intent'
-import {
-  resolveWorktreeOperationRouteResult,
-  resolveWorktreeOperationRouteResultForHost
-} from '@/lib/workspace/ownership/worktree-operation-route'
 import type { HostQualifiedRemovalStart } from './host-qualified-worktree-removal'
 import {
   completeSameIdHostScopedRemoval,
@@ -22,20 +18,22 @@ import { keepReplaced } from './worktree-delete-state'
 import { pruneHostedReviewLinkMutationGenerations } from '../metadata/hosted-review-link-mutation'
 import { rememberAuthoritativelyRemovedWorktrees } from '../listing/authoritative-worktree-removal-memory'
 import { rememberPreservedBranchCleanup } from './preserved-branch-cleanup-target'
-import {
-  isRuntimeRepoNotFoundError,
-  isRuntimeSelectorNotFoundError
-} from '../listing/runtime-worktree-rpc-errors'
 import { recordRemovedWorktreeSnapshotPrune } from './removed-worktree-snapshot-prune'
 import { retireRemovedWorktreeCommitDrafts } from '@/lib/source-control/drafts/source-control-commit-draft-session'
 import { dispatchWorktreeRemoval } from './dispatch-worktree-removal'
 import { tearDownRemovedWorktreeRendererState } from './removed-worktree-renderer-teardown'
+import { buildWorktreeRemovalSuccessResult } from './worktree-removal-result'
+import { showWorktreeRemovalWarningToast } from '@/components/sidebar/worktree-removal-warning-toast'
 import {
   captureWorktreeStateBeforeRemoval,
   retireWorktreeDraftOwners
 } from './worktree-state-before-removal'
 import type { resolveWorktreeRemovalPreference } from './worktree-removal-preference'
 import { completePreservedBranchCleanup } from './complete-preserved-branch-cleanup'
+import { resolveLocalForgetRemovalFallback } from './local-forget-removal-fallback'
+import type { EphemeralVmCleanupSummary } from '@/runtime/ephemeral-vm/ephemeral-vm-runtime-cleanup'
+import { showUnreachableVmRemovalNotice } from './unreachable-vm-workspace-release'
+import { refreshEphemeralVmRuntimesAfterMutation } from '@/hooks/useEphemeralVmRuntimes'
 import { prepareWorktreeArchiveHookRemoval } from './archive-hook-warning-toast'
 import type { WorktreeSlice } from '../worktree-slice-contract'
 import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-slice-types'
@@ -101,6 +99,15 @@ export function createCompleteWorktreeRemoval(
     }
     let removalResult: RemoveWorktreeResult
     let snapshotPruneHandledByLocalMain = policy.forgetLocalOnly || target.kind === 'local'
+    // Set when the host never answered and Orca owns its machine, so the delete reports on it.
+    let unreachableOrcaMachine = false
+    const reportMachine = (cleanup: EphemeralVmCleanupSummary): void => {
+      refreshEphemeralVmRuntimesAfterMutation()
+      // Why: the release removed this VM's server from main's store, so a list still showing it
+      // would keep a dead host — and its active environment — in front of the user.
+      void get().hydrateRuntimeEnvironmentStatuses()
+      showUnreachableVmRemovalNotice(cleanup)
+    }
     try {
       removalResult = await dispatchWorktreeRemoval({
         worktreeId,
@@ -113,40 +120,28 @@ export function createCompleteWorktreeRemoval(
         assertCurrent: () => removalGenerationGuard?.assertCurrent()
       })
     } catch (error) {
-      if (
-        !policy.forgetLocalOnly &&
-        target.kind !== 'local' &&
-        (isRuntimeRepoNotFoundError(error) || isRuntimeSelectorNotFoundError(error))
-      ) {
-        // Missing means stale mirror; ambiguous or changed ownership must fail closed.
-        const currentResolution = requiredExecutionHostId
-          ? resolveWorktreeOperationRouteResultForHost(get(), worktreeId, requiredExecutionHostId)
-          : resolveWorktreeOperationRouteResult(get(), worktreeId)
-        if (currentResolution.kind === 'ambiguous') {
-          throw error
-        }
-        if (currentResolution.kind === 'resolved') {
-          removalGenerationGuard?.assertCurrent()
-        }
-        try {
-          removalResult = await window.api.worktrees.forgetLocal({
+      // Why an unreachable VM is handled even for a local-transport route: an SSH-connection-mode
+      // VM is reached as `ssh:<runtime-owned target>`, and its delete fails the same way.
+      const fallback = policy.forgetLocalOnly
+        ? ({ kind: 'not-applicable' } as const)
+        : await resolveLocalForgetRemovalFallback({
+            error,
             worktreeId,
             hostId,
-            ...(options?.snapshotPruneBatchId
-              ? { snapshotPruneBatchId: options.snapshotPruneBatchId }
-              : {})
+            requiredExecutionHostId,
+            target,
+            generationGuard: removalGenerationGuard,
+            get,
+            snapshotPruneBatchId: options?.snapshotPruneBatchId,
+            worktreePath: worktreeBeforeRemoval?.path ?? worktreeId,
+            allowFailedArchiveHook: options?.allowFailedArchiveHook === true
           })
-          snapshotPruneHandledByLocalMain = true
-        } catch (fallbackError) {
-          // Preserve the remote verdict as fallback failure context.
-          throw new Error(
-            fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
-            { cause: error }
-          )
-        }
-      } else {
+      if (fallback.kind === 'not-applicable') {
         throw error
       }
+      removalResult = fallback.result
+      snapshotPruneHandledByLocalMain = true
+      unreachableOrcaMachine = fallback.unreachableOrcaMachine
     }
 
     if (removalResult?.replacementCheckoutAtPath) {
@@ -193,7 +188,8 @@ export function createCompleteWorktreeRemoval(
             target,
             worktreeBeforeRemoval,
             suppressPreservedBranchToast: options?.suppressPreservedBranchToast === true,
-            rowAlreadyDropped: true
+            rowAlreadyDropped: true,
+            ...(unreachableOrcaMachine ? { onRuntimeCleanup: reportMachine } : {})
           })
           archiveHook.warn(removalResult)
           return scopedResult
@@ -223,7 +219,7 @@ export function createCompleteWorktreeRemoval(
       }
     }
 
-    await tearDownRemovedWorktreeRendererState({
+    const runtimeCleanup = await tearDownRemovedWorktreeRendererState({
       set,
       get,
       worktreeId,
@@ -233,6 +229,11 @@ export function createCompleteWorktreeRemoval(
       catalogVersion: removalResult?.catalogVersion,
       confirmedDiscards: options?.confirmedDiscards
     })
+    // Why after the teardown: it is the pass that released (or failed to release) the machine, and
+    // a notice that claims otherwise must not be shown for a delete that never got this far.
+    if (unreachableOrcaMachine) {
+      reportMachine(runtimeCleanup)
+    }
     const preservedBranch = removalResult?.preservedBranch
     const cleanup = rememberPreservedBranchCleanup(
       worktreeId,
@@ -256,18 +257,25 @@ export function createCompleteWorktreeRemoval(
       suppressToast: options?.suppressPreservedBranchToast === true
     })
     pruneHostedReviewLinkMutationGenerations([worktreeId])
+    // The host finished the removal; anything it could not finish is a warning, not a failure.
     archiveHook.warn(removalResult)
-    return preservedBranch && cleanup && !autoDeletedBranch
-      ? {
-          ok: true as const,
-          preservedBranch: {
-            ...preservedBranch,
-            ...(cleanup.hostId ? { hostId: cleanup.hostId } : {}),
-            ...(cleanup.runtimeEnvironmentId
-              ? { runtimeEnvironmentId: cleanup.runtimeEnvironmentId }
-              : {})
-          }
-        }
-      : { ok: true as const }
+    if (removalResult?.warning) {
+      showWorktreeRemovalWarningToast(removalResult.warning)
+    }
+    return buildWorktreeRemovalSuccessResult({
+      warning: removalResult?.warning,
+      // Why: an auto-deleted branch is gone, so the removal reports no preserved branch.
+      preservedBranch:
+        preservedBranch && cleanup && !autoDeletedBranch
+          ? {
+              ...preservedBranch,
+              ...(cleanup.hostId ? { hostId: cleanup.hostId } : {}),
+              ...(cleanup.runtimeEnvironmentId
+                ? { runtimeEnvironmentId: cleanup.runtimeEnvironmentId }
+                : {})
+            }
+          : null,
+      remoteBranchCleanup: removalResult?.remoteBranchCleanup
+    })
   }
 }
