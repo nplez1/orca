@@ -60,13 +60,22 @@ export function photonPromptFromItem(item: AgentJournalRenderItem): PhotonPrompt
   return null
 }
 
+const MAX_QUESTION_CHARS = 800
+const MAX_DESCRIPTION_CHARS = 180
+
+function clipText(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`
+}
+
 function optionLine(option: AgentJournalPromptOption, index: number): string {
-  return `${index + 1}. ${option.label}${option.description ? ` — ${option.description}` : ''}`
+  return `${index + 1}. ${option.label}${
+    option.description ? ` — ${clipText(option.description, MAX_DESCRIPTION_CHARS)}` : ''
+  }`
 }
 
 function questionInstruction(questions: readonly AgentJournalQuestion[]): string {
   if (questions.length > 1) {
-    return 'Reply with one line per question, in order (example: "1" then "2").'
+    return 'Reply with one line per question, or a comma-separated list in order (example: 1, 2).'
   }
   const question = questions[0]!
   if (question.options.length === 0) {
@@ -105,7 +114,7 @@ export function formatPhotonPrompt(prompt: PhotonPrompt): string {
     } else if (question.header) {
       lines.push(question.header)
     }
-    lines.push(question.question)
+    lines.push(clipText(question.question, MAX_QUESTION_CHARS))
     if (question.options.length > 0) {
       lines.push(...question.options.map(optionLine))
     }
@@ -160,6 +169,10 @@ type ParsedLine = { answer: { optionIds: string[]; other?: string } } | { error:
 function parseQuestionLine(question: AgentJournalQuestion, line: string): ParsedLine {
   const options = question.options
   if (question.multiSelect) {
+    const whole = matchOption(options, line)
+    if (whole) {
+      return { answer: { optionIds: [whole.id] } }
+    }
     const tokens = multiTokens(line)
     const matches = tokens.map((token) => matchOption(options, token))
     if (tokens.length > 0 && matches.every((option) => option !== null)) {
@@ -172,7 +185,7 @@ function parseQuestionLine(question: AgentJournalQuestion, line: string): Parsed
       }
     }
     if (question.freeTextQuestionId) {
-      return { answer: { optionIds: [], other: line } }
+      return { answer: { optionIds: [], other: line.trim() } }
     }
     return {
       error:
@@ -250,14 +263,27 @@ export function parsePhotonPromptReply(prompt: PhotonPrompt, input: string): Pho
       ? { kind: 'question', answers, summary: summarizeAnswers(questions, answers) }
       : invalid('That answer is not valid for this question.')
   }
-  const lines = text.split('\n').map((line) => line.trim())
+  let lines = text.split('\n').map((line) => line.trim())
+  if (
+    lines.length !== questions.length &&
+    lines.length === 1 &&
+    questions.every((question) => !question.multiSelect)
+  ) {
+    const parts = lines[0]!.split(/[,;]+/).map((part) => part.trim())
+    if (parts.length === questions.length) {
+      lines = parts
+    }
+  }
   if (lines.length !== questions.length) {
     return invalid(`Reply with one line per question — ${questions.length} lines, in order.`)
   }
   const answers: AgentSessionQuestionAnswer[] = []
   for (let index = 0; index < questions.length; index += 1) {
     const question = questions[index]!
-    const line = lines[index]!.replace(new RegExp(`^${index + 1}\\s*[.):\\-]\\s*`), '').trim()
+    const line = lines[index]!.replace(
+      new RegExp(`^${index + 1}\\s*[.):\\-]\\s*(?=\\S)`),
+      ''
+    ).trim()
     if (!line || /^(?:skip|-)$/i.test(line)) {
       if (!question.skippable) {
         return invalid(`Question ${index + 1} needs an answer on line ${index + 1}.`)

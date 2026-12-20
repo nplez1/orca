@@ -104,7 +104,9 @@ describe('showing a pending prompt on Photon', () => {
     const text = formatPhotonPrompt(prompt)
     expect(text).toContain('Question 1 of 2 — Database')
     expect(text).toContain('Question 2 of 2')
-    expect(text).toContain('Reply with one line per question, in order (example: "1" then "2").')
+    expect(text).toContain(
+      'Reply with one line per question, or a comma-separated list in order (example: 1, 2).'
+    )
   })
 
   it('renders an approval with its options numbered', () => {
@@ -243,6 +245,60 @@ describe('reading a Photon answer', () => {
         { questionId: 'q2', optionIds: [] }
       ],
       summary: '1: SQLite; 2: skipped'
+    })
+    expect(parsePhotonPromptReply(prompt, '2, note for the agent')).toMatchObject({
+      kind: 'question',
+      answers: [
+        { questionId: 'q1', optionIds: ['sq'] },
+        { questionId: 'q2', optionIds: [], other: 'note for the agent' }
+      ]
+    })
+  })
+
+  it('keeps a bare number prefix as the answer instead of stripping it away', () => {
+    const questions: AgentJournalQuestion[] = [
+      {
+        id: 'q1',
+        question: 'First?',
+        multiSelect: false,
+        options: [
+          { id: 'a', label: 'A' },
+          { id: 'b', label: 'B' }
+        ]
+      },
+      {
+        id: 'q2',
+        question: 'Second?',
+        multiSelect: false,
+        options: [
+          { id: 'c', label: 'C' },
+          { id: 'd', label: 'D' }
+        ]
+      }
+    ]
+    const prompt = promptOf(questionItem({ questions }).body)
+    expect(parsePhotonPromptReply(prompt, '1.\n2)')).toMatchObject({
+      kind: 'question',
+      answers: [
+        { questionId: 'q1', optionIds: ['a'] },
+        { questionId: 'q2', optionIds: ['d'] }
+      ]
+    })
+  })
+
+  it('matches a multi-select option label that contains a comma before splitting', () => {
+    const questions: AgentJournalQuestion[] = [
+      {
+        id: 'q1',
+        question: 'Proceed?',
+        multiSelect: true,
+        options: [{ id: 'yes', label: 'Yes, proceed' }]
+      }
+    ]
+    const prompt = promptOf(questionItem({ questions }).body)
+    expect(parsePhotonPromptReply(prompt, 'Yes, proceed')).toMatchObject({
+      kind: 'question',
+      answers: [{ questionId: 'q1', optionIds: ['yes'] }]
     })
   })
 })

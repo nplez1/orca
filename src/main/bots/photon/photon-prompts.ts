@@ -1,11 +1,13 @@
-// Pending Orca prompts for Photon chats: announce one when it is raised, and let the person who texted
-// the bot answer it in the same conversation. The host stays the authority on whether a prompt exists,
-// what a valid answer is, and whether the answer landed; this module only carries them across iMessage.
+// Pending Orca prompts for Photon chats: announce each one when it is raised, and let the person who
+// texted the bot answer it in the same conversation. The host stays the authority on whether a prompt
+// exists, what a valid answer is, and whether the answer landed; this module only carries them across
+// iMessage.
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import {
   callerFor,
   envelope,
   watchChatNews,
+  type ConversationChat,
   type ConversationChatHost
 } from '../../external-conversations/external-conversation-chat'
 import type { PhotonSendOutcome } from './photon-send'
@@ -51,6 +53,10 @@ export class PhotonPrompts {
     this.log = deps.log ?? ((message, ...rest) => console.warn(message, ...rest))
   }
 
+  private keyOf(chatId: string, promptId: string): string {
+    return `${chatId}:${promptId}`
+  }
+
   /** The bot conversation this chat belongs to, if Photon opened it. */
   async conversationForChat(
     chatId: string
@@ -64,53 +70,79 @@ export class PhotonPrompts {
     return null
   }
 
-  private async pendingItem(sessionId: string): Promise<AgentJournalRenderItem | null> {
+  private async pendingItems(
+    sessionId: string
+  ): Promise<{ chat: ConversationChat; items: AgentJournalRenderItem[] } | null> {
     const chat = this.deps.chats.current()
     if (!chat) {
       return null
     }
     try {
       const work = await chat.currentWork(sessionId)
-      const item = work?.actionablePrompts()[0]
-      if (item) {
-        return item
+      // A live read that answered "nothing pending" is authoritative; the published copy can lag and
+      // would otherwise turn an ordinary message into a stale-prompt rejection.
+      if (work) {
+        return { chat, items: work.actionablePrompts() }
       }
     } catch (error) {
       this.log('[photon] could not read the chat’s pending prompt', error)
     }
-    return chat.publishedWork(sessionId)?.actionablePrompts[0] ?? null
+    return { chat, items: chat.publishedWork(sessionId)?.actionablePrompts ?? [] }
   }
 
-  /** Sends the chat's pending prompt once, if this is a Photon chat and one is waiting. */
+  /** Sends every pending prompt not yet posted for a Photon chat, once each. */
   async postPendingPrompt(chatId: string): Promise<boolean> {
     const conversation = await this.conversationForChat(chatId)
     if (!conversation) {
       return false
     }
-    const item = await this.pendingItem(chatId)
-    if (!item) {
+    const pending = await this.pendingItems(chatId)
+    if (!pending || pending.items.length === 0) {
+      for (const key of this.posted) {
+        if (key.startsWith(`${chatId}:`)) {
+          this.posted.delete(key)
+        }
+      }
       return false
     }
-    const prompt = photonPromptFromItem(item)
-    if (!prompt) {
-      return false
+    const live = new Set<string>()
+    let postedAny = false
+    let failure: unknown = null
+    for (const item of pending.items) {
+      const prompt = photonPromptFromItem(item)
+      if (!prompt) {
+        continue
+      }
+      const key = this.keyOf(chatId, prompt.promptId)
+      live.add(key)
+      if (this.posted.has(key)) {
+        continue
+      }
+      this.posted.add(key)
+      try {
+        await this.deps.send({
+          ...conversation,
+          text: formatPhotonPrompt(prompt),
+          turnId: `prompt:${prompt.promptId}:${prompt.revision}`
+        })
+        postedAny = true
+      } catch (error) {
+        this.posted.delete(key)
+        failure ??= error
+      }
     }
-    const key = `${chatId}:${prompt.promptId}`
-    if (this.posted.has(key)) {
-      return false
+    for (const key of this.posted) {
+      if (key.startsWith(`${chatId}:`) && !live.has(key)) {
+        this.posted.delete(key)
+      }
     }
-    this.posted.add(key)
-    try {
-      await this.deps.send({
-        ...conversation,
-        text: formatPhotonPrompt(prompt),
-        turnId: `prompt:${prompt.promptId}:${prompt.revision}`
-      })
-      return true
-    } catch (error) {
-      this.posted.delete(key)
-      throw error
+    if (failure) {
+      if (!postedAny) {
+        throw failure
+      }
+      this.log('[photon] could not post one of the pending prompts', failure)
     }
+    return postedAny
   }
 
   /** Watches prompts raised in native chats; one that belongs to a Photon chat goes to its conversation. */
@@ -125,7 +157,8 @@ export class PhotonPrompts {
           this.schedulePost(news.sessionId)
         }
       },
-      'photon-prompts'
+      'photon-prompts',
+      false
     )
   }
 
@@ -157,17 +190,36 @@ export class PhotonPrompts {
 
   /** Reads a text reply as an answer to the chat's pending prompt, or says none is pending. */
   async answer(chatId: string, text: string): Promise<PhotonPromptAnswerOutcome> {
-    const chat = this.deps.chats.current()
-    const item = await this.pendingItem(chatId)
-    if (!chat || !item) {
+    const outcome = await this.answerCurrent(chatId, text)
+    if (outcome.kind !== 'none') {
+      this.schedulePost(chatId)
+    }
+    return outcome
+  }
+
+  private async answerCurrent(chatId: string, text: string): Promise<PhotonPromptAnswerOutcome> {
+    const pending = await this.pendingItems(chatId)
+    const item = pending?.items[0]
+    if (!pending || !item) {
       return { kind: 'none' }
     }
+    const { chat } = pending
     const prompt = photonPromptFromItem(item)
     if (!prompt) {
+      return { kind: 'none' }
+    }
+    const key = this.keyOf(chatId, prompt.promptId)
+    if (!this.posted.has(key)) {
+      const posted = await this.postPendingPrompt(chatId).catch((error: unknown) => {
+        this.log('[photon] could not post the pending prompt', error)
+        return false
+      })
       return {
         kind: 'rejected',
         promptId: item.itemId,
-        message: 'This request can only be answered in Orca.'
+        message: posted
+          ? 'I sent the question just now — reply again with your answer.'
+          : 'That question could not be shown here; answer it in Orca.'
       }
     }
     const parsed = parsePhotonPromptReply(prompt, text)

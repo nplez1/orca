@@ -15,9 +15,9 @@ const pendingResolution = {
   resolvedAt: null
 } as const
 
-function pendingItem(): AgentJournalRenderItem {
+function pendingItem(itemId = 'p1'): AgentJournalRenderItem {
   return {
-    itemId: 'p1',
+    itemId,
     revision: 2,
     sequence: 1,
     observedAt: 1,
@@ -34,8 +34,37 @@ function pendingItem(): AgentJournalRenderItem {
   }
 }
 
-function harness(options: { pending?: AgentJournalRenderItem[]; respondOk?: boolean } = {}) {
-  const items = options.pending ?? [pendingItem()]
+function approvalItem(itemId = 'p2'): AgentJournalRenderItem {
+  return {
+    itemId,
+    revision: 1,
+    sequence: 2,
+    observedAt: 2,
+    body: {
+      kind: 'approval',
+      title: 'Allow Bash?',
+      displayName: 'Bash',
+      detail: null,
+      options: [
+        { id: 'allow', label: 'Allow', intent: 'allow_once' },
+        { id: 'deny', label: 'Deny', intent: 'reject_once' }
+      ],
+      resolution: pendingResolution
+    }
+  }
+}
+
+function harness(
+  options: {
+    pending?: AgentJournalRenderItem[]
+    livePending?: AgentJournalRenderItem[]
+    respondOk?: boolean
+    sendFailures?: number
+  } = {}
+) {
+  let published = options.pending ?? [pendingItem()]
+  let live = options.livePending ?? published
+  let sendFailures = options.sendFailures ?? 0
   const respondToPrompt = vi.fn(async () =>
     options.respondOk === false
       ? { ok: false as const, refusal: { code: 'agent_session_item_revision_stale' } }
@@ -49,8 +78,8 @@ function harness(options: { pending?: AgentJournalRenderItem[]; respondOk?: bool
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal ConversationChat stub with only what prompt handling reads.
   const chat = {
     deps: { store: { getConversation: () => ({ currentFence: 1 }) } },
-    publishedWork: () => ({ actionablePrompts: items }),
-    currentWork: async () => ({ actionablePrompts: () => items }),
+    publishedWork: () => ({ actionablePrompts: published }),
+    currentWork: async () => ({ actionablePrompts: () => live }),
     respondToPrompt,
     subscribeTurnCompletions: (subscriber: (typeof subscribers)[number]) => {
       subscribers.push(subscriber)
@@ -75,11 +104,25 @@ function harness(options: { pending?: AgentJournalRenderItem[]; respondOk?: bool
     threads,
     chats,
     send: async (input) => {
+      if (sendFailures > 0) {
+        sendFailures -= 1
+        throw new Error('socket down')
+      }
       sent.push(input)
       return { sent: true, entryId: 'e1', truncated: false }
     }
   })
-  return { chat, prompts, respondToPrompt, sent, subscribers }
+  return {
+    chat,
+    prompts,
+    respondToPrompt,
+    sent,
+    subscribers,
+    setPending: (next: AgentJournalRenderItem[]) => {
+      published = next
+      live = next
+    }
+  }
 }
 
 describe('Photon pending prompts', () => {
@@ -99,6 +142,13 @@ describe('Photon pending prompts', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('posts every pending prompt, not only the first', async () => {
+    const { prompts, sent } = harness({ pending: [pendingItem('p1'), approvalItem('p2')] })
+    expect(await prompts.postPendingPrompt('chat-1')).toBe(true)
+    expect(sent.map((item) => item.turnId)).toEqual(['prompt:p1:2', 'prompt:p2:1'])
+    expect(sent[1]!.text).toContain('Approve Bash?')
+  })
+
   it('does not post for a chat Photon did not open', async () => {
     const { prompts, sent } = harness()
     expect(await prompts.postPendingPrompt('chat-unknown')).toBe(false)
@@ -107,6 +157,7 @@ describe('Photon pending prompts', () => {
 
   it('answers the pending question by number through the host prompt response', async () => {
     const { prompts, respondToPrompt } = harness()
+    await prompts.postPendingPrompt('chat-1')
     expect(await prompts.answer('chat-1', '2')).toEqual({
       kind: 'answered',
       promptId: 'p1',
@@ -123,14 +174,73 @@ describe('Photon pending prompts', () => {
     )
   })
 
+  it('answers a pending approval through the host prompt response', async () => {
+    const { prompts, respondToPrompt } = harness({ pending: [approvalItem('p2')] })
+    await prompts.postPendingPrompt('chat-1')
+    expect(await prompts.answer('chat-1', '1')).toEqual({
+      kind: 'answered',
+      promptId: 'p2',
+      summary: 'Allow'
+    })
+    expect(respondToPrompt).toHaveBeenCalledWith(
+      { callerKey: 'trusted-local:connector:chat-1' },
+      expect.objectContaining({ kind: 'approval', itemId: 'p2', optionId: 'allow' })
+    )
+  })
+
+  it('does not answer a prompt the person has not been shown yet; posts it and asks again', async () => {
+    const { prompts, respondToPrompt, sent } = harness()
+    expect(await prompts.answer('chat-1', '2')).toEqual({
+      kind: 'rejected',
+      promptId: 'p1',
+      message: 'I sent the question just now — reply again with your answer.'
+    })
+    expect(respondToPrompt).not.toHaveBeenCalled()
+    expect(sent).toHaveLength(1)
+    expect(await prompts.answer('chat-1', '2')).toMatchObject({
+      kind: 'answered',
+      promptId: 'p1'
+    })
+    expect(respondToPrompt).toHaveBeenCalledTimes(1)
+  })
+
+  it('posts a second prompt raised after the first was answered', async () => {
+    const { prompts, sent, setPending } = harness()
+    await prompts.postPendingPrompt('chat-1')
+    expect(sent.map((item) => item.turnId)).toEqual(['prompt:p1:2'])
+    setPending([approvalItem('p2')])
+    prompts.notifyChatBound('chat-1')
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1]!.turnId).toBe('prompt:p2:1')
+  })
+
+  it('clears the posted mark when a send fails so the next attempt retries', async () => {
+    const { prompts, sent } = harness({ sendFailures: 1 })
+    await expect(prompts.postPendingPrompt('chat-1')).rejects.toThrow('socket down')
+    expect(sent).toEqual([])
+    expect(await prompts.postPendingPrompt('chat-1')).toBe(true)
+    expect(sent).toHaveLength(1)
+  })
+
   it('returns none when no prompt is pending, so the text stays an ordinary message', async () => {
     const { prompts, respondToPrompt } = harness({ pending: [] })
     expect(await prompts.answer('chat-1', '2')).toEqual({ kind: 'none' })
     expect(respondToPrompt).not.toHaveBeenCalled()
   })
 
+  it('does not let a stale published prompt turn an ordinary message into a rejection', async () => {
+    const { prompts, respondToPrompt, sent } = harness({
+      pending: [pendingItem()],
+      livePending: []
+    })
+    expect(await prompts.answer('chat-1', '2')).toEqual({ kind: 'none' })
+    expect(respondToPrompt).not.toHaveBeenCalled()
+    expect(sent).toEqual([])
+  })
+
   it('rejects an answer the prompt cannot take without calling the host', async () => {
     const { prompts, respondToPrompt } = harness()
+    await prompts.postPendingPrompt('chat-1')
     expect(await prompts.answer('chat-1', '9')).toEqual({
       kind: 'rejected',
       promptId: 'p1',
@@ -141,6 +251,7 @@ describe('Photon pending prompts', () => {
 
   it('reports a stale response as no longer pending', async () => {
     const { prompts } = harness({ respondOk: false })
+    await prompts.postPendingPrompt('chat-1')
     expect(await prompts.answer('chat-1', '1')).toEqual({
       kind: 'rejected',
       promptId: 'p1',
@@ -154,6 +265,7 @@ describe('Photon pending prompts', () => {
     expect(subscribers).toHaveLength(1)
     expect(subscribers[0]!.id).toBe('photon-prompts')
     expect(subscribers[0]!.includePrompts).toBe(true)
+    expect(subscribers[0]!.emit).toBeTypeOf('function')
     subscribers[0]!.emit({
       type: 'prompt',
       prompt: { sessionId: 'chat-1', promptId: 'p1' }
