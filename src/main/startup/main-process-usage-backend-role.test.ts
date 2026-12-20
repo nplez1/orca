@@ -23,6 +23,8 @@ vi.mock('../backend-desktop/backend-supervisor', () => ({
     }
   }
 }))
+// fork-comment-ok: shared-worker worker keeps module state across files, so do not publish a dataDir closure here.
+vi.mock('../usage/host-usage-analytics', () => ({ provideHostUsageAnalytics: vi.fn() }))
 
 import { startUsageBackend } from './main-process-observers'
 import { UsageWorktreeHistory } from '../usage/worktree-attribution/usage-worktree-history'

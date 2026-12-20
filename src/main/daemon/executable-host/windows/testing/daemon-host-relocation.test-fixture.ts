@@ -73,6 +73,10 @@ export function buildInstallFixture(root: string): void {
   writeFileSync(join(processTreeDir, 'lib', 'promises.js'), 'require("./index")')
   mkdirSync(join(processTreeDir, 'build', 'Release', 'obj'), { recursive: true })
   writeFileSync(join(processTreeDir, 'build', 'Release', 'obj', 'addon.obj'), 'intermediate')
+  const jsoncParserDir = join(root, 'resources', 'node_modules', 'jsonc-parser')
+  mkdirSync(join(jsoncParserDir, 'lib', 'esm'), { recursive: true })
+  writeFileSync(join(jsoncParserDir, 'package.json'), '{"name":"jsonc-parser"}')
+  writeFileSync(join(jsoncParserDir, 'lib', 'esm', 'main.js'), 'module.exports = {}')
   mkdirSync(join(root, 'resources', 'bin'), { recursive: true })
   writeFileSync(join(root, 'resources', 'bin', 'orca-terminal-host.exe'), 'rust-pty-host-exe')
 }
