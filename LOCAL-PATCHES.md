@@ -4076,6 +4076,45 @@ pnpm run sync:localization-runtime-catalog
 [local/sync/sync-log-archive.md](./local/sync/sync-log-archive.md), newest first, so this
 section stays readable. `tests/tools/fork-process-docs.test.mjs` holds the three-entry rule.
 
+- **2026-12-20 — merge of upstream `3ab02a344c7` (1,846 commits) into the release line, from
+  `ac05cc91c68`** (merge base `9f742836168`, rollback tag `archive/pre-sync-ac05cc91c68`, merge commit
+  `9b75077972d`, repairs `77d5d5594eb`). **199 conflicted paths** —
+  `both-rewrote 125, union 58, rename-replay 8, duplicate-tail 4, modify/delete 3, duplicate-members 1`
+  — with **no** `package.json` or lockfile conflict and 11 upstream renames in the range. Resolved in
+  four tiers: **16 paths proved** by `conflicts.mjs --apply-proven`, **3 modify/delete** settled from
+  `expected-deletions.json` (the two dashboard-popout deletions re-bound; `StarNagToastHost.tsx`
+  deleted with `StarNagToast.tsx`, retired upstream in #69752), `package.json` took upstream's file
+  plus the fork's rows with `pnpm-lock.yaml` regenerated, and **178 paths in 12 area batches of ≤20**.
+  Decisions are in [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md) § 2026-12-20.
+  What a reviewer will want first:
+
+  - **Upstream moved or retired things the fork depended on, and each was re-homed, not restored.**
+    `worktrees:listCached` went back into upstream's moved `WORKTREE_HANDLER_CHANNELS`; the photon
+    queued-reply `local: true` and `no_review_on_imessage` refusal live in `bot-reply-format.ts`; the
+    kanban foreign-column refusal moved into `worktree-status-mutation-commands.ts`; the removal split
+    re-homed unreachable-VM reporting and `buildWorktreeRemovalSuccessResult` into
+    `remove-worktree-body.ts` / `host-qualified-worktree-removal-completion.ts`; `integrationHostScope`
+    stays on nullable `hostScope.target`; Linux reflink cloning is ported into the fork's
+    `worktree-path-publisher.ts`; and the dashboard sender allowance was dropped from upstream's lazy
+    terminal-preview predicate now that the popout is gone.
+  - **The dashboard popout stays deleted.** Both remaining modify/delete blobs were re-bound in
+    `expected-deletions.json`; a stale upstream test importing deleted `useDashboardSnapshot` went.
+  - **Localization moved into the overlay.** `locales/` stays byte-identical to upstream; the fork
+    overlay gained `auto.components.JiraIssueWorkspace.commentTooLarge`, tombstones
+    `jira.transitions.leadingWhitespace` in every locale overlay, updated/removed stale overrides in
+    `fork/en.json` + `en.overrides.json`, and fork source inline defaults now match the merged catalog.
+    `sync:localization-runtime-catalog` regenerated the boot subset.
+  - **`pnpm tc` opened at 57 errors** across node/web/cli/bot-evals after the resolver pass (renames,
+    nullable `SettingsHostScope.target`, the photon connector union, upstream's `TerminalPreviewApi`
+    `ack` widening and optional `onDeliveryChanged`, upstream's `diffEncoding` option and the retired
+    `skipForcePushConfirm` setting), all repaired; `pnpm tc` and `post-sync.mjs` are green.
+  - **Baselines moved, each with its reason.** 15 upstream-owned files the union pushed over the
+    max-lines budget were exempted with `local/max-lines-exemption.mjs`; `identity-sweep-baseline`
+    re-frozen at 1119 (was 1052) after `--fix` rewrote two `.orca` literals; the deleted-fork-tests
+    baseline re-bound to `9f742836168..ac05cc91c68` (0 paths, 0 cases); `expected-deletions.json`
+    acknowledged the relocated/retired fork symbols; `react-compiler-bailout-baseline.txt`
+    regenerated.
+
 - **2026-11-27 — merge of upstream `27a700fd8d6` (441 commits) into the release line, from
   `e8321ad760`** (merge base `3e227259249`, rollback tag `archive/pre-sync-e8321ad760`). **98
   conflicted paths** — `both-rewrote 60, union 28, duplicate-tail 3, modify/delete 3, rename-replay 3,
@@ -4179,40 +4218,6 @@ section stays readable. `tests/tools/fork-process-docs.test.mjs` holds the three
     updater suites it ran, so the contract named a path no commit on either side carries — a
     permanently red health check rather than a guard. See § `local(ci)`, which is where the lane
     table lives.
-
-- **2026-11-20 — merge of upstream `0c6207e3d7` (1,425 commits) into the release line, from
-  `1db15d9ff0`** (merge base `1ce376b27e`, rollback tag `archive/pre-sync-1db15d9ff0`, merge commit
-  `2ed6a05ce78`). **477 conflicted paths** — `both-rewrote 248, union 126, modify/delete 81,
-  rename-replay 12, duplicate-tail 7, duplicate-members 2, add/add 1`. Resolved in four tiers: **54
-  paths proved** by `conflicts.mjs --apply-proven` (import-only and fork-unchanged unions), **77
-  modify/delete taken as deletions** (upstream's bulk test retirements plus the dashboard delivery
-  family), **4 moved paths ported by hand**, and **241 both-rewrote/union paths in 18 area batches of
-  ≤20**. Decisions are in [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md). What
-  a reviewer will want first:
-
-  - **Renames were the cost again, at 2.5× the last sync**: upstream moved 2,358 paths and deleted
-    2,036. With every marker gone `pnpm tc` opened at **1,083 errors, 544 of them missing modules**. A
-    rename-map pass (upstream's own `--find-renames` output, never a basename guess) fixed 369
-    specifiers across 268 files, then five area passes took it to clean; 62 further `vi.mock` and
-    string references that `tc` cannot see were fixed the same way.
-  - **Three breaks no conflict marker showed.** `RuntimeAccountController` was still wired to the
-    notifier instead of upstream's Claude-account selection handler (a `@ts-nocheck` file, so invisible
-    to `tc`); a sync wrapper over an async credential write left a floating promise, so a saved Jenkins
-    token missed the next request; and a union resolution duplicated a `maxBuffer` key.
-  - **Upstream changed `BROWSER`** (#43232) to point at the CLI itself rather than an
-    `open-url --url %s` template. `tests/tools/fork-invariants.test.mjs` pinned the old shape and now
-    pins the basename — the part that matters, since a bare `orca` is GNOME's screen reader on Linux.
-  - **83 fork-modified test files and 182 fork-added cases went with upstream's retirements**
-    (#42831–#43662, #43120, #43339), recorded in
-    [local/sync/upstream-deleted-fork-tests-baseline.json](./local/sync/upstream-deleted-fork-tests-baseline.json)
-    — re-bound to the 2026-11-26 range, so this count is now recorded in git history and in the
-    convergence ledger § 2026-11-26, not in that file.
-    The heaviest loss is the fork's whole `src/main/updater/*.test.ts` set, in one of its most-patched
-    areas; re-homing those cases into fork-owned suites is owed.
-  - **25 upstream-owned files are exempted from `max-lines`, not split.** Each was verified as
-    upstream-owned _and_ under budget upstream, so the overage is the fork's delta; splitting one costs
-    a permanent hunk on every sync (this file's `local(lint)` rule). The ratchet grew by 31 entries and
-    the review gate should see it.
 
 ### Fork comment rationale moved out of upstream-owned files (2026-11-27 sync)
 

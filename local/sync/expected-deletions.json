@@ -3250,6 +3250,20 @@
       "status": "expected-deletion",
       "supersededBy": "refusedDropCards in src/renderer/src/components/sidebar/worktree-list/drag/worktree-status-mutation-commands.ts",
       "reason": "upstream split the status-mutation commands out of use-status-mutations.ts in the 2026-12-20 sync; the fork's foreign-column refusal helper was re-homed there."
+    },
+    {
+      "path": "src/main/orca-profiles/host-sync-settings-disposition.ts",
+      "symbol": "GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION.skipForcePushConfirm",
+      "status": "expected-deletion",
+      "supersededBy": "upstream removed the skipForcePushConfirm setting from GlobalSettings",
+      "reason": "upstream retired the force-push confirmation setting (#74984 range) so neither the setting nor its disposition row exists at HEAD; nothing replicates a removed key."
+    },
+    {
+      "path": "src/renderer/src/lib/project-host-setup-availability.ts",
+      "symbol": "canSetProjectLocation",
+      "status": "expected-deletion",
+      "supersededBy": "canSetProjectLocation(missingGitRemote, isAvailable, pendingSetup) in src/renderer/src/lib/workspace/creation/project-host-setup-options.ts, ANDed with getProjectLocationUnavailableDetail",
+      "reason": "upstream's rewrite of project-host-setup-options.ts replaced the fork's exported helper with its own local predicate; the fork's host-local and ssh refusals are preserved through getProjectLocationUnavailableDetail, so the old export became dead."
     }
   ]
 }

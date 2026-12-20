@@ -5,7 +5,19 @@
 name; where an older entry reads oddly for the topology it was written in (a `main` that mirrored
 upstream), the date on it is the explanation. `upstream/main` has always meant upstream's.
 
-Last updated **2026-11-27** — `main` merged upstream main @ `27a700fd8d6` (441 commits) from
+Last updated **2026-12-20** — `main` merged upstream main @ `3ab02a344c7` (1,846 commits) from
+`ac05cc91c68` (merge base `9f742836168`, rollback tag `archive/pre-sync-ac05cc91c68`, merge
+`9b75077972d`). **199 conflicted paths** — `both-rewrote 125, union 58, rename-replay 8,
+duplicate-tail 4, modify/delete 3, duplicate-members 1` — with no `package.json` or lockfile conflict
+and 11 upstream renames. Resolved as 16 proved paths, 3 modify/delete settled from
+`expected-deletions.json`, `package.json` + lockfile centrally, and 178 paths in 12 area batches.
+Upstream retired force-push confirmation; the dashboard-popout family stays deleted; `pnpm tc`,
+localization verifiers, lint and `post-sync.mjs` are green on the merged tip. Decisions are in
+[local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md) § "2026-12-20 sync", the
+narrative in [LOCAL-PATCHES.md](./LOCAL-PATCHES.md) § Sync log. Every local PR branch sits on a
+pre-sync base and needs its own catch-up before it can be opened.
+
+Previous — **2026-11-27** — `main` merged upstream main @ `27a700fd8d6` (441 commits) from
 `e8321ad760` (merge base `3e227259249`, rollback tag `archive/pre-sync-e8321ad760`). **98 conflicted
 paths** — `both-rewrote 60, union 28, duplicate-tail 3, modify/delete 3, rename-replay 3,
 duplicate-members 1` — with no `package.json` or lockfile conflict and no upstream rename in the range.

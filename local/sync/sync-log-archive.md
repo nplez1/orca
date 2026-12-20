@@ -6,6 +6,40 @@ three most recent inline so that section stays readable. Same text and same orde
 Entries dated before the 2026-11-09 rename have been rewritten to say `main`; where one reads oddly
 for the topology it was written in (a `main` that mirrored upstream), its date is the explanation.
 
+- **2026-11-20 — merge of upstream `0c6207e3d7` (1,425 commits) into the release line, from
+  `1db15d9ff0`** (merge base `1ce376b27e`, rollback tag `archive/pre-sync-1db15d9ff0`, merge commit
+  `2ed6a05ce78`). **477 conflicted paths** — `both-rewrote 248, union 126, modify/delete 81,
+  rename-replay 12, duplicate-tail 7, duplicate-members 2, add/add 1`. Resolved in four tiers: **54
+  paths proved** by `conflicts.mjs --apply-proven` (import-only and fork-unchanged unions), **77
+  modify/delete taken as deletions** (upstream's bulk test retirements plus the dashboard delivery
+  family), **4 moved paths ported by hand**, and **241 both-rewrote/union paths in 18 area batches of
+  ≤20**. Decisions are in [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md). What
+  a reviewer will want first:
+
+  - **Renames were the cost again, at 2.5× the last sync**: upstream moved 2,358 paths and deleted
+    2,036. With every marker gone `pnpm tc` opened at **1,083 errors, 544 of them missing modules**. A
+    rename-map pass (upstream's own `--find-renames` output, never a basename guess) fixed 369
+    specifiers across 268 files, then five area passes took it to clean; 62 further `vi.mock` and
+    string references that `tc` cannot see were fixed the same way.
+  - **Three breaks no conflict marker showed.** `RuntimeAccountController` was still wired to the
+    notifier instead of upstream's Claude-account selection handler (a `@ts-nocheck` file, so invisible
+    to `tc`); a sync wrapper over an async credential write left a floating promise, so a saved Jenkins
+    token missed the next request; and a union resolution duplicated a `maxBuffer` key.
+  - **Upstream changed `BROWSER`** (#43232) to point at the CLI itself rather than an
+    `open-url --url %s` template. `tests/tools/fork-invariants.test.mjs` pinned the old shape and now
+    pins the basename — the part that matters, since a bare `orca` is GNOME's screen reader on Linux.
+  - **83 fork-modified test files and 182 fork-added cases went with upstream's retirements**
+    (#42831–#43662, #43120, #43339), recorded in
+    [local/sync/upstream-deleted-fork-tests-baseline.json](./local/sync/upstream-deleted-fork-tests-baseline.json
+    — re-bound to the 2026-11-26 range, so this count is now recorded in git history and in the
+    convergence ledger § 2026-11-26, not in that file.
+    The heaviest loss is the fork's whole `src/main/updater/*.test.ts` set, in one of its most-patched
+    areas; re-homing those cases into fork-owned suites is owed.
+  - **25 upstream-owned files are exempted from `max-lines`, not split.** Each was verified as
+    upstream-owned _and_ under budget upstream, so the overage is the fork's delta; splitting one costs
+    a permanent hunk on every sync (this file's `local(lint)` rule). The ratchet grew by 31 entries and
+    the review gate should see it.
+
 - **2026-11-15 — merge of upstream `1ce376b27e` (1,180 commits) into the release line, from
   `a992b134ff`** (merge base `86ee16da9ea`). **694 conflicted paths, 824 hunks** —
   `both-rewrote 325, modify/delete 182, union 166, rename-replay 10, duplicate-tail 5, add/add 4,

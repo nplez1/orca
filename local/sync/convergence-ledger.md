@@ -22,6 +22,138 @@ Rules for using it:
 
 ---
 
+## 2026-12-20 sync (upstream `3ab02a344c7`, 1,846 commits, merge base `9f742836168`)
+
+**Decision.** The release line merged upstream `3ab02a344c7` from `ac05cc91c68` (merge `9b75077972d`,
+repairs `77d5d5594eb`): 199 conflicts, resolved as 16 `--apply-proven`, 3 modify/delete, package.json
+
+- lockfile central, and 178 paths in 12 area batches. The entries below are the reusable decisions.
+
+### The photon queued reply is local, and its refusal lives in bot-reply-format
+
+**Paths:** `src/cli/bots/bot-reply-format.ts`, `src/cli/bots/bot-reply.ts`, `src/main/bots/photon/photon-connector-reply.ts` — **Resolution:** manual
+
+**Decision:** upstream moved `REPLY_REFUSALS` out of `bot-reply.ts` into `bot-reply-format.ts`; the
+fork's `no_review_on_imessage` refusal lives there, and `PhotonConnectorReplyOutcome` carries
+`local?: true` with `local: true` on the queued branch so the CLI prints "Queued for …" rather than
+the cloud-forwarding sentence. The `connector.reply` handler requires `text` on the photon path.
+
+**Do not:** move the refusal back into `bot-reply.ts` or drop `local` from the queued outcome.
+
+### The bot skill scan keeps the fork's split, with upstream's onUnreadable hardening
+
+**Paths:** `src/main/bots/bot-skill-projects.ts`, `src/main/bots/bot-skill-folder-scan.ts`, `src/main/bots/bot-skill-roots.ts` — **Resolution:** manual
+
+**Decision:** `bot-skill-projects.ts` re-exports `admittedSkill` and `scanSkillsFolder` from the fork's
+`bot-skill-folder-scan.ts`, where upstream's `isDefinitiveAbsence`/`onUnreadable` guards live.
+
+**Do not:** duplicate `admittedSkill`/`scanSkillsFolder` back into `bot-skill-projects.ts`.
+
+### Worktree command refusals and the removal split re-home into upstream's new files
+
+**Paths:** `src/renderer/src/components/sidebar/worktree-list/drag/**`, `src/renderer/src/store/slices/worktrees/teardown/**` — **Resolution:** manual
+
+**Decision:** upstream split the status-mutation commands into `worktree-status-mutation-commands.ts`;
+the fork's `refusedDropCards` and kanban foreign-column refusal live there (used from
+`dropWorktreesOnWorkspaceBoard`). Upstream split removal into `remove-worktree-body.ts` and
+`host-qualified-worktree-removal-completion.ts`; the fork's unreachable-VM `reportMachine`,
+`resolveLocalForgetRemovalFallback` catch path, `onRuntimeCleanup`, warning toast and
+`buildWorktreeRemovalSuccessResult` live in those two files, and `PreservedBranchWorktree` carries
+`path`.
+
+**Do not:** restore the old monolith files or drop the `refusedDropCards` helper.
+
+### Nullable SettingsHostScope.target keeps the machine-only notice
+
+**Paths:** `src/renderer/src/components/integrations/task-trackers/**`, `src/renderer/src/components/feature-wall/setup/integrations/ConnectIntegrationsList.tsx`, `src/renderer/src/components/settings/general/**`, `src/renderer/src/components/settings/advanced/ExperimentalPane.tsx` — **Resolution:** manual
+
+**Decision:** the fork's `integrationHostScope(hostScope, serverName, t)` helper stays in
+`task-tracker-host-adapters.ts` (with `serverName` threaded through
+`use-host-integration-connection.ts`), returning the machine-only notice when `hostScope.target` is
+null. `RemoteWorkspaceDirectorySetting` and `ExperimentalPane` guard the same nullability with
+`LOCAL_SETTINGS_HOST_SCOPE.target`.
+
+**Do not:** dereference `hostScope.target` unguarded or revert to upstream's `getIntegrationHostScope` call.
+
+### Orca NP identity and the retired force-push setting
+
+**Paths:** `src/main/orca-profiles/host-sync-settings-disposition.ts`, `src/shared/settings/global-settings-types.ts`, `src/main/updater/releases/updater-prerelease-feed.test.ts` — **Resolution:** manual
+
+**Decision:** upstream retired `skipForcePushConfirm` (removed from `GlobalSettings`) and the fork
+accepted the retirement; the new settings from the merge are classified hostLocal (`accountFallbackCooldowns`,
+`agentHook*`, `bunAotRolloutEnrolledChannels`, `experimentalBunAotRuntimeOptOut`, `keepScreenOn`) or
+replicated (bot/threads/native-chat/Android clipboard keys), per the replication contract. The
+prerelease-feed fixture names `nplez1/orca`, not upstream's repository.
+
+**Do not:** re-add a disposition row for a removed setting, or let a test fixture name upstream's repo.
+
+### Terminal preview types are the shared preload type, not the deleted dashboard-api
+
+**Paths:** `src/preload/api/terminal-preview-api.ts`, `src/preload/api/terminal/terminal-preview-bridge.ts`, `src/renderer/src/components/dashboard/terminal-preview/**` — **Resolution:** manual
+
+**Decision:** `TerminalPreviewApi` in `src/preload/api/terminal-preview-api.ts` carries the optional
+`onDeliveryChanged` callback and `ack` returns `void | Promise<void>`, matching upstream's widened
+contract that arrived in the deleted `dashboard-api.ts`. Main still implements `onDeliveryChanged`,
+remembered by the bridge, and the renderer optional-chains it.
+
+**Do not:** restore `dashboard-api.ts`; fix the shared type instead.
+
+### Git integration options widened upstream, fork gh env applied on top
+
+**Paths:** `src/main/runtime/integrations/git/**` — **Resolution:** manual
+
+**Decision:** upstream's `LocalGitProviderOptions` requires `diffEncoding`; the fork's App-bound
+`gh` token env is applied by wrapping the provider returned by `prepareRuntimeRemoteSync` with
+`requireRuntimeGitProvider(target, { env })`, and the option pick includes `diffContent`/`env` only.
+
+**Do not:** restore the older `Pick<…>` shapes or drop the gh env.
+
+### Worktrees listCached is in upstream's moved channel list, and Linux reflink lives in the publisher
+
+**Paths:** `src/shared/backend/backend-worktree-ipc-channels.ts`, `src/main/ipc/worktree-path-publisher.ts`, `src/main/ipc/register-core-handlers/lazy-secondary-ipc-handlers.ts` — **Resolution:** manual
+
+**Decision:** `worktrees:listCached` is a row in `WORKTREE_HANDLER_CHANNELS`. The fork's
+`worktree-path-publisher.ts` ports upstream's Linux reflink probe/clone (`canCloneWithLinuxReflink`,
+`tryCloneWorktreePathWithLinuxReflink`) and `copyIsCopyOnWrite` linux branch, staging before publish.
+The lazy terminal-preview predicate drops upstream's `dashboard` sender allowance because this fork
+never opens the popout.
+
+**Do not:** re-add the dashboard sender term, or assume `worktree-symlinks.ts` carries the fork's publish path.
+
+### Localization: upstream owns locales; the fork overlay carries every fork change
+
+**Paths:** `src/renderer/src/i18n/fork/**`, `src/renderer/src/i18n/locales/**`, `config/scripts/locale-*-overrides.*` — **Resolution:** manual
+
+**Decision:** `fork/en.json` gained `auto.components.JiraIssueWorkspace.commentTooLarge`;
+`jira.transitions.leadingWhitespace` is a `null` tombstone in every fork locale overlay (the fork's Jira
+transition form does not use it). The obsolete overrides for BrowserLinkRouting*, FloatingWorkspacePane
+and `settings.navigation.accounts.description` were removed from `fork/en.json` and `en.overrides.json`
+(the merge follows upstream's new copy), and fork source inline defaults were updated to the merged
+catalog for the status-bar toggles and account/editor descriptions. Run
+`pnpm run sync:localization-runtime-catalog` after any catalog edit.
+
+**Do not:** edit `locales/*.json` (upstream owns it byte-for-byte), or hand-merge the derived runtime catalog.
+
+### Merge-shape decisions and baselines
+
+**Paths:** `config/vitest.config.ts`, `config/tsconfig.tc.web.json`, `config/max-lines-baseline.txt`, `local/sync/*-baseline.json`, `local/sync/expected-deletions.json` — **Resolution:** manual
+
+**Decision.** `config/vitest.config.ts` adopts upstream's `defineConfig` callback form; the fork's
+module-scope declarations (`runtimeProject`, `nodeRuntimeFiles`, `sharedWorkerFiles`, `sharedProjects`,
+`projects`) moved inside it unchanged and are acknowledged in `expected-deletions.json` symbols.
+`config/tsconfig.tc.web.json` lists `src/main/filesystem/home-path-expansion.ts` and
+`src/main/ipc/repos/default-create-project-parent.ts` (pulled in by the fork's checkout-parity test).
+15 upstream-owned files the union pushed over the max-lines budget are exempted with
+`local/max-lines-exemption.mjs` rather than split. `identity-sweep-baseline.json` re-frozen at 1119
+(accepted growth: upstream's new tests name official Orca paths) after `--fix` rewrote two `.orca`
+literals; `upstream-deleted-fork-tests-baseline.json` re-bound to `9f742836168..ac05cc91c68` (0/0).
+`react-compiler-bailout-baseline.txt` regenerated per its tool.
+
+**Do not:** spend a max-lines exemption on a fork-owned file, or re-freeze the identity baseline without
+an `--accept` reason.
+
+---
+
 ## 2026-12-15 sync (upstream `9f742836168`, effective base `e7e41da896a1`)
 
 **Paths:** `local/sync/**`, `config/known-red` — **Reach:** catch-all
