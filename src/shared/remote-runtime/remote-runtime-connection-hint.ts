@@ -35,7 +35,7 @@ export function withRemoteRuntimeConnectionHint(
   message: string,
   endpoint: string | null | undefined
 ): string {
-  // Only unreachable-runtime errors have a Tailscale remedy; preserve auth/protocol errors.
+  // fork-comment-ok: only unreachable-runtime errors have a Tailscale remedy; preserve auth/protocol errors.
   if (!isRemoteRuntimeUnreachableMessage(message)) {
     return message
   }

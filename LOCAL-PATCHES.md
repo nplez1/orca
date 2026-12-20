@@ -7965,6 +7965,8 @@ true" covers two assertions in that test — so a genuine kill-watcher break the
 flagged. Both are the price of those titles' own assertion text, and both are one hunk from being
 tightened if the assertions diverge.
 
+A fifth joined at the 2026-12-20 sync's release gate: `config/scripts/development/launch/dev-launcher-shutdown.test.mjs`'s real detached-process teardown timed out at 15 s once in the 16-worker full suite @a6efccac66 and passed its isolation re-run (its unhandled `kill() failed: EPERM` is the post-timeout teardown). The test and `dev-launcher-shutdown.mjs` are byte-identical to upstream 3ab02a3; recorded `flaky: true` with the timeout message as `match`.
+
 ### `local(test)`: the merge union crossed a file's line budget, and the hardening waits for a split
 
 `agent-conversation-send-wait.test.ts` is 810 counted lines as a merge union — base 738, this branch +26,

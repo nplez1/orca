@@ -1104,6 +1104,15 @@
       "class": "mobile-font-repaint",
       "commit": "d5bd0e578d1",
       "reason": "premise guard added: the case captures the folder glyph and the unassigned U+0378 and skips with its reason when an installed font already draws U+F07B, and runs for real where the stalled frame is tofu (LOCAL-PATCHES.md § local(test): the 2026-10-31 sweep)"
+    },
+    {
+      "file": "config/scripts/development/launch/dev-launcher-shutdown.test.mjs",
+      "test": "dev-launcher-shutdown reaps a real detached process group and grandchild on SIGHUP",
+      "match": "Test timed out in 15000ms",
+      "class": "foreign: upstream's own detached-process teardown test under full-suite load, macOS-bound",
+      "owner": "upstream",
+      "flaky": true,
+      "evidence": "Red once in the full 16-worker unit gate @a6efccac66 and green in the gate's isolation re-run; the test and dev-launcher-shutdown.mjs are byte-identical to upstream 3ab02a3, and the unhandled `kill() failed: EPERM` came from terminateProcessTree after the 15 s timeout. Recorded in LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's load-bound flakes. The `match` pins the timeout message so a different failure under the same title stays a new red."
     }
   ]
 }
