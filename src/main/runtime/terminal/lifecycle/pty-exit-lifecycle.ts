@@ -319,7 +319,8 @@ export abstract class OrcaRuntimeWithOnPtyExit extends RuntimeTerminalWorkerMode
       this.failActiveDispatchOnExit(surface.handle, surface.paneKey, exitCause, lastOutput, {
         paneRespawning: options.paneRespawning === true && isLocalPty,
         replacedWithResume: intentionalStops.includes('replaced-resume') && isLocalPty,
-        processDeathCertified
+        processDeathCertified,
+        exited: { ptyId, incarnationId: exitIncarnation }
       })
     }
     if (

@@ -219,6 +219,14 @@ function PRFilesCombinedDiffSections({
   const allSectionsCollapsed = sections.length > 0 && sections.every((section) => section.collapsed)
   const sectionIndexByKey = useCombinedDiffSectionIndexMap({ entrySignature: signature, sections })
 
+  const getItemKey = useCallback(
+    (index: number) => {
+      const section = sections[index]
+      return section ? `${section.key}:${section.collapsed ? 'collapsed' : 'expanded'}` : `${index}`
+    },
+    [sections]
+  )
+
   const virtualizer = useVirtualizer({
     count: sections.length,
     getScrollElement: () => scrollContainerRef.current,
@@ -230,10 +238,7 @@ function PRFilesCombinedDiffSections({
       return getDiffSectionRowEstimatedHeight(section, sectionHeights[index])
     },
     overscan: PR_DIFF_OVERSCAN,
-    getItemKey: (index) => {
-      const section = sections[index]
-      return section ? `${section.key}:${section.collapsed ? 'collapsed' : 'expanded'}` : `${index}`
-    }
+    getItemKey
   })
 
   useLayoutEffect(() => {

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the 2026-12-20 upstream merge's additions pushed this upstream-owned file past its line budget. */
 import {
   withLineageProvenance,
   type WorktreeLineageInput,
@@ -222,6 +223,7 @@ export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWi
       repo,
       worktreePath,
       settings: createSettings,
+      store,
       runtimeTarget: this.getLocalGitExecutionOptionArgs(repo)[0],
       shouldUseSetupRunner: this.canUseSetupRunner(startup.effectiveStartup),
       warning:

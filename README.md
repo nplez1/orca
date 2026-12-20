@@ -28,7 +28,7 @@
 <h3 align="center"><a href="https://github.com/nplez1/orca/releases/latest"><ins>Download Orca NP</ins></a> &nbsp;·&nbsp; <a href="https://orca.dev/bots"><ins>Explore bots →</ins></a></h3>
 
 <p align="center">
-  <img src="docs/assets/readme-hero.jpg" alt="Orca desktop app with a coordinator agent running worker agents in parallel workspaces, and the Orca mobile app in the corner" width="960" />
+  <img src="docs/assets/readme-hero.jpg" alt="Orca desktop app with bots, an agent chat, a diff and its changed files, and the Orca mobile app in front showing the same fix in a bot chat" width="960" />
 </p>
 
 ## What's different in this fork
@@ -211,7 +211,7 @@ Pair a Remote Orca Server, work on any SSH host, or give a worktree its own clou
 
 Pair Orca with the mobile app to get pinged when an agent needs you, reply in chat, and keep work moving on any of your machines when you are away from your desk.
 
-[iOS App Store](https://apps.apple.com/us/app/orca-ide/id6766130217) · [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Android APK 0.0.78](https://github.com/stablyai/orca/releases/download/android-v0.0.78/app-release.apk) · [Docs →](https://orca.dev/docs/mobile)
+[iOS App Store](https://apps.apple.com/us/app/orca-ide/id6766130217) · [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Android APK 0.0.81](https://github.com/stablyai/orca/releases/download/android-v0.0.81/app-release.apk) · [Docs →](https://orca.dev/docs/mobile)
 
 </td>
 <td width="50%">
@@ -409,7 +409,7 @@ a Homebrew/AUR package.
 Pair the Orca mobile app with Orca NP to monitor and steer your agents from your phone. The apps are published by upstream Orca and work with Orca NP.
 
 - **iOS:** [Download on the App Store](https://apps.apple.com/us/app/orca-ide/id6766130217)
-- **Android:** [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Download APK 0.0.78](https://github.com/stablyai/orca/releases/download/android-v0.0.78/app-release.apk) · [Install guide](https://orca.dev/docs/android-apk)
+- **Android:** [Google Play](https://play.google.com/store/apps/details?id=dev.orca.app) · [Download APK 0.0.81](https://github.com/stablyai/orca/releases/download/android-v0.0.81/app-release.apk) · [Install guide](https://orca.dev/docs/android-apk)
 
 ---
 
@@ -417,9 +417,11 @@ Pair the Orca mobile app with Orca NP to monitor and steer your agents from your
 
 - **Orca NP issues &amp; ideas:** [Open an issue](https://github.com/nplez1/orca/issues) for anything specific to this fork.
 - **Upstream community:** upstream Orca's channels cover everything this fork inherits — [Discord](https://discord.gg/fzjDKHxv8Q), [@orca_build on X](https://x.com/orca_build), and [upstream issues](https://github.com/stablyai/orca/issues) for bugs that also reproduce in official Orca.
-- **Upstream WeChat group:** Scan to join an Orca community WeChat group.
+- **Upstream WeChat group:** Scan to join the Orca community WeChat group.
 
-  <img src="docs/assets/wechat-qr.png" alt="WeChat QR code for Orca community Group 29" width="160" />
+  <img src="docs/assets/wechat-qr.png" alt="WeChat QR code for the Orca community group" width="160" />
+
+  If the group is full, check back in 24 hours.
 
 - **Docs:** [orca.dev/docs](https://orca.dev/docs) documents upstream Orca.
 - **Show support:** [Star](https://github.com/nplez1/orca) this repo to follow the fork, or [upstream](https://github.com/stablyai/orca).

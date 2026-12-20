@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import { withoutByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { grantCodexProjectTrustOffMain } from '../../codex/trust/project-trust/codex-project-trust-worker-client'
@@ -64,7 +65,7 @@ export async function markCopilotFolderTrusted(
   home: string,
   env?: Record<string, string | undefined>
 ): Promise<void> {
-  const copilotHome = env?.COPILOT_HOME?.trim()
+  const copilotHome = readEnvironmentVariable(env ?? {}, 'COPILOT_HOME')?.trim()
   const configDir = copilotHome && isAbsolute(copilotHome) ? copilotHome : join(home, '.copilot')
   await appendTrustedConfigEntry({
     configPath: join(configDir, 'config.json'),

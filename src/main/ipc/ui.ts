@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { resolveNativeChatAppearanceSettings } from '../../shared/native-chat/settings/native-chat-appearance-settings'
+import { persistedUIValuesEqual } from '../../shared/collections/persisted-ui-equality'
 import { MAIN_WINDOW_KEY } from '../../shared/window-ownership/window-claims'
 import {
   hasSharedPersistedUIChange,
@@ -10,7 +11,7 @@ import {
 } from '../../shared/ui-chrome/window-chrome-ui-state'
 import { fullAppWindows, windowOfSender, type AppWindowKind } from '../window/app-window-registry'
 import { resolveSenderWindow, sendToMainWindow } from '../window/app-window-routing'
-import { browserSiteDisplayController } from '../browser/site-settings/display/browser-site-display-controller'
+import { getLoadedBrowserHub } from '../browser/hub/browser-hub-loader'
 import { appWindowList } from '../window/window-list/app-window-list-coordinator'
 import type { WindowListUIStore } from '../window/window-list/window-list-metadata'
 import { scheduleRebuildAppMenu } from '../menu/app-menu-rebuild-scheduler'
@@ -24,6 +25,11 @@ import {
 } from './renderer-requests/main-renderer-sender-trust'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
 import { activityMarkRegistryFor } from '../runtime/client/activity-marks/activity-mark-registry'
+import {
+  onCommittedStoreTrustedOrcaHooks,
+  updateStoreUIWithHookTrust,
+  withCommittedStoreTrustedOrcaHooks
+} from '../runtime/client/mutate-trusted-orca-hooks'
 import type { ActivityMarkPatch } from '../../shared/agent-status/activity-marks/activity-mark-patch'
 
 const UI_JIRA_FILTER_IPC_CHANNELS = [
@@ -62,14 +68,22 @@ export function registerUIHandlers(
   options?: { windowUIStore?: SecondaryWindowUIStore }
 ): void {
   const windowUIStore = options?.windowUIStore ?? appWindowList.ui
-  let lastBroadcastUI: PersistedUIState = store.getUI()
+  let lastBroadcastUI: PersistedUIState = withCommittedStoreTrustedOrcaHooks(store, store.getUI())
 
   // Why: UI view-state is shared between the desktop renderer and mobile (ui.set
   // RPC). Broadcast every change so the desktop re-hydrates when mobile (or
   // another window) updates it — bi-directional sync, mirroring settings:changed.
-  store.onUIChanged((ui) => {
+  const broadcastUI = (rawUI: PersistedUIState): void => {
+    const ui = withCommittedStoreTrustedOrcaHooks(store, rawUI)
     const previousUI = lastBroadcastUI
     lastBroadcastUI = ui
+    // No window reads the phone's folder copy, and each send makes a window rebuild its repo state.
+    if (
+      previousUI.botSidebarFolders !== ui.botSidebarFolders &&
+      persistedUIValuesEqual({ ...previousUI, botSidebarFolders: ui.botSidebarFolders }, ui)
+    ) {
+      return
+    }
     sendToMainWindow('ui:stateChanged', ui)
     // Secondary windows own their chrome state; skip broadcasts that only touched main's chrome fields.
     if (!hasSharedPersistedUIChange(previousUI, ui)) {
@@ -91,14 +105,16 @@ export function registerUIHandlers(
         // Ignore send to a closing secondary window.
       }
     }
-  })
+  }
+  store.onUIChanged(broadcastUI)
+  onCommittedStoreTrustedOrcaHooks(store, broadcastUI)
 
   registerLazyIpcHandleGroup(UI_JIRA_FILTER_IPC_CHANNELS, async (ipc) => {
     const { registerUiJiraFilterHandlers } = await import('./ui-jira-filters-ipc')
     registerUiJiraFilterHandlers(store, ipc)
   })
   ipcMain.handle('ui:get', (event) => {
-    const sharedUI = store.getUI()
+    const sharedUI = withCommittedStoreTrustedOrcaHooks(store, store.getUI())
     const senderWindow = windowOfSender(event.sender)
     if (senderWindow && senderWindow.windowKey !== MAIN_WINDOW_KEY) {
       const windowUI = windowUIStore.seed(
@@ -110,7 +126,7 @@ export function registerUIHandlers(
     return sharedUI
   })
 
-  ipcMain.handle('ui:set', (event, args: Partial<PersistedUIState>) => {
+  ipcMain.handle('ui:set', async (event, args: Partial<PersistedUIState>) => {
     // A window a WSL move rewrote under is stale until main reloads it.
     if (!isWslMoveWindowWriteHeld()) {
       const senderWindow = windowOfSender(event.sender)
@@ -130,15 +146,30 @@ export function registerUIHandlers(
           }
           if ('uiZoomLevel' in perWindow) {
             // Undo Electron copying the secondary window's UI zoom onto its embedded browser webviews.
-            browserSiteDisplayController.reapplyZoom(senderWindow.webContentsId)
+            getLoadedBrowserHub()?.browserSiteDisplayController.reapplyZoom(
+              senderWindow.webContentsId
+            )
           }
         }
         if (Object.keys(shared).length > 0) {
-          store.updateUI(shared)
+          if (shared.trustedOrcaHooks !== undefined) {
+            await updateStoreUIWithHookTrust(store, shared)
+          } else {
+            store.updateUI(shared)
+          }
         }
         return
       }
-      store.updateUI(args)
+      if (args.trustedOrcaHooks !== undefined) {
+        await updateStoreUIWithHookTrust(store, args)
+      } else {
+        store.updateUI(args)
+      }
+      if (args.appRailIntroSeen === true) {
+        await store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true })
+      }
+    } else if (args.appRailIntroSeen === true) {
+      throw new Error('Cannot record App rail intro while moving workspaces')
     }
   })
 

@@ -236,7 +236,8 @@ export function getWorkItemsInflightKey(
 
 export function listGitHubWorkItemsForRepo(
   context: GitHubWorkItemRequestContext,
-  args: GitHubWorkItemsListArgs
+  args: GitHubWorkItemsListArgs,
+  signal?: AbortSignal
 ): Promise<ListWorkItemsResult<Omit<GitHubWorkItem, 'repoId'>>> {
   if (context.target.kind === 'environment') {
     const { wakeWslDistro: _wake, ...remoteArgs } = args
@@ -247,7 +248,7 @@ export function listGitHubWorkItemsForRepo(
         repo: context.target.runtimeRepoId,
         ...remoteArgs
       },
-      { timeoutMs: 30_000 }
+      { timeoutMs: 30_000, signal }
     )
   }
   return window.api.gh.listWorkItems({

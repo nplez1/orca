@@ -110,10 +110,7 @@ export async function mergePR(
       // merge queue, which is why the preflight refuses a bypass on a queue-required base.
       args.push('--admin')
     }
-    await ghExecFileAsync(args, {
-      ...ghOptions,
-      env: { ...process.env, GH_PROMPT_DISABLED: '1' }
-    })
+    await ghExecFileAsync(args, ghOptions)
     return { ok: true }
   } catch (err) {
     const message =

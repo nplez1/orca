@@ -72,8 +72,8 @@ export function useChecksDetailTimer({
     isGitLabReview ? activeGitLabReview.number : prNumber
   ].join(':')
   const reviewHeadSha = activeGitLabReview?.headSha ?? pr?.headSha ?? null
-  // The first read after the panel opens (or its review changes) is the user looking; later polls are background (E9).
-  const wakeNextReadRef = useRef(true)
+  // The first read after the panel opens (or its review changes) reads fresh; later polls may be paced.
+  const firstReadRef = useRef(true)
   useEffect(() => {
     if (lastIdentityRef.current !== requestIdentity) {
       const previousReview = lastReviewRef.current
@@ -85,13 +85,13 @@ export function useChecksDetailTimer({
       // back with the run that preceded it. Force it and a new head never inherits the old rows.
       forceNextFetchRef.current =
         previousReview?.key === reviewKey && previousReview.headSha !== reviewHeadSha
-      wakeNextReadRef.current = true
+      firstReadRef.current = true
       policyRef.current.reset()
       pollIntervalRef.current = 60_000
       prevChecksRef.current = ''
     }
     if (!isPanelVisible || (!isGitLabReview && !prNumber)) {
-      wakeNextReadRef.current = true
+      firstReadRef.current = true
       return
     }
     const ownerCadence = (): PRAutoRefreshCadence => {
@@ -141,7 +141,7 @@ export function useChecksDetailTimer({
         const forcePending = forceWanted()
         if (
           (!(
-            wakeNextReadRef.current ||
+            firstReadRef.current ||
             forcePending ||
             (trigger === 'visibility' && returnReadDue(now))
           ) &&
@@ -156,12 +156,12 @@ export function useChecksDetailTimer({
           return
         }
         const token = Symbol()
-        const shown = wakeNextReadRef.current
+        const shown = firstReadRef.current
         const force =
           forcePending ||
           trigger === 'visibility' ||
           (shown && Number.isFinite(lastAttemptAtRef.current))
-        wakeNextReadRef.current = false
+        firstReadRef.current = false
         lastAttemptAtRef.current = now
         nextAttemptAtRef.current = Infinity
         forceNextFetchRef.current = false
@@ -171,6 +171,7 @@ export function useChecksDetailTimer({
         inFlightRef.current = { identity: requestIdentity, token, background }
         await runWithFinally(
           () =>
+            // No read of this timer is a user act, so none may start a stopped WSL distro (E9).
             isGitLabReview
               ? // Why two flags on the GitLab path: `background` is the host's WSL refusal (upstream E9 —
                 // a wake is a foreground read), while `suppressLoading` is the fork's "rows already shown":
@@ -181,7 +182,6 @@ export function useChecksDetailTimer({
                 })
               : fetchChecks({
                   force,
-                  ...(shown ? { wakeWslDistro: true } : {}),
                   ...(background ? { background: true } : {})
                 }),
           () => {
@@ -189,7 +189,7 @@ export function useChecksDetailTimer({
               inFlightRef.current = null
               if (lastIdentityRef.current === requestIdentity) {
                 if (!background && modelRef.current.isPanelVisible) {
-                  wakeNextReadRef.current = false
+                  firstReadRef.current = false
                 }
                 const delay = policyDelay()
                 nextAttemptAtRef.current = delay === null ? Infinity : Date.now() + delay
@@ -204,7 +204,7 @@ export function useChecksDetailTimer({
         if (inFlightRef.current?.identity === requestIdentity) {
           return delay
         }
-        if (wakeNextReadRef.current || forceWanted()) {
+        if (firstReadRef.current || forceWanted()) {
           return Math.max(0, lastAttemptAtRef.current + REVIEW_REFRESH_COOLDOWN_MS - Date.now())
         }
         if (delay === null) {

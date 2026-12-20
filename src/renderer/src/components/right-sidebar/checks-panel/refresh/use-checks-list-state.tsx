@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the 2026-12-20 upstream merge's additions pushed this upstream-owned file past its line budget. */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import type { GitLabProjectRef } from '../../../../../../shared/gitlab/gitlab-types'
@@ -34,12 +35,20 @@ export type ChecksListProps = {
   checksError?: string | null
   checksLoading: boolean
   checkDetailsContextKey: string
-  onLoadCheckDetails?: (check: PRCheckDetail) => Promise<PRCheckRunDetails | null>
+  onLoadCheckDetails?: (
+    check: PRCheckDetail,
+    options?: CheckDetailsReadOptions
+  ) => Promise<PRCheckRunDetails | null>
   worktreeId?: string
   detailsStickySurface?: CheckDetailsStickySurface
   getGitLabProjectRef?: () => GitLabProjectRef | null
   githubRepository?: GitHubRepositoryIdentity | null
 }
+
+/** `wakeWslDistro`: the user's own click or Retry, which may start a stopped WSL distro. */
+export type CheckDetailsReadOptions = { wakeWslDistro?: boolean }
+
+const USER_CHECK_DETAILS_READ: CheckDetailsReadOptions = { wakeWslDistro: true }
 
 export function useChecksListState({
   checks,
@@ -105,7 +114,7 @@ export function useChecksListState({
   }
 
   const requestCheckDetails = useCallback(
-    (row: { check: PRCheckDetail; key: string }) => {
+    (row: { check: PRCheckDetail; key: string }, options?: CheckDetailsReadOptions) => {
       if (detailsByCheckKey[row.key]?.loading) {
         return
       }
@@ -183,7 +192,7 @@ export function useChecksListState({
           gitlabProjectRef: getGitLabProjectRef?.() ?? null
         })
       }
-      const request = Promise.resolve().then(() => onLoadCheckDetails(row.check))
+      const request = Promise.resolve().then(() => onLoadCheckDetails(row.check, options))
       void request
         .then((details) => {
           const readAt = Date.now()
@@ -342,12 +351,19 @@ export function useChecksListState({
         return next
       })
       if (willExpand && checkDetailsNeedRefresh(detailsByCheckKey[row.key], row.check)) {
-        requestCheckDetails(row)
+        requestCheckDetails(row, USER_CHECK_DETAILS_READ)
       }
     },
     [detailsByCheckKey, expandedCheckKeys, requestCheckDetails]
   )
+  // Retry is the user's own act; auto-expand on render is not.
+  const retryCheckDetails = useCallback(
+    (row: { check: PRCheckDetail; key: string }) =>
+      requestCheckDetails(row, USER_CHECK_DETAILS_READ),
+    [requestCheckDetails]
+  )
   return {
+    retryCheckDetails,
     resolvedWorktreeId,
     checksExpanded,
     setChecksExpanded,

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the 2026-12-20 upstream merge's additions pushed this upstream-owned file past its line budget. */
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { getExplorerTreeView } from '@/store/slices/right-sidebar/right-sidebar-route'
 import type React from 'react'
@@ -19,6 +20,7 @@ import {
 } from '../mutations/fileExplorerUndoRedo'
 import {
   applyFileExplorerNavigation,
+  createFileExplorerRowFocusController,
   type SelectionMode
 } from './file-explorer-keyboard-navigation'
 import { keybindingMatchesAction } from '../../../../../../shared/keybindings/matching'
@@ -143,13 +145,10 @@ export function useFileExplorerKeys(opts: {
       )
     }
 
-    const focusRowAtIndex = (index: number): void => {
-      const wrapper = opts.containerRef.current?.querySelector<HTMLElement>(
-        `[data-index="${index}"]`
-      )
-      const button = wrapper?.querySelector<HTMLButtonElement>('button')
-      button?.focus()
-    }
+    const rowFocus = createFileExplorerRowFocusController(
+      () => opts.containerRef.current,
+      focusInExplorer
+    )
 
     const isDirExpanded = (path: string): boolean => expandedPathsRef.current.has(path)
 
@@ -209,6 +208,9 @@ export function useFileExplorerKeys(opts: {
         return
       }
 
+      const focusedButton = document.activeElement
+      const segmentPath =
+        focusedButton instanceof HTMLElement ? focusedButton.dataset.compactPath : undefined
       if (
         applyFileExplorerNavigation(
           {
@@ -222,7 +224,7 @@ export function useFileExplorerKeys(opts: {
               moveSelection: moveSelectionRef.current,
               toggleDir: toggleDirRef.current,
               scrollToIndex: scrollToIndexRef.current,
-              focusRowAtIndex
+              focusRowAtIndex: rowFocus.focusRowAtIndex
             }
           },
           e
@@ -240,6 +242,7 @@ export function useFileExplorerKeys(opts: {
         document.activeElement.closest('[data-explorer-toolbar]') !== null
       const focused = findFocusedIndex()
       const node =
+        (segmentPath ? rowProjectionRef.current.getRowByPath(segmentPath) : null) ??
         (focused !== null ? rowProjectionRef.current.getRowAtIndex(focused) : null) ??
         selectedNodeRef.current
       if (!inToolbar && e.key === ' ' && !e.shiftKey && node) {
@@ -315,6 +318,9 @@ export function useFileExplorerKeys(opts: {
     }
 
     addAppKeyListener('keydown', onKeyDown)
-    return () => removeAppKeyListener('keydown', onKeyDown)
+    return () => {
+      rowFocus.cancel()
+      removeAppKeyListener('keydown', onKeyDown)
+    }
   }, [keybindings, rightSidebarExplorerView, rightSidebarOpen, rightSidebarTab, opts.containerRef])
 }

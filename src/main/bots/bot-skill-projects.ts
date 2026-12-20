@@ -22,7 +22,12 @@ import { retireAtRestCommandContext } from '../native-chat/agent-session-wire/op
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 
 export { linkedSkillKeys, resolveSkillRoot } from './bot-skill-roots'
-export { admittedSkill, type ScannedProject, type ScannedSkill } from './bot-skill-folder-scan'
+export {
+  admittedSkill,
+  scanSkillsFolder,
+  type ScannedProject,
+  type ScannedSkill
+} from './bot-skill-folder-scan'
 
 /** The project's skills from .agents/skills, else .claude/skills; null when it has none. */
 export async function scanSkillProject(

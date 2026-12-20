@@ -41,9 +41,13 @@ export function killWindowsPrecheckProcessTree(child: ChildProcess): void {
 export async function runAutomationPrecheck(args: {
   precheck: AutomationPrecheck
   target: HostCommandTarget
+  signal?: AbortSignal
 }): Promise<AutomationPrecheckResult> {
   if (args.target.type !== 'local') {
-    return await runHostCommand({ ...PRECHECK_RUN, command: args.precheck }, args.target)
+    return await runHostCommand(
+      { ...PRECHECK_RUN, command: args.precheck, signal: args.signal },
+      args.target
+    )
   }
   const startedAt = Date.now()
   try {
@@ -51,7 +55,11 @@ export async function runAutomationPrecheck(args: {
     const runner = await resolveHookCommand(args.precheck.command, { failFast: false })
     try {
       return await runHostCommand(
-        { ...PRECHECK_RUN, command: { ...args.precheck, command: runner.command } },
+        {
+          ...PRECHECK_RUN,
+          command: { ...args.precheck, command: runner.command },
+          signal: args.signal
+        },
         args.target
       )
     } finally {

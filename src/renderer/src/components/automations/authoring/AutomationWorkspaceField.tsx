@@ -14,6 +14,7 @@ import { isCommandDraft } from './automation-draft-action'
 import type { AutomationDraft } from './AutomationEditorDialog'
 
 type AutomationWorkspaceFieldProps = {
+  invalid?: boolean
   draft: AutomationDraft
   worktrees: Worktree[]
   repoMap: Map<string, Repo>
@@ -22,6 +23,7 @@ type AutomationWorkspaceFieldProps = {
 }
 
 export function AutomationWorkspaceField({
+  invalid,
   draft,
   worktrees,
   repoMap,
@@ -91,6 +93,7 @@ export function AutomationWorkspaceField({
         </ToggleGroup>
         {draft.workspaceMode === 'existing' ? (
           <WorkspaceCombobox
+            invalid={invalid}
             worktrees={worktrees}
             value={draft.workspaceId}
             triggerClassName={`min-w-0 ${pickerTriggerClassName}`}

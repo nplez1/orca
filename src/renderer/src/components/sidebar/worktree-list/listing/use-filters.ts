@@ -2,17 +2,12 @@ import { useCallback } from 'react'
 import {
   canHidePoppedOut,
   isProjectWindow,
-  isSingleWorkspaceWindow,
-  isTabWindow
+  isSingleWorkspaceWindow
 } from '@/lib/workspace/ownership/window-ownership-client'
 import { getWorkspaceMarkerWindowKey } from '@/lib/workspace/ownership/window-ownership-index'
 import { useAppStore } from '@/store'
-import {
-  selectSidebarFilterState,
-  sidebarHasActiveFilters,
-  sidebarWorkspaceRowFilters
-} from '../controls/sidebar-filter-actions'
-import { clearSidebarFiltersKeepingActiveRow } from '../controls/sleeping-workspaces-visibility'
+import { sidebarWorkspaceRowFilters } from '../controls/sidebar-filter-actions'
+import { useSidebarListFilters } from './use-sidebar-list-filters'
 import type { AppState } from '@/store/types'
 import {
   readRuntimeStatuses,
@@ -49,6 +44,8 @@ import {
 import { createSleepingSweepHiddenCheck } from './sleeping-sweep-visibility'
 import { getAgentStatusEpochNow } from '@/lib/agent-status/evidence/agent-status-epoch-clock'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import { readBotHiddenWorktreeIdentities } from '@/components/bots/use-bot-listed-worktree-identities'
+import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 
 export type SidebarWorktreeFilters = ReturnType<typeof useSidebarWorktreeFilters>
 
@@ -145,7 +142,6 @@ function getRevealTargetHostId(state: AppState, worktree: Worktree, repo: Repo |
 }
 
 export function revealWorkspaceRowFilters(worktree: Worktree): void {
-  // Read per workspace: filterRepoIds appends, so a stale snapshot would drop earlier reveals.
   const state = useAppStore.getState()
   const repo = state.repos.find((candidate) => candidate.id === worktree.repoId)
   const targetHostId = getRevealTargetHostId(state, worktree, repo)
@@ -157,26 +153,29 @@ export function revealWorkspaceRowFilters(worktree: Worktree): void {
     targetHostId
   }
   const projectScoped = isProjectWindow() || isSingleWorkspaceWindow()
+  const ignorePoppedOut = !canHidePoppedOut()
   for (const key of activeWorkspaceRowFilterKeys(
     sidebarWorkspaceRowFilters(state, { ignoreProjectAndHost: projectScoped })
   )) {
     REVEAL_WORKSPACE[key](context)
   }
   if (
-    canHidePoppedOut() &&
+    !ignorePoppedOut &&
     state.hidePoppedOutWorkspaces &&
     getWorkspaceMarkerWindowKey(worktree.id, targetHostId) !== null
   ) {
     state.setHidePoppedOutWorkspaces(false)
   }
+  if (
+    state.hideBotCreatedWorkspaces &&
+    readBotHiddenWorktreeIdentities(state, context.statuses).has(getWorktreeHostIdentity(worktree))
+  ) {
+    state.setHideBotCreatedWorkspaces(false)
+  }
 }
 
 export function useSidebarWorktreeFilters() {
-  const tabWindow = isTabWindow()
-  const projectScoped = isProjectWindow() || isSingleWorkspaceWindow()
-  const ignorePoppedOut = !canHidePoppedOut()
-  const filterState = useAppStore(selectSidebarFilterState)
-
+  const { filterState, hasFilters, clearFilters } = useSidebarListFilters()
   const revealWorkspaceFilters = useCallback((worktree: Worktree) => {
     revealWorkspaceRowFilters(worktree)
     // fork-comment-ok: the status filter is fork-only and not a shared filter key.
@@ -191,15 +190,5 @@ export function useSidebarWorktreeFilters() {
     }
   }, [])
 
-  return {
-    filterState,
-    hasFilters: tabWindow
-      ? false
-      : sidebarHasActiveFilters(filterState, {
-          ignoreProjectAndHost: projectScoped,
-          ignorePoppedOut
-        }),
-    clearFilters: clearSidebarFiltersKeepingActiveRow,
-    revealWorkspaceFilters
-  }
+  return { filterState, hasFilters, clearFilters, revealWorkspaceFilters }
 }

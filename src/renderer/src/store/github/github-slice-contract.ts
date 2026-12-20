@@ -125,17 +125,18 @@ export type GitHubSlice = {
       url?: string | null
       prRepo?: GitHubOwnerRepo | null
     },
-    options?: RepoScopedFetchOptions
+    /** `wakeWslDistro`: a check action, a user act that may start a stopped WSL distro. */
+    options?: RepoScopedFetchOptions & { wakeWslDistro?: boolean }
   ) => Promise<PRCheckRunDetails | null>
   fetchPRComments: (
     repoPath: string,
     prNumber: number,
-    // Why: headSha is recorded alongside the comments so inline rendering can tell whether the
-    // cached line numbers were computed for the head commit that is actually checked out.
+    /** `wakeWslDistro`: a user act that may start the repo's stopped WSL distro. */
     options?: RepoScopedFetchOptions & {
       prRepo?: GitHubOwnerRepo | null
       headSha?: string
       userRefresh?: boolean
+      wakeWslDistro?: boolean
     }
   ) => Promise<PRComment[]>
   /** Null when the provider is unavailable and there is no cached result. */

@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron'
+import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 import {
   isRepoOnCatalogHost,
@@ -13,10 +13,13 @@ import { getLocalProjectWorktreeGitOptions } from '../../../workspaces/execution
 import { readPersistedWorktreeScanCache } from './persisted-worktree-scan-cache'
 import { buildDetectedGitWorktrees } from './ssh-worktree-fallback'
 
-export function registerWorktreeCatalogHandlers(context: WorktreeIpcContext): void {
+export function registerWorktreeCatalogHandlers(
+  context: WorktreeIpcContext,
+  ipc: IpcHandleRegistrar
+): void {
   const { store } = context
 
-  ipcMain.handle('worktrees:listCached', async (): Promise<DetectedWorktreeListResult[]> => {
+  ipc.handle('worktrees:listCached', async (): Promise<DetectedWorktreeListResult[]> => {
     const cached = await readPersistedWorktreeScanCache(store.getProfileStorageDirectory())
     const localMetadata =
       typeof store.getAllWorktreeMetaForHost === 'function'
@@ -53,7 +56,7 @@ export function registerWorktreeCatalogHandlers(context: WorktreeIpcContext): vo
     return results
   })
 
-  ipcMain.handle('worktrees:listRetiredNames', async (_event, args: { repoId: string }) => {
+  ipc.handle('worktrees:listRetiredNames', async (_event, args: { repoId: string }) => {
     const repo = store.getRepo(args.repoId)
     if (!repo) {
       return EMPTY_RETIRED_NAME_REGISTRY

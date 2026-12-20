@@ -24,12 +24,12 @@ export function getBrowserLinkRoutingDescription(
   if (modifierInverts) {
     return t(
       'auto.components.settings.BrowserLinkRoutingSetting.descriptionBase',
-      "Open http(s) links in Orca's built-in browser — from anywhere in the app."
+      'Open web links in Orca. Sign-in pages still use your system browser.'
     )
   }
   return t(
     'auto.components.settings.BrowserLinkRoutingSetting.description',
-    "Open http(s) links in Orca's built-in browser — from anywhere in the app. {{shortcut}} always uses your system browser.",
+    'Open web links in Orca. Sign-in pages and {{shortcut}} use your system browser.',
     { shortcut: getBrowserLinkRoutingShortcutLabel(platform, t) }
   )
 }
@@ -65,12 +65,12 @@ export function getLinkRoutingModifierDescription(
   return openLinksInApp
     ? t(
         'auto.components.settings.BrowserLinkRoutingModifierSetting.descriptionSystem',
-        'Links open in Orca, so {{chord}}+click sends one to your system browser instead.',
+        'Use {{chord}}+click to open a link in your system browser.',
         { chord }
       )
     : t(
         'auto.components.settings.BrowserLinkRoutingModifierSetting.descriptionOrca',
-        "Links open in your system browser. When enabled, {{chord}}+click opens one in Orca's built-in browser instead.",
+        'Use {{chord}}+click to open a link in Orca instead of your system browser.',
         { chord }
       )
 }
@@ -138,7 +138,7 @@ function getLinkRoutingBackgroundTitle(t: Translate = translate): string {
 function getLinkRoutingBackgroundDescription(t: Translate = translate): string {
   return t(
     'auto.components.settings.BrowserLinkRoutingBackgroundSetting.description',
-    'Links join the browser without taking focus from where you clicked.'
+    'Open links from terminals, chats and Markdown without moving focus.'
   )
 }
 
@@ -186,7 +186,7 @@ export function getLinkPlacementSearchEntry(t: Translate = translate): SettingsS
     title: t('auto.components.settings.BrowserLinkPlacementSetting.title', 'Open links as'),
     description: t(
       'auto.components.settings.BrowserLinkPlacementSetting.description',
-      'Split opens a link beside the pane you clicked. Tab opens it as a tab in that pane.'
+      'Split opens beside the current pane. Tab opens inside it.'
     ),
     keywords: [
       ...translateSearchKeyword(

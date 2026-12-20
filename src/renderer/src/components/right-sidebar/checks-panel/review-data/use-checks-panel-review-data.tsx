@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { CheckDetailsReadOptions } from '../refresh/use-checks-list-state'
 import { checksPanelAsyncResultKey } from '../refresh/checks-panel-async-result-key'
 import { loadGitLabJobLogDetails } from '@/runtime/repository-gitlab/gitlab-job-trace-client'
 import { checksPanelLoadErrorMessage } from './checks-panel-forge-owner'
@@ -82,7 +83,7 @@ export function useChecksPanelReviewData(model: ChecksPanelReviewDataInput) {
           repoOwnerExecutionHostId: getRepoExecutionHostId(repo),
           prRepo: targetPRRepo,
           headSha: pr?.headSha,
-          ...(userRefresh ? { userRefresh: true } : {})
+          ...(userRefresh ? { userRefresh: true, wakeWslDistro: true } : {})
         })
         if (!isCurrentAsyncResult(requestKey)) {
           return
@@ -125,7 +126,7 @@ export function useChecksPanelReviewData(model: ChecksPanelReviewDataInput) {
   )
 
   const handleLoadCheckDetails = useCallback(
-    async (check: PRCheckDetail) => {
+    async (check: PRCheckDetail, options?: CheckDetailsReadOptions) => {
       if (!repo) {
         return null
       }
@@ -148,7 +149,11 @@ export function useChecksPanelReviewData(model: ChecksPanelReviewDataInput) {
             url: check.url,
             prRepo: pr?.prRepo ?? null
           },
-          { repoId: repo.id, repoOwnerExecutionHostId: getRepoExecutionHostId(repo) }
+          {
+            repoId: repo.id,
+            repoOwnerExecutionHostId: getRepoExecutionHostId(repo),
+            ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
+          }
         )
       )
     },
@@ -223,7 +228,7 @@ export function useChecksPanelReviewData(model: ChecksPanelReviewDataInput) {
           setCommentsLoading(false)
         }
       },
-      (err) => {
+      (err: unknown) => {
         if (!cancelled && isCurrentAsyncResult(requestKey)) {
           setComments(null)
           setCommentsError(checksPanelLoadErrorMessage(err, getRepoExecutionHostId(repo)))
@@ -251,6 +256,7 @@ export function useChecksPanelReviewData(model: ChecksPanelReviewDataInput) {
     fetchPRComments,
     isCurrentAsyncResult,
     setComments,
+    setCommentsError,
     setCommentsLoading
   ])
 

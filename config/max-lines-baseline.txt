@@ -9,6 +9,7 @@ inline mobile/src/source-control/review/pull-request/actions/pr-actions-engine.t
 inline src/cli/automations/automation-bot-create.ts
 inline src/cli/automations/automation-format.ts
 inline src/cli/automations/automations.ts
+inline src/cli/discovery/command-scoped-flag-help.ts
 inline src/cli/hosts/vm.ts
 inline src/cli/projects/project.ts
 inline src/cli/specs/bot.ts
@@ -22,6 +23,7 @@ inline src/main/ai-vault-search/storage/session-search-index-writer.ts
 inline src/main/ai-vault-search/storage/session-search-store.ts
 inline src/main/ai-vault-search/worker/session-search-worker-entry.ts
 inline src/main/ai-vault/parse-cache/session-parse-cache-database.ts
+inline src/main/ai-vault/parsing/session-scanner-candidate-parse.ts
 inline src/main/ai-vault/runtime-hosts/runtime-session-scanner.ts
 inline src/main/ai-vault/scan-service/session-scanner-service-client-state.ts
 inline src/main/ai-vault/scan-service/session-scanner-service-client.ts
@@ -29,6 +31,7 @@ inline src/main/ai-vault/scan-service/session-scanner-service-entry.ts
 inline src/main/ai-vault/scan-service/session-scanner-service-search.ts
 inline src/main/ai-vault/scanners/claude/session-scanner-primary-parsers.ts
 inline src/main/ai-vault/transcripts/session-transcript-reader.ts
+inline src/main/automations/automation-service.ts
 inline src/main/backend/core-runtime-activation.ts
 inline src/main/bots/bot-look-around-runner.ts
 inline src/main/bots/bot-request-view.ts
@@ -37,10 +40,13 @@ inline src/main/bots/bot-structured-session-wiring.ts
 inline src/main/bots/bot-tools-file.ts
 inline src/main/claude/hooks/hook-settings.ts
 inline src/main/codex/configuration/homes/codex-home-paths.ts
+inline src/main/connector-cloud/connector-cloud-install.ts
+inline src/main/daemon/executable-host/macos/macos-daemon-launchd.ts
 inline src/main/daemon/executable-host/windows/daemon-host-relocation.ts
 inline src/main/filesystem/host-tree-removal.ts
 inline src/main/git/command-runner/git-stream-stdout.ts
 inline src/main/git/command-runner/process-capture/exec-file-capture.ts
+inline src/main/git/remotes/remote.ts
 inline src/main/git/worktrees/removal/windows-worktree-removal.ts
 inline src/main/git/worktrees/removal/worktree-removal.ts
 inline src/main/github/client/fetch/pr-conversation-response.ts
@@ -58,6 +64,7 @@ inline src/main/ipc/pty/host-env/assembly.ts
 inline src/main/ipc/pty/spawn/spawn-options-assembly.ts
 inline src/main/ipc/repos/repo-clone-lifecycle.ts
 inline src/main/ipc/shell/shell.ts
+inline src/main/ipc/worktrees/paths/worktree-logic.ts
 inline src/main/ipc/worktrees/removal/execute-worktree-removal.ts
 inline src/main/ipc/worktrees/removal/remove-registered-local-worktree.ts
 inline src/main/ipc/worktrees/worktree-remote.ts
@@ -68,12 +75,14 @@ inline src/main/orca-profiles/project-transfer/profile-project-session-field-dis
 inline src/main/persistence/applying-settings/terminal-settings-migrations.ts
 inline src/main/persistence/scheduling-automations/automation-run-operations.ts
 inline src/main/persistence/tracking-repos/repo-update-operations.ts
+inline src/main/pi/managed-extensions/agent-status/agent-status-extension-source.ts
 inline src/main/pi/managed-extensions/agent-status/agent-status-extension-test-harness.ts
 inline src/main/pi/managed-extensions/agent-status/agent-status-post-queue-source.ts
 inline src/main/pi/rpc/launch/rpc-launch-resolution.ts
 inline src/main/providers/accounts/provider-account-services.ts
 inline src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts
 inline src/main/rate-limits/service/service-account-refresh.ts
+inline src/main/rate-limits/service/service-fetch-queue.ts
 inline src/main/rate-limits/service/service-fetch-targets.ts
 inline src/main/rate-limits/service/service-full-cycle-preparation.ts
 inline src/main/rate-limits/service/service-polling.ts
@@ -83,6 +92,7 @@ inline src/main/runtime/agent-conversations/agent-conversation-send-wait.test.ts
 inline src/main/runtime/agent-session/environment/runtime-account-controller.ts
 inline src/main/runtime/construction/runtime-construction.ts
 inline src/main/runtime/construction/runtime-service-state.ts
+inline src/main/runtime/construction/runtime-store-contract.ts
 inline src/main/runtime/hosts/runtime-status.ts
 inline src/main/runtime/integrations/automations/runtime-automation-controller.ts
 inline src/main/runtime/orca-runtime-bots.ts
@@ -101,9 +111,11 @@ inline src/main/runtime/terminal/launch/terminal-workspace-scope.ts
 inline src/main/runtime/terminal/lifecycle/pty-exit-lifecycle.ts
 inline src/main/runtime/terminal/output/terminal-title-observation.ts
 inline src/main/runtime/workspaces/catalog/repo-worktree-row-resolution.ts
+inline src/main/runtime/workspaces/catalog/workspace-catalog.ts
 inline src/main/runtime/workspaces/creation/runtime-local-git-worktree-create.ts
 inline src/main/runtime/workspaces/creation/runtime-local-worktree-create-candidate.ts
 inline src/main/runtime/workspaces/creation/runtime-local-worktree-create.ts
+inline src/main/runtime/workspaces/creation/workspace-creation.ts
 inline src/main/runtime/workspaces/removal/workspace-removal.ts
 inline src/main/ssh/targets/ssh-connection-store.ts
 inline src/main/startup/main-process-ready-foundation.ts
@@ -116,6 +128,7 @@ inline src/main/worker-threads/worker-thread-request-queue.ts
 inline src/packages/process-host/src/run-process.ts
 inline src/renderer/src/components/automations/hosts/automation-host-catalog.ts
 inline src/renderer/src/components/automations/runs/AutomationRunDetailsPage.tsx
+inline src/renderer/src/components/automations/runs/automation-run-error-copy.ts
 inline src/renderer/src/components/bots/bot-connectors-host-fixture.tsx
 inline src/renderer/src/components/dashboard/snapshot/build-dashboard-snapshot.ts
 inline src/renderer/src/components/diff-comments/useDiffCommentDecorator.tsx
@@ -127,6 +140,7 @@ inline src/renderer/src/components/editor/panel/EditorEditFileSurface.tsx
 inline src/renderer/src/components/github-item-dialog/inspect-pull-request/checks-tab.tsx
 inline src/renderer/src/components/integrations/source-control/bitbucket-integration-card.tsx
 inline src/renderer/src/components/integrations/task-trackers/use-host-integration-connection.ts
+inline src/renderer/src/components/new-workspace/composer/NewWorkspaceComposerAdvancedSection.tsx
 inline src/renderer/src/components/new-workspace/composer/NewWorkspaceComposerCard.tsx
 inline src/renderer/src/components/new-workspace/composer/NewWorkspaceComposerModal.tsx
 inline src/renderer/src/components/pull-request-page/checks/tab.tsx
@@ -136,10 +150,12 @@ inline src/renderer/src/components/right-sidebar/ai-vault/scanning/ai-vault-sess
 inline src/renderer/src/components/right-sidebar/ai-vault/session-list/AiVaultSessionVirtualList.tsx
 inline src/renderer/src/components/right-sidebar/checks-panel/panel/use-checks-panel-controller-state.tsx
 inline src/renderer/src/components/right-sidebar/checks-panel/presentation/active-content.tsx
+inline src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-list-state.tsx
 inline src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-panel-entry-refresh-and-title-actions.tsx
 inline src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-panel-manual-refresh.tsx
 inline src/renderer/src/components/right-sidebar/file-explorer/combined-search/CombinedSearchRowView.tsx
 inline src/renderer/src/components/right-sidebar/file-explorer/panel/FileExplorer.tsx
+inline src/renderer/src/components/right-sidebar/file-explorer/selection/useFileExplorerKeys.ts
 inline src/renderer/src/components/right-sidebar/file-explorer/tree/use-file-explorer-tree-pane-state.ts
 inline src/renderer/src/components/right-sidebar/hosted-review/provider-actions/use-hosted-review-actions.ts
 inline src/renderer/src/components/settings/accounts/AccountsPane.tsx
@@ -166,6 +182,7 @@ inline src/renderer/src/components/status-bar/usage/StatusBarProviderSegment.tsx
 inline src/renderer/src/components/status-bar/usage/provider-usage-panel.tsx
 inline src/renderer/src/components/terminal-pane/pty-transport/remote-runtime/remote-runtime-pty-transport.ts
 inline src/renderer/src/components/worktree-jump/workspaces/use-worktree-jump-palette-worktrees.ts
+inline src/renderer/src/hooks/composer-state/submission/quick-creation-execution.ts
 inline src/renderer/src/hooks/ipc-events/app-lifetime-ipc-bridge.ts
 inline src/renderer/src/hooks/ipc-events/runtime-events/runtime-client-ipc-bridge.ts
 inline src/renderer/src/lib/workspace/activity/worktree-status.ts
@@ -177,6 +194,7 @@ inline src/renderer/src/runtime/web-session-tabs-sync/agent-status/agent-status-
 inline src/renderer/src/store/github/pull-requests/pr-result-cache.ts
 inline src/renderer/src/store/slices/agent-inventory/local-detected-agent-state.ts
 inline src/renderer/src/store/slices/editor/checks/check-run-details-actions.ts
+inline src/renderer/src/store/slices/ui/ui-slice-hydration-actions.ts
 inline src/renderer/src/store/slices/ui/ui-slice-preference-actions.ts
 inline src/renderer/src/store/slices/ui/workspace-navigation-history.ts
 inline src/renderer/src/store/slices/worktrees/create/create-worktree.ts
@@ -189,6 +207,7 @@ inline src/shared/agent-hook-listener/providers/claude/lifecycle/claude-roster-s
 inline src/shared/agent-launch/catalog/tui-agent-config.ts
 inline src/shared/ai-vault/session-display/ai-vault-session-filters.ts
 inline src/shared/quick-open/quick-open-path-search.ts
+inline src/shared/remote-runtime/host-store/runtime-environment-store-operations.ts
 inline src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts
 inline src/shared/remote-runtime/ssh/ssh-types.ts
 inline src/shared/settings/default-global-settings.ts

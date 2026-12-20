@@ -1,3 +1,4 @@
+import { useFieldError } from '@/components/ui/field-error'
 import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
 import React from 'react'
 import { Pencil } from 'lucide-react'
@@ -10,12 +11,16 @@ import { AutomationEditorScriptSection } from './AutomationEditorScriptSection'
 import { isCommandDraft } from './automation-draft-action'
 
 type AutomationEditorPromptSectionProps = {
+  promptRef: React.Ref<{ focus: () => void }>
+  invalid: boolean
   draft: AutomationDraft
   onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
   onDismiss: () => void
 }
 
 export function AutomationEditorPromptSection({
+  promptRef,
+  invalid,
   draft,
   onDraftChange,
   onDismiss
@@ -81,6 +86,8 @@ export function AutomationEditorPromptSection({
         <AutomationEditorScriptSection draft={draft} onDraftChange={onDraftChange} />
       ) : (
         <AutomationEditorPromptFields
+          promptRef={promptRef}
+          invalid={invalid}
           draft={draft}
           onDraftChange={onDraftChange}
           onDismiss={onDismiss}
@@ -91,11 +98,16 @@ export function AutomationEditorPromptSection({
 }
 
 function AutomationEditorPromptFields({
+  promptRef,
+  invalid,
   draft,
   onDraftChange,
   onDismiss
 }: AutomationEditorPromptSectionProps): React.JSX.Element {
   const t = useTranslate()
+  const promptError = useFieldError(
+    invalid && t('automations.botTarget.promptMissing', 'Enter what it should do.')
+  )
   return (
     <>
       <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
@@ -104,6 +116,8 @@ function AutomationEditorPromptFields({
           : t('auto.components.automations.AutomationEditorDialog.058c23cb3f', 'Prompt')}
       </div>
       <AutomationEditorPromptEditor
+        promptRef={promptRef}
+        {...promptError.props}
         value={draft.prompt}
         placeholder={t(
           'auto.components.automations.AutomationEditorDialog.6d778190b7',
@@ -113,6 +127,7 @@ function AutomationEditorPromptFields({
         onChange={(prompt) => onDraftChange((current) => ({ ...current, prompt }))}
         onDismiss={onDismiss}
       />
+      {promptError.hint}
       <p className="mt-2 text-xs text-muted-foreground">
         {t(
           'auto.components.automations.AutomationEditorDialog.827b25a81e',

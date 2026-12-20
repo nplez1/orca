@@ -37,7 +37,7 @@ export const getStatusBarToggles = createLocalizedCatalog(
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.geminiToggleDescription',
-        'Show Gemini token and cost usage for the active workspace.'
+        'Tokens and cost for the active workspace.'
       )
     },
     getMuseStatusBarToggleSearchEntry(),
@@ -66,7 +66,7 @@ export const getStatusBarToggles = createLocalizedCatalog(
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.sshToggleDescription',
-        'Show configured SSH and remote Orca hosts when any are available.'
+        'Connection status for SSH and remote Orca hosts.'
       )
     },
     {
@@ -74,7 +74,7 @@ export const getStatusBarToggles = createLocalizedCatalog(
       title: translate('auto.components.settings.appearance.search.b8dc238d07', 'Resource manager'),
       description: translate(
         'auto.components.settings.appearance.search.81ef5abc2f',
-        'Open Resource Manager from the status bar to view CPU, memory, terminal sessions, and workspace disk usage.'
+        'Check CPU, memory, terminals and workspace disk usage from the status bar.'
       ),
       keywords: [
         ...translateSearchKeyword(
@@ -103,7 +103,7 @@ export const getStatusBarToggles = createLocalizedCatalog(
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.resourceUsageToggleDescription',
-        'Show the Resource Manager. Click it for CPU, memory, sessions, daemon controls, and workspace disk scans.'
+        'Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.'
       )
     },
     {
@@ -134,7 +134,7 @@ export const getStatusBarToggles = createLocalizedCatalog(
       ],
       toggleDescription: translate(
         'settings.appearance.statusBar.portsToggleDescription',
-        'Show live workspace ports. Click it for workspace-scoped ports and external listeners.'
+        'See workspace ports and external listeners.'
       )
     },
     getGitBlameStatusBarToggleSearchEntry()

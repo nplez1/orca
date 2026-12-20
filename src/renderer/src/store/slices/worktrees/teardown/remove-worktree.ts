@@ -1,53 +1,21 @@
-import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
-import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import { runtimeTargetForOwnerEnvironment } from '../../../../runtime/rpc/targets/runtime-client-target'
-import { forgetHugeRepoWarningDismissalsForWorktrees } from '@/lib/source-control/warnings/source-control-huge-repo-warning-dismissals'
-import { forgetWorktreeSleepIntent } from '@/lib/workspace/sleep/worktree-sleep-intent'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
-import {
-  beginHostQualifiedRemoval,
-  completeSameIdHostScopedRemoval,
-  findWorktreeOnConfirmedHost,
-  refuseUnprovableRemoteHostRouting
-} from './host-qualified-worktree-removal'
-import {
-  resolveSameIdSurvivingHostId,
-  prepareHostScopedRemovalCompletion
-} from './host-qualified-worktree-row-removal'
+import { beginHostQualifiedRemoval } from './host-qualified-worktree-removal'
 import {
   classifyWorktreeRemovalFailure,
   getLockedWorktreeRemovalReason
 } from '../../../../../../shared/worktree/removal/removal'
 import { StructuredSessionTeardownRefusedError } from '../../../../../../shared/worktree/removal/structured-session-teardown-refusal'
-import '../../../../../../shared/git/branches/preserved-branch-cleanup'
-import { getWorktreeDeleteStateKey, keepReplaced } from './worktree-delete-state'
-import { pruneHostedReviewLinkMutationGenerations } from '../metadata/hosted-review-link-mutation'
-import { rememberAuthoritativelyRemovedWorktrees } from '../listing/authoritative-worktree-removal-memory'
-import { rememberPreservedBranchCleanup } from './preserved-branch-cleanup-target'
-import { recordRemovedWorktreeSnapshotPrune } from './removed-worktree-snapshot-prune'
-import { retireRemovedWorktreeCommitDrafts } from '@/lib/source-control/drafts/source-control-commit-draft-session'
-import { dispatchWorktreeRemoval } from './dispatch-worktree-removal'
-import { tearDownRemovedWorktreeRendererState } from './removed-worktree-renderer-teardown'
-import { buildWorktreeRemovalSuccessResult } from './worktree-removal-result'
-import { showWorktreeRemovalWarningToast } from '@/components/sidebar/worktree-removal-warning-toast'
-import {
-  captureWorktreeStateBeforeRemoval,
-  retireWorktreeDraftOwners
-} from './worktree-state-before-removal'
+import { getWorktreeDeleteStateKey } from './worktree-delete-state'
 import { resolveWorktreeRemovalPreference } from './worktree-removal-preference'
-import { completePreservedBranchCleanup } from './complete-preserved-branch-cleanup'
-import { resolveLocalForgetRemovalFallback } from './local-forget-removal-fallback'
-import type { EphemeralVmCleanupSummary } from '@/runtime/ephemeral-vm/ephemeral-vm-runtime-cleanup'
-import { showUnreachableVmRemovalNotice } from './unreachable-vm-workspace-release'
-import { refreshEphemeralVmRuntimesAfterMutation } from '@/hooks/useEphemeralVmRuntimes'
-import { prepareWorktreeArchiveHookRemoval } from './archive-hook-warning-toast'
 import type { WorktreeSlice } from '../worktree-slice-contract'
 import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-slice-types'
-import type { RemoveWorktreeResult } from '../../../../../../shared/worktree/create-types'
+import type { CompleteWorktreeRemoval } from './remove-worktree-body'
 
+/** The delete mark lands synchronously (callers leave the row right after); the heavy removal body loads on first use. */
 export function createRemoveWorktree(
   set: WorktreeSliceSet,
-  get: WorktreeSliceGet
+  get: WorktreeSliceGet,
+  completeRemoval: CompleteWorktreeRemoval
 ): WorktreeSlice['removeWorktree'] {
   return async (removalTarget, force, options) => {
     const worktreeId = removalTarget.id
@@ -87,212 +55,16 @@ export function createRemoveWorktree(
     }))
 
     try {
-      const repoId = getRepoIdFromWorktreeId(worktreeId)
-      // forget-local touches no remote/archive hooks; read current trust so concurrent same-repo deletes share one approval.
-      const archiveHook = await prepareWorktreeArchiveHookRemoval(
-        get,
-        repoId,
-        hostId,
-        policy.forgetLocalOnly,
-        removalRoute?.runtimeEnvironmentId
-      )
-
-      const worktreeBeforeRemoval = findWorktreeOnConfirmedHost(
-        get,
+      return await completeRemoval({
         worktreeId,
-        requiredExecutionHostId
-      )
-      let beforeRemoval = captureWorktreeStateBeforeRemoval(get(), worktreeId, hostId)
-      if (!policy.forgetLocalOnly) {
-        removalGenerationGuard?.assertCurrent()
-      }
-      // Why: forget-local clears Orca's records via local IPC regardless of host — the remote is gone or unreachable.
-      const target = runtimeTargetForOwnerEnvironment(removalRoute?.runtimeEnvironmentId ?? null)
-      const unprovableRemoteRouting = policy.forgetLocalOnly
-        ? null
-        : refuseUnprovableRemoteHostRouting(get, worktreeId, target.kind)
-      if (unprovableRemoteRouting) {
-        throw new Error(unprovableRemoteRouting)
-      }
-      let removalResult: RemoveWorktreeResult
-      let snapshotPruneHandledByLocalMain = policy.forgetLocalOnly || target.kind === 'local'
-      // Set when the host never answered and Orca owns its machine, so the delete reports on it.
-      let unreachableOrcaMachine = false
-      const reportMachine = (cleanup: EphemeralVmCleanupSummary): void => {
-        refreshEphemeralVmRuntimesAfterMutation()
-        // Why: the release removed this VM's server from main's store, so a list still showing it
-        // would keep a dead host — and its active environment — in front of the user.
-        void get().hydrateRuntimeEnvironmentStatuses()
-        showUnreachableVmRemovalNotice(cleanup)
-      }
-      try {
-        removalResult = await dispatchWorktreeRemoval({
-          worktreeId,
-          hostId,
-          force: policy.force,
-          skipArchive: archiveHook.skipArchive,
-          get,
-          target,
-          options: policy.options,
-          assertCurrent: () => removalGenerationGuard?.assertCurrent()
-        })
-      } catch (error) {
-        // Why an unreachable VM is handled even for a local-transport route: an SSH-connection-mode
-        // VM is reached as `ssh:<runtime-owned target>`, and its delete fails the same way.
-        const fallback = policy.forgetLocalOnly
-          ? ({ kind: 'not-applicable' } as const)
-          : await resolveLocalForgetRemovalFallback({
-              error,
-              worktreeId,
-              hostId,
-              requiredExecutionHostId,
-              target,
-              generationGuard: removalGenerationGuard,
-              get,
-              snapshotPruneBatchId: options?.snapshotPruneBatchId,
-              worktreePath: worktreeBeforeRemoval?.path ?? worktreeId,
-              allowFailedArchiveHook: options?.allowFailedArchiveHook === true
-            })
-        if (fallback.kind === 'not-applicable') {
-          throw error
-        }
-        removalResult = fallback.result
-        snapshotPruneHandledByLocalMain = true
-        unreachableOrcaMachine = fallback.unreachableOrcaMachine
-      }
-
-      if (removalResult?.replacementCheckoutAtPath) {
-        return keepReplaced(set, deleteStateKey, removalResult)
-      }
-
-      const targetHostId = requiredExecutionHostId ?? hostId
-      retireRemovedWorktreeCommitDrafts(worktreeId, targetHostId)
-      beforeRemoval = retireWorktreeDraftOwners(beforeRemoval)
-
-      if (!snapshotPruneHandledByLocalMain) {
-        await recordRemovedWorktreeSnapshotPrune({
-          worktreeId,
-          hostId,
-          snapshotPruneBatchId: options?.snapshotPruneBatchId
-        })
-      }
-
-      // Same-ID survivor keeps shared surfaces; remove only confirmed host row, but still clean its unshared VM (completeSameIdHostScopedRemoval).
-      if (requiredExecutionHostId) {
-        const currentSameIdSurvivingHostId = resolveSameIdSurvivingHostId(
-          get(),
-          worktreeId,
-          requiredExecutionHostId,
-          options?.ignoreWorkspaceCleanupScanSurvivors === true
-        )
-        const confirmedSurvivingHostId = currentSameIdSurvivingHostId ?? sameIdSurvivingHostId
-        if (confirmedSurvivingHostId) {
-          const sameIdStillSurvives = prepareHostScopedRemovalCompletion(
-            set,
-            worktreeId,
-            requiredExecutionHostId,
-            confirmedSurvivingHostId,
-            options?.ignoreWorkspaceCleanupScanSurvivors === true
-          )
-          if (sameIdStillSurvives) {
-            const scopedResult = await completeSameIdHostScopedRemoval({
-              set,
-              get,
-              worktreeId,
-              requiredExecutionHostId,
-              removalResult,
-              removalRoute,
-              target,
-              worktreeBeforeRemoval,
-              suppressPreservedBranchToast: options?.suppressPreservedBranchToast === true,
-              rowAlreadyDropped: true,
-              ...(unreachableOrcaMachine ? { onRuntimeCleanup: reportMachine } : {})
-            })
-            archiveHook.warn(removalResult)
-            return scopedResult
-          }
-        }
-      }
-
-      // Why: invalidate stale probes once deletion is authoritative, so an old toast can't mutate a same-path replacement.
-      forgetHugeRepoWarningDismissalsForWorktrees([worktreeId])
-      forgetWorktreeSleepIntent(worktreeId)
-      // Record unreachable forget-local removal to fence in-flight metadata reads; disconnected polls cannot correct resurrection.
-      if (hostId && parseExecutionHostId(hostId)?.kind === 'ssh') {
-        rememberAuthoritativelyRemovedWorktrees(hostId, [worktreeId])
-      }
-
-      const worktreeDisplayName = worktreeBeforeRemoval?.displayName?.trim()
-      if (worktreeDisplayName && hostId) {
-        try {
-          await window.api.automations?.snapshotWorkspaceName?.({
-            workspaceId: worktreeId,
-            hostId,
-            displayName: worktreeDisplayName
-          })
-        } catch (error) {
-          // Why: snapshotting automation labels is best-effort; a stale preload/test harness must not block removal.
-          console.warn('Failed to snapshot automation workspace name:', error)
-        }
-      }
-
-      const runtimeCleanup = await tearDownRemovedWorktreeRendererState({
-        set,
-        get,
-        worktreeId,
-        hostId,
         requiredExecutionHostId,
-        beforeRemoval,
-        catalogVersion: removalResult?.catalogVersion,
-        confirmedDiscards: options?.confirmedDiscards
-      })
-      // Why after the teardown: it is the pass that released (or failed to release) the machine, and
-      // a notice that claims otherwise must not be shown for a delete that never got this far.
-      if (unreachableOrcaMachine) {
-        reportMachine(runtimeCleanup)
-      }
-      const preservedBranch = removalResult?.preservedBranch
-      const cleanup = rememberPreservedBranchCleanup(
-        worktreeId,
-        preservedBranch,
-        hostId,
+        options,
+        policy,
         removalRoute,
-        target
-      )
-      const branchCleanupOptions = {
-        ...(hostId ? { hostId } : {}),
-        ...(removalRoute?.runtimeEnvironmentId
-          ? { runtimeEnvironmentId: removalRoute.runtimeEnvironmentId }
-          : {})
-      }
-      const autoDeletedBranch = await completePreservedBranchCleanup({
-        get,
-        worktreeId,
-        removalResult,
-        worktreeBeforeRemoval,
-        branchCleanupOptions,
-        suppressToast: options?.suppressPreservedBranchToast === true
-      })
-      pruneHostedReviewLinkMutationGenerations([worktreeId])
-      // The host finished the removal; anything it could not finish is a warning, not a failure.
-      archiveHook.warn(removalResult)
-      if (removalResult?.warning) {
-        showWorktreeRemovalWarningToast(removalResult.warning)
-      }
-      return buildWorktreeRemovalSuccessResult({
-        warning: removalResult?.warning,
-        // Why: an auto-deleted branch is gone, so the removal reports no preserved branch.
-        preservedBranch:
-          preservedBranch && cleanup && !autoDeletedBranch
-            ? {
-                ...preservedBranch,
-                ...(cleanup.hostId ? { hostId: cleanup.hostId } : {}),
-                ...(cleanup.runtimeEnvironmentId
-                  ? { runtimeEnvironmentId: cleanup.runtimeEnvironmentId }
-                  : {})
-              }
-            : null,
-        remoteBranchCleanup: removalResult?.remoteBranchCleanup
+        hostId,
+        removalGenerationGuard,
+        sameIdSurvivingHostId,
+        deleteStateKey
       })
     } catch (err) {
       // Why: git refusing a non-force delete for dirty/untracked files is a handled user decision, not an app error.

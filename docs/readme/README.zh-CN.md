@@ -18,15 +18,16 @@
   <sub>可与官方 Orca 并存安装 · <a href="https://github.com/nplez1/orca/releases/latest">下载最新的 Orca NP 构建</a> · <a href="#这个-fork-有何不同">查看有何不同 ↓</a></sub>
 </p>
 
+<h2 align="center">Bot，就在你的智能体 IDE 里。</h2>
+
 <p align="center">
-  <strong>面向 100x 构建者的 AI 编排器。</strong><br/>
-  并排运行 Codex、Claude Code、OpenCode 或 Pi — 每个都在自己的 worktree 中运行，并在一个地方统一跟踪。
+  开源。一切都用你自己的：你的 Claude Code 或 Codex、你的本地或远程机器、你的工具。从 Slack 或手机发起请求。需要你时，只隔一个标签页。
 </p>
 
-<h3 align="center"><a href="https://github.com/nplez1/orca/releases/latest"><ins>下载 Orca NP</ins></a></h3>
+<h3 align="center"><a href="https://github.com/nplez1/orca/releases/latest"><ins>下载 Orca NP</ins></a> &nbsp;·&nbsp; <a href="https://orca.dev/bots"><ins>探索 Bot →</ins></a></h3>
 
 <p align="center">
-  <img src="../assets/readme-hero.jpg" alt="Orca 桌面应用在并行 worktree 中运行智能体，角落里是 Orca 移动 companion 应用" width="960" />
+  <img src="../assets/readme-hero.jpg" alt="Orca 桌面应用，显示 Bot、智能体对话、diff 和已更改的文件；前方是 Orca 移动应用，在 Bot 对话中显示同一个修复" width="960" />
 </p>
 
 ## 这个 Fork 有何不同
@@ -108,6 +109,20 @@ Orca NP 是 [stablyai/orca](https://github.com/stablyai/orca) 加上一系列 fo
 下方的特性列表属于上游 Orca；其中的“Docs”链接指向 orca.dev 上的上游文档，并不涵盖上文的 fork 专属特性。
 
 <table>
+<tr>
+<td width="50%" valign="middle">
+
+### Orca Bots
+
+在 Slack、Linear 或 GitHub 里让 Bot 修一个 bug，回来时就能看到一个测试过的 PR。它运行在你自己的 Claude Code 或 Codex 上。在 Orca 中打开它的工作，即可评审或随时介入。
+
+[概览](https://orca.dev/bots) · [安全](https://orca.dev/docs/bots/security) · [文档 →](https://orca.dev/docs/bots)
+
+</td>
+<td width="50%">
+  <a href="https://orca.dev/bots"><picture><source srcset="../assets/readme-features/bots.webp" type="image/webp"><img src="../assets/readme-features/bots.poster.jpg" alt="Orca 中的一个 Bot：用两个 worker 修复了结账 bug，关联了 PR，正在等待你回答一个问题" width="100%" /></picture></a>
+</td>
+</tr>
 <tr>
 <td width="50%" valign="middle">
 
@@ -238,6 +253,8 @@ VS Code 的编辑器，处处自动保存 — 把文件或图片直接拖入智�
 
 **开箱即用的还有：**
 
+- **[Bot 定时与触发器](https://orca.dev/docs/bots#put-it-on-a-schedule)** — 让 Bot 每个工作日 9 点运行，或在 PR 打开、检查失败、webhook 触发时运行。
+- **[用 Markdown 保存的 Bot 记忆](https://orca.dev/docs/bots/security#what-you-can-review)** — Bot 的灵魂和记忆都是纯 Markdown 文件（`SOUL.md`、`MEMORY.md`），你可以直接阅读和编辑。
 - **[快速打开](https://orca.dev/docs/model/quick-open)** — 在 worktree、文件、智能体、命令和仓库上下文之间搜索，不打断你的心流。
 - **[账号切换与用量追踪](https://orca.dev/docs/agents/usage-tracking)** — 查看 Claude 和 Codex 的用量与限额重置时间，并且无需重新登录即可热切换账号。
 - **[丰富仓库预览](https://orca.dev/docs/editing/markdown)** — 在工作区中预览 Markdown、图片、PDF 和仓库文档。
@@ -312,7 +329,9 @@ Orca NP 可与官方 Orca 并存安装，并通过本仓库的发布自动更新
 - **上游社区：** 本 fork 继承的部分由上游 Orca 的渠道覆盖 —— [Discord](https://discord.gg/fzjDKHxv8Q)、[X 上的 @orca_build](https://x.com/orca_build)，以及在官方 Orca 中同样可复现的 bug 请提交到[上游 Issue](https://github.com/stablyai/orca/issues)。
 - **上游微信群:** 扫码加入 Orca 社区微信群。
 
-  <img src="../assets/wechat-qr.png" alt="Orca 社区微信群 29 群二维码" width="160" />
+  <img src="../assets/wechat-qr.png" alt="Orca 社区微信群二维码" width="160" />
+
+  如果群已满，请在 24 小时后再来看看。
 
 - **文档：** [orca.dev/docs](https://orca.dev/docs) 是上游 Orca 的文档。
 - **支持我们：** 给本仓库点个 [Star](https://github.com/nplez1/orca) 以关注这个 fork，或给[上游](https://github.com/stablyai/orca)点 Star。

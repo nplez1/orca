@@ -1,7 +1,9 @@
+import { useCopyConfirmation } from '@/hooks/clipboard/use-copy-confirmation'
 import { useMemo } from 'react'
 import {
   AlertTriangle,
   CalendarClock,
+  Check,
   Copy,
   Loader2,
   Square,
@@ -132,7 +134,7 @@ type EphemeralVmRuntimeRowProps = {
   extendingLifetime: string | null
   onCleanup: () => void
   onStopCleanup: () => void
-  onCopyCleanupCommand: () => void
+  onCopyCleanupCommand: (onCopied: (message: string) => void) => void
   onExtendLifetime: (lifetime: string) => void
   onForget: () => void
 }
@@ -153,6 +155,9 @@ export function EphemeralVmRuntimeRow({
   onForget
 }: EphemeralVmRuntimeRowProps): React.JSX.Element {
   const t = useTranslate()
+  const { beginCopy, message, statusRegion } = useCopyConfirmation(
+    'mt-0.5 block text-xs text-status-success'
+  )
   const hasError = cleanupFailed || runtime.status === 'failed'
   const isExtending = extendingLifetime !== null
   const cleanupError = ephemeralVmCleanupErrorText(runtime)
@@ -189,6 +194,7 @@ export function EphemeralVmRuntimeRow({
             {cleanupError}
           </p>
         ) : null}
+        {statusRegion}
         {isUntracked ? (
           <p className="mt-0.5 text-xs text-muted-foreground">
             {t(
@@ -263,10 +269,14 @@ export function EphemeralVmRuntimeRow({
             variant="ghost"
             size="xs"
             className="gap-1.5 text-muted-foreground hover:text-foreground"
-            onClick={onCopyCleanupCommand}
+            onClick={() => onCopyCleanupCommand(beginCopy())}
             disabled={disabled}
           >
-            <Copy className="size-3" />
+            {message ? (
+              <Check className="size-3 text-status-success" />
+            ) : (
+              <Copy className="size-3" />
+            )}
             {t('auto.components.settings.EphemeralVmRuntimesSection.copyCleanup', 'Copy command')}
           </Button>
         ) : null}

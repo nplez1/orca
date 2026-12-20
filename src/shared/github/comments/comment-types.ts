@@ -72,11 +72,9 @@ export type PRComment = {
   reviewState?: GitHubReviewState
   /** A thread root's last diff lines, ending on `line`; absent from older hosts and non-GitHub sources. */
   diffHunk?: string
-  /** True when GitHub identifies the author as a bot (REST `user.type === 'Bot'` or
-   *  GraphQL `__typename === 'Bot'`). Preferred over login-string heuristics because
-   *  third-party review bots (e.g. qodo-ai-reviewer, coderabbitai) don't follow a
-   *  predictable naming convention. Absent when the data source can't report it
-   *  (non-GitHub fallbacks via `gh pr view`). */
+  /** Separate so older phones cannot number an old-file hunk as new-file code. */
+  originalDiffHunk?: string
+  /** Provider-reported bot identity beats login heuristics (qodo/coderabbit use varied names). Absent when non-GitHub gh fallbacks cannot report it. */
   isBot?: boolean
   /** True only when the gh account that read the thread wrote it (GraphQL's flag, or its login on REST reads); absent from older hosts. */
   viewerDidAuthor?: boolean

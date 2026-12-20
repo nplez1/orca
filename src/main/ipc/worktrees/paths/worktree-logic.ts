@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the 2026-12-20 upstream merge's deadlined-logic additions pushed this upstream-owned file past 300 lines. */
 import { resolve, relative, isAbsolute, sep, win32 } from 'node:path'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import {
@@ -168,15 +169,24 @@ export async function computeWorkspaceRootWithin(
   settings: WorkspaceRootSettings,
   deadlineMs: number,
   // Injected by main so this shared module stays free of main-only gate imports.
-  readHome: (distro: string) => Promise<string | null> = getWslHomeAsync
+  readHome: (distro: string) => Promise<string | null> = getWslHomeAsync,
+  onDeadline?: () => void
 ): Promise<string> {
   const distro = mirrorDistroForWorkspaceRoot(repoPath, settings)
+  const deadlineToken = Symbol('deadline')
   let timer: ReturnType<typeof setTimeout> | undefined
-  const deadline = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), deadlineMs)
+  const deadline = new Promise<typeof deadlineToken>((resolve) => {
+    timer = setTimeout(() => resolve(deadlineToken), deadlineMs)
   })
   try {
-    const home = distro ? await Promise.race([readHome(distro), deadline]) : null
+    const resolvedHome = distro ? await Promise.race([readHome(distro), deadline]) : null
+    let home: string | null
+    if (resolvedHome === deadlineToken) {
+      onDeadline?.()
+      home = null
+    } else {
+      home = resolvedHome
+    }
     return projectContainerRoot(
       workspaceRootForMirrorHome(repoPath, settings.workspaceDir, home),
       repoPath,

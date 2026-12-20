@@ -115,7 +115,11 @@ export function useChecksPanelCheckAndReviewActions(model: ChecksPanelCheckAndRe
                         url: check.url,
                         prRepo: pr?.prRepo ?? null
                       },
-                      { repoId: repo.id, repoOwnerExecutionHostId: getRepoExecutionHostId(repo) }
+                      {
+                        repoId: repo.id,
+                        repoOwnerExecutionHostId: getRepoExecutionHostId(repo),
+                        wakeWslDistro: true
+                      }
                     )
                   )
             } catch {
@@ -282,7 +286,8 @@ export function useChecksPanelCheckAndReviewActions(model: ChecksPanelCheckAndRe
                 repoOwnerExecutionHostId: getRepoExecutionHostId(repo),
                 prRepo: refreshedPR.prRepo,
                 headSha: refreshedPR.headSha,
-                userRefresh: true
+                userRefresh: true,
+                wakeWslDistro: true
               })
                 .then(
                   (result) => {

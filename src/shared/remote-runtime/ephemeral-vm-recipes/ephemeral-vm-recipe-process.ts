@@ -1,6 +1,7 @@
 import { quoteCmdDoubleQuoted, quotePosixShell } from '../../shell/launch/shell-argument-quoting'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
+import { endSubprocessStdin } from '../../process-streams/subprocess-stdin-write'
 import type { EphemeralVmRecipeContext } from './ephemeral-vm-recipe-runner'
 import { buildRecipeInheritedEnv } from './ephemeral-vm-recipe-env'
 import { admitProcessTreeKill } from '@orca/process-host/process-tree-kill-gate'
@@ -182,15 +183,7 @@ export async function runRecipeCommand(args: {
       }
     }
 
-    // A shell that exits without reading stdin makes this write fail EPIPE, and an unobserved error on
-    // that stream is an uncaught exception which takes down the host. The exit code reports the outcome.
-    child.stdin.on('error', () => {})
-
-    if (args.stdin) {
-      child.stdin.end(args.stdin)
-    } else {
-      child.stdin.end()
-    }
+    endSubprocessStdin(child.stdin, args.stdin ?? '')
   })
 }
 

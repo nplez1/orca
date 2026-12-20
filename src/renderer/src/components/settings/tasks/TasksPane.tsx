@@ -155,7 +155,7 @@ export function TasksPane({
       title={t('auto.components.settings.TasksPane.setupTitle', 'Task management setup')}
       description={t(
         'auto.components.settings.TasksPane.setupDescription',
-        'Finish connect + visibility for each provider in one place. Linear also needs the agent skill so coding agents can read and update tickets. At least one provider must stay visible.'
+        'Connect providers and keep at least one visible in Tasks. Install the Linear skill for agents to read and update tickets.'
       )}
     >
       {stalledVisible.length > 0 ? (
@@ -170,7 +170,7 @@ export function TasksPane({
             {stalledVisible.includes('linear')
               ? t(
                   'auto.components.settings.TasksPane.incompleteBannerBodyWithLinear',
-                  'Hide providers you do not use, or expand a card and finish its steps. For Linear: API access, the agent skill, and Show in Tasks.'
+                  'Expand a provider to connect or hide it. For Linear, set up API access, install the skill and enable Show in Tasks.'
                 )
               : t(
                   'auto.components.settings.TasksPane.incompleteBannerBody',
@@ -184,7 +184,7 @@ export function TasksPane({
         title={t('auto.components.settings.TasksPane.30255b39dc', 'Task providers')}
         description={t(
           'auto.components.settings.TasksPane.providersDescription',
-          'Each card walks through connection (and skill, for Linear) plus whether it appears in Tasks.'
+          'Connect providers, install the Linear skill and choose which sources appear in Tasks.'
         )}
         keywords={getTasksPaneSearchKeywords()}
         className="divide-y divide-border"

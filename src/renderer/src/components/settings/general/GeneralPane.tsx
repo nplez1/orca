@@ -13,6 +13,7 @@ import {
   GeneralWorkspaceSettingsSection,
   useNestWorkspacesSetting
 } from './GeneralWorkspaceSettingsSection'
+import { useWorkspaceDirSetting } from './RemoteWorkspaceDirectorySetting'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { LOCAL_SETTINGS_HOST_SCOPE } from '../host-scope/settings-host-scope'
 import {
@@ -182,6 +183,7 @@ function GeneralRootSettings({
 }): React.JSX.Element {
   const t = useTranslate()
   const nestWorkspaces = useNestWorkspacesSetting(hostScope, settings, updateSettings)
+  const workspaceDir = useWorkspaceDirSetting(hostScope, settings, updateSettings)
   const tabsEntries = getGeneralNavigationSearchEntries()
   const runtimeEntries = getGeneralProjectRuntimeSearchEntries()
   const showRuntime = shouldShowProjectRuntimeSection(wslSupportedPlatform, query, runtimeEntries)
@@ -213,6 +215,9 @@ function GeneralRootSettings({
   }
   return (
     <>
+      {aboutMatches ? (
+        <GeneralUpdateSettingsSection headerAction={<GeneralSupportStarAction />} />
+      ) : null}
       {showNavigation || showRuntime || showDefaultWorktreeHost ? (
         <SettingsGroup title={t('settings.general.workspaces.title', 'Workspaces')}>
           {showNavigation ? (
@@ -220,7 +225,9 @@ function GeneralRootSettings({
               <SettingsNavigationRow
                 icon={<Folder className="size-4" />}
                 title={getGeneralSubPageTitle('folder', t)}
-                path={settings.workspaceDir}
+                path={
+                  workspaceDir.setting.state === 'ready' ? workspaceDir.setting.value : undefined
+                }
                 value={
                   nestWorkspaces.setting.state !== 'ready'
                     ? undefined
@@ -281,7 +288,7 @@ function GeneralRootSettings({
             title={t('settings.general.previewTabs.title', 'Preview tabs')}
             description={t(
               'settings.general.previewTabs.description',
-              'Single-clicking a file reuses one preview tab until you edit or pin it.'
+              'Single-click to reuse a preview tab until you edit or pin it.'
             )}
             keywords={getGeneralPreviewTabsSearchEntry().keywords}
           >
@@ -289,7 +296,7 @@ function GeneralRootSettings({
               label={t('settings.general.previewTabs.title', 'Preview tabs')}
               description={t(
                 'settings.general.previewTabs.description',
-                'Single-clicking a file reuses one preview tab until you edit or pin it.'
+                'Single-click to reuse a preview tab until you edit or pin it.'
               )}
               checked={settings.editorPreviewTabsEnabled ?? true}
               onChange={() =>
@@ -332,9 +339,6 @@ function GeneralRootSettings({
           wslAvailable={wslAvailable}
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
-      ) : null}
-      {aboutMatches ? (
-        <GeneralUpdateSettingsSection headerAction={<GeneralSupportStarAction />} />
       ) : null}
     </>
   )

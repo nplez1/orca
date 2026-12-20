@@ -40,7 +40,9 @@ export function useFileExplorerVisibleRowProjection(
   // Why optional: the combined search filters flat name matches, so the tree itself is unfiltered there.
   nameFilter: FileExplorerNameFilterProjectionSource | null = null,
   nameFilterCollapsedPaths: ReadonlySet<string> | null = null,
-  displayRootPath: string | null = worktreePath
+  displayRootPath: string | null = worktreePath,
+  compactFolders = true,
+  editingPath?: string
 ): {
   rowProjection: FileExplorerRowProjection
   projectionPending: boolean
@@ -149,13 +151,17 @@ export function useFileExplorerVisibleRowProjection(
         : createVisibleFileExplorerRowProjection(
             { dirCache, expanded, worktreePath, displayRootPath },
             {
+              compactFolders,
+              editingPath,
               ignoredSet,
               showDotfiles,
               showGitIgnoredFiles
             }
           ),
     [
+      compactFolders,
       dirCache,
+      editingPath,
       expanded,
       ignoredSet,
       nameFilter,

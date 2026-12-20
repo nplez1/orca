@@ -8,6 +8,8 @@ import { useCommentCardResize } from './useCommentCardResize'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { useActiveEditorTransientDraft } from './active-diff-comment-drafts'
+import { DiffCommentQuote } from './DiffCommentQuote'
 
 // Render note cards in per-zone React roots; keep persisted DiffComment names while UI says Note to distinguish PR review comments.
 
@@ -59,12 +61,13 @@ export function DiffCommentCard({
   const [draft, setDraft] = useState(body)
   const [submitting, setSubmitting] = useState(false)
   const mountedRef = useMountedRef()
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  const resizeAfterCloseRef = useRef(false)
   const { cardRef, onContentResizeRef } = useCommentCardResize(
     observeRenderedSize === true,
     onContentResize
   )
+  useActiveEditorTransientDraft(editing, cardRef)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const resizeAfterCloseRef = useRef(false)
 
   // Why: focus + auto-grow the textarea on entering edit mode. Layout effect so the height is set
   // before the browser paints — measuring on the next animation frame visibly jumps 0 → N px.
@@ -230,11 +233,7 @@ export function DiffCommentCard({
         </div>
 
         {/* Quote Block */}
-        {quote ? (
-          <div className="orca-diff-comment-quote">
-            <div className="orca-diff-comment-quote-text">{quote}</div>
-          </div>
-        ) : null}
+        <DiffCommentQuote quote={quote} />
 
         {/* Body or Edit Mode */}
         {editing ? (
@@ -243,6 +242,7 @@ export function DiffCommentCard({
               ref={textareaRef}
               className="orca-diff-comment-popover-textarea"
               value={draft}
+              readOnly={submitting}
               onChange={(e) => {
                 setDraft(e.target.value)
                 // Why: rich-review layout measures every note; skip it when this card stayed put.
@@ -253,6 +253,9 @@ export function DiffCommentCard({
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
                   e.preventDefault()
+                  if (submitting) {
+                    return
+                  }
                   handleCancel()
                   return
                 }

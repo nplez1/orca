@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: upstream-owned file the 2026-12 sync pushed over the budget through merged lines; splitting costs a permanent sync hunk. */
-import { app, clipboard, dialog, ipcMain, type BrowserWindow } from 'electron'
+import { app, clipboard, dialog, ipcMain } from 'electron'
 import { isRoutedOrcaDeepLink } from './startup/open-routing/orca-deep-link-url'
 import { createMacAppActivationHandler } from './window/activation/macos-app-activation'
 import {
@@ -14,7 +14,7 @@ import {
   focusExistingWindow as focusExistingWindowAction,
   setMainWindowOpener
 } from './startup/main-window/main-window-actions'
-import { openMainWindow as openMainWindowController } from './startup/main-window/main-window-controller'
+import { openMainWindow } from './startup/main-window/lazy-open-main-window'
 import { mainProcessState as state } from './startup/main-process-state'
 import { mainWindow } from './window/app-window-registry'
 import { sendToMainWindow } from './window/app-window-routing'
@@ -59,8 +59,6 @@ import { registerOrcaProtocolClient } from './startup/open-routing/orca-protocol
 import { clearWindowsStdHandleInheritance } from './startup/windows-startup/windows-std-handle-inheritance'
 import { installWindowsIsolatedSpawner } from './startup/windows-startup/windows-isolated-spawner'
 import { dropE2eSpawnLogOutsideE2e } from './startup/testing/e2e-spawn-log-env'
-import type { MainWindowOpenOptions } from './window/main-window/main-window-contracts'
-import type { DesktopActivationRequest } from './startup/serve-launch/serve-desktop-activation'
 import {
   argvRequestsBackgroundOpen,
   BACKGROUND_OPEN_ARG
@@ -93,22 +91,14 @@ if (process.platform === 'linux') {
   void installAppImageMountExit()
 }
 
-async function openMainWindow(options: MainWindowOpenOptions = {}): Promise<BrowserWindow> {
-  return await openMainWindowController(options)
-}
-
 setMainWindowOpener(openMainWindow)
 setBackgroundWindowOpener(() => requestDesktopActivation([BACKGROUND_OPEN_ARG]))
 ipcMain.handle('ui:consumePendingOpenMobilePairing', (e) =>
   consumePendingOpenMobilePairing(e.sender.id)
 )
 setMobilePairingUiOpener((envId) =>
-  dispatchMobilePairingUiOpen(mainWindow(), envId, focusExistingWindow)
+  dispatchMobilePairingUiOpen(mainWindow(), envId, focusExistingWindowAction)
 )
-
-function focusExistingWindow(request: DesktopActivationRequest = {}): void {
-  focusExistingWindowAction(request)
-}
 
 const requestDesktopHandoff = createDesktopHandoff({
   drainArguments: () => desktopHandoffArguments(state)
@@ -186,7 +176,7 @@ const preflightReady =
   !runWslHolderUninstallPreflight() &&
   !runAgentHooksUninstallPreflight() &&
   runMainProcessPreflight({
-    focusExistingWindow,
+    focusExistingWindow: focusExistingWindowAction,
     requestDesktopActivation
   }) &&
   ensureWindowsRendererRuntimeFiles(state.isServeMode)

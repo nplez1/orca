@@ -1,4 +1,5 @@
 import { selectWorkspaceLastActivityAt } from '@/store/slices/worktrees/session/workspace-activity-stamps'
+import type { CheckDetailsReadOptions } from '../../checks-panel/refresh/use-checks-list-state'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
@@ -183,7 +184,11 @@ export default function FolderWorkspacePrChecksPanel({
   }, [])
 
   const loadCheckDetails = useCallback(
-    (row: ParentPrChecksRow, check: PRCheckDetail): Promise<PRCheckRunDetails | null> => {
+    (
+      row: ParentPrChecksRow,
+      check: PRCheckDetail,
+      options?: CheckDetailsReadOptions
+    ): Promise<PRCheckRunDetails | null> => {
       const repo = row.repo
       if (!repo) {
         return Promise.resolve(null)
@@ -198,7 +203,7 @@ export default function FolderWorkspacePrChecksPanel({
             url: check.url,
             prRepo: row.githubRepository ?? null
           },
-          { repoId: repo.id }
+          { repoId: repo.id, ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {}) }
         )
       )
     },
@@ -278,7 +283,7 @@ export default function FolderWorkspacePrChecksPanel({
                 row={row}
                 expanded={expandedRowIds.has(row.id)}
                 onToggle={() => toggleRowExpanded(row.id)}
-                onLoadCheckDetails={(check) => loadCheckDetails(row, check)}
+                onLoadCheckDetails={(check, options) => loadCheckDetails(row, check, options)}
               />
             ))}
           </div>

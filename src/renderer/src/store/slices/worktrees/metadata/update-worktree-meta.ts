@@ -88,6 +88,7 @@ export function createUpdateWorktreeMeta(
             ...(executionHostId ? { hostId: executionHostId } : {})
           })
         : null
+    const initiatingBranch = existingWorktree?.branch.replace(/^refs\/heads\//, '')
     const resolvedPushTarget =
       pushTargetOwner && existingWorktree && linkedPrForPushTarget !== null
         ? await resolveGitHubReviewPushTarget(
@@ -105,7 +106,11 @@ export function createUpdateWorktreeMeta(
       worktreeForUpdate?.linkedPR
     )
     const currentResolvedPushTarget =
-      normalizedUpdates.linkedPR === linkedPrForPushTarget ? resolvedPushTarget : undefined
+      normalizedUpdates.linkedPR === linkedPrForPushTarget &&
+      worktreeForUpdate !== undefined &&
+      worktreeForUpdate.branch.replace(/^refs\/heads\//, '') === initiatingBranch
+        ? resolvedPushTarget
+        : undefined
     const existingHostedReviewPushTargetLookup = worktreeForUpdate
       ? getHostedReviewPushTargetLookup(worktreeForUpdate)
       : null
@@ -133,11 +138,23 @@ export function createUpdateWorktreeMeta(
       'displayName' in normalizedUpdates
         ? { displayNameIsPinned: displayNameUpdatePinsLabel(normalizedUpdates.displayName) }
         : {}
-    const targetEnriched = currentResolvedPushTarget
-      ? { ...normalizedUpdates, ...displayNameProvenance, pushTarget: currentResolvedPushTarget }
+    const stampedPushTarget =
+      currentResolvedPushTarget && reviewBranch
+        ? { ...currentResolvedPushTarget, localBranchName: reviewBranch }
+        : currentResolvedPushTarget
+    const targetEnriched = stampedPushTarget
+      ? { ...normalizedUpdates, ...displayNameProvenance, pushTarget: stampedPushTarget }
       : shouldClearStaleHostedReviewPushTarget
         ? { ...normalizedUpdates, ...displayNameProvenance, pushTarget: undefined }
-        : { ...normalizedUpdates, ...displayNameProvenance }
+        : normalizedUpdates.pushTarget &&
+            !normalizedUpdates.pushTarget.localBranchName &&
+            reviewBranch
+          ? {
+              ...normalizedUpdates,
+              ...displayNameProvenance,
+              pushTarget: { ...normalizedUpdates.pushTarget, localBranchName: reviewBranch }
+            }
+          : { ...normalizedUpdates, ...displayNameProvenance }
     const renameCleared =
       'displayName' in targetEnriched
         ? {

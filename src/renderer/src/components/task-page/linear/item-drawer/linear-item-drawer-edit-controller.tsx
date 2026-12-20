@@ -1,3 +1,4 @@
+import { useFieldError } from '@/components/ui/field-error'
 import { getLinearSourceScope } from '@/store/slices/linear/linear-slice-scope'
 import { writeLinearIssue } from '@/lib/work-items/linear/linear-issue-write'
 import {
@@ -37,6 +38,8 @@ export function useLinearIssueEditController({
     labelIds: localLabelIds,
     labels: localLabels
   } = editState
+  const [estimateError, setEstimateError] = useState<string | null>(null)
+  const estimateField = useFieldError(estimateError)
   const [estimateInput, setEstimateInput] = useState(() => formatLinearEstimateInput(localEstimate))
 
   const teamId = issue.team?.id || null
@@ -47,6 +50,7 @@ export function useLinearIssueEditController({
   const handleEstimatePopoverOpenChange = useCallback(
     (open: boolean) => {
       setEstimatePopoverOpen(open)
+      setEstimateError(null)
       if (open) {
         setEstimateInput(formatLinearEstimateInput(localEstimate))
       }
@@ -130,7 +134,7 @@ export function useLinearIssueEditController({
 
     const estimate = Number(trimmed)
     if (!Number.isInteger(estimate) || estimate < 0) {
-      toast.error(
+      setEstimateError(
         translate(
           'auto.components.LinearItemDrawer.0be31fef8e',
           'Estimate must be a non-negative integer'
@@ -235,6 +239,7 @@ export function useLinearIssueEditController({
 
   return {
     layout,
+    dueDate: issue.dueDate,
     labelPopoverOpen,
     setLabelPopoverOpen,
     estimatePopoverOpen,
@@ -245,7 +250,11 @@ export function useLinearIssueEditController({
     localLabelIds,
     localLabels,
     estimateInput,
-    setEstimateInput,
+    estimateField,
+    setEstimateInput: (value: string) => {
+      setEstimateError(null)
+      setEstimateInput(value)
+    },
     states,
     labels,
     members,

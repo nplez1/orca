@@ -11,6 +11,7 @@ import {
   addInFlightLocalInstallListener,
   addLocalWatchListener,
   clearLocalCapacityRetry,
+  clearLocalSetupAttempts,
   forgetCancelledInstallWaiter,
   rememberUnwatchableRoot,
   registerWatcherSenderCleanup,
@@ -365,7 +366,7 @@ export function unsubscribeLocalWatcher(
     // Why: last normal disconnect must abort the pending native/forked install (same early-cancel as closeLocalWatcherForWorktreePath).
     if (inFlight.cancelled) {
       inFlight.abortController.abort()
-      watcherLifecycleState.localSubscribeTimeoutAttempts.delete(rootKey)
+      clearLocalSetupAttempts(rootKey)
     }
   }
 

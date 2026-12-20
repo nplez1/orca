@@ -16,6 +16,8 @@ export type CommandExecOptions = {
   wslDistro?: string
 }
 
+function ignoreRetiredChildError(): void {}
+
 export async function spawnCommandCapture(
   command: string,
   args: string[],
@@ -56,6 +58,8 @@ export async function spawnCommandCapture(
       options.signal?.removeEventListener('abort', onAbort)
       child.stdout?.off('data', onStdoutData)
       child.stderr?.off('data', onStderrData)
+      // Cancellation can settle the capture before the queued spawn error arrives.
+      child.on('error', ignoreRetiredChildError)
       child.off('error', onError)
       child.off('close', onClose)
     }

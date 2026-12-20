@@ -2,6 +2,7 @@
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
 import { translate } from '@/i18n/i18n'
+import { checkRunDetailsReadError } from '@/store/github/checks/check-run-details-read-error'
 import {
   buildCheckRunDetailsTabId,
   createCheckRunDetailsRequestId,
@@ -13,7 +14,6 @@ import { loadCheckDetailsWithProviderFallback } from '@/runtime/jenkins-check-de
 import { checkDetailsErrorAction } from '@/lib/check-details-error-action'
 import { isSameGitLabProjectRef } from '../../../../../../shared/gitlab/gitlab-project-ref'
 import type { OpenCheckRunDetailsState } from '../../../../../../shared/editor/views/editor-tab-view-types'
-import { loadGitLabJobLogDetails } from '@/runtime/repository-gitlab/gitlab-job-trace-client'
 import { forgeOwnerHostIdForWorkspace } from '@/runtime/source-control/forge/forge-credential-target'
 import type { OpenFile } from '../types/open-file'
 import { openWorkspaceEditorItem } from '../tabs/workspace-editor-item'
@@ -231,7 +231,7 @@ export function createCheckRunDetailsActions(
       patchCheckRunDetailsTab(id, contextKey, check, state)
     },
 
-    reloadOpenCheckRunDetailsTab: async (fileId) => {
+    reloadOpenCheckRunDetailsTab: async (fileId, options) => {
       const target = captureCheckRunReload(get(), fileId)
       if (!target) {
         return
@@ -274,14 +274,17 @@ export function createCheckRunDetailsActions(
         const repoOwnerExecutionHostId = forgeOwnerHostIdForWorkspace(repo, worktree)
         // GitLab jobs require GitLab trace; GitHub check-runs returns null and blanks the refreshed tab.
         const details = check.gitlabJobId
-          ? await loadGitLabJobLogDetails({
-              repoPath: repo.path,
-              repoId: repo.id,
-              repoOwnerExecutionHostId,
-              check,
-              // Why: a fork MR's job lives in the source project, not the repo's own.
-              projectRef: checkRunDetails.gitlabProjectRef ?? null
-            })
+          ? await import('@/runtime/repository-gitlab/gitlab-job-trace-client').then(
+              ({ loadGitLabJobLogDetails }) =>
+                loadGitLabJobLogDetails({
+                  repoPath: repo.path,
+                  repoId: repo.id,
+                  repoOwnerExecutionHostId,
+                  check,
+                  // Why: a fork MR's job lives in the source project, not the repo's own.
+                  projectRef: checkRunDetails.gitlabProjectRef ?? null
+                })
+            )
           : await loadCheckDetailsWithProviderFallback(check, () =>
               get().fetchPRCheckDetails(
                 repo.path,
@@ -292,7 +295,11 @@ export function createCheckRunDetailsActions(
                   url: check.url,
                   prRepo: checkRunDetails.githubRepository ?? null
                 },
-                { repoId: repo.id, repoOwnerExecutionHostId }
+                {
+                  repoId: repo.id,
+                  repoOwnerExecutionHostId,
+                  ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
+                }
               )
             )
         patch({
@@ -310,10 +317,7 @@ export function createCheckRunDetailsActions(
         patch({
           details: null,
           loading: false,
-          error: translate(
-            'auto.store.slices.editor.checkRunDetailsLoadFailed',
-            'Failed to load check details.'
-          ),
+          error: checkRunDetailsReadError(error).message,
           errorAction: checkDetailsErrorAction(error)
         })
       }

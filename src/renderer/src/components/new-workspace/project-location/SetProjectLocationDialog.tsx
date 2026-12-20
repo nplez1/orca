@@ -73,7 +73,7 @@ export function SetProjectLocationDialog({
             key={`${activeOption.id}:${initialPath ?? ''}`}
             option={activeOption}
             projectName={projectName}
-            projectKind={projectKind}
+            projectKind={activeOption.folderLink ? 'folder' : projectKind}
             initialPath={initialPath}
             exitHostBrowser={exitHostBrowser}
             onReady={onReady}
@@ -195,7 +195,7 @@ function SetProjectLocationDialogBody({
         setupKind={setupKind}
         isSubmitting={isSubmitting}
         onPathChange={setSetupPath}
-        onKindChange={setSetupKind}
+        onKindChange={option.folderLink ? undefined : setSetupKind}
         onBrowse={openHostBrowser}
         onSubmit={() => void handleExistingSubmit()}
       />

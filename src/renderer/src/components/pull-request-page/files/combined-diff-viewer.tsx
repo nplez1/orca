@@ -226,6 +226,16 @@ export function PRFilesCombinedDiffViewer({
       ? activeTreeSectionKey
       : null
 
+  const getItemKey = useCallback(
+    (index: number) => {
+      const section = sections[index]
+      return section
+        ? `${section.key}:${section.collapsed ? 'collapsed' : 'expanded'}:${entryRevision}`
+        : `${index}:${entryRevision}`
+    },
+    [entryRevision, sections]
+  )
+
   const virtualizer = useVirtualizer({
     count: sections.length,
     getScrollElement: () => scrollContainerRef.current,
@@ -237,12 +247,7 @@ export function PRFilesCombinedDiffViewer({
       return getDiffSectionRowEstimatedHeight(section, sectionHeights[index])
     },
     overscan: PR_DIFF_OVERSCAN,
-    getItemKey: (index) => {
-      const section = sections[index]
-      return section
-        ? `${section.key}:${section.collapsed ? 'collapsed' : 'expanded'}:${entryRevision}`
-        : `${index}:${entryRevision}`
-    }
+    getItemKey
   })
 
   useLayoutEffect(() => {

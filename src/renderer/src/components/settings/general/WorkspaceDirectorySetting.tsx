@@ -47,12 +47,12 @@ export function WorkspaceDirectorySetting({
       )}
       description={t(
         'auto.components.settings.GeneralWorkspaceSettingsSection.a246f5ce6f',
-        'Root directory where workspace folders are created.'
+        'Where Orca creates workspace folders.'
       )}
       keywords={getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.folder) ?? []}
       localCaption={t(
         'auto.components.settings.WorkspaceDirectorySetting.6f7a8b9cad',
-        'Use a relative path (e.g. .orca/worktrees) for a per-project location, or an absolute path for one shared folder.'
+        'Use a relative path like .orca/worktrees per project or an absolute path for a shared folder.'
       )}
       remoteCaption={t(
         'auto.components.settings.WorkspaceDirectorySetting.remoteCaption',

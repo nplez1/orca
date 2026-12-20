@@ -9,6 +9,8 @@ import {
   isPreflightIssueDismissed
 } from './landing-preflight-dismissal'
 import { useShortcutKeyDetails } from '@/lib/keyboard/useShortcutLabel'
+import { NewWorkspaceComposerModal } from '@/components/new-workspace/composer/new-workspace-composer-modal-preload'
+import { useTranslate } from '@/i18n/use-translate'
 import { hasGitHubBackedProject, type PreflightIssue } from './landing-preflight-issues'
 import { useLandingPreflightRuntime } from './landing-preflight-runtime'
 import { GitHubStarButton } from '@/components/GitHubStarButton'
@@ -23,7 +25,6 @@ import {
   type LandingShortcutItem
 } from './landing-layout'
 import { appStoreActions } from '@/store/actions'
-import { useTranslate } from '@/i18n/use-translate'
 
 function dismissedPreflightIssueIds(issues: PreflightIssue[], repos: readonly Repo[]): Set<string> {
   return new Set(
@@ -67,14 +68,14 @@ function PreflightBanner({
 
   return (
     // Keep setup nudges narrow and muted; the styleguide reserves warning/error framing for actual problems.
-    <div className="w-full max-w-sm space-y-1.5 rounded-lg border border-border bg-muted/40 p-3">
+    <div className="w-full max-w-sm space-y-1.5 rounded-lg border border-border bg-muted/40 p-3 @max-xs:p-2">
       {visibleIssues.map((issue) => (
         <div
           key={issue.id}
-          className="flex items-start gap-3 rounded-md px-1 py-1.5 first:pt-0 last:pb-0"
+          className="flex items-start gap-3 rounded-md px-1 py-1.5 first:pt-0 last:pb-0 @max-xs:grid @max-xs:grid-cols-[1fr_auto] @max-xs:gap-1"
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500/70" />
-          <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="min-w-0 flex-1 space-y-0.5 @max-xs:col-span-2 @max-xs:row-start-2">
             <p className="text-[13px] font-medium leading-snug text-foreground">{issue.title}</p>
             <p className="text-xs leading-snug text-muted-foreground">{issue.description}</p>
             <button
@@ -134,8 +135,8 @@ export default function Landing(): React.JSX.Element {
     moveUpLabel,
     moveDownLabel,
     createWorktreeShortcut,
-    nextWorktreeShortcut,
-    previousWorktreeShortcut
+    previousWorktreeShortcut,
+    nextWorktreeShortcut
   ])
 
   const projectScoped = isProjectWindow()
@@ -147,9 +148,9 @@ export default function Landing(): React.JSX.Element {
   }
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-background">
-      <div className="w-full max-w-lg px-6">
-        <div className="flex flex-col items-center gap-4 py-8">
+    <div className="absolute inset-0 @container grid grid-cols-1 grid-rows-[1fr_auto_1fr] justify-items-center scrollbar-sleek overflow-auto bg-background wrap-anywhere">
+      <div className="row-start-2 w-full min-w-0 max-w-lg px-6 @max-xs:px-2">
+        <div className="flex flex-col items-center gap-4 py-8 @max-xs:gap-3 @max-xs:py-4">
           <OrcaBrandMark
             logoAlt={t('auto.components.Landing.520304a067', 'Orca logo')}
             title={t('auto.components.Landing.6ca6ff404e', 'ORCA')}
@@ -166,7 +167,7 @@ export default function Landing(): React.JSX.Element {
               : t('auto.components.Landing.cd21242762', 'Add a project to get started.')}
           </p>
 
-          <div className="flex items-center justify-center gap-2.5 flex-wrap">
+          <div className="flex max-w-full flex-wrap items-center justify-center gap-2.5 @max-xs:w-full @max-xs:flex-col">
             {!projectScoped && (
               <button className={LANDING_ACTION_BUTTON_CLASS} onClick={() => openModal('add-repo')}>
                 <FolderPlus className="size-3.5" />
@@ -174,7 +175,12 @@ export default function Landing(): React.JSX.Element {
               </button>
             )}
 
-            <button className={LANDING_ACTION_BUTTON_CLASS} onClick={handleCreateWorkspace}>
+            <button
+              className={LANDING_ACTION_BUTTON_CLASS}
+              onClick={handleCreateWorkspace}
+              onPointerEnter={NewWorkspaceComposerModal.preload}
+              onFocus={NewWorkspaceComposerModal.preload}
+            >
               <GitBranchPlus className="size-3.5" />
               {createActionLabel}
             </button>
@@ -185,7 +191,7 @@ export default function Landing(): React.JSX.Element {
       </div>
 
       {showGitHubSupportFooter && (
-        <div className="absolute bottom-6 left-0 right-0 flex justify-center">
+        <div className="row-start-3 flex min-w-0 max-w-full items-end justify-center pb-6 @max-xs:px-2">
           <GitHubStarButton hasRepos={repos.length > 0} state={starState} setState={setStarState} />
         </div>
       )}

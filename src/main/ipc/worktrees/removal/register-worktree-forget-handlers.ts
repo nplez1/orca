@@ -1,4 +1,3 @@
-import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import type {
   RemoveWorktreeResult,
@@ -48,7 +47,7 @@ import { teardownStops } from '../../../runtime/workspaces/removal/owned-session
 
 export function registerWorktreeForgetHandlers(
   context: WorktreeIpcContext,
-  ipc: IpcHandleRegistrar = ipcMain
+  ipc: IpcHandleRegistrar
 ): void {
   const { mainWindow, store, runtime, worktreeRemovalsInFlight } = context
 

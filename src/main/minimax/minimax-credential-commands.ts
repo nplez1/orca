@@ -100,12 +100,12 @@ export async function clearMiniMaxSessionCookieCredential(
 ): Promise<MiniMaxCredentialsStatus> {
   await clearMiniMaxSessionCookie()
   noteReplicatedCredentialChanged()
+  refreshAfterChange(rateLimits, 'clear')
   try {
     await clearMiniMaxSessionCookieJar()
   } catch (error) {
     console.error('[minimax] failed to clear session cookie jar after credential clear:', error)
   }
-  refreshAfterChange(rateLimits, 'clear')
   return getMiniMaxCredentialsStatus()
 }
 

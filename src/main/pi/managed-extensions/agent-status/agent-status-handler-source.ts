@@ -28,6 +28,8 @@ import {
 } from '../../agent-status-scheduled-work-bus-source'
 
 export function getPiAgentStatusHandlerSourceLines(kind: PiAgentKind): string[] {
+  // OMP's session_start has no reason and replays to late-loaded extensions, so only a pane with no run yet is at rest.
+  const ompRunStarted = 'lifecycleState.runGeneration > 0 || lifecycleState.waiting'
   const sessionStartHandler =
     kind !== 'omp'
       ? [
@@ -37,12 +39,14 @@ export function getPiAgentStatusHandlerSourceLines(kind: PiAgentKind): string[] 
           // Why here and not at factory time: only the pane-owning registration reaches this handler, and
           // an in-process subagent must not re-point the shared inventory at its own bus.
           ...getPiAgentStatusScheduledWorkSessionStartLines(kind),
+          '    updateRuntimeOmpSessionMetadata(ctx)',
           ...(kind === 'pi' ? ['    piUiPromptDepth = 0', '    captureNativeChatUi(ctx)'] : []),
           '    syncHeldTurnRepostCheck()',
           '    // Reload replaces registration without ending the turn; preserve status and unread state.',
           "    if (event.reason === 'reload') return",
+          `    if (isOmpRuntime() && (${ompRunStarted})) return`,
           '    clearToolCallInputState()',
-          "    post('session_start')",
+          "    post('session_start', isOmpRuntime() ? ompUnwrittenSessionFields(lifecycleState) : {})",
           ...(kind === 'pi'
             ? [
                 '    replyFinishedAt = undefined',
@@ -54,7 +58,29 @@ export function getPiAgentStatusHandlerSourceLines(kind: PiAgentKind): string[] 
           '  })',
           ''
         ]
-      : []
+      : [
+          // Publish identity and the model switch command before the first prompt (#26191).
+          "  onStatus('session_start', (_event, ctx) => {",
+          '    updateRuntimeOmpSessionMetadata(ctx)',
+          `    if (${ompRunStarted}) return`,
+          "    post('session_start', ompUnwrittenSessionFields(lifecycleState))",
+          '  })',
+          ''
+        ]
+
+  // OMP writes its session file with the first reply; before a run starts, the path cannot be resumed.
+  const ompUnwrittenSessionFieldsSourceLines = [
+    'function ompUnwrittenSessionFields(run: { runGeneration?: number; waiting: boolean }): Record<string, unknown> {',
+    '  // A started run already published this session; dropping it mid-turn would lose its resume link.',
+    '  if ((run.runGeneration ?? 0) > 0 || run.waiting) return {}',
+    '  const file = getPostSessionMetadata(true).session_file',
+    '  try {',
+    "    if (typeof file === 'string' && require('fs').existsSync(file)) return {}",
+    '  } catch {}',
+    '  return { session_id: undefined, session_file: undefined }',
+    '}',
+    ''
+  ]
 
   // OMP switches in-process, so every post needs current session identity.
   const ctxParam = ', ctx'
@@ -111,7 +137,7 @@ export function getPiAgentStatusHandlerSourceLines(kind: PiAgentKind): string[] 
           ...captureSessionMetadata,
           '    if (!isOmpRuntime()) return',
           '    updateModelMetadata(event)',
-          "    post('model_select')",
+          "    post('model_select', ompUnwrittenSessionFields(lifecycleState))",
           '  })',
           ''
         ]
@@ -122,6 +148,7 @@ export function getPiAgentStatusHandlerSourceLines(kind: PiAgentKind): string[] 
     ...getPiAgentStatusScheduledWorkBusLines(kind),
     '// Preserve ordinary preview data; credential references never leave the agent host.',
     ...getPiOwnerLivenessSourceLines(),
+    ...ompUnwrittenSessionFieldsSourceLines,
     '// Inherited pane identity permits only the lead process; PID equality retains in-process reloads.',
     'export default function (pi): void {',
     ...primeDaemonWorkerGuard,

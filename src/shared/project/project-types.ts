@@ -178,6 +178,8 @@ export type ProjectHostSetupUpdateArgs = ProjectHostSetupTarget & {
       | 'kind'
     >
   > & {
+    /** Bind the existing source setup only if it still belongs to this folder project. */
+    pinFolderProjectId?: string
     /** Host-level placement mode, applied to the host rather than to this setup record. */
     worktreeLayoutMode?: WorktreeLayoutMode
   }

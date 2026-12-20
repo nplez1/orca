@@ -9,9 +9,9 @@ import { BrowserExtensionInstallDialog } from './components/browser-pane/page-pr
 import { BrowserPagePrompts } from './components/browser-pane/page-prompts/browser-page-prompts'
 import { LinkRoutingPreferenceDialogProvider } from './components/link-actions/link-routing-preference-dialog'
 import { AppLinkContextMenu } from './components/link-actions/AppLinkContextMenu'
-import { SkillFreshnessNudge } from './components/skills/freshness/SkillFreshnessNudge'
 import PinnedTabCloseDialog from './components/terminal-pane/layout/close/PinnedTabCloseDialog'
 import RunningTerminalCloseDialog from './components/terminal-pane/layout/close/RunningTerminalCloseDialog'
+import BotFollowUpsChangeDialog from './components/bots/BotFollowUpsChangeDialog'
 import WorktreeBaseFallbackDialog from './components/sidebar/workspace-creation/base-ref-update/WorktreeBaseFallbackDialog'
 import AccountSwitchDialog from './components/provider-accounts/account-switch/AccountSwitchDialog'
 import { UnreadDockBadgeSync } from './attention/unread/UnreadDockBadgeSync'
@@ -57,8 +57,19 @@ import { AddToChatPointMenuHost } from './components/native-chat/selection-quote
 import { useContextualLinkRouter } from './app-shell/use-contextual-link-router'
 import { installActiveWorktreeRemovalSuccessor } from './lib/workspace/activation/active-worktree-removal-successor'
 import { isManagedAuthBlocked } from '../../shared/orca-profiles/orca-managed-auth-gate'
-import { ManagedSignInGate } from './components/orca-profiles/ManagedSignInGate'
+import { ManagedSignInGateHost } from './components/orca-profiles/ManagedSignInGateHost'
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { LazyBackgroundService } from './app-shell/LazyBackgroundService'
+
+const AppShellDeferredServices = lazy(() => import('./app-shell/AppShellDeferredServices'))
+// Headless toast driver: its skill-freshness reads need not ship in the boot graph.
+const SkillFreshnessNudge = lazy(() =>
+  import('./components/skills/freshness/SkillFreshnessNudge').then((module) => ({
+    default: module.SkillFreshnessNudge
+  }))
+)
 
 // Local browser pages and the Space window have no event source on paired web clients.
 const desktop = !isWebClientLocation()
@@ -132,11 +143,10 @@ function App(): React.JSX.Element {
   // Portaled sheets/dialogs live outside .app-layout and need root offsets to clear Windows/Linux controls.
   useLayoutEffect(() => {
     const root = document.documentElement.style
-    root.setProperty('--window-controls-width', windowControlsWidth)
     root.setProperty('--window-controls-leading-width', leadingWindowControlsWidth)
     root.setProperty('--window-controls-height', windowControlsHeight)
     root.setProperty('--mac-traffic-lights-width', MAC_TRAFFIC_LIGHTS_WIDTH)
-  }, [leadingWindowControlsWidth, windowControlsHeight, windowControlsWidth])
+  }, [leadingWindowControlsWidth, windowControlsHeight])
 
   const { cancelReturnFocusFrame } = floatingWorkspace
   const setAppRootNode = useCallback(
@@ -153,13 +163,30 @@ function App(): React.JSX.Element {
     <div
       ref={setAppRootNode}
       className="app-layout"
+      data-main-settings={layout.activeView === 'settings' && isMainWindow() ? '' : undefined}
+      data-landing={layout.showLanding || undefined}
       data-linux-tiling-window-mode={tilingWindowMode || undefined}
       style={layoutStyle}
     >
+      {/* Inheriting every native button width change from the root restyles the entire workspace. */}
+      {createPortal(
+        <style>{`
+          [data-window-controls-inset],
+          .window-controls-titlebar-spacer,
+          .right-sidebar-header-inset,
+          .right-sidebar-header-side-inset {
+            --window-controls-width: ${windowControlsWidth};
+          }
+        `}</style>,
+        document.head
+      )}
       <PersistedUIWriter />
+      <LazyBackgroundService boundaryId="app.background.shell-deferred-services">
+        <AppShellDeferredServices />
+      </LazyBackgroundService>
       <TooltipProvider>
         {managedAuthBlocked ? (
-          <ManagedSignInGate />
+          <ManagedSignInGateHost />
         ) : (
           <>
             <ConfirmationDialogProvider>
@@ -200,9 +227,12 @@ function App(): React.JSX.Element {
       </TooltipProvider>
       {!managedAuthBlocked && (
         <>
-          <SkillFreshnessNudge />
+          <LazyBackgroundService boundaryId="app.background.skill-freshness-nudge">
+            <SkillFreshnessNudge />
+          </LazyBackgroundService>
           {/* One account-link confirm at a time, over whatever screen the owner is on. */}
           <WorktreeBaseFallbackDialog />
+          <BotFollowUpsChangeDialog />
           <AccountSwitchDialog agent="claude" />
           <AccountSwitchDialog agent="antigravity" />
           <PinnedTabCloseDialog />

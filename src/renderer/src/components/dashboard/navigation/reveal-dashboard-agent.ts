@@ -5,6 +5,7 @@ import {
   structuredAgentSessionOwnerForTab,
   structuredAgentSessionTargetForTab
 } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import { selectActivityInboxEnabled } from '@/lib/activity-center-enabled'
 import { useAppStore } from '@/store/index'
 import type { DashboardRevealAgentArgs } from '../../../../../shared/agent-status/presentation/dashboard-snapshot'
 
@@ -18,6 +19,8 @@ import type { DashboardRevealAgentArgs } from '../../../../../shared/agent-statu
  */
 export function revealDashboardAgent(args: DashboardRevealAgentArgs): boolean {
   const state = useAppStore.getState()
+  // Why: like Cmd-J, leave only the Activity inbox, which cannot show the workspace; the legacy Agents list highlights it.
+  const showWorkspaceList = selectActivityInboxEnabled(state)
   const tab = state.unifiedTabsByWorktree[args.worktreeId]?.find(
     (candidate) =>
       candidate.id === args.tabId &&
@@ -31,10 +34,10 @@ export function revealDashboardAgent(args: DashboardRevealAgentArgs): boolean {
       return false
     }
     if (
-      activateAndRevealWorkspace(
-        args.worktreeId,
-        owner ? { executionHostId: owner } : undefined
-      ) === false
+      activateAndRevealWorkspace(args.worktreeId, {
+        ...(owner ? { executionHostId: owner } : {}),
+        showWorkspaceList
+      }) === false
     ) {
       return false
     }
@@ -45,10 +48,13 @@ export function revealDashboardAgent(args: DashboardRevealAgentArgs): boolean {
       flashPane: true
     })
   }
-  return revealTerminalPane({
-    worktreeId: args.worktreeId,
-    tabId: args.tabId,
-    leafId: args.leafId,
-    executionHostId: args.executionHostId ?? null
-  })
+  return revealTerminalPane(
+    {
+      worktreeId: args.worktreeId,
+      tabId: args.tabId,
+      leafId: args.leafId,
+      executionHostId: args.executionHostId ?? null
+    },
+    { showWorkspaceList }
+  )
 }

@@ -16,7 +16,8 @@ import {
   parseDraftTime
 } from './automation-draft-model'
 import { saveOrcaAutomation } from './automation-orca-save'
-import { botTargetError, saveBotAutomation } from './automation-bot-save'
+import { botTargetError, showAutomationValidationError } from './automation-validation'
+import { saveBotAutomation } from './automation-bot-save'
 import { getDraftScriptError, isCommandDraft } from './automation-draft-action'
 import type { AutomationSaveContext } from './automation-save-context'
 
@@ -44,11 +45,14 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
     const runsScript = isCommandDraft(draft)
     const scriptError = runsScript ? getDraftScriptError(draft) : null
     if (scriptError) {
-      toast.error(scriptError)
+      showAutomationValidationError(local, scriptError)
       return
     }
     if (botTarget && !runsScript && !draft.prompt.trim()) {
-      toast.error(translate('automations.botTarget.promptMissing', 'Enter what it should do.'))
+      showAutomationValidationError(
+        local,
+        translate('automations.botTarget.promptMissing', 'Enter what it should do.')
+      )
       return
     }
     if (
@@ -57,7 +61,8 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
         (!draft.projectId || (draft.workspaceMode === 'existing' && !draft.workspaceId))) ||
         (!runsScript && !draft.prompt.trim()))
     ) {
-      toast.error(
+      showAutomationValidationError(
+        local,
         runsScript
           ? translate('automations.command.locationMissing', 'Choose a run location before saving.')
           : translate(
@@ -69,7 +74,8 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
     }
     // Only on events: the schedule fields are hidden and not saved.
     if (scheduleEdited && draft.scheduleWarning && !draft.eventsOnly) {
-      toast.error(
+      showAutomationValidationError(
+        local,
         translate(
           'auto.components.automations.AutomationsPage.64bdb2304f',
           'Pick a supported schedule before saving.'
@@ -87,18 +93,13 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
         validate: isValidAutomationSchedule
       })
     ) {
-      toast.error(
-        translate(
-          'auto.components.automations.AutomationsPage.6e91dab317',
-          'Enter a valid advanced schedule before saving.'
-        )
-      )
+      // The cron field explains invalid expressions inline.
       return
     }
     if (botTarget) {
       const targetError = botTargetError(botTarget)
       if (targetError) {
-        toast.error(targetError)
+        showAutomationValidationError(local, targetError)
         return
       }
       setEditorNotice(null)
@@ -125,7 +126,8 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
       (editingAutomationId === null || draftAtOpen?.actionKind === 'command') &&
       !isTuiAgentEnabled(draft.agentId, settings?.disabledTuiAgents)
     ) {
-      toast.error(
+      showAutomationValidationError(
+        local,
         translate(
           'auto.components.automations.AutomationsPage.2360ffc956',
           'Choose an enabled agent before saving.'
@@ -159,7 +161,7 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
           )
       : getDraftExtraAgentArgsError(effectiveDraft)
     if (!runsScript && extrasEdited && extrasError) {
-      toast.error(extrasError)
+      showAutomationValidationError(local, extrasError)
       return
     }
     setEditorNotice(null)
@@ -178,7 +180,8 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
         draft.workspaceMode !== 'existing' ||
         destinationForm.dialogWorktrees.some((worktree) => worktree.id === draft.workspaceId)
       if (targetEdited && !selectedWorkspaceExists) {
-        toast.error(
+        showAutomationValidationError(
+          local,
           translate(
             'auto.components.automations.AutomationsPage.32534e7c9c',
             'Choose an available workspace before saving.'

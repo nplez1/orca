@@ -12,6 +12,7 @@ import type {
 } from '../../shared/jira/jira-types'
 import { renderedJiraHtmlToBody, type RenderedJiraHtmlOptions } from './jira-rendered-html'
 import { buildJiraCreateTextAdf } from '../../shared/jira/jira-create-adf'
+import { adfDateText } from './adf-text-marks'
 import { adfToMarkdownText, type AdfToMarkdownOptions } from './adf-markdown'
 import { isAdfInlineNode } from './adf-nodes'
 import {
@@ -233,7 +234,11 @@ function adfPlainText(node: unknown): string {
     return '\n'
   }
   if (!Array.isArray(content)) {
-    // Mentions, emoji and inline cards keep their text in attrs, as adf-text-marks.ts reads them.
+    // Dates, mentions, emoji and inline cards keep their text in attrs, as adf-text-marks.ts reads them.
+    const dateText = adfDateText(node)
+    if (dateText !== null) {
+      return dateText
+    }
     const { text: label, shortName, url } = asRecord(attrs)
     return asString(text) || asString(label) || asString(shortName) || asString(url)
   }

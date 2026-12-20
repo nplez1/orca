@@ -20,6 +20,7 @@ import { runtimeStatusSubscriptionsFor } from '../runtime-status/views/runtime-s
 
 export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, get, api) => {
   pruneSplitLandingGroupsOnGroupRemoval(api)
+  const { invalidateGroupFocus, ...focusActions } = createTabsFocusActions(set, get)
   const pinActions = createTabPinActions(set, get)
   return {
     unifiedTabsByWorktree: {},
@@ -29,7 +30,7 @@ export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, 
     layoutByWorktree: {},
     branchGroupHostByKey: {},
     ...createTabsCreateActions(set, get),
-    ...createTabsFocusActions(set, get),
+    ...focusActions,
     ...createTabsCloseActions(set, get),
     ...createTabsBulkCloseActions(set, get),
     ...createTabsLabelActions(set, get),
@@ -39,7 +40,7 @@ export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, 
       () => runtimeStatusSubscriptionsFor(api).readStatuses(),
       pinActions.pinTab
     ),
-    ...createTabsGroupActions(set, get),
+    ...createTabsGroupActions(set, get, invalidateGroupFocus),
     ...createTabsMoveActions(set, get),
     ...createTabsDropActions(set, get),
     ...createTabsSplitRatioActions(set),

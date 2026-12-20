@@ -359,7 +359,10 @@ describe('session parse cache persistence', () => {
   it('imports the old JSON file even when a title lookup reaches the database first', async () => {
     const root = await makeTempDir()
     const cacheFile = join(root, 'session-parse-cache.json')
-    const transcript = await writeTranscript(root)
+    const bucket = join(root, '-repo-app')
+    await mkdir(bucket)
+    const transcript = await writeTranscript(bucket)
+    const moved = await claudeCandidate(await writeTranscript(bucket, 'moved'))
     const candidate = await claudeCandidate(transcript)
     const session = await parseAgentSessionFileCached(candidate, process.platform)
     const legacyRow = {
@@ -375,7 +378,13 @@ describe('session parse cache persistence', () => {
         // semantics, and mtime + size never re-derive a finished transcript.
         schemaVersion: SESSION_PARSE_CACHE_SCHEMA_VERSION,
         appVersion: 'old',
-        entries: [[transcript, legacyRow]]
+        entries: [
+          [transcript, legacyRow],
+          [
+            moved.file.path,
+            { ...legacyRow, mtimeMs: moved.file.mtimeMs, session: { ...session, cwd: '/repo' } }
+          ]
+        ]
       })
     )
     const orphan = join(root, 'session-parse-cache-12345-99.tmp')
@@ -385,6 +394,7 @@ describe('session parse cache persistence', () => {
     // Title synchronization can parse before the first History scan.
     await parse(await writeTranscript(root, 'baaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'))
     await flushSessionParseCachePersist()
+    expect((await parseAgentSessionFileCached(moved, process.platform))?.cwd).toBe('/repo/app')
     expect(existsSync(cacheFile)).toBe(false)
     expect(existsSync(orphan)).toBe(false)
     await rm(transcript)

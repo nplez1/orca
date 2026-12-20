@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -31,29 +31,14 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
     const proc = join(root, 'p')
     const run = join(root, 'r')
     mkdirSync(run)
-    // fork-comment-ok: this test is upstream's; the fake ancestor pids are derived from the
-    // shell's own pid because a fixed pid the shell happens to hold turns the walk into a
-    // self-cycle that loops for ever, and a synchronous exec cannot be timed out.
-    const shell = spawn('bash', [], { stdio: ['pipe', 'pipe', 'pipe'] })
-    cleanups.push(() => shell.kill('SIGKILL'))
-    let stderr = ''
-    shell.on('error', (error) => {
-      stderr += error.message
-    })
-    shell.stdin.on('error', (error) => {
-      stderr += error.message
-    })
-    const shellPid = shell.pid
-    if (shellPid === undefined) {
-      throw new Error(`bash did not start${stderr}`)
-    }
-    const parentPid = shellPid + 1
-    const grandparentPid = shellPid + 2
-    const fartherPid = shellPid + 3
+    // Stay above signed pid_t so writing Bash's own status cannot overwrite an ancestor.
+    const parentPid = '2147483648'
+    const nearestPid = '2147483649'
+    const fartherPid = '2147483650'
     for (const [pid, parent] of [
-      [String(parentPid), String(grandparentPid)],
-      [String(grandparentPid), String(fartherPid)],
-      [String(fartherPid), '1']
+      [parentPid, nearestPid],
+      [nearestPid, fartherPid],
+      [fartherPid, '1']
     ]) {
       mkdirSync(join(proc, pid), { recursive: true })
       writeFileSync(
@@ -62,7 +47,7 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
       )
     }
     // The grandparent's session, not the farther one, carries this process's identity.
-    await listenAt(join(run, `${grandparentPid}_interop`))
+    await listenAt(join(run, `${nearestPid}_interop`))
     await listenAt(join(run, `${fartherPid}_interop`))
     const script = [
       'set -euo pipefail',
@@ -72,18 +57,8 @@ describe.skipIf(process.platform === 'win32')('WSL CLI interop recovery', () => 
       wslInteropRecoveryScript(proc, run),
       'printf %s "${WSL_INTEROP:-none}"'
     ].join('\n')
-    let stdout = ''
-    shell.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-      stdout += chunk
-    })
-    shell.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-      stderr += chunk
-    })
-    const closed = new Promise<number | null>((resolve) =>
-      shell.on('close', (code) => resolve(code))
+    expect(execFileSync('bash', ['-c', script], { encoding: 'utf8', timeout: 5_000 })).toBe(
+      `${run}/${nearestPid}_interop`
     )
-    shell.stdin.end(script)
-    expect(await closed, stderr).toBe(0)
-    expect(stdout).toBe(`${run}/${grandparentPid}_interop`)
   })
 })

@@ -1,3 +1,9 @@
+import {
+  appRailRefreshVersion,
+  mergeAppRailSettings,
+  refreshAppRailSettings,
+  trackAppRailSettingsWrite
+} from '../ui/app-rail-preview-preferences'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import { runtimeStatusSubscriptionsFor } from '../runtime-status/views/runtime-status-subscriptions'
@@ -79,15 +85,7 @@ async function persistSettingsWrite(
     // Why capture: enabling an agent must re-probe its host, and the write is what says so.
     previousSettings: get().settings
   }
-  await persistSettingsUpdates(
-    set,
-    updates,
-    context.previousSettings,
-    get().worktreeVisibilityDefaultsSupportedRuntimeEnvironmentId,
-    get().worktreeVisibilitySourceDefaultsSupportedRuntimeEnvironmentId,
-    shouldPublish,
-    onAcknowledged
-  )
+  await persistSettingsUpdates(set, updates, get, shouldPublish, onAcknowledged)
   return context
 }
 
@@ -109,22 +107,36 @@ async function refreshAfterSettingsWrite(
 async function persistSettingsUpdates(
   set: ownerHydration.SettingsStateSetter,
   updates: Partial<GlobalSettings>,
-  currentSettings: GlobalSettings | null,
-  supportedRuntimeEnvironmentId: string | null,
-  sourceDefaultsSupportedRuntimeEnvironmentId: string | null,
+  get: () => AppState,
   shouldPublish: () => boolean,
   onAcknowledged?: (settings: GlobalSettings) => void
 ): Promise<void> {
+  const state = get()
+  const { settings: currentSettings, appRailPreview } = state
   const normalizedUpdates = normalizeSettingsUpdates(updates, currentSettings)
-  await persistVisibilityAwareSettings({
+  const write = persistVisibilityAwareSettings({
     normalizedUpdates,
     currentSettings,
-    supportedRuntimeEnvironmentId,
-    sourceDefaultsSupportedRuntimeEnvironmentId,
+    supportedRuntimeEnvironmentId: state.worktreeVisibilityDefaultsSupportedRuntimeEnvironmentId,
+    sourceDefaultsSupportedRuntimeEnvironmentId:
+      state.worktreeVisibilitySourceDefaultsSupportedRuntimeEnvironmentId,
     shouldPublish,
     onAcknowledged,
     set
   })
+  if (updates.experimentalAppRail === true && updates.experimentalActivityCenter === true) {
+    let published = false
+    try {
+      await write
+      published = shouldPublish()
+    } finally {
+      if (!published) {
+        await refreshAppRailSettings(set, get)
+      }
+    }
+    return
+  }
+  return appRailPreview ? trackAppRailSettingsWrite(set, appRailPreview, updates, write) : write
 }
 
 async function verifyRuntimeEnvironmentReachable(environmentId: string | null): Promise<void> {
@@ -217,6 +229,7 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
       if (!shouldPublish()) {
         return true
       }
+      const railVersion = appRailRefreshVersion(get)
       const nextSettings = await window.api.settings.setActiveRuntimeEnvironmentPreference({
         environmentId: nextId
       })
@@ -232,7 +245,10 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
           return true
         }
         set((state) => ({
-          settings: hydrated.settings,
+          settings:
+            state.settings && railVersion !== appRailRefreshVersion(get)
+              ? mergeAppRailSettings(hydrated.settings, state.settings)
+              : hydrated.settings,
           worktreeVisibilityDefaultsByHost: ownerHydration.mergeHydratedOwnerDefaults(
             state.worktreeVisibilityDefaultsByHost,
             atStart,

@@ -1,25 +1,25 @@
-import { memo, Suspense, useCallback, useRef } from 'react'
+import { memo, Suspense, useCallback, useRef, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
-import { useBotShareReceiveRequest } from '@/components/bots/sharing/bot-share-receive-open'
-import { useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-open'
-import { DiscordSetupMount } from '@/components/bots/discord/DiscordSetupMount'
-import { SlackSetupMount } from '@/components/bots/slack/SlackSetupMount'
-import { TelegramSetupMount } from '@/components/bots/telegram/TelegramSetupMount'
 import { pendingCreationOpensNativeChat } from '@/lib/workspace/creation/pending-worktree-creation'
 import { showsFloatingRightSidebarToggle } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
+import { RightSidebar } from '@/components/right-sidebar/right-sidebar-preload'
+import { withTerminalWebglPrime } from '@/lib/pane-manager/terminal-rendering/terminal-webgl-chunk-prime'
 import Sidebar from '../components/sidebar/index'
 import { AppRail } from '../components/app-rail/AppRail'
-import RightSidebar from '../components/right-sidebar/RightSidebar'
-import { SharedBotPendingPage } from '../components/bots/SharedBotPendingPage'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/terminal/workbench/TerminalWorkbenchContainer'
 import type { VirtualizedScrollAnchor } from '../lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
 import type { TopLevelView } from '../../../shared/ui-chrome/ui-chrome-types'
 import { cn } from '@/lib/class-names'
+import {
+  BotDialogMounts,
+  RightSidebarLazyHost,
+  SharedBotPendingPageHost
+} from './AppWorkspaceShellLazyHosts'
 import { TitlebarLeftControls } from './chrome/TitlebarLeftControls'
 import { AppShellLeftColumn } from './chrome/AppShellLeftColumn'
 import { useRailPageFocusRecovery } from './chrome/use-rail-page-focus-recovery'
@@ -48,23 +48,9 @@ const WorkspaceSpacePage = lazy(() => import('../components/workspace-space/Work
 const MobilePage = lazy(() => import('../components/mobile/MobilePage'))
 const AgentDashboardPage = lazy(() => import('../components/dashboard/AgentDashboardPage'))
 const PluginsPage = lazy(() => import('../components/plugins/PluginsPage'))
-const HandToBotFlow = lazy(() =>
-  import('../components/bots/hand-to-bot/HandToBotFlow').then((module) => ({
-    default: module.HandToBotFlow
-  }))
+const Terminal = lazy(
+  withTerminalWebglPrime(() => import('../components/terminal/workbench/Terminal'))
 )
-const BotTemplatesDialog = lazy(() => import('../components/bots/templates/BotTemplatesDialog'))
-const BotShareReceiveFlow = lazy(() =>
-  import('../components/bots/sharing/BotShareReceiveFlow').then((module) => ({
-    default: module.BotShareReceiveFlow
-  }))
-)
-const GitHubInstallMount = lazy(() =>
-  import('../components/bots/github/GitHubInstallMount').then((module) => ({
-    default: module.GitHubInstallMount
-  }))
-)
-const Terminal = lazy(() => import('../components/terminal/workbench/Terminal'))
 
 // Views whose page renders its own top row and reserves the window-controls band itself, so the shell
 // must not stack an empty titlebar above it. Tasks, automations, artifacts and skills are deliberately
@@ -124,52 +110,8 @@ function PendingCreationSurface(props: {
   return opensChat ? <PendingNativeChatCreation {...props} /> : <WorktreeCreationPanel {...props} />
 }
 
-function BotShareReceiveMount(): React.JSX.Element | null {
-  const request = useBotShareReceiveRequest()
-  return request ? (
-    <Suspense fallback={null}>
-      <BotShareReceiveFlow key={request.key} request={request} />
-    </Suspense>
-  ) : null
-}
-
-function BotTemplatesMount(): React.JSX.Element | null {
-  const open = useAppStoreKey('activeModal', (activeModal) => activeModal === 'bot-templates')
-  return open ? (
-    <Suspense fallback={null}>
-      <BotTemplatesDialog />
-    </Suspense>
-  ) : null
-}
-
-function HandToBotMount(): React.JSX.Element | null {
-  const request = useHandToBotRequest()
-  return request ? (
-    <Suspense fallback={null}>
-      <HandToBotFlow key={request.key} request={request} />
-    </Suspense>
-  ) : null
-}
-
-// Requests arrive through each dialog's own subscription, independently of page layout.
-const BotDialogMounts = memo(function BotDialogMounts(): React.JSX.Element {
-  return (
-    <>
-      <BotShareReceiveMount />
-      <BotTemplatesMount />
-      <HandToBotMount />
-      <SlackSetupMount />
-      <DiscordSetupMount />
-      <TelegramSetupMount />
-      <Suspense fallback={null}>
-        <GitHubInstallMount />
-      </Suspense>
-    </>
-  )
-})
-
 function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
-  const { activeView, hasActiveWorktree, activePendingCreationId, creationLayoutActive } = layout
+  const { activeView, activePendingCreationId, creationLayoutActive } = layout
   return (
     <>
       {activeView === 'settings' ? <Settings /> : null}
@@ -189,13 +131,7 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
           reserveCollapsedSidebarHeaderSpace={layout.leftTitlebarChromeLayout.isFloating}
         />
       ) : null}
-      {activeView === 'terminal' &&
-      !hasActiveWorktree &&
-      !creationLayoutActive &&
-      !layout.workspaceWindowMode &&
-      !layout.botWindowMode ? (
-        <Landing />
-      ) : null}
+      {layout.showLanding ? <Landing /> : null}
     </>
   )
 }
@@ -215,10 +151,6 @@ export function AppWorkspaceShell(props: {
   const scrollAnchorRef = useRef<VirtualizedScrollAnchor>(null)
   const sidebarScrollRefs = { scrollOffsetRef, scrollAnchorRef }
   const { setOpenWithFocus } = floatingWorkspace
-  const stripeMounted =
-    layout.stackedSidebarOpen && !VIEWS_OWNING_CONTENT_HEADER.has(layout.activeView)
-  // A page that owns its header reserves the window-controls band itself, unless a titlebar above did.
-  const contentTitlebarMounted = !layout.leftTitlebarChromeLayout.shouldMount || stripeMounted
   // `orca plugin shot` captures the right sidebar, which the parked launcher floats over.
   const capturingPluginShot = usePluginViewCaptureStore((s) => s.capturing)
   const toggleFloatingWorkspace = useCallback(
@@ -236,6 +168,17 @@ export function AppWorkspaceShell(props: {
   const cardBelowHeader = layout.appRailWidth > 0 && layout.leftTitlebarChromeLayout.isFloating
   // Keep the workspace panel flush against the open right sidebar's 1px seam instead of separating them.
   const connectedToRightSidebar = layout.showRightSidebarControls && layout.rightSidebarOpen
+  // Defer fetching RightSidebar until opened, then retain it when closed so plugin panels survive toggles.
+  const [hasOpenedRightSidebar, setHasOpenedRightSidebar] = useState(layout.rightSidebarOpen)
+  if (layout.rightSidebarOpen && !hasOpenedRightSidebar) {
+    setHasOpenedRightSidebar(true)
+  }
+  const shouldMountRightSidebar =
+    layout.showRightSidebarControls && (layout.rightSidebarOpen || hasOpenedRightSidebar)
+  const stripeMounted =
+    layout.stackedSidebarOpen && !VIEWS_OWNING_CONTENT_HEADER.has(layout.activeView)
+  // A page that owns its header reserves the window-controls band itself, unless a titlebar above did.
+  const contentTitlebarMounted = !layout.leftTitlebarChromeLayout.shouldMount || stripeMounted
 
   return (
     // Avoid active-worktree reset keys that remount whole surfaces during wake.
@@ -305,6 +248,7 @@ export function AppWorkspaceShell(props: {
               data-shell-card-below-header={cardBelowHeader ? '' : undefined}
               data-shell-card-right-connected={connectedToRightSidebar ? '' : undefined}
               data-shell-card-settings={layout.activeView === 'settings' ? '' : undefined}
+              data-shell-card-page={layout.terminalWorkbenchVisible ? undefined : ''}
             >
               {/* An owned header means another titlebar here would leave an empty stripe. */}
               {stripeMounted ? <div className="titlebar">{titlebarMainStrip}</div> : null}
@@ -313,6 +257,7 @@ export function AppWorkspaceShell(props: {
                 {/* Match the open sidebar header’s alignment to prevent toggle jitter. */}
                 {showsFloatingRightSidebarToggle(layout) && (
                   <div
+                    data-window-controls-inset=""
                     className="absolute top-0 z-10 flex h-(--app-header-height) items-center"
                     style={
                       {
@@ -367,30 +312,32 @@ export function AppWorkspaceShell(props: {
                       <ActivePage layout={layout} />
                     </RecoverableRenderErrorBoundary>
                   </Suspense>
-                  <SharedBotPendingPage />
+                  <SharedBotPendingPageHost />
                 </div>
               </div>
             </div>
           </div>
         </div>
         {/* Retain the shell for stable layout while heavy panels disconnect; tasks can unmount it. */}
-        {layout.showRightSidebarControls ? (
-          <RecoverableRenderErrorBoundary
-            boundaryId="right-sidebar"
-            surface="right-sidebar"
-            resetKey={
-              layout.rightSidebarTab === 'explorer'
-                ? `${layout.rightSidebarTab}:${layout.rightSidebarExplorerView}`
-                : layout.rightSidebarTab
-            }
-            title={t('auto.App.ed6b168d00', 'The right sidebar hit an error.')}
-            description={t(
-              'auto.App.8d1e160ed1',
-              'Retry the sidebar or switch tabs to reload this surface.'
-            )}
-          >
-            <RightSidebar />
-          </RecoverableRenderErrorBoundary>
+        {shouldMountRightSidebar ? (
+          <RightSidebarLazyHost layout={layout}>
+            <RecoverableRenderErrorBoundary
+              boundaryId="right-sidebar"
+              surface="right-sidebar"
+              resetKey={
+                layout.rightSidebarTab === 'explorer'
+                  ? `${layout.rightSidebarTab}:${layout.rightSidebarExplorerView}`
+                  : layout.rightSidebarTab
+              }
+              title={t('auto.App.ed6b168d00', 'The right sidebar hit an error.')}
+              description={t(
+                'auto.App.8d1e160ed1',
+                'Retry the sidebar or switch tabs to reload this surface.'
+              )}
+            >
+              <RightSidebar />
+            </RecoverableRenderErrorBoundary>
+          </RightSidebarLazyHost>
         ) : null}
         {/* Why: outside the content column so the parked launcher stays above the right sidebar too; hide while Settings is shown (unless open) so it never covers Settings switches. */}
         {floatingWorkspace.showToggleButton &&

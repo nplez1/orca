@@ -1,3 +1,4 @@
+import { useSubmitAttempt, useFieldError } from '@/components/ui/field-error'
 import { FolderOpen, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,15 +25,24 @@ export function ExistingFolderForm({
   setupKind: RepoKind
   isSubmitting: boolean
   onPathChange: (value: string) => void
-  onKindChange: (value: RepoKind) => void
+  onKindChange?: (value: RepoKind) => void
   onBrowse: () => void
   onSubmit: () => void
 }): React.JSX.Element {
+  const [attempted, setAttempted] = useSubmitAttempt()
+  const pathError = useFieldError(attempted && !setupPath.trim())
+  const submit = (): void => {
+    setAttempted(true)
+    if (!isSubmitting && setupPath.trim()) {
+      onSubmit()
+    }
+  }
   const t = useTranslate()
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
         <Input
+          {...pathError.props}
           value={setupPath}
           onChange={(event) => onPathChange(event.target.value)}
           aria-label={t(
@@ -61,33 +71,31 @@ export function ExistingFolderForm({
           <FolderOpen className="size-4" />
         </Button>
       </div>
-      <Select value={setupKind} onValueChange={(value) => onKindChange(value as RepoKind)}>
-        <SelectTrigger
-          density="compact"
-          className="h-9"
-          aria-label={t(
-            'auto.components.new.workspace.SetProjectLocationDialog.projectType',
-            'Project type'
-          )}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="git">
-            {t('auto.components.settings.RepositoryPane.setupKindGit', 'Git repo')}
-          </SelectItem>
-          <SelectItem value="folder">
-            {t('auto.components.settings.RepositoryPane.setupKindFolder', 'Folder')}
-          </SelectItem>
-        </SelectContent>
-      </Select>
+      {pathError.hint}
+      {onKindChange ? (
+        <Select value={setupKind} onValueChange={(value) => onKindChange(value as RepoKind)}>
+          <SelectTrigger
+            density="compact"
+            className="h-9"
+            aria-label={t(
+              'auto.components.new.workspace.SetProjectLocationDialog.projectType',
+              'Project type'
+            )}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="git">
+              {t('auto.components.settings.RepositoryPane.setupKindGit', 'Git repo')}
+            </SelectItem>
+            <SelectItem value="folder">
+              {t('auto.components.settings.RepositoryPane.setupKindFolder', 'Folder')}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      ) : null}
       <div className="flex justify-end">
-        <Button
-          type="button"
-          size="sm"
-          disabled={!setupPath.trim() || isSubmitting}
-          onClick={onSubmit}
-        >
+        <Button type="button" size="sm" disabled={isSubmitting} onClick={submit}>
           {isSubmitting ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
           {isSubmitting
             ? t('auto.components.settings.RepositoryPane.settingUpHost', 'Importing...')

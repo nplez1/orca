@@ -24,7 +24,7 @@ import { ACCOUNTS_SECTION_IDS } from '../accounts-search'
 /** MiniMax runs two consoles; the saved endpoint picks which one a key is created in. */
 export function getMiniMaxConsoleUrl(settings: UsageHostSettings | null): string {
   return settings?.minimaxEndpoint === 'cn'
-    ? 'https://platform.minimaxi.com/console/usage'
+    ? 'https://platform.minimax.cn/console/usage'
     : 'https://platform.minimax.io/console/usage'
 }
 
@@ -115,7 +115,7 @@ export function MiniMaxAccountsSection({
         title={t('auto.components.settings.AccountsPane.f8a4b9d210', 'MiniMax endpoint')}
         description={t(
           'auto.components.settings.AccountsPane.0b3a9f6c2e',
-          'Pick the host that matches your account. Both overseas (platform.minimax.io) and China (platform.minimaxi.com) accept either a session cookie or an API key.'
+          'Choose your region. Both overseas (platform.minimax.io) and China accept cookies or API keys.'
         )}
         keywords={getAccountsMiniMaxRowKeywords().endpoint}
         className="space-y-2 py-3"
@@ -144,7 +144,7 @@ export function MiniMaxAccountsSection({
                 value: 'cn',
                 label: t(
                   'auto.components.settings.AccountsPane.endpointChina',
-                  'China (platform.minimaxi.com)'
+                  'China (platform.minimax.cn / minimaxi.com)'
                 )
               }
             ].map((option) => (
@@ -173,7 +173,7 @@ export function MiniMaxAccountsSection({
             <p className="text-xs text-muted-foreground">
               {t(
                 'auto.components.settings.AccountsPane.174fb408f9',
-                'Leave these defaults alone unless MiniMax usage refresh points at the wrong workspace or model.'
+                'Change only if MiniMax reports usage for the wrong workspace or model.'
               )}
             </p>
           </div>

@@ -1,4 +1,4 @@
-import { withRemoteRuntimeTailscaleHint } from '../../../../shared/remote-runtime/remote-runtime-tailscale-hint'
+import { withRemoteRuntimeConnectionHint } from '../../../../shared/remote-runtime/remote-runtime-connection-hint'
 import { classifyRuntimeEnvironmentHost } from '../../../../shared/remote-runtime/host-catalog/runtime-environment-host-kind'
 import {
   isEphemeralVmRuntimeEnvironment,
@@ -37,7 +37,7 @@ export function withRuntimeUnreachableHint(
   const host = classifyRuntimeEnvironmentHost(environment)
   switch (host.kind) {
     case 'network':
-      return withRemoteRuntimeTailscaleHint(message, endpoint)
+      return withRemoteRuntimeConnectionHint(message, endpoint)
     case 'ssh':
       // An SSH tunnel already crosses networks; Tailscale cannot help it.
       return message

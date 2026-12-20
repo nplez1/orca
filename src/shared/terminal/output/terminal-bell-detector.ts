@@ -58,7 +58,6 @@ function isControlStringIntroducer(char: string): boolean {
 export function createBellDetector(): BellDetector {
   let pendingEscape = false
   let inControlString = false
-  let pendingStringEscape = false
 
   return {
     chunkContainsBell(data: string, hints: { containsOscIntroducer?: boolean } = {}): boolean {
@@ -73,28 +72,16 @@ export function createBellDetector(): BellDetector {
         }
       }
 
+      let foundBell = false
       for (let i = 0; i < data.length; i += 1) {
         const char = data[i]
 
         if (inControlString) {
-          if (char === '\x9c' || char === '\x18' || char === '\x1a') {
-            // 0x9c is the 8-bit ST; CAN/SUB abort. Either way the string is over,
-            // so a malformed/truncated one cannot swallow the next BEL.
+          if (char === '\x1b') {
+            // ESC ends the string and may start ST or another escape sequence.
             inControlString = false
-            pendingStringEscape = false
-            continue
-          }
-
-          if (pendingStringEscape) {
-            pendingStringEscape = char === '\x1b'
-            if (char === '\\') {
-              inControlString = false
-              pendingStringEscape = false
-            }
-            continue
-          }
-
-          if (char === '\x07') {
+            pendingEscape = true
+          } else if (char === '\x07' || char === '\x9c' || char === '\x18' || char === '\x1a') {
             // Why: a BEL inside a control string is the string's payload or its
             // terminator, never the terminal bell (xterm carries 0x07 as an
             // EXECUTABLE inside APC/DCS/PM/SOS rather than as a terminator).
@@ -102,11 +89,9 @@ export function createBellDetector(): BellDetector {
             // until ST: Pi terminates its APC with BEL and never sends ST, so
             // xterm-strict semantics would pin the string and swallow every
             // later real bell. Do not "fix" this to match xterm.
+            // 0x9c is the 8-bit ST; CAN/SUB abort. Either way the string is over.
             inControlString = false
-            continue
           }
-
-          pendingStringEscape = char === '\x1b'
           continue
         }
 
@@ -119,12 +104,11 @@ export function createBellDetector(): BellDetector {
           pendingEscape = false
           if (isControlStringIntroducer(char)) {
             inControlString = true
-            pendingStringEscape = false
           } else if (char === '\x1b') {
             pendingEscape = true
           } else if (char === '\x07') {
             // An orphan ESC does not consume a following BEL; it is a real bell.
-            return true
+            foundBell = true
           }
           continue
         }
@@ -135,16 +119,15 @@ export function createBellDetector(): BellDetector {
         }
 
         if (char === '\x07') {
-          return true
+          foundBell = true
         }
       }
 
-      return false
+      return foundBell
     },
     reset(): void {
       pendingEscape = false
       inControlString = false
-      pendingStringEscape = false
     }
   }
 }

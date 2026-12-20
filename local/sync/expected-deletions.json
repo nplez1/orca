@@ -169,10 +169,10 @@
     {
       "path": "src/preload/api/window-ui/dashboard-api.ts",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "37986d92ac99a7f9a2dd0bd7d282d79837c70a4b",
+      "upstreamBlob": "d7ea30e6bdc3b355db40a7f7f729abbea26d6017",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "Deleted: the fork’s board removed the relay these bridges served, so window.api.dashboard has no caller. Keeping them needs a `dashboard` member on PreloadApi for a runtime API nothing registers, and dashboard-bridge.ts type-checks itself against that member — the lie would be load-bearing. Re-bound at the 2026-11-24 sync, where upstream moved the pair from src/preload/api/ into src/preload/api/window-ui/."
+      "reason": "Deleted: the fork’s board removed the relay these bridges served, so window.api.dashboard has no caller. Keeping them needs a `dashboard` member on PreloadApi for a runtime API nothing registers, and dashboard-bridge.ts type-checks itself against that member — the lie would be load-bearing. Re-bound at the 2026-11-24 sync, where upstream moved the pair from src/preload/api/ into src/preload/api/window-ui/, and again at the 2026-12-19 sync, where upstream added an optional onDeliveryChanged callback and widened ack's return type."
     },
     {
       "path": "src/preload/api/window-ui/dashboard-bridge.ts",
@@ -201,10 +201,10 @@
     {
       "path": "src/renderer/src/components/dashboard-popout/snapshot/useDashboardSnapshot.ts",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "195b62c361edcbf6a5893d91f8f2fa1bf3f55b03",
+      "upstreamBlob": "5e5fc18f9554034f38bf4c39b4a0760a631afcfc",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
-      "reason": "The popout window is never opened, and popout.tsx mounts DashboardPopoutRoot, which requires the onAckAgent/onRevealAgent props upstream added to AgentKanbanBoard. The fork's live page view is built on that same board, so restoring this means either two live dashboard implementations or changing the shipped view. Re-bound at the 2026-11-24 sync, where upstream moved it under snapshot/, and again at the 2026-11-27 sync, where upstream's only change was one line."
+      "reason": "The popout window is never opened, and popout.tsx mounts DashboardPopoutRoot, which requires the onAckAgent/onRevealAgent props upstream added to AgentKanbanBoard. The fork's live page view is built on that same board, so restoring this means either two live dashboard implementations or changing the shipped view. Re-bound at the 2026-11-24 sync, where upstream moved it under snapshot/, again at the 2026-11-27 sync, and again at the 2026-12-19 sync, where upstream derived card deadlines from statusDecaysAt instead of statusUpdatedAt."
     },
     {
       "path": "src/renderer/src/components/dashboard-popout/use-dashboard-popout-close-shortcut.ts",

@@ -155,7 +155,7 @@ export function FloatingWorkspacePane({
           )}
           description={t(
             'auto.components.settings.FloatingWorkspacePane.81afb79785',
-            'New floating terminals and agents start here. Floating markdown notes always live in the floating-workspace folder, next to its AGENTS.md instructions.'
+            'New floating terminals start here. Notes stay in Orca’s floating workspace.'
           )}
           control={
             <div className="flex w-72 max-w-full gap-2">

@@ -19,9 +19,6 @@ import {
 import type { JiraConnectArgs, JiraConnectionStatus } from '../../../../../shared/jira/jira-types'
 import type { LinearConnectionStatus } from '../../../../../shared/linear/workspace-types'
 import type { SettingsHostScope } from '../../settings/host-scope/settings-host-scope'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { getIntegrationHostScope } from '../../provider-accounts/provider-account-scope'
-import type { ProviderHostScope } from '../../provider-accounts/provider-account-scope'
 import type { JiraConnectDialogHost } from './jira-connect-dialog'
 import type { LinearApiKeyDialogHost } from './linear-api-key-dialog'
 import {
@@ -112,11 +109,7 @@ const LINEAR_ADAPTER: HostIntegrationAdapter<
       { host }
     ),
   hostUnreachable: (t, host) =>
-    t(
-      'components.integrations.linear.hostUnreachable',
-      "Couldn't read Linear access from {{host}}. Nothing from this computer is shown in its place.",
-      { host }
-    )
+    t('components.integrations.hostUnreachable', "Couldn't reach {{host}}.", { host })
 }
 
 const JIRA_ADAPTER: HostIntegrationAdapter<
@@ -150,11 +143,7 @@ const JIRA_ADAPTER: HostIntegrationAdapter<
       { host }
     ),
   hostUnreachable: (t, host) =>
-    t(
-      'components.integrations.jira.hostUnreachable',
-      "Couldn't read Jira access from {{host}}. Nothing from this computer is shown in its place.",
-      { host }
-    )
+    t('components.integrations.hostUnreachable', "Couldn't reach {{host}}.", { host })
 }
 
 /** Linear access on the host the Settings picker names. */
@@ -177,19 +166,16 @@ function toPickedCardConnection<
 >(
   hostScope: SettingsHostScope,
   host: HostIntegrationConnection<Status, ConnectArg, ConnectResult, TestArg, DisconnectArg>,
-  dialogHost: DialogHost,
-  scope: ReturnType<typeof getIntegrationHostScope>
+  dialogHost: DialogHost
 ): IntegrationCardConnection<Status, TestArg, DisconnectArg, DialogHost> {
   return {
     // A removed host closes its open dialog like a host switch does.
     hostKey: hostScope.available ? host.hostKey : 'unavailable',
-    remote: host.remote,
     status: host.status,
     checking: host.checking,
     connected: host.unreachableNote === null && host.status.connected,
-    scope,
-    followsHostPicker: true,
     unreachableNote: host.unreachableNote,
+    canRecheck: hostScope.available,
     writeBlockedNote: host.writeBlockedNote,
     recheck: host.recheck,
     rechecking: host.rechecking,
@@ -203,32 +189,11 @@ export function usePickedHostLinearConnection(
   hostScope: SettingsHostScope
 ): IntegrationCardConnection<LinearConnectionStatus, string, string, LinearApiKeyDialogHost> {
   const host = useHostLinearConnection(hostScope)
-  const t = useTranslate()
-  return toPickedCardConnection(
-    hostScope,
-    host,
-    { label: host.hostLabel, remote: host.remote, connect: host.connect },
-    integrationHostScope(hostScope, host.serverName, t)
-  )
-}
-
-/** A machine-only host has no server endpoint, so its card says so instead of reading this computer. */
-function integrationHostScope(
-  hostScope: SettingsHostScope,
-  serverName: string | null,
-  t: Translate
-): ProviderHostScope {
-  if (hostScope.target) {
-    return getIntegrationHostScope(hostScope.target, serverName, t)
-  }
-  return {
-    label: hostScope.label,
-    description: t(
-      'auto.components.settings.SettingsHostScopePicker.machineOnlyNotice',
-      '{{value0}} has no Orca server, so its server settings cannot be shown here. Choose this computer or one of its servers at the top of Settings.',
-      { value0: hostScope.label }
-    )
-  }
+  return toPickedCardConnection(hostScope, host, {
+    label: host.hostLabel,
+    remote: host.remote,
+    connect: host.connect
+  })
 }
 
 export function usePickedHostJiraConnection(
@@ -240,16 +205,10 @@ export function usePickedHostJiraConnection(
   JiraConnectDialogHost
 > {
   const host = useHostJiraConnection(hostScope)
-  const t = useTranslate()
-  return toPickedCardConnection(
-    hostScope,
-    host,
-    {
-      label: host.hostLabel,
-      remote: host.remote,
-      supportsScopedTokens: !host.remote || host.status.supportsScopedTokens === true,
-      connect: host.connect
-    },
-    integrationHostScope(hostScope, host.serverName, t)
-  )
+  return toPickedCardConnection(hostScope, host, {
+    label: host.hostLabel,
+    remote: host.remote,
+    supportsScopedTokens: !host.remote || host.status.supportsScopedTokens === true,
+    connect: host.connect
+  })
 }

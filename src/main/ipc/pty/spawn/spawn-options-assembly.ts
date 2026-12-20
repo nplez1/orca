@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget (295/300); the fork's +10-line delta rides inside it, and splitting costs a permanent sync hunk. */
+import type { PtyCellSize } from '../../../../shared/terminal/pty/pty-cell-size'
 import { withClaudeAgentViewPlugin } from '../../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view-launch'
 import { resolveStartupShell } from '../../../../shared/agent-launch/startup/tui-agent-startup-shell'
 import {
@@ -27,6 +28,8 @@ import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/termin
 import { withSpawnTerminalMcpServers } from '../../../mcp-servers/terminal/terminal-mcp-spawn-step'
 import { planClaudeRootLaunch } from '../../../../shared/agent-launch/permissions/claude-root-bypass-launch'
 import { injectTerminalProjectEnv } from './terminal-project-env'
+import { withClaudeForkResumeFallback } from './claude-fork-resume-fallback'
+import type { PtySpawnIpcArgs } from '../ipc/spawn-types'
 
 type TrustInput = Parameters<typeof applyAgentWorkspaceTrustToSpawn>[0]
 
@@ -34,6 +37,7 @@ export type PtySpawnLaunchOptionsInput = {
   args: {
     cols: number
     rows: number
+    cell?: PtyCellSize
     launchAgent?: unknown
     command?: string
     commandDelivery?: PtySpawnOptions['commandDelivery']
@@ -46,6 +50,8 @@ export type PtySpawnLaunchOptionsInput = {
     connectionId?: string | null
     shellOverride?: string
     telemetry?: { agent_kind?: unknown }
+    launchConfig?: PtySpawnIpcArgs['launchConfig']
+    resumeProviderSession?: PtySpawnIpcArgs['resumeProviderSession']
   }
   env: Record<string, string> | undefined
   /** Mutated: OpenCode prep may add the keys its launch must drop. */
@@ -131,7 +137,7 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
   )
   const mcp = await withSpawnTerminalMcpServers(input, {
     launchAgent,
-    command: openCodeLaunch.command,
+    command: await withClaudeForkResumeFallback(input, openCodeLaunch.command, launchAgent, shell),
     env,
     shell,
     connectionId
@@ -154,6 +160,7 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
   const spawnOptions: PtySpawnOptions = {
     cols: args.cols,
     rows: args.rows,
+    ...(!connectionId && process.platform !== 'win32' && args.cell ? { cell: args.cell } : {}),
     cwd: input.cwd,
     ...(input.prevalidatedCwd && !input.isDaemonHostSpawn
       ? { prevalidatedCwd: input.prevalidatedCwd }

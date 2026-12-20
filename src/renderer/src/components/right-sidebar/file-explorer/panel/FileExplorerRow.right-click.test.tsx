@@ -234,7 +234,6 @@ describe('FileExplorerRow right-click and macOS Ctrl+click', () => {
               relativePath: matchNode.relativePath,
               name: matchNode.name,
               dir: '',
-              ranges: [[0, 5]],
               ignored: false
             }
           }}

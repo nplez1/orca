@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the 2026-12-20 upstream merge's additions pushed this upstream-owned file past 300 lines. */
 import { getPiAgentStatusPostQueueSourceLines } from './agent-status-post-queue-source'
 import { getPiAgentStatusToolInputCacheSourceLines } from './agent-status-tool-handlers-source'
 // Pi has no settings hook surface; install a self-contained extension that posts through the pane's Orca endpoint.
@@ -204,7 +205,9 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     kind === 'pi'
       ? '  const resolvedExtra = { ...extra, ...(!ompRuntime && piUiPromptDepth > 0 ? { ui_prompt_active: true } : {}), ...piAsyncSubagentField() }'
       : '  const resolvedExtra = extra',
-    "  const resolvedEventName = ompRuntime && hookEventName === 'model_select' && previousCompletion ? 'agent_end' : hookEventName",
+    "  // An unacknowledged startup post is the pane's only row source; a model pick must not replace it.",
+    "  const previousStart = postQueue.latestPost?.hookEventName === 'session_start' && !postQueue.latestPost.delivered && postQueue.latestPost.metadata.session_id === metadata.session_id",
+    "  const resolvedEventName = ompRuntime && hookEventName === 'model_select' && (previousCompletion || previousStart) ? postQueue.latestPost.hookEventName : hookEventName",
     '  if (postQueue.pluginToolHooksWanted) {',
     '    if ((postQueue.orderedPosts?.length ?? 0) === 0) cancelPostRetry()',
     '    if (postQueue.pendingPost) {',

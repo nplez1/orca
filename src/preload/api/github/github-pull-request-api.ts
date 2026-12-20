@@ -31,6 +31,8 @@ export type GithubPullRequestApi = {
   repoSlug: (args: {
     repoPath: string
     repoId?: string
+    /** A user act that may start a stopped WSL distro. */
+    wakeWslDistro?: boolean
   }) => Promise<{ owner: string; repo: string; host?: string } | null>
   repoUpstream: (args: {
     repoPath: string
@@ -97,6 +99,8 @@ export type GithubPullRequestApi = {
     checkName?: string
     url?: string | null
     prRepo?: GitHubOwnerRepo | null
+    /** A check action: a user act that may start a stopped WSL distro. */
+    wakeWslDistro?: boolean
   }) => Promise<PRCheckRunDetails | null>
   rerunPRChecks: (
     args: GitHubRepoSelectorArgs & {
@@ -116,6 +120,8 @@ export type GithubPullRequestApi = {
     noCache?: boolean
     /** Opt in to review-verdict entries; see `getPRComments`. */
     includeReviewVerdicts?: boolean
+    /** A user's Refresh: may start a stopped WSL distro. */
+    wakeWslDistro?: boolean
   }) => Promise<PRComment[]>
   setPRCommentReaction: (args: {
     repoPath: string

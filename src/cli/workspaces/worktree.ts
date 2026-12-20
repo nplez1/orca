@@ -1,4 +1,5 @@
 import { withFolderSetupSupportWarning } from './folder-setup-support-warning'
+import { resolveCliSetupCreateFields } from './worktree-setup-approval'
 import { withWorktreeSelectorRecovery } from './worktree-selector-recovery'
 import { cliCaller } from '../automations/automation-caller-chat'
 import type {
@@ -58,7 +59,6 @@ import { getOptionalLinearIssueLinkFlag } from './worktree-linear-issue-link'
 import { getJiraIssueLinkFlagUpdates } from './worktree-jira-issue-link'
 import { getWorktreeReadFlags } from './worktree-unread-flag'
 import { getReviewTargetLinkFlags } from './worktree-review-link-flags'
-import { getOptionalSetupDecision } from './worktree-setup-decision-recovery'
 import {
   createWorktreeIdempotently,
   readWorktreeCreateRetryRequestFlag
@@ -128,7 +128,6 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
     const agentLaunch = startupAgent
       ? readCliAgentLaunch(flags, startupAgent, { createsWorktree: true })
       : undefined
-    const setupDecision = getOptionalSetupDecision(flags)
     const noParent = flags.get('no-parent') === true
     const inferParent = !explicitParentWorktree && !explicitParentWorkspace && !noParent
     const envParentWorkspace = inferParent ? getEnvParentWorkspace() : undefined
@@ -179,11 +178,10 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
       ...linearIssueLink,
       ...(linkedItems ? { linkedItems } : {}),
       comment: getOptionalStringFlag(flags, 'comment'),
-      runHooks: flags.get('run-hooks') === true,
       activate,
       // CLI activation targets its runtime's desktop, never unrelated paired viewers.
       ...(activate ? { navigation: 'host' as const } : {}),
-      ...(setupDecision ? { setupDecision } : {}),
+      ...(await resolveCliSetupCreateFields(client, repoTarget, flags, baseBranch)),
       ...(await resolveCreateParentFields(client, {
         explicitParent,
         inferredParent: envParentWorkspace,

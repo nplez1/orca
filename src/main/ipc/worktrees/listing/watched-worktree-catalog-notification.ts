@@ -1,6 +1,9 @@
-import type { BrowserWindow } from 'electron'
+import {
+  broadcastToFullWindowsOrFallback,
+  type BroadcastableWindow
+} from '../../../host/full-window-broadcast-port'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
-import { notifyWorktreesChanged } from '../worktree-remote'
+import { notifyWorktreesChanged } from '../worktree-change-notifications'
 import { runWorktreeChangeInvalidators } from './worktree-change-invalidators'
 
 type WorktreeCatalogRemoteClientNotifier = Pick<
@@ -42,7 +45,7 @@ export function notifyWorktreeCatalogChanged(mainWindow: BrowserWindow, repoId: 
 }
 
 export function notifyWatchedWorktreeCatalogChanged(
-  mainWindow: BrowserWindow,
+  mainWindow: BroadcastableWindow | null,
   repoId: string
 ): void {
   notifyWorktreeCatalogChanged(mainWindow, repoId)
@@ -50,11 +53,15 @@ export function notifyWatchedWorktreeCatalogChanged(
 
 /** Every invalidator already ran after the change; the renderer and remote clients still refetch. */
 export function notifyWatchedWorktreeCatalogSettled(
-  mainWindow: BrowserWindow,
+  mainWindow: BroadcastableWindow | null,
   repoId: string
 ): void {
-  if (!mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('worktrees:changed', { repoId })
+  if (mainWindow) {
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('worktrees:changed', { repoId })
+    }
+  } else {
+    broadcastToFullWindowsOrFallback(null, 'worktrees:changed', { repoId })
   }
   notifyWatchedWorktreeHeadsPatched(repoId)
 }
