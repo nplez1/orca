@@ -54,8 +54,8 @@ export function daemonHostProcessPackageDir(sources: DaemonHostSources): string 
   return join(sources.resourcesPath, 'node_modules', '@orca', 'process-host')
 }
 
-/** The Codex trust worker's JSONC editor; the relocated daemon mirror carries it alongside process-host. */
 export function daemonHostJsoncParserPackageDir(sources: DaemonHostSources): string {
+  // fork-comment-ok: the Codex trust worker's JSONC editor, mirrored alongside process-host
   return join(sources.resourcesPath, 'node_modules', 'jsonc-parser')
 }
 

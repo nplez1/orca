@@ -142,8 +142,7 @@ const DAEMON_HOST_MIRRORED_PACKAGES = [
   '@orca/process-host',
   'node-pty',
   '@vscode/windows-process-tree',
-  // Fork: the Codex project-trust worker removes JSONC trust entries with jsonc-parser.
-  'jsonc-parser'
+  'jsonc-parser' // fork-comment-ok: the Codex project-trust worker removes JSONC trust entries with it
 ]
 const BARE_REQUIRE_RE = /require\(\s*["'`]([^"'`./][^"'`]*)["'`]\s*\)/g
 

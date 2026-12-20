@@ -227,8 +227,7 @@ describe('runAgentCliUpdate', () => {
       current: []
     })
 
-    // Why: constructing the runtime on macOS probes a CLI through runProcess; count only the updater's call.
-    runProcess.mockClear()
+    runProcess.mockClear() // fork-comment-ok: constructing the runtime on macOS probes a CLI through runProcess
     const run = runAgentCliUpdate('claude', {})
     await vi.waitFor(() => expect(runProcess).toHaveBeenCalledOnce())
 
