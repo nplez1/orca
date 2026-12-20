@@ -2,6 +2,7 @@ import { lstat, realpath, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { mapSettledWithConcurrency } from '../../shared/concurrency/map-with-concurrency'
 import {
+  sharedDarwinFilesystemCache,
   WorktreeLinkedPathTargetExistsError,
   type DarwinFilesystemCache
 } from './worktrees/linked-paths/worktree-apfs-clone'
@@ -65,7 +66,9 @@ export async function materializeWorktreePaths(
   materializationFailures?: string[]
 ): Promise<SkippedWorktreeCopyPath[]> {
   const effectiveOptions = { platform: process.platform, ...options }
-  const apfsFilesystemCache: DarwinFilesystemCache = new Map()
+  const apfsFilesystemCache: DarwinFilesystemCache = options.apfsCloneDeps
+    ? new Map()
+    : sharedDarwinFilesystemCache
   const copyBudget = createWorktreeCopyBudgetTracker(options.copyBudget)
   const skipped: SkippedWorktreeCopyPath[] = []
 

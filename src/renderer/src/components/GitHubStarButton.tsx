@@ -68,10 +68,10 @@ export function GitHubStarButton({
   }
 
   return (
-    <div ref={wrapperRef} className="relative inline-block">
+    <div ref={wrapperRef} className="relative inline-block min-w-0 max-w-full">
       <button
         className={cn(
-          'inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[13px] font-medium transition-all duration-300',
+          'inline-flex max-w-full items-center gap-2 rounded-full @max-xs:gap-1 @max-xs:px-2 border px-4 py-1.5 text-[13px] font-medium transition-all duration-300',
           state === 'loading' && 'pointer-events-none opacity-0',
           state !== 'starred' &&
             'cursor-pointer border-amber-500/60 text-amber-700 hover:border-amber-500/80 hover:bg-amber-400/10 dark:border-amber-400/30 dark:text-amber-300/90 dark:hover:border-amber-400/50 dark:hover:bg-amber-400/[0.08]',

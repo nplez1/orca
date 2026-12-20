@@ -97,7 +97,7 @@ export function ProviderIcon({
   // Why after upstream's: the fork's icons cover the providers upstream still draws as Claude.
   const forkProvider = isForkUsageProvider(provider) ? FORK_USAGE_PROVIDERS[provider] : null
   if (forkProvider) {
-    return <forkProvider.Icon size={13} />
+    return <forkProvider.Icon size={size} />
   }
   return <ClaudeIcon size={size} />
 }

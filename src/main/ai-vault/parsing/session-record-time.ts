@@ -36,7 +36,10 @@ export function isDateTimestamp(ms: number): boolean {
  */
 export function timestampMs(value: unknown): number {
   const ms = orderingTimestampMs(value)
-  if (!isDateTimestamp(ms) || ms > Date.now() + FUTURE_TIMESTAMP_SKEW_MS) {
+  if (
+    typeof value === 'number' &&
+    (!isDateTimestamp(ms) || ms > Date.now() + FUTURE_TIMESTAMP_SKEW_MS)
+  ) {
     return Number.NaN
   }
   return ms

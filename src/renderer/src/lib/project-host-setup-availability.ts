@@ -3,7 +3,6 @@ import {
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import type { ExecutionHostRegistryEntry } from '../../../shared/execution-host/execution-host-registry-entry'
-import { isRepoKeyedProjectId } from '../../../shared/project/host-setup/project-host-setup-projection'
 import {
   PROJECT_HOST_SETUP_RUNTIME_CAPABILITY,
   WORKSPACE_RUN_CONTEXT_RUNTIME_CAPABILITY
@@ -71,17 +70,7 @@ export function getHostHealthUnavailableDetail(
  * Why this project cannot be given a location on this host, stated where the user would otherwise
  * click a dead row. Distinct from the host's own health: this pair holds however healthy it is.
  */
-export function getProjectLocationUnavailableDetail(
-  projectId: string,
-  hostId: ExecutionHostId
-): string | null {
-  // Why: repo:<id> is a host-local key, so no other host can match the project it names.
-  if (isRepoKeyedProjectId(projectId)) {
-    return translate(
-      'auto.components.settings.RepositoryPane.projectNeedsRemote',
-      'Add a remote to this project first'
-    )
-  }
+export function getProjectLocationUnavailableDetail(hostId: ExecutionHostId): string | null {
   // Why: project setup on an ssh target is refused by the store; the project lives on a Remote Orca Server there.
   if (parseExecutionHostId(hostId)?.kind === 'ssh') {
     return translate(

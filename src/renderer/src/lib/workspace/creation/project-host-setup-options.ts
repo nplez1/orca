@@ -239,10 +239,9 @@ function buildNeedsSetupOptions({
         getHostHealthUnavailableDetail(host.health, host.vmState) ??
         getHostSetupUnavailableDetail(host, repoKeyedKind === 'folder')
       const isAvailable = unavailableDetail === null
-      // fork-comment-ok: a host-local project has a kind-specific line, and the generic "add a remote"
-      // would tell a folder project to add a remote it can never have.
+      // fork-comment-ok: git projects get their own missing-remote detail; this only refuses SSH setup.
       const locationUnavailableDetail =
-        repoKeyedKind !== 'git' ? getProjectLocationUnavailableDetail(projectId, host.id) : null
+        repoKeyedKind !== 'git' ? getProjectLocationUnavailableDetail(host.id) : null
       const connectAction = getHostConnectAction(host)
       return {
         id: `needs-setup:${host.id}`,

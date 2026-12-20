@@ -10,9 +10,9 @@ export const REPLY_REFUSALS: Readonly<Record<string, string>> = {
   not_this_bots_conversation:
     "Nothing was posted: this chat's conversation doesn't belong to this bot.",
   reply_not_saved: 'Nothing was posted: the reply could not be saved.',
-  // photon (iMessage) cannot carry a review card; text goes through --body instead.
+  // photon (iMessage) cannot carry a review card; text goes through --text instead.
   no_review_on_imessage:
-    'Nothing was posted: an iMessage thread has nowhere to put a review. Send the verdict as text with --body, which goes to the conversation.'
+    'Nothing was posted: an iMessage thread has nowhere to put a review. Send the verdict as text with --text, which goes to the conversation.'
 }
 
 // notices: why the reply can't wake an Orca bot it mentions.

@@ -842,7 +842,6 @@
           }
         },
         "RepositoryPane": {
-          "projectNeedsRemote": "Add a remote to this project first",
           "projectSetupNeedsServer": "Set this project up from a Remote Orca Server on that host",
           "hostAvailability": "Host availability",
           "hostAvailabilityHelp": "Add this same project on another connected host.",
