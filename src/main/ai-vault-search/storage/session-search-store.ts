@@ -75,6 +75,7 @@ export class SessionSearchStore {
       ),
     private readonly onMessagesChanged: (delta: number) => void = () => undefined,
     writerOptions?: {
+      trackImport?: boolean
       commitChars?: number
       scheduleDeferredCommit?: (
         candidate: SessionFileCandidate,
@@ -109,6 +110,7 @@ export class SessionSearchStore {
       (sessionRowId) => this.orphanCleanup.request(sessionRowId),
       onMessagesChanged,
       writerOptions?.scheduleDeferredCommit,
+      writerOptions?.trackImport,
       content
     )
     this.orphanCleanup.request()

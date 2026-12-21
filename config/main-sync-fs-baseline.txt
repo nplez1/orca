@@ -13,7 +13,8 @@
 1 src/main/agent-hooks/wsl-relay/wsl-hook-relay-deps.ts
 3 src/main/agent-hooks/wsl-relay/wsl-hook-relay-launch.ts
 1 src/main/agent-launch/trust/agent-trust-ownership-ledger.ts
-8 src/main/agent-launch/trust/agent-trust-presets.ts
+2 src/main/agent-launch/trust/agent-trust-path-canonicalization.ts # moved out of agent-trust-presets.ts (its count dropped by 2) so the Codex trust worker shares it
+11 src/main/agent-launch/trust/agent-trust-presets.ts
 1 src/main/ai-vault-search/worker/session-search-worker-client.ts
 4 src/main/ai-vault/parse-cache/session-parse-cache-legacy-json.ts
 2 src/main/ai-vault/parse-cache/session-parse-cache-version-files.ts # sync 2026-12-01: upstream path in the fork's identity-layer call graph
@@ -136,6 +137,7 @@
 1 src/main/codex/trust/hooks/codex-hook-trust-memo.ts
 2 src/main/codex/trust/hooks/hook-trust-promotion.ts # rmSync runs only on the Codex trust worker, once per install or refresh pass
 1 src/main/codex/trust/identity/codex-trust-identity.ts
+1 src/main/codex/trust/toml/config-toml-project-trust.ts
 4 src/main/composio/composio-cleanup.ts
 5 src/main/composio/composio-events-ingress.ts
 3 src/main/computer/macos-native/macos-native-provider-paths.ts
@@ -229,7 +231,7 @@
 1 src/main/ipc/filesystem/watcher-process/supervision/parcel-watcher-supervisor-subscribe.ts
 1 src/main/ipc/project-folder-placement.ts # fork-owned or fork-modified; adopted at the 2026-11-09 sync, one-shot startup/shutdown use
 1 src/main/ipc/ssh/ssh-connect-flow.ts
-1 src/main/ipc/worktrees/worktree-remote.ts
+2 src/main/ipc/worktrees/worktree-remote.ts
 5 src/main/jcode/hook-service.ts
 10 src/main/jenkins/jenkins-server-store.ts # fork-owned or fork-modified; adopted at the 2026-11-09 sync, one-shot startup/shutdown use
 7 src/main/keybindings/keybinding-file-parser.ts
@@ -352,7 +354,7 @@
 1 src/main/persistence/profile-state/writer/profile-state-writer-worker-path.ts
 2 src/main/persistence/restoring-sessions/floating-workspace-normalization.ts
 8 src/main/pi/managed-extensions/legacy-omp-overlay-migration.ts
-3 src/main/pi/managed-extensions/titlebar-extension-service.ts
+5 src/main/pi/managed-extensions/titlebar-extension-service.ts
 3 src/main/plugins/appearance/plugin-appearance-service.ts
 2 src/main/plugins/development/plugin-dev-watcher.ts
 2 src/main/plugins/installation/plugin-install-staging.ts
@@ -372,6 +374,7 @@
 3 src/main/providers/shell-launch/macos/tcc-login-shell.ts
 3 src/main/providers/shell-launch/windows/powershell-executable.ts
 1 src/main/providers/shell-launch/windows/windows-interactive-login-spawn.ts
+2 src/main/providers/working-directory/validation.ts
 3 src/main/pty/history/fish-history-session.ts
 4 src/main/pty/history/terminal-history-deletion.ts
 2 src/main/pty/history/terminal-history-paths.ts
@@ -388,6 +391,7 @@
 3 src/main/pty/shell-startup/shell-startup-env.ts
 5 src/main/pty/shell-startup/shell-wrapper-file-writer.ts
 2 src/main/pty/shell-startup/zsh-wrapper-dir-ownership.ts
+1 src/main/qoder/workspace-trust.ts
 1 src/main/qwen-code/workspace-trust.ts # Qwen fresh-launch trust (#43989): sync read-modify-write like qoder/workspace-trust.ts so concurrent launches and the sync Qwen hook install cannot lose entries
 2 src/main/rate-limits/providers/grok/grok-auth.ts
 2 src/main/rate-limits/providers/opencode-go/opencode-go-api-key-source.ts
@@ -499,6 +503,7 @@
 1 src/main/wsl/host-lifecycle/wsl-host-early-wake.ts
 1 src/main/wsl/host-lifecycle/wsl-orphan-holder-release.ts
 1 src/main/zcode/hook-config-json.ts
+2 src/shared/agent-hook-listener/configuration/orca-root-trace-read.ts # one-shot at process entry, consent builds only: must read Orca's folders before this process writes into them
 9 src/shared/agent-hook-listener/providers/codex/codex-rollout-jsonl-cursor.ts
 1 src/shared/agent-hook-listener/providers/codex/codex-subagent-roster.ts
 3 src/shared/agent-hook-listener/providers/grok/grok-session-paths.ts

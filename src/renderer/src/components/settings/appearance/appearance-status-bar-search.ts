@@ -6,11 +6,13 @@ import {
   type StatusBarToggleSearchEntry
 } from '../appearance-status-bar-provider-toggles'
 import { getMuseStatusBarToggleSearchEntry } from './appearance-status-bar-muse-toggle-search'
+import { getMistralVibeStatusBarToggleSearchEntry } from './appearance-status-bar-mistral-vibe-toggle-search'
 import { getGitBlameStatusBarToggleSearchEntry } from './appearance-status-bar-git-blame-toggle-search'
 
 export const getStatusBarToggles = createLocalizedCatalog(
   (): readonly StatusBarToggleSearchEntry[] => [
     ...getProviderUsageStatusBarToggleEntries(),
+    getMistralVibeStatusBarToggleSearchEntry(),
     {
       id: 'gemini',
       title: translate('auto.components.settings.appearance.search.585be839e9', 'Gemini usage'),

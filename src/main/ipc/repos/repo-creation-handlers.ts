@@ -16,10 +16,6 @@ import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
 } from '../../../shared/execution-host/execution-host'
-import { expandLeadingHomePath } from '../../filesystem/home-path-expansion'
-import { resolveDefaultCreateProjectParent } from './default-create-project-parent'
-import { getInitDefaultBranchName } from '../../git/init-default-branch'
-import { sanitizeWorktreeName } from '../worktrees/paths/worktree-logic'
 import { probeGitAvailability } from '../../git/command-runner/host-routing/git-availability'
 import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import { inspectGitRepoForRegistrationAsync } from '../../git/repositories/discovery/repo-detection'
@@ -39,6 +35,11 @@ import { emitRepoAdded } from './repo-added-telemetry'
 import { notifyReposChanged } from './repos-changed-notification'
 import { addLocalRepoFromPath } from './local-repo-registration'
 import { restoreOrphanedChats } from '../../runtime/repositories/orphaned-chat-restore'
+import { expandLeadingHomePath } from '../../filesystem/home-path-expansion'
+import { resolveDefaultCreateProjectParent } from './default-create-project-parent'
+import { getInitDefaultBranchName } from '../../git/init-default-branch'
+import { sanitizeWorktreeName } from '../worktrees/paths/worktree-logic'
+import { withoutWin32Namespace } from '../../runtime/repositories/win32-namespaced-project-path'
 
 const GIT_AVAILABILITY_TIMEOUT_MS = 1500
 
@@ -136,7 +137,9 @@ export function registerRepoCreationHandlers(
     ): Promise<{ repo: Repo } | RepoCreateFailure> => {
       const name = args.name?.trim() ?? ''
       // fork-comment-ok: `~` is this machine's home, and the create path refuses anything relative.
-      const parentPath = expandLeadingHomePath(args.parentPath?.trim() ?? '', homedir())
+      const parentPath = withoutWin32Namespace(
+        expandLeadingHomePath(args.parentPath?.trim() ?? '', homedir())
+      )
       // Untrusted IPC kinds must not skip Git initialization yet persist as Git projects.
       const repoKind: 'git' | 'folder' = args.kind === 'folder' ? 'folder' : 'git'
 

@@ -8,6 +8,7 @@ import {
   normalizeRuntimePathSeparators
 } from '../../../../shared/file-access/cross-platform-path'
 import { resolveCreatePathAlias } from '../../../workspaces/creation/worktree-create-in-flight'
+import { withoutWin32Namespace } from '../../../runtime/repositories/win32-namespaced-project-path'
 import { expandLeadingHomePath } from '../../../filesystem/home-path-expansion'
 
 export type ClaimedCloneTarget = {
@@ -78,7 +79,7 @@ export function deriveValidatedClonePath(args: {
    *  its project folder instead of directly in the destination. */
   relativeClonePath?: string
 }): string {
-  const destination = resolveCloneDestination(args.destination, homedir())
+  const destination = resolveCloneDestination(withoutWin32Namespace(args.destination), homedir())
 
   const requestedFolderName = args.folderName?.trim()
   const repoName = requestedFolderName
@@ -109,7 +110,9 @@ export async function getSavedProjectPathKeys(path: string): Promise<string[]> {
   return [...new Set([getClonePathComparisonKey(path), getClonePathComparisonKey(resolved)])]
 }
 
-export function getClonePathComparisonKey(clonePath: string): string {
+export function getClonePathComparisonKey(rawClonePath: string): string {
+  // A project saved namespaced before create/clone canonicalisation still matches its plain spelling.
+  const clonePath = withoutWin32Namespace(rawClonePath)
   const resolvedClonePath = isWindowsAbsolutePathLike(clonePath) ? clonePath : resolve(clonePath)
   const normalized = normalizeRuntimePathSeparators(resolvedClonePath)
   const wslUncMatch = normalized.match(/^\/\/(?:wsl\.localhost|wsl\$)\/([^/]+)(\/.*)?$/i)

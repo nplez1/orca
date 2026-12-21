@@ -12,6 +12,11 @@ import {
   isUsageProviderDisabled
 } from '../../../shared/usage-provider-enablement'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
+import {
+  ensureAgentHookBirthProof,
+  pendingAgentHookBirthProof
+} from '../../agent-hooks/installation/agent-hook-birth-proof'
+import { createAgentViewReconciler } from './provider-agent-view-reconcile'
 import type { Store } from '../../persistence/loading-store/store'
 import { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import { UsageReadingsStore } from '../../rate-limits/readings/usage-readings-store'
@@ -64,7 +69,8 @@ export function createProviderAccountServices(
   }
 ): ProviderAccountServices {
   const agentView = getClaudeAgentViewService()
-  void agentView.reconcile(store.getSettings())
+  const reconcileAgentView = createAgentViewReconciler(store, agentView)
+  reconcileAgentView(ensureAgentHookBirthProof(store))
   // Why the probe at construction: the service reads Grok's CLI auth file once
   // while constructing, and a provider the user switched off must be skipped then.
   const rateLimits = new RateLimitService({
@@ -86,12 +92,38 @@ export function createProviderAccountServices(
   }, onAntigravityChatAuthChanged)
   setAntigravityAccountSwitchingEnabled(accountSwitchingEnabled)
   const codexRuntimeHome = new CodexRuntimeHomeService(store)
-  const codexAccounts = new CodexAccountService(
-    store,
-    rateLimits,
-    codexRuntimeHome,
-    options.codexAccountLifecycle
-  )
+  const codexAccounts = new CodexAccountService(store, rateLimits, codexRuntimeHome, {
+    ...options.codexAccountLifecycle,
+    // Reauthenticating a managed Codex account rewrites auth.json in place; recycle stale app-servers.
+    onAccountReauthenticated: async (account) => {
+      try {
+        await options.codexAccountLifecycle?.onAccountReauthenticated?.(account)
+      } catch (error: unknown) {
+        console.warn('[accounts] Codex reauthentication lifecycle hook failed:', error)
+      }
+      try {
+        const [
+          { retireCodexAuthForHome },
+          { releaseIdleChatsOnOtherAccount },
+          { normalizeRuntimePathForComparison }
+        ] = await Promise.all([
+          import('../../codex/structured/launch/codex-auth-retirement'),
+          import('../../native-chat/agent-session-wire/host/structured-agent-session-account-switch'),
+          import('../../../shared/file-access/cross-platform-path')
+        ])
+        retireCodexAuthForHome(account.codexHome, account.accountId)
+        const targetHome = normalizeRuntimePathForComparison(account.codexHome)
+        await releaseIdleChatsOnOtherAccount(
+          getStructuredAgentSessionHost(),
+          'codex',
+          () => true,
+          (homePath) => normalizeRuntimePathForComparison(homePath) === targetHome
+        )
+      } catch (error: unknown) {
+        console.warn('[accounts] Failed to recycle Codex chats after reauthentication:', error)
+      }
+    }
+  })
   const claudeRuntimeAuth = new ClaudeRuntimeAuthService(store)
   const claudeAccounts = new ClaudeAccountService(store, rateLimits, claudeRuntimeAuth)
   // Chats' agents (a bot's too) keep the account they launched with: idle ones restart on the new one.
@@ -156,7 +188,7 @@ export function createProviderAccountServices(
     const nextMeteredDisabled = meteredDisabledKey(settings.disabledUsageProviders)
     const meteredDisabledChanged = nextMeteredDisabled !== meteredDisabled
     meteredDisabled = nextMeteredDisabled
-    void agentView.reconcile(settings)
+    reconcileAgentView(pendingAgentHookBirthProof(), settings)
     if (
       'disabledTuiAgents' in updates ||
       'claudeManagedAccounts' in updates ||

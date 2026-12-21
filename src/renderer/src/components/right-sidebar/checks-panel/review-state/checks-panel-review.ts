@@ -1,5 +1,8 @@
 import type { PRInfo } from '../../../../../../shared/github/pull-requests/pull-request-types'
-import type { HostedReviewInfo } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
+import type {
+  HostedReviewInfo,
+  HostedReviewProvider
+} from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import { hostedReviewInfoFromGitHubPRInfo } from '../../../../../../shared/source-control/hosted-review/hosted-review-github'
 import { isGitHubPRSuppressed } from '../../../../../../shared/worktree/hosted-review/github-pr-suppression'
 import { isStaleMergedGitHubReviewForHead } from '../../../../store/slices/hosted-review/hosted-review-cache-state'
@@ -20,6 +23,10 @@ export type ChecksPanelReviewSelectionInput = {
    * GitHub surface reads the PR cache, so a hosted copy may only stand in for a missing one.
    */
   githubFallback?: HostedReviewInfo | null
+}
+
+export function isDetailedChecksPanelReviewProvider(provider: HostedReviewProvider): boolean {
+  return provider === 'github' || provider === 'gitlab'
 }
 
 export function gitHubPRToChecksPanelReview(pr: PRInfo): ChecksPanelReview {
@@ -51,9 +58,12 @@ export function selectChecksPanelReview({
   linkedGiteaPR,
   githubFallback = null
 }: ChecksPanelReviewSelectionInput): ChecksPanelReview | null {
-  const gitLabHostedReview = hostedReview?.provider === 'gitlab' ? hostedReview : null
-  if (gitLabHostedReview) {
-    return gitLabHostedReview
+  if (
+    hostedReview &&
+    hostedReview.provider !== 'github' &&
+    hostedReview.provider !== 'unsupported'
+  ) {
+    return hostedReview
   }
   const hasNonGitHubLinkedReview =
     linkedGitLabMR !== null ||

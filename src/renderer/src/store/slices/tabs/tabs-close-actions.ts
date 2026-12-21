@@ -1,6 +1,7 @@
 import { editorTabRetirement, shouldRememberEditorTab } from '../editor/tabs/editor-tab-retirement'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { AppState } from '../../types'
+import { createDraftOverlay } from '../../status-transaction/draft-overlay'
 import { retireNativeChatTab } from '@/components/native-chat/session/native-chat-removed-tab-retirement'
 import { releaseRemovedChatTabsLater } from '@/components/native-chat/session/native-chat-removed-tab-releaser'
 import { retireStructuredAgentSessionReadOwner } from '@/components/native-chat/session/structured/read/structured-agent-session-read-owner-registry'
@@ -209,13 +210,12 @@ export function createTabsCloseActions(
               ...structuredAttention,
               ...(ownsGlobalSelection(current, worktreeId)
                 ? buildActiveSurfacePatch(
-                    {
-                      ...current,
+                    createDraftOverlay(current, {
                       unifiedTabsByWorktree: nextUnifiedTabsByWorktree,
                       groupsByWorktree: nextGroupsByWorktree,
                       layoutByWorktree: nextLayoutByWorktree,
                       activeGroupIdByWorktree: nextActiveGroupIdByWorktree
-                    },
+                    }),
                     worktreeId,
                     nextActiveGroupIdByWorktree[worktreeId] ?? null
                   )
@@ -246,7 +246,7 @@ export function createTabsCloseActions(
                       set((current) =>
                         removeTabsAttention(current, [tabId], closedChatPaneTabIds(current, tab))
                       ),
-                    { tabsBefore: state }
+                    { before: state }
                   )
               }
             : {}),

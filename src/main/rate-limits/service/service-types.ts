@@ -198,6 +198,7 @@ export type InternalRateLimitState = {
   fireworks: ProviderRateLimits | null
   deepinfra: ProviderRateLimits | null
   muse: ProviderRateLimits | null
+  mistralVibe: ProviderRateLimits | null
 }
 
 export function normalizePollingInterval(ms: number): number {

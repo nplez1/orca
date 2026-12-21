@@ -160,6 +160,7 @@ export type ProviderRateLimits = {
     | 'fireworks'
     | 'deepinfra'
     | 'muse'
+    | 'mistral-vibe'
   /** 5-hour session window, null if not available. */
   session: RateLimitWindow | null
   /** 7-day weekly window, null if not available. */
@@ -313,6 +314,7 @@ export type RateLimitState = {
   fireworks: ProviderRateLimits | null
   deepinfra: ProviderRateLimits | null
   muse: ProviderRateLimits | null
+  mistralVibe: ProviderRateLimits | null
   /** Opt-in Antigravity usage enabled, with the status-bar toggle on and `agy` detected locally. */
   antigravityUsageConfigured?: boolean
   /** Cookie is stored outside GlobalSettings; this durable flag keeps MiniMax visible across reloads/snapshot refreshes. */

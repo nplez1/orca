@@ -81,7 +81,8 @@ export const createCommentFetchActions = (
                   noCache: force,
                   // Why: the Checks panel is the only surface that renders review verdicts, and it
                   // is the only reader that should receive verdict-only entries.
-                  includeReviewVerdicts: true
+                  includeReviewVerdicts: true,
+                  ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
                 },
                 { timeoutMs: 30_000 }
               )

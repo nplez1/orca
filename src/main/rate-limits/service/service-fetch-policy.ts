@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: upstream mistral-vibe fetch policy plus the fork's per-provider api-key error and active-probe bypass. */
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { isSameUsageSlot } from '../../../shared/agent-usage/rate-limits/account-usage-observations'
 import { usageSignedOutAt } from '../../../shared/agent-usage/rate-limits/usage-sign-out'
@@ -15,6 +16,8 @@ import {
   type ProviderUsagePolicy
 } from './service-types'
 import type { ForkUsageProviderId } from '../../../shared/usage-providers/usage-provider-manifest'
+import * as sibling from './service-sibling-provider-result'
+import type { FetchAllCyclePrepared } from './full-cycle-prepared'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
 import type { NormalizedClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -175,13 +178,13 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceLiveUs
     )
   }
 
-  // Claude's Retry-After and Antigravity's interactive sign-in hold bind automated checks; user refreshes may pass.
+  // User refreshes can bypass automated Retry-After and interactive sign-in holds.
   protected shouldSkipAutomatedFetch(
     provider: ActiveRateLimitProvider,
     limits: ProviderRateLimits | null
   ): boolean {
     return (
-      (provider === 'claude' || provider === 'antigravity') &&
+      (provider === 'claude' || provider === 'antigravity' || provider === 'mistral-vibe') &&
       this.isRetryAfterActive(limits) &&
       !this.canRefreshThroughRetryAfter(provider)
     )
@@ -190,6 +193,26 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceLiveUs
   // fork-comment-ok: the CLI probe answers without the endpoint, so its Retry-After cannot stop the lane.
   protected canRefreshThroughRetryAfter(provider: ActiveRateLimitProvider): boolean {
     return !retryAfterBlocksProviderLane(provider, this.shouldAllowClaudeUsagePanelSupplement())
+  }
+
+  protected resolveMistralVibeFetch(
+    settled: sibling.SettledProviderResult | null,
+    cycle: FetchAllCyclePrepared
+  ): ProviderRateLimits | null {
+    if (!this.isProviderUsageEnabled('mistral-vibe')) {
+      return providerDisabledUsageSnapshot('mistral-vibe')
+    }
+    if (cycle.providerSignals['mistral-vibe'].aborted) {
+      return this.state.mistralVibe
+    }
+    const previous = cycle.previousState.mistralVibe
+    if (!settled) {
+      // A Retry-After hold can outlast the monthly window.
+      return previous && withoutResetWindows(previous, Date.now())
+    }
+    const fresh = sibling.settleSiblingProviderResult('mistral-vibe', settled)
+    this.trackActiveFailureStreak('mistral-vibe', fresh)
+    return this.applyStalePolicy(fresh, previous)
   }
 
   protected resolveClaudeFetchApply(

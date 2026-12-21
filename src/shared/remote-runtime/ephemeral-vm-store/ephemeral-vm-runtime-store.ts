@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: fork's reclaimedAt/reclaimedHostIds and null runtimeEnvironmentId semantics. */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { JsonStringifyByteLimitError } from '../../json-stream/node-bounded-json-stringify'
@@ -112,6 +113,7 @@ export function upsertEphemeralVmRuntimeRollbackRecovery(
       MAX_EPHEMERAL_VM_RUNTIME_STORE_FILE_BYTES,
       { durable: true }
     )
+    notifyEphemeralVmRuntimesChanged()
   } catch (error) {
     if (error instanceof JsonStringifyByteLimitError) {
       throw new EphemeralVmRuntimeStoreError(
@@ -281,9 +283,12 @@ function writeEphemeralVmRuntimeStore(
       MAX_EPHEMERAL_VM_RUNTIME_STORE_FILE_BYTES,
       { durable: preparedFeatures.length > 0 || features.features.length > 0 }
     )
-    // Main first so a record gaining its recipe result is never absent from both files.
-    writeWriteAheadRuntimes(userDataPath, writeAhead)
-    notifyEphemeralVmRuntimesChanged()
+    // Main first so a record gaining its recipe result is never absent from both files; invalidate caches even if sidecar write fails.
+    try {
+      writeWriteAheadRuntimes(userDataPath, writeAhead)
+    } finally {
+      notifyEphemeralVmRuntimesChanged()
+    }
     if (!features.writable && requiredFeatures.length > 0) {
       throw new EphemeralVmRuntimeStoreError(
         'runtime_error',

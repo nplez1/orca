@@ -132,12 +132,13 @@ function computeWorktreePathFromWorkspaceRoot(
 export async function computeWorktreePathAsync(
   sanitizedName: string,
   repoPath: string,
-  settings: WorktreeLayoutSettings
+  settings: WorktreeLayoutSettings,
+  readHome: (distro: string) => Promise<string | null> = getWslHomeAsync
 ): Promise<string> {
   return computeWorktreePathFromWorkspaceRoot(
     sanitizedName,
     repoPath,
-    await computeWorkspaceRootAsync(repoPath, settings),
+    await computeWorkspaceRootAsync(repoPath, settings, readHome),
     resolveWorktreeLayoutMode(settings),
     settings.projectFolderName
   )
@@ -146,14 +147,15 @@ export async function computeWorktreePathAsync(
 /** Async WSL home probes avoid blocking main; synchronous callers retain the matching resolver below. */
 export async function computeWorkspaceRootAsync(
   repoPath: string,
-  settings: WorkspaceRootSettings
+  settings: WorkspaceRootSettings,
+  readHome: (distro: string) => Promise<string | null> = getWslHomeAsync
 ): Promise<string> {
   const distro = mirrorDistroForWorkspaceRoot(repoPath, settings)
   return projectContainerRoot(
     workspaceRootForMirrorHome(
       repoPath,
       settings.workspaceDir,
-      distro ? await getWslHomeAsync(distro) : null
+      distro ? await readHome(distro) : null
     ),
     repoPath,
     settings

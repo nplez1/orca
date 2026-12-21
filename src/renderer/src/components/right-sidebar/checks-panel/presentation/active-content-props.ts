@@ -52,7 +52,6 @@ export type ChecksPanelActiveContentModel = Pick<
     | 'activeConflictReview'
     | 'activeGitLabReview'
     | 'activeReview'
-    | 'linkedGitLabMR'
     | 'pr'
     | 'prRefreshState'
     | 'reviewSelection'
@@ -87,6 +86,7 @@ export type ChecksPanelActiveContentModel = Pick<
   > &
   Pick<
     ChecksPanelCheckAndReviewActionsState,
+    | 'canUnlinkReview'
     | 'handleFixChecksWithAI'
     | 'handleLinkAnotherReview'
     | 'handleOpenPR'

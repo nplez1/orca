@@ -75,7 +75,8 @@ export abstract class RateLimitServiceState {
     deepseek: null,
     fireworks: null,
     deepinfra: null,
-    muse: null
+    muse: null,
+    mistralVibe: null
   }
   // Grok's auth-file probe runs per fetch cycle, gated with the provider's disabled state.
   protected grokAuthConfigured = false
@@ -103,7 +104,8 @@ export abstract class RateLimitServiceState {
     deepseek: 0,
     fireworks: 0,
     deepinfra: 0,
-    muse: 0
+    muse: 0,
+    'mistral-vibe': 0
   }
   // Failures increase activation backoff; success/unavailable resets it.
   protected activeFailureStreakByProvider: Record<ActiveRateLimitProvider, number> = {
@@ -121,7 +123,8 @@ export abstract class RateLimitServiceState {
     deepseek: 0,
     fireworks: 0,
     deepinfra: 0,
-    muse: 0
+    muse: 0,
+    'mistral-vibe': 0
   }
   protected mainWindow: BrowserWindow | null = null
   protected publishStateToWindows: ((state: RateLimitState) => void) | null = null

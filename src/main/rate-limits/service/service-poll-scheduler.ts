@@ -36,7 +36,8 @@ export function collectActiveProviderStates(
     muse: state.muse,
     deepseek: state.deepseek,
     deepinfra: state.deepinfra,
-    fireworks: state.fireworks
+    fireworks: state.fireworks,
+    'mistral-vibe': state.mistralVibe
   }
   return Object.entries(byProvider)
     .filter(([provider]) => isProviderActive(provider as ActiveRateLimitProvider))

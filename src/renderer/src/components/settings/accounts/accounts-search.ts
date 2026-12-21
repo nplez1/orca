@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's Kimi, DeepInfra, Fireworks, Muse and managed-data catalogs ride inside it, and splitting costs a permanent sync hunk. */
+import { getAccountsMistralVibeSearchEntries } from './providers/mistral-vibe-accounts-search'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
@@ -352,6 +353,7 @@ function buildAccountsPaneSearchEntries(includeZcodeCliSetup: boolean): Settings
     ...getAccountsGeminiSearchEntries(),
     ...getAccountsCursorSearchEntries(),
     ...getAccountsCopilotSearchEntries(),
+    ...getAccountsMistralVibeSearchEntries(),
     ...getAccountsZcodePlanSearchEntries({ includeCliSetup: includeZcodeCliSetup }),
     ...getAccountsDeepSeekSearchEntries(),
     ...getAccountsKimiSearchEntries(),

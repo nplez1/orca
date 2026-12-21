@@ -128,6 +128,7 @@ export function PRFilesCombinedDiffViewer({
   const pendingRestoreScrollTopRef = useRef<number | null>(null)
   const loadedIndicesRef = useRef<Set<number>>(new Set())
   const loadingIndicesRef = useRef<Set<number>>(new Set())
+  const wakeIndicesRef = useRef<Set<number>>(new Set())
   const sectionsRef = useRef<DiffSection[]>([])
   const generationRef = useRef(0)
   const modifiedEditorsRef = useRef<Map<number, monacoEditor.IStandaloneCodeEditor>>(new Map())
@@ -146,6 +147,7 @@ export function PRFilesCombinedDiffViewer({
   useEffect(() => {
     // Why: bump generation so stale async diff loads from the previous view can't patch the restored sections.
     generationRef.current += 1
+    wakeIndicesRef.current.clear()
     setEntryRevision((revision) => revision + 1)
     const cached = prFilesDiffViewStateCache.get(viewStateKey)
     if (cached && cached.entrySignature === entrySignature) {
@@ -196,6 +198,7 @@ export function PRFilesCombinedDiffViewer({
     sectionsRef,
     loadedIndicesRef,
     loadingIndicesRef,
+    wakeIndicesRef,
     generationRef,
     fileByPath,
     repoPath,

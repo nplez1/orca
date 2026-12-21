@@ -13,13 +13,15 @@ vi.mock('../agent-hooks/installation/scripts/windows-native-hook-publish', () =>
   publishBundledWindowsNativeHookExecutable: vi.fn(async () => {})
 }))
 
-import { getWindowsWrapperScript } from './hook-script'
+import { getManagedScript, getWindowsWrapperScript } from './hook-script'
 import { AntigravityHookService } from './hook-service'
+import { getAntigravityTuiStateScript } from './tui-state-script'
 import { HOME_DIRECTORY_NAME } from '../../shared/app-directory-names'
 
 const originalPlatform = process.platform
 const hooksDir = (): string => join(home.dir, HOME_DIRECTORY_NAME, 'agent-hooks')
 const scriptPath = (): string => join(hooksDir(), 'antigravity-hook.cmd')
+const tuiStateScriptPath = (): string => join(hooksDir(), 'antigravity-tui-state.cmd')
 
 beforeEach(() => {
   home.dir = mkdtempSync(join(tmpdir(), 'antigravity-runtime-path-'))
@@ -58,6 +60,48 @@ describe('AntigravityHookService Windows runtime path', () => {
 
     expect(readFileSync(wrapperPath, 'utf8')).toBe(getWindowsWrapperScript('PreToolUse'))
     expect(existsSync(scriptPath())).toBe(false)
+    expect(provider).not.toHaveBeenCalled()
+  })
+
+  it('keeps current Windows core scripts untouched without resolving runtime path when lookup is disabled', async () => {
+    const relocatedPath = 'C:\\relocated\\100%\\Orca.exe'
+    const currentCore = getManagedScript('local', relocatedPath)
+    const currentTui = getAntigravityTuiStateScript('local', relocatedPath)
+    mkdirSync(hooksDir(), { recursive: true })
+    writeFileSync(scriptPath(), currentCore)
+    writeFileSync(tuiStateScriptPath(), currentTui)
+    const service = new AntigravityHookService()
+    const provider = vi.fn(async () => 'C:\\other\\Orca.exe')
+    service.setWindowsRuntimePathProvider(provider)
+
+    await service.refreshManagedScripts({ resolveWindowsRuntimePath: false })
+
+    expect(readFileSync(scriptPath(), 'utf8')).toContain(
+      'set "ORCA_AGENT_HOOK_NODE=C:\\relocated\\100%%\\Orca.exe"'
+    )
+    expect(readFileSync(tuiStateScriptPath(), 'utf8')).toContain(
+      'set "ORCA_AGENT_HOOK_NODE=C:\\relocated\\100%%\\Orca.exe"'
+    )
+    expect(provider).not.toHaveBeenCalled()
+  })
+
+  it('repairs a stale Windows core script without resolving runtime path when lookup is disabled', async () => {
+    mkdirSync(hooksDir(), { recursive: true })
+    writeFileSync(
+      scriptPath(),
+      '@echo off\r\nif /I "%ORCA_ANTIGRAVITY_EVENT%"=="PreToolUse" (\r\n  echo {"decision":"ask"}\r\n)\r\n'
+    )
+    const service = new AntigravityHookService()
+    const provider = vi.fn(async () => 'C:\\relocated\\Orca.exe')
+    service.setWindowsRuntimePathProvider(provider)
+
+    await service.refreshManagedScripts({ resolveWindowsRuntimePath: false })
+
+    const repairedCore = readFileSync(scriptPath(), 'utf8')
+    expect(repairedCore).not.toContain('"decision":"ask"')
+    expect(repairedCore).toContain(
+      `set "ORCA_AGENT_HOOK_NODE=${process.execPath.replaceAll('%', '%%')}"`
+    )
     expect(provider).not.toHaveBeenCalled()
   })
 

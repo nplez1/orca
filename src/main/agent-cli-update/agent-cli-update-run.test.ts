@@ -195,6 +195,19 @@ describe('runAgentCliUpdate', () => {
     if (!checkMethod || checkMethod.name !== 'agentCliUpdate.check') {
       throw new Error('agentCliUpdate.check method missing')
     }
+    const started = Promise.withResolvers<void>()
+    const finish = Promise.withResolvers<void>()
+    onTestFinished(() => finish.resolve())
+    runProcess.mockImplementation(async ({ program }) => {
+      // Runtime startup can also run a host name lookup.
+      if (program === '/compat/claude') {
+        started.resolve()
+        await finish.promise
+        onDisk.set(program, '2.0.0')
+      }
+      return { code: 0, stdout: '', stderr: '', timedOut: false }
+    })
+
     testState.dir = mkdtempSync(join(tmpdir(), 'cli-update-compat-'))
     const runtime = new OrcaRuntimeService(createStore())
     onTestFinished(async () => {
@@ -211,15 +224,6 @@ describe('runAgentCliUpdate', () => {
       ['/compat/goose', '1.0.0']
     ])
     const offered = (agent: string) => expect.objectContaining({ agent, installedVersion: '1.0.0' })
-    let finish = () => {}
-    onTestFinished(() => finish())
-    runProcess.mockImplementation(async () => {
-      await new Promise<void>((resolve) => {
-        finish = resolve
-      })
-      onDisk.set('/compat/claude', '2.0.0')
-      return { code: 0, stdout: '', stderr: '', timedOut: false }
-    })
 
     // Seed lastRead before the update begins, just as a paired phone does before tapping Update.
     expect(await checkAgentCliUpdates({}, ['claude'])).toEqual({
@@ -229,7 +233,7 @@ describe('runAgentCliUpdate', () => {
 
     runProcess.mockClear() // fork-comment-ok: constructing the runtime on macOS probes a CLI through runProcess
     const run = runAgentCliUpdate('claude', {})
-    await vi.waitFor(() => expect(runProcess).toHaveBeenCalledOnce())
+    await started.promise
 
     // An older phone (no finish-event capability) reconnects mid-run and checks.
     let olderPhoneSettled = false
@@ -290,7 +294,7 @@ describe('runAgentCliUpdate', () => {
     expect(relayedPhoneSettled).toBe(false)
 
     // Once the update succeeds, older and relayed phones get the post-update state with claude current.
-    finish()
+    finish.resolve()
     expect(await run).toEqual({ ok: true })
     expect(await olderPhone).toEqual({
       updates: [offered('goose')],

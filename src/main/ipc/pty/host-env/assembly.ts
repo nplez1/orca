@@ -17,8 +17,11 @@ import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
 import { getLoadedWslHookRelayManager } from '../../../agent-hooks/wsl-relay/lazy-wsl-hook-relay'
 import { wslInteropHealthMonitor } from '../../../wsl/execution/wsl-interop-health'
 import { piTitlebarExtensionService } from '../../../pi/managed-extensions/titlebar-extension-service'
-import { prependOrcaCliDirToChildPath } from '../../../cli/launchers/orca-cli-child-path'
 import { CLI_COMMAND_NAME } from '../../../cli/installation/cli-install-constants'
+import {
+  prependOrcaCliDirToChildPath,
+  recordWindowsPtyCliPathPrefix
+} from '../../../cli/launchers/orca-cli-child-path'
 import { appendAgentFallbackDirsToChildPath } from '../../../managed-agent-cli/managed-agent-cli-registry'
 import { resolveTerminalBrowserCommand } from './terminal-browser-command'
 import { getManagedWslCliDir, getManagedWslCliLauncherName } from '../../../cli/wsl/wsl-managed-cli'
@@ -307,6 +310,7 @@ export function buildPtyHostEnv(
     userDataPath: opts.userDataPath,
     resourcesPath: opts.resourcesPath
   })
+  recordWindowsPtyCliPathPrefix(baseEnv, opts.isWsl ? null : cliLauncher)
   appendAgentFallbackDirsToChildPath(baseEnv, process.platform, {
     includeCodexAppFallback: !opts.isWsl
   })
@@ -332,10 +336,13 @@ export function buildPtyHostEnv(
       ? getManagedWslCliLauncherName(opts.isPackaged)
       : resolveTerminalBrowserCommand(cliLauncher ?? CLI_COMMAND_NAME)
   }
-  // Browser-relayed and SSH-managed headless hosts both have viewers on another machine.
+  // Browser-relayed, headless, and paired desktop hosts can all have viewers on another machine (#74772).
   applyRemoteViewerClipboardEnv(baseEnv, {
     launchAgent: opts.launchAgent,
-    viewerIsRemote: opts.routeBrowserOpensToClient === true
+    viewerIsRemote: opts.routeBrowserOpensToClient === true,
+    hasPairedRemoteClients: opts.hasPairedRemoteClients,
+    hostAllowsOsc52Clipboard: opts.hostAllowsOsc52Clipboard,
+    shellPath: opts.shellPath
   })
 
   // Scrub after prepends: sparse daemon env may make them reread unsanitized ambient PATH.

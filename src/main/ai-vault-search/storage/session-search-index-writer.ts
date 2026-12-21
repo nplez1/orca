@@ -41,7 +41,7 @@ export class SessionSearchIndexWriter {
   private readonly records: SessionSearchFileRecords
   private readonly activeWrites = new Map<string, { removed: boolean; readers: number }>()
   private readonly pendingBuffers = new Set<SessionSearchWriteBuffer>()
-  private readonly staging = new SessionSearchStagingBudget()
+  private readonly staging: SessionSearchStagingBudget
   private closed = false
 
   constructor(
@@ -52,6 +52,7 @@ export class SessionSearchIndexWriter {
     private readonly onMessagesChanged: (delta: number) => void = () => undefined,
     /** Run oversized anonymous spilled commits asynchronously in bounded slices when on the IPC thread. */
     private readonly scheduleDeferredCommit?: SessionSearchDeferredCommitScheduler,
+    trackImport?: boolean,
     /**
      * The content tier: whether message bodies are stored at all.
      *
@@ -62,6 +63,7 @@ export class SessionSearchIndexWriter {
      */
     private readonly storeContent: boolean = true
   ) {
+    this.staging = new SessionSearchStagingBudget(trackImport)
     this.records = new SessionSearchFileRecords(db)
   }
 
@@ -210,6 +212,7 @@ export class SessionSearchIndexWriter {
       rows?: Iterable<TranscriptMessage>
     ): boolean => {
       const next = commitSessionSearchBatchTransaction({
+        staging: this.staging,
         db,
         records: this.records,
         candidate,
@@ -233,7 +236,7 @@ export class SessionSearchIndexWriter {
       }
       expected = next
       if (!rows) {
-        buffer.clear()
+        buffer.clear(next.session_row_id !== null)
       }
       return true
     }
