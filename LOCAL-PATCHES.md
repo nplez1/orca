@@ -4076,6 +4076,38 @@ pnpm run sync:localization-runtime-catalog
 [local/sync/sync-log-archive.md](./local/sync/sync-log-archive.md), newest first, so this
 section stays readable. `tests/tools/fork-process-docs.test.mjs` holds the three-entry rule.
 
+- **2026-12-21 — merge of upstream `6e11a969b9e` (348 commits) into the release line, from
+  `c590622bea3`** (merge base `3ab02a344c`, rollback tag `archive/pre-sync-c590622bea`, merge commit
+  `269522d52a1`, repairs `cb09e336840`). **53 conflicted paths** —
+  `both-rewrote 26, union 21, rename-replay 5, duplicate-tail 1` — with **no** `package.json`
+  conflict and one upstream rename (`fixture-bot-panel.tsx` → `.ts`). Resolved in four tiers: **6
+  paths proved** by `conflicts.mjs --apply-proven`, `pnpm-lock.yaml` regenerated from the merged
+  `package.json` (upstream added `linkifyjs`), `config/main-sync-fs-baseline.txt` unioned and
+  `smoke-packaged-cli.mjs` taking upstream's `cpSync` with the fork's launcher discovery, and **44
+  paths in 4 area batches of ≤14**. Decisions are in
+  [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md) § 2026-12-21. What a
+  reviewer will want first:
+
+  - **Upstream added a usage provider and the fork's manifest is what classifies it.** `mistral-vibe`
+    (upstream's Vibe monthly budget) needed an entry in `USAGE_PROVIDER_MANIFEST` (upstream-owned,
+    no presence flag, `monthly` readout, tool-owned credential), a row in `USAGE_PROVIDER_IDS`, the
+    `_fireworks`/`_deepinfra` default-on flags in `web-status-bar-compat.ts`, a `'mistral-vibe'`
+    wiring row in the enablement conformance suite, and `mistralVibeSkipped` forwarded from the
+    fork's `markProvidersFetching` into upstream's `buildFullCycleStartState`. `skillsPageAvailable`
+    (upstream's frozen-at-first-load setting) is classified `hostLocal` in
+    `host-sync-settings-disposition.ts`, and `ChecksPanelReviewHeader`'s new
+    `canLinkAnotherReview` prop reaches its test fixture.
+  - **`STATUS_BAR_ITEM_VALUES` is exported from the status-bar params** so the fork's manifest
+    conformance suite keeps checking the wire enum against `DEFAULT_STATUS_BAR_ITEMS` after upstream
+    replaced the zod `StatusBarItem` export with that array.
+  - **Baselines moved, each with its reason.** 8 upstream-owned files the union pushed over the
+    max-lines budget were exempted with `local/max-lines-exemption.mjs` (3 on the merge commit, 5 in
+    the repair); the identity-sweep report-only baseline was re-frozen at 1131 (was 1119) after
+    upstream's new official-Orca coexistence readers/tests and Windows `Orca.exe` provider fixtures;
+    the deleted-fork-tests baseline was re-keyed to this sync range (0 paths, 0 cases).
+  - **Opened clean:** `post-sync.mjs` passed 16 of 18 rows with 2 info, `pnpm tc` and oxlint are
+    green on the merged tip, and the early Linux lane was dispatched on the candidate.
+
 - **2026-12-20 — merge of upstream `3ab02a344c7` (1,846 commits) into the release line, from
   `ac05cc91c68`** (merge base `9f742836168`, rollback tag `archive/pre-sync-ac05cc91c68`, merge commit
   `9b75077972d`, repairs `77d5d5594eb`). **199 conflicted paths** —
@@ -4157,67 +4189,6 @@ section stays readable. `tests/tools/fork-process-docs.test.mjs` holds the three
     and § Fork comment rationale below.
   - **Opened clean:** `pnpm tc` was green on the merged tip, `post-sync.mjs` passed 16 of 18 rows with
     2 info, and `check:code-quality:changed` reported 0 findings across 2,982 changed files.
-
-- **2026-11-24 — merge of upstream `7daf01d99f3` (1,350 commits) into the release line, from
-  `cc4fefcbaad`** (merge base `0c6207e3d7`, rollback tag `archive/pre-sync-cc4fefcbaa`, merge commit
-  `a8c508f5fb7`). **323 conflicted paths** —
-  `modify/delete 192, both-rewrote 75, union 42, duplicate-tail 7, rename-replay 5,
-  duplicate-members 2` — against an upstream delta that retired **6,116 files, 5,217 of them test
-  suites, harnesses and fixtures**, and moved only 15 paths. Resolved in four tiers: **18 paths
-  proved** by `conflicts.mjs --apply-proven`, **177 modify/delete taken as deletions** (170 retired
-  test files, the retired harnesses, and the three dashboard pop-out files the manifest already
-  settled), **10 fork-owned test-support files kept** where surviving tests still import them
-  (`restore` entries in `expected-deletions.json`), and **106 both-modified paths in nine area
-  batches of ≤20**. Decisions are in [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md)
-  § 2026-11-24. What a reviewer will want first:
-
-  - **The test-retirement rule at 3× the last sync** (superseded on 2026-11-26: that record was re-bound to the new range, and its 167 paths / 237 cases now live only in git — see the convergence ledger § 2026-11-26 for the debts that were named there). `local/sync/upstream-deleted-fork-tests-baseline.json`
-    now records **167 fork-modified test files and 237 fork-added cases** (was 83), all taken as
-    deletions — restoring a file upstream retired costs a permanent modify/delete conflict on every
-    future sync. The retired harnesses that surviving tests still import are the 10 `restore`
-    entries, so both halves are asserted rather than rediscovered.
-  - **Two fork features no conflict marker protected.** Upstream replaced the fork's inlined trigger
-    run with `runTriggerDelivery`, and moved the connector-row list into
-    `src/shared/bots/bot-connector-entries.ts`: taking either side wholesale would have dropped the
-    fork's own-PR guard (the `bot_work` gh-marker check) and the photon/iMessage connector row. Both
-    are re-homed, and the fork's `servesLocally` webhook filter is back on `connectorTriggers`.
-  - **The workspace card's `surface/worktree-card-*` pair was already dead.** Its only importers were
-    themselves unreferenced, and the live renderings of the same two features are
-    `template/card-identity-parts.tsx` (same-branch host switcher) and
-    `template/card-activity-parts.tsx` (ephemeral-VM lease badge). Deleted with upstream's, features
-    intact.
-  - **`max-lines` is enforced, and upstream keeps files exactly at their cap.** Fourteen
-    upstream-owned files crossed the budget on the fork's delta; each is exempted (baseline row plus
-    its own `eslint-disable max-lines -- Why:` line) rather than split, per this file's
-    `local(lint)` rule. Three `eslint-disable` headers a resolver dropped are restored: the
-    baseline silences the ratchet, not oxlint.
-  - **`pnpm tc` opened at 132 errors** (the 2026-11-20 sync opened at 1,083), mostly retired
-    test-support imports and renamed exports, repaired in five disjoint area batches.
-  - **One fork-added spec was retired rather than propped up.**
-    The `pane-screen-prompt` spec, in `src/main/runtime/orca-runtime-tests/`, imported a test-context
-    barrel whose closure is ~1.6k lines of harness upstream deleted, and it is the only consumer; the spec
-    goes with them and its coverage is recorded here. `--baseline-init` cannot carry it — that
-    baseline is fork-modified test files, and this one is fork-added.
-  - **`check-upstream-file-comments` was re-based, not widened.** Its recorded `base` was still
-    `0c6207e3d7`, the previous sync's base, so every fork comment on a file upstream rewrote in these
-    1,350 commits counted as new — 622 file rows against maxima that described the old ruler. `--init
-    --base 7daf01d99f3 --accept` re-measured at the new base: **4752 lines against 5113**, a 361-line
-    shrink `--prune` then locks in, and 320 per-file maxima. The nine files whose rows moved up by 18
-    lines in total are the sync resolution's own comments, absorbed with the reason recorded in
-    `accepted` rather than deleted; nothing was raised beyond what the tree already carries.
-  - **One upstream suite retired, one repaired, on the pi lane's own terms.**
-    `agent-hook-cancel-verdict-latch.test.ts` (#47627) was a real fork defect: the lane publishes one
-    `subagent_async_state` snapshot per post instead of upstream's `agent_start:subagent`, so a child
-    starting right after Esc was held as late work for the whole 15s window. The latch gained a marked
-    `LOCAL(nplez1)` rule and the suite is kept and green, OMP-lifecycle and replay holds included.
-    `agent-status-extension-held-turn-repost.test.ts` (#48146) is a `fork-refactor` deletion in
-    `expected-deletions.json`: every case needs the two `subagent:async-*` bindings this fork removed,
-    and **its coverage is owed (#464)** — the roster lane still reposts a child-held turn and nothing pins
-    that cadence on this tree. See `convergence-ledger.md` § "pi subagent bindings".
-  - **`macos-updater-tests.yml` left `REQUIRED`.** Upstream #46786 deleted the workflow with the
-    updater suites it ran, so the contract named a path no commit on either side carries — a
-    permanently red health check rather than a guard. See § `local(ci)`, which is where the lane
-    table lives.
 
 ### Fork comment rationale moved out of upstream-owned files (2026-11-27 sync)
 

@@ -5,7 +5,18 @@
 name; where an older entry reads oddly for the topology it was written in (a `main` that mirrored
 upstream), the date on it is the explanation. `upstream/main` has always meant upstream's.
 
-Last updated **2026-12-20** — `main` merged upstream main @ `3ab02a344c7` (1,846 commits) from
+Last updated **2026-12-21** — `main` merged upstream main @ `6e11a969b9e` (348 commits) from
+`c590622bea3` (merge base `3ab02a344c`, rollback tag `archive/pre-sync-c590622bea`, merge
+`269522d52a1`, repair `cb09e336840`). **53 conflicted paths** — `both-rewrote 26, union 21,
+rename-replay 5, duplicate-tail 1` — with no `package.json` conflict and one upstream rename
+(`fixture-bot-panel.tsx` → `.ts`). Resolved as 6 proved paths, `pnpm-lock.yaml` regenerated, two
+central config resolutions, and 44 paths in 4 area batches. Upstream added the `mistral-vibe` usage
+provider, classified on the fork manifest; `pnpm tc`, oxlint and `post-sync.mjs` are green on the
+merged tip. Decisions are in [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md)
+§ "2026-12-21 sync", the narrative in [LOCAL-PATCHES.md](./LOCAL-PATCHES.md) § Sync log. Every local
+PR branch sits on a pre-sync base and needs its own catch-up before it can be opened.
+
+Previous — **2026-12-20** — `main` merged upstream main @ `3ab02a344c7` (1,846 commits) from
 `ac05cc91c68` (merge base `9f742836168`, rollback tag `archive/pre-sync-ac05cc91c68`, merge
 `9b75077972d`). **199 conflicted paths** — `both-rewrote 125, union 58, rename-replay 8,
 duplicate-tail 4, modify/delete 3, duplicate-members 1` — with no `package.json` or lockfile conflict

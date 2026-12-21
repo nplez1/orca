@@ -22,6 +22,101 @@ Rules for using it:
 
 ---
 
+## 2026-12-21 sync (upstream `6e11a969b9e`, 348 commits, merge base `3ab02a344c`)
+
+**Decision.** The release line merged upstream `6e11a969b9e` from `c590622bea3` (merge `269522d52a1`,
+repair `cb09e336840`): 53 conflicts, resolved as 6 `--apply-proven`, lockfile + config centrally, and
+44 paths in 4 area batches. Upstream added the `mistral-vibe` usage provider; the fork's manifest is
+what classifies it. The entries below are the reusable decisions.
+
+### Upstream's mistral-vibe joins the fork's per-provider rate-limit union
+
+**Paths:** `src/main/rate-limits/service/**`, `src/shared/agent-usage/rate-limits/**`, `src/main/providers/accounts/provider-account-services.ts` — **Resolution:** manual
+
+**Decision:** `mistral-vibe` (slot `mistralVibe`, state slot, gate signal, poll scheduler, fetch
+policy/fetchers) joins the fork's provider union in `rate-limit-types.ts`,
+`rate-limit-state-factory.ts`, `usage-provider-windows.ts`, `provider-usage-gate.ts`,
+`service-poll-scheduler.ts`, `service-state.ts` and `service-types.ts`. The fork's own providers and
+behaviour stay on upstream's shape: the per-provider api-key error and active-probe bypass in
+`service-fetch-policy.ts`, the fork's Retry-After snapshot in `service-full-cycle-preparation.ts`,
+`claude-oauth-credentials.ts` keeping upstream's `mcpOAuth` on the fork's settings-env source +
+refreshTarget, and `provider-account-services.ts` keeping the fork's disabled-probe resolver with
+upstream's reconcileAgentView birth-proof. `service-cycle-fetch-state.ts` forwards
+`mistralVibeSkipped` into upstream's `buildFullCycleStartState`.
+
+**Do not:** drop a fork-only provider slot when unioning a provider upstream adds, or hand-write a
+provider's status-bar/enablement row anywhere but the manifest below.
+
+### The fork usage-provider manifest classifies every metered provider
+
+**Paths:** `src/shared/usage-providers/**`, `src/shared/usage-provider-enablement.ts`, `src/shared/rpc-contract/client-ui/client-ui-status-bar-params.ts`, `src/renderer/src/web/preload-api/preferences/web-status-bar-compat.ts` — **Resolution:** manual
+
+**Decision:** a provider added to `ProviderRateLimits['provider']` is a `pnpm tc` failure until
+classified. `USAGE_PROVIDER_MANIFEST` gains `'mistral-vibe'` (owner `upstream`, stateKey
+`mistralVibe`, no configured flag, pendingReadout `['monthly']`, tool-owned credential),
+`USAGE_PROVIDER_IDS` gains `'mistral-vibe'`, `web-status-bar-compat.ts` gains the fork's
+`_fireworks`/`_deepinfra` default-on rows, and the enablement conformance suite mocks and wires
+`fetchMistralVibeRateLimits` with no credential reads. Upstream replaced the zod `StatusBarItem`
+export with the `STATUS_BAR_ITEM_VALUES` array; the fork exports that array and the manifest
+conformance suite reads it instead of a zod enum.
+
+**Do not:** silence a missing-provider type error by widening a list elsewhere — the manifest is the list.
+
+### Host-settings replication disposition: skillsPageAvailable is hostLocal
+
+**Paths:** `src/main/orca-profiles/host-sync-settings-disposition.ts` — **Resolution:** manual
+
+**Decision:** upstream's `skillsPageAvailable` is classified `hostLocal`, like
+`workspaceBoardAvailable`: a main-owned rollout state frozen at first load, not a preference to
+replicate.
+
+### Bot connectors: upstream chat-app rows plus the fork's photon row
+
+**Paths:** `src/shared/bots/bot-connector-entries.ts`, `src/shared/bots/bot-connectors-view.ts`, `src/shared/bots/bot-connectors-view.test.ts` — **Resolution:** manual
+
+**Decision:** upstream's connector-source names and merged chat-app rows stay; the fork's
+`BotPhotonConnector` row (photon → "iMessage", 4th `photonService` param, `source: … | 'photon'`) is
+re-applied on top, and the test unions upstream's merged-chat-app case with the fork's Spectrum case.
+
+**Do not:** drop the `photon` source branch or the `photon` name mapping when merging upstream's
+connector table.
+
+### Status bar: defaults and wire list union upstream's providers with the fork's
+
+**Paths:** `src/shared/status-bar/status-bar-defaults.ts`, `src/shared/rpc-contract/client-ui/client-ui-status-bar-params.ts`, `src/renderer/src/components/status-bar/**`, `src/renderer/src/store/slices/ui/ui-slice-hydration-actions.ts`, `src/renderer/src/components/settings/{accounts,appearance}/**` — **Resolution:** manual
+
+**Decision:** `DEFAULT_STATUS_BAR_ITEMS` and `STATUS_BAR_ITEM_VALUES` carry both the fork's
+providers (deepseek, fireworks, deepinfra) and upstream's `mistral-vibe`; default-on flags union with
+upstream's `_mistralVibeStatusBarDefaultAdded`. `owner-usage-rate-limits.ts` keeps the fork's
+not-set-up failure reasoning, with `mistralVibe` in `NOT_SET_UP_NEEDS_REASON`.
+
+### Checks panel: fork cache retention with upstream's wakeWslDistro
+
+**Paths:** `src/renderer/src/components/github-item-dialog/inspect-pull-request/**`, `src/renderer/src/components/pull-request-page/checks/**`, `src/renderer/src/components/right-sidebar/checks-panel/**`, `src/renderer/src/store/github/comments/**` — **Resolution:** manual
+
+**Decision:** the fork's cache/failure-keeping in the details requests and review-link actions stays,
+with upstream's `wakeWslDistro` call added on both paths; `active-content.tsx` takes upstream's
+detailed/summary sha shape; `review-header` requires `canLinkAnotherReview` (its fixture carries it).
+
+### smoke-packaged-cli keeps the fork's launcher discovery and upstream's cpSync
+
+**Paths:** `config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs`, `config/main-sync-fs-baseline.txt` — **Resolution:** manual
+
+**Decision:** `smoke-packaged-cli.mjs` discovers the bundled CLI launcher with `readdirSync` (the
+fork ships `orca-np.exe` beside `orca-np.cmd`) and copies the app with upstream's `cpSync`. The
+sync-fs baseline is the union of both sides' rows; reconcile it with
+`pnpm check:main-sync-fs-ratchet` rather than taking either file whole.
+
+### Return of the max-lines exemptions
+
+Upstream-owned files the union pushed over the budget are exempted, not split, with
+`local/max-lines-exemption.mjs`: `service-fetch-policy.ts`,
+`runtime-github-repository-query-commands.ts`, `configure-process.ts`,
+`main-process-quit.ts`, `github-work-item-source-lookup.ts`, `bot-connector-entries.ts`,
+`bot-connectors-view.ts`, `ephemeral-vm-runtime-store.ts`.
+
+---
+
 ## 2026-12-20 sync (upstream `3ab02a344c7`, 1,846 commits, merge base `9f742836168`)
 
 **Decision.** The release line merged upstream `3ab02a344c7` from `ac05cc91c68` (merge `9b75077972d`,
