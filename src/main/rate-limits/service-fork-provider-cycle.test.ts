@@ -43,7 +43,15 @@ vi.mock('./providers/minimax/minimax-fetcher', () => ({
   fetchMiniMaxRateLimits: vi.fn()
 }))
 vi.mock('./providers/mistral-vibe/mistral-vibe-usage-fetcher', () => ({
-  fetchMistralVibeRateLimits: vi.fn()
+  fetchMistralVibeRateLimits: vi.fn(async () => ({
+    provider: 'mistral-vibe',
+    session: null,
+    weekly: null,
+    monthly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable'
+  }))
 }))
 
 vi.mock('./deepseek/deepseek-fetcher', () => ({

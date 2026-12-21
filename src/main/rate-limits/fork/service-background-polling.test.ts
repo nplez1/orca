@@ -22,7 +22,15 @@ vi.mock('../providers/codex/codex-fetcher', () => ({
 }))
 vi.mock('../providers/muse/muse-usage-fetcher', () => ({ fetchMuseRateLimits: vi.fn() }))
 vi.mock('../providers/mistral-vibe/mistral-vibe-usage-fetcher', () => ({
-  fetchMistralVibeRateLimits: vi.fn()
+  fetchMistralVibeRateLimits: vi.fn(async () => ({
+    provider: 'mistral-vibe',
+    session: null,
+    weekly: null,
+    monthly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable'
+  }))
 }))
 vi.mock('../providers/kimi/kimi-fetcher', () => ({ fetchKimiRateLimits: vi.fn() }))
 vi.mock('../providers/opencode-go/opencode-go-usage-source-selection', () => ({
