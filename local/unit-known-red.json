@@ -753,15 +753,6 @@
       "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's watch-bound flakes, recorded. Fifth case from this file, same write-watch delivery class as its siblings there: it reds and clears across gate runs on one revision and passes when the file runs alone. The match pins the assertion."
     },
     {
-      "file": "src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts",
-      "test": "opening a v51-v55 database from main or an earlier sharing build lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch",
-      "match": "OrchestrationSchemaNewerThanBuildError|newer than this build's \\d+",
-      "class": "foreign: the probe builds origin/main, which the sync has not reached yet",
-      "owner": "local(sync)",
-      "flaky": false,
-      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's origin/main probe. The failing case runs a probe compiled from **origin/main**'s build (36c6aae323, the pre-sync fork tip) against a database this branch stamps 55: `OrchestrationSchemaNewerThanBuildError: Orchestration database has schema 55, newer than this build's 52`, raised by the fork's own downgrade guard. Nothing in this tree can change the probe's build, and the other eight cases in the same file pass. It is green the moment the sync lands on `main`, which then stamps 55, so this entry is expected to go stale and be pruned on the first gate run after the merge lands. No schema bump is warranted: only upstream bumped in this sync (52→55) and the fork stayed at 52, so 55 is already strictly above both, which is the ledger's rule."
-    },
-    {
       "file": "config/scripts/development/launch/dev-launcher-shutdown.test.mjs",
       "test": "dev-launcher-shutdown reaps a real detached process group and grandchild on SIGHUP",
       "match": "Test timed out in 15000ms",
@@ -1130,6 +1121,17 @@
       "class": "mobile-font-repaint",
       "commit": "d5bd0e578d1",
       "reason": "premise guard added: the case captures the folder glyph and the unassigned U+0378 and skips with its reason when an installed font already draws U+F07B, and runs for real where the stalled frame is tofu (LOCAL-PATCHES.md § local(test): the 2026-10-31 sweep)"
+    },
+    {
+      "file": "src/main/runtime/orchestration/db/schema/v52-fork-upgrade.test.ts",
+      "test": "opening a v51-v55 database from main or an earlier sharing build lets origin/main OrchestrationDb open, create, and read dispatches on a DB stamped by this branch",
+      "match": "OrchestrationSchemaNewerThanBuildError|newer than this build's \\d+",
+      "class": "foreign: the probe builds origin/main, which the sync has not reached yet",
+      "owner": "local(sync)",
+      "flaky": false,
+      "evidence": "LOCAL-PATCHES.md § local(unit-known-red): the 2026-12 sync's origin/main probe. The failing case runs a probe compiled from **origin/main**'s build (36c6aae323, the pre-sync fork tip) against a database this branch stamps 55: `OrchestrationSchemaNewerThanBuildError: Orchestration database has schema 55, newer than this build's 52`, raised by the fork's own downgrade guard. Nothing in this tree can change the probe's build, and the other eight cases in the same file pass. It is green the moment the sync lands on `main`, which then stamps 55, so this entry is expected to go stale and be pruned on the first gate run after the merge lands. No schema bump is warranted: only upstream bumped in this sync (52→55) and the fork stayed at 52, so 55 is already strictly above both, which is the ledger's rule.",
+      "reason": "the 2026-12-21 sync reached main (origin/main a34917e9e48); its own evidence says prune on the first gate after that, and the 5e15e2f003 run passed it and reported it stale",
+      "commit": "a34917e9e48"
     }
   ]
 }
