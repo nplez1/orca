@@ -316,8 +316,10 @@ export function AccountsPane({
           hostLabel: remoteServerLabel ?? '',
           rateLimits: remoteRateLimits,
           loaded: roster.ownerUsage?.environmentId === scopeEnvironmentId,
-          onRefreshed: (provider: 'grok' | 'cursor' | 'copilot', next: typeof remoteRateLimits) =>
-            roster.applyRemoteUsageSnapshot(scopeEnvironmentId, provider, next)
+          onRefreshed: (
+            provider: 'grok' | 'cursor' | 'copilot' | 'mistral-vibe',
+            next: typeof remoteRateLimits
+          ) => roster.applyRemoteUsageSnapshot(scopeEnvironmentId, provider, next)
         }
       : null
   const providerContext: ProviderAccountsSectionContext = {

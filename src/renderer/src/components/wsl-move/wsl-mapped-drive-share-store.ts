@@ -106,9 +106,8 @@ export function useWslMappedDriveShare(path: string | null): string | null {
     (listener: () => void) => subscribeWslMappedDriveShare(letter, listener),
     [letter]
   )
-  const current = useSyncExternalStore(subscribe, () =>
-    letter ? (entries.get(letter)?.share ?? null) : null
-  )
+  const read = (): string | null => (letter ? (entries.get(letter)?.share ?? null) : null)
+  const current = useSyncExternalStore(subscribe, read, read)
   useEffect(() => {
     if (letter) {
       refreshWslMappedDriveShare(letter)
@@ -140,7 +139,7 @@ export function useWslMappedDriveShares(
     },
     [key]
   )
-  const current = useSyncExternalStore(subscribe, snapshot)
+  const current = useSyncExternalStore(subscribe, snapshot, snapshot)
   useEffect(() => {
     if (key) {
       refreshWslMappedDriveShares(key.split(','))

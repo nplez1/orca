@@ -1,6 +1,7 @@
 {
   "note": "Tests that fail on the Linux runner for reasons that do not exist on this Mac. The Mac allowlist (unit-known-red.json) does NOT transfer: it names this machine's environment, and the nightly runs ubuntu-24.04-arm. An entry here is a claim with evidence, not a mute button — check it with `node local/check-nightly-linux-parity.mjs --failures <downloaded-artifacts>`, which fails on any red that is not listed and reports a listed test that passed as prunable. An entry stores Vitest's full name, describe chain included, and pins the cause with `match`; a bare title no longer absorbs anything, and an entry with no `match` that is not `flaky: true` is a problem. The 2026-11-05 upstream move of this file (2f217b4d0dd) left its entry naming a path no report contains, so the red it exists to absorb was not being absorbed at all until #317 corrected the path, the name and the cause together. 2026-11-24: pruned 5 entries, which empties `entries`, because upstream #46786 (2cffdeda72c) deleted all four spec files they named — the daemon history-recovery, headless offscreen browser, queued-stop row and updater prerelease-feed suites. Three were upstream environment reds. The two updater cases were the fork's own REST-list-first delay cases: `local/sync/upstream-deleted-fork-tests-baseline.json` accepts the file's retirement; ten of its cases are re-homed in `src/main/updater/releases/updater-fork-feed.test.ts`, but the whole REST-list-first delay describe block is absent there — the two titles listed above and the newest-past-the-delay and no-feed-timestamp cases with them — so the fork's delay coverage is gone rather than re-homed. Nothing is left to absorb, so an empty `entries` is the fail-closed state rather than a widening: with nothing listed, every Linux shard red fails its job until a red is classified with evidence. Each pruned entry keeps the `match` and `flaky` it was recorded with, so a re-add does not have to re-derive the cause, and an entry naming a file this tree no longer has is exactly what `tests/tools/unit-gate.test.mjs` fails on — which is why the five are recorded here rather than still listed.",
-  "entries": [
+  "entries": [],
+  "prunedSince": [
     {
       "file": "src/main/browser/element-grab/grab-capture-clean.electron.test.ts",
       "test": "Draw's capture after the picker turns off holds no highlight or label pixels, from a running pick and a confirmed one, also on a busy page",
@@ -8,10 +9,10 @@
       "owner": "upstream",
       "flaky": true,
       "firstSeen": "2026-12-15",
-      "evidence": "Failed on GitHub's ubuntu-24.04-arm runner in sync-candidate lane run 49600648734 (nplez1/orca @289d5993762, shard 16/32): the Electron fixture's recovery diagnostics recorded `paint: no frame in 2000ms` for both navigations under a loaded Xvfb with DBus errors, ending in `Error: Loaded page produced no frames` from verifyGrabExecutionRecovery. The fixture is upstream-owned (electron-fixture-window.ts and grab-capture-clean-electron-fixture.ts have no fork hunk) and passed the local macOS unit gate on the same revision.",
+      "evidence": "Failed on GitHub's ubuntu-24.04-arm runner in sync-candidate lane run 49600648734 (nplez1/orca @289d5993762, shard 16/32): the Electron fixture's recovery diagnostics recorded `paint: no frame in 2000ms` for both navigations under a loaded Xvfb with DBus errors, ending in `Error: Loaded page produced no frames` from verifyGrabExecutionRecovery.",
       "exit": "Remove when the fixture produces frames on the headless ubuntu runner in three consecutive dispatches, or when the fixture stops depending on an Electron renderer frame under load.",
       "commit": "289d5993762",
-      "reason": "classified against the 2026-12-15 sync candidate; the exact failure text was captured in run 49600648734"
+      "reason": "passed on Linux in sync-candidate lane run 50759991500 (cb09e336840) and was reported prunable; the 2026-12-21 sync pruned it"
     },
     {
       "file": "src/main/wsl/filesystem/wsl-guest-shell-exit-refusals.node-pty.test.ts",
@@ -20,14 +21,12 @@
       "owner": "upstream",
       "flaky": true,
       "firstSeen": "2026-12-15",
-      "evidence": "Failed on GitHub's ubuntu-24.04-arm runner in sync-candidate lane run 49646419158 (@99722852be4, shard 32/32): the plain `bash --posix -i` without the wrapper returned exit code 0 where the test expects 130 after SIGINT, racing the probe line written right after process.kill. The same test passed earlier candidate lanes 49630430161 / 49633839716 / 49641236400; all files are upstream-owned (3a88db565e7).",
+      "evidence": "Failed on GitHub's ubuntu-24.04-arm runner in sync-candidate lane run 49646419158 (@99722852be4, shard 32/32): the plain `bash --posix -i` without the wrapper returned exit code 0 where the test expects 130 after SIGINT, racing the probe line written right after process.kill.",
       "exit": "Remove when the INT trap case passes three consecutive dispatches or the probe waits for the trap before writing input.",
       "match": "expected \\+?0 to be 130",
       "commit": "99722852be4",
-      "reason": "classified against the 2026-12-15 sync candidate; captured in run 49646419158"
-    }
-  ],
-  "prunedSince": [
+      "reason": "passed on Linux in sync-candidate lane run 50759991500 (cb09e336840) and was reported prunable; the 2026-12-21 sync pruned it"
+    },
     {
       "file": "src/main/minimax/minimax-api-key-store.test.ts",
       "test": "minimax-api-key-store reports a transient read failure as unreadable, not undecryptable, and retries next read",

@@ -284,7 +284,11 @@ describe('the release dispatch guard', () => {
     }
     // A guard any leg can start ahead of is not a guard: the legs build and upload the artifacts.
     // `needs` is read by containment, because `macos` also waits for the unit suite.
-    const needs = (name) => /needs: (\[[^\]]*\]|[^\n]*)/.exec(jobBlock(name))?.[1] ?? ''
+    const needs = (name) => {
+      const block = jobBlock(name)
+      const bracketed = /needs:\s*\[([^\]]*)\]/s.exec(block)
+      return bracketed ? bracketed[1] : (/needs: ([^\n]*)/.exec(block)?.[1] ?? '')
+    }
     for (const leg of ['release-draft', 'macos', 'windows', 'linux', 'publish']) {
       expect(needs(leg), leg).toContain('release-ref')
     }

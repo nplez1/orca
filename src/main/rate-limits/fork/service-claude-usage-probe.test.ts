@@ -30,6 +30,9 @@ vi.mock('../providers/opencode-go/opencode-go-usage-source-selection', () => ({
 }))
 vi.mock('../providers/zcode/zcode-usage-fetcher', () => ({ fetchZcodeRateLimits: vi.fn() }))
 vi.mock('../providers/muse/muse-usage-fetcher', () => ({ fetchMuseRateLimits: vi.fn() }))
+vi.mock('../providers/mistral-vibe/mistral-vibe-usage-fetcher', () => ({
+  fetchMistralVibeRateLimits: vi.fn()
+}))
 vi.mock('../providers/minimax/minimax-fetcher', () => ({ fetchMiniMaxRateLimits: vi.fn() }))
 vi.mock('../deepseek/deepseek-fetcher', () => ({ fetchDeepSeekRateLimits: vi.fn() }))
 vi.mock('../fireworks/fireworks-fetcher', () => ({ fetchFireworksRateLimits: vi.fn() }))

@@ -36,6 +36,8 @@ import {
   getAccountsZcodePlanSearchEntries
 } from './accounts/accounts-search'
 import { getAccountsClaudeSearchEntries } from './accounts/accounts-claude-search'
+import { getAccountsMistralVibeSearchEntries } from './accounts/providers/mistral-vibe-accounts-search'
+import { MistralVibeAccountsSection } from './accounts/providers/MistralVibeAccountsSection'
 import { getAccountsGeminiSearchEntries } from './accounts/accounts-gemini-search'
 import type { UsageCredentialHost } from './accounts/usage/usage-credential-host'
 import type { UsageHostSettingsModel } from './accounts/usage/use-usage-host-settings'
@@ -397,6 +399,26 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       ),
       Icon: MuseIcon,
       searchEntries: getAccountsMuseSearchEntries
+    },
+    {
+      id: 'mistral-vibe',
+      title: translate('accounts.mistralVibe.title', 'Mistral Vibe'),
+      description: translate(
+        'accounts.mistralVibe.description',
+        'Shows your monthly Vibe Code budget using the same sign-in as the vibe CLI.'
+      ),
+      Icon: ({ size }) => <AgentIcon agent="mistral-vibe" size={size} />,
+      searchEntries: getAccountsMistralVibeSearchEntries,
+      selfHeaded: true,
+      renderBody: ({ accountOwnerKey, readsOwnerLocalAccounts, remoteCliUsage }) =>
+        readsOwnerLocalAccounts ? (
+          <MistralVibeAccountsSection key={`mistral-vibe:${accountOwnerKey}`} remote={null} />
+        ) : remoteCliUsage ? (
+          <MistralVibeAccountsSection
+            key={`mistral-vibe:${accountOwnerKey}`}
+            remote={remoteCliUsage}
+          />
+        ) : null
     }
   ]
 )

@@ -350,8 +350,10 @@ describe('getAllowedRoots cache invalidation', () => {
       runtimeMocks.runtimes = new Map([['repo-web', wsl]])
 
       const roots = await getAllowedRoots(store)
-      expect(roots).toContain(resolve(win32.join(ubuntuHome, 'orca', 'workspaces')))
-      expect(roots).toContain(resolve('C:\\Users\\dev\\orca\\workspaces'))
+      // Why the container leaf: Orca NP's default project-folder layout places each project in its own
+      // container under the workspace root, and creation places into it either side of the bridge.
+      expect(roots).toContain(resolve(win32.join(ubuntuHome, 'orca', 'workspaces', 'Web')))
+      expect(roots).toContain(resolve('C:\\Users\\dev\\orca\\workspaces\\Web'))
     } finally {
       Object.defineProperty(process, 'platform', platformDescriptor)
     }

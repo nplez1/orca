@@ -3,12 +3,14 @@ import type { RateLimitState } from '../../../../../shared/agent-usage/rate-limi
 import { RemoteCliUsageAccountsSection } from './providers/RemoteCliUsageAccountsSection'
 import type { RemoteCliUsageProvider } from './providers/remote-cli-usage-section-copy'
 
+export type RemoteUsageRefreshProvider = 'grok' | 'cursor' | 'copilot' | 'mistral-vibe'
+
 export type ProviderAccountsRemoteCliUsage = {
   environmentId: string
   hostLabel: string
   rateLimits: RateLimitState | null
   loaded: boolean
-  onRefreshed: (provider: RemoteCliUsageProvider, next: RateLimitState | null) => void
+  onRefreshed: (provider: RemoteUsageRefreshProvider, next: RateLimitState | null) => void
 }
 
 type RemoteCliUsageContext = {

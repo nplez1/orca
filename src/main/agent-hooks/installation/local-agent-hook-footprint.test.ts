@@ -270,7 +270,7 @@ describe('readLocalAgentHookFootprint', () => {
       }
       const before = snapshotTree(home)
       await install(home)
-      for (const rel of ['.orca', 'userData', join('.config', 'orca')]) {
+      for (const rel of ['.orca-np', '.orca', 'userData', join('.config', 'orca')]) {
         rmSync(join(home, rel), { recursive: true, force: true })
       }
       const changed = Object.entries(snapshotTree(home))

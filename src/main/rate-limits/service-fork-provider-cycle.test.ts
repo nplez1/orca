@@ -42,6 +42,9 @@ vi.mock('./providers/opencode-go/opencode-go-usage-source-selection', () => ({
 vi.mock('./providers/minimax/minimax-fetcher', () => ({
   fetchMiniMaxRateLimits: vi.fn()
 }))
+vi.mock('./providers/mistral-vibe/mistral-vibe-usage-fetcher', () => ({
+  fetchMistralVibeRateLimits: vi.fn()
+}))
 
 vi.mock('./deepseek/deepseek-fetcher', () => ({
   fetchDeepSeekRateLimits: vi.fn()

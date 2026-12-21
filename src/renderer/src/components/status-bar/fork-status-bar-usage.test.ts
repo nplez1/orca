@@ -44,6 +44,7 @@ function settled(overrides: Partial<RateLimitState> = {}): RateLimitState {
     fireworks: unavailable('fireworks'),
     deepinfra: unavailable('deepinfra'),
     copilot: unavailable('copilot'),
+    mistralVibe: unavailable('mistral-vibe'),
     ...overrides
   })
 }

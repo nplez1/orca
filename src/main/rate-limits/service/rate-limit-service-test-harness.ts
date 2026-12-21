@@ -19,6 +19,7 @@ import { readCursorAuthSession } from '../providers/cursor/cursor-auth'
 import { fetchOpenCodeGoUsage } from '../providers/opencode-go/opencode-go-usage-source-selection'
 import { fetchZcodeRateLimits } from '../providers/zcode/zcode-usage-fetcher'
 import { fetchMuseRateLimits } from '../providers/muse/muse-usage-fetcher'
+import { fetchMistralVibeRateLimits } from '../providers/mistral-vibe/mistral-vibe-usage-fetcher'
 import { hasMiniMaxSessionCookie } from '../../minimax/minimax-cookie-store'
 
 export type Deferred<T> = {
@@ -123,6 +124,9 @@ export function mockFreshBackgroundProviderFetches(): void {
   vi.mocked(fetchCursorRateLimits).mockImplementation(async () => unavailableProvider('cursor'))
   vi.mocked(fetchZcodeRateLimits).mockImplementation(async () => unavailableProvider('zcode'))
   vi.mocked(fetchMuseRateLimits).mockImplementation(async () => unavailableProvider('muse'))
+  vi.mocked(fetchMistralVibeRateLimits).mockImplementation(async () =>
+    unavailableProvider('mistral-vibe')
+  )
 }
 
 /** The provider modules a suite must mock before this harness can stub them, with the failure
@@ -146,6 +150,7 @@ function unmockedProviderModules(): string[] {
     ['./opencode-go-usage-source-selection', fetchOpenCodeGoUsage],
     ['./zcode-usage-fetcher', fetchZcodeRateLimits],
     ['./muse-usage-fetcher', fetchMuseRateLimits],
+    ['./mistral-vibe-usage-fetcher', fetchMistralVibeRateLimits],
     ['../minimax/minimax-cookie-store', hasMiniMaxSessionCookie],
     ['../deepseek/deepseek-api-key-store', hasDeepSeekApiKey],
     ['../fireworks/fireworks-credentials-store', hasFireworksCredentials],

@@ -6,6 +6,7 @@
 // `bot-look-around-shell-syntax.ts` module it reads its words and refusals from - so a change to either
 // trips a red here.
 import { LOOK_AROUND_REFUSAL } from '../bots/bot-look-around-policy'
+import { CHAT_APP_READ_COMMANDS } from './fork-read-only-gate-chat-apps'
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { writePiExtensionFile } from './rpc/launch/pi-extension-file'
 import { PI_LOOK_AROUND_WINDOWS_GATE_SOURCE } from './fork-read-only-gate-windows'
@@ -142,9 +143,7 @@ ${PI_LOOK_AROUND_WINDOWS_GATE_SOURCE}
 // Mirrored from src/main/bots/bot-look-around-policy.ts: the reads, what they refuse, and the decision.
 const READ_COMMANDS = {
   orca: [
-    ['slack', 'find'],
-    ['slack', 'read'],
-    ['slack', 'check'],
+    ...${JSON.stringify(CHAT_APP_READ_COMMANDS)},
     ['bot', 'connectors'],
     ['bot', 'list'],
     ['bot', 'chats'],

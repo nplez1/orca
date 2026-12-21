@@ -182,7 +182,7 @@ function mirroredPolicy(): string {
  * removed, or a refused argument added, after a security report would leave the extension's copy
  * loose while every case above still agreed.
  */
-const MIRRORED_POLICY_SHA256 = 'e210b54360fb4de574bfc2f56ece7dfd0e2522453cd1177d8bc4a6c941c86f57'
+const MIRRORED_POLICY_SHA256 = '01a4a0e0d90fc75e8bcd570f12a97cf4761665cb8b62ac21d0a1caa19c5f032d'
 
 describe('the look-around gate Pi loads', () => {
   it('pins the policy text it mirrors', () => {
