@@ -87,6 +87,7 @@ function payloadOf(params: unknown): { baseRevision: number | null; revision: nu
 function createSync(
   overrides: {
     sendRequest?: (
+      environmentId: string,
       pairing: PairingOffer,
       method: string,
       params: unknown
@@ -96,6 +97,7 @@ function createSync(
   } = {}
 ) {
   const sent: { method: string; payload: { baseRevision: number | null; revision: number } }[] = []
+  const environments: string[] = []
   const sync = createHostSettingsReplicationSync({
     ports: [port(overrides.held ?? true)],
     resolvePairing: async () => PAIRING,
@@ -103,17 +105,18 @@ function createSync(
     ...(overrides.supportsReplication === undefined
       ? {}
       : { supportsReplication: overrides.supportsReplication }),
-    sendRequest: async (_pairing, method, params) => {
+    sendRequest: async (environmentId, _pairing, method, params) => {
+      environments.push(environmentId)
       sent.push({
         method,
         payload: payloadOf(params)
       })
       return overrides.sendRequest === undefined
         ? ok(sent.length)
-        : await overrides.sendRequest(_pairing, method, params)
+        : await overrides.sendRequest(environmentId, _pairing, method, params)
     }
   })
-  return { sync, sent }
+  return { sync, sent, environments }
 }
 
 const ready = (transportGeneration = 1) => ({
@@ -179,7 +182,7 @@ describe('driving replication from connection state', () => {
   })
 
   it('pushes a delta to every attached host when a credential changes', async () => {
-    const { sync, sent } = createSync()
+    const { sync, sent, environments } = createSync()
 
     sync.observeConnection(ready(1))
     sync.observeConnection({ environmentId: 'env-2', transportGeneration: 1, state: 'ready' })
@@ -189,6 +192,7 @@ describe('driving replication from connection state', () => {
 
     expect(sent).toHaveLength(4)
     expect(sent[2]).toMatchObject({ method: HOST_SETTINGS_APPLY_METHOD })
+    expect(environments.slice(2).sort()).toEqual([HOST, 'env-2'].sort())
   })
 
   it('does nothing on a change when no host is attached', async () => {

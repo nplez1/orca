@@ -3,7 +3,7 @@ import {
   HOST_SETTINGS_REPLICATION_RUNTIME_CAPABILITY,
   type HostSettingsReplicationApplyResult
 } from '../../shared/host-settings-replication'
-import { sendRemoteRuntimeRequestOnSocket } from '../../shared/remote-runtime/requests/remote-runtime-request-socket'
+import { sendRemoteRuntimeRequestPreferringSharedControl } from '../ipc/runtime-environments/requests/runtime-environment-preferring-shared-control'
 import { pairedRuntimeConnectionFromOffer } from '../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { resolveEnvironmentPairingOffer } from '../../shared/remote-runtime/host-store/runtime-environment-store'
 import { HOST_SETTINGS_CREDENTIAL_PORTS } from './host-settings-credential-ports'
@@ -37,8 +37,9 @@ export function getHostSettingsReplicationSync(): HostSettingsReplicationSync {
     driver = createHostSettingsReplicationSync({
       ports: HOST_SETTINGS_CREDENTIAL_PORTS,
       resolvePairing,
-      sendRequest: (pairing, method, params, timeoutMs) =>
-        sendRemoteRuntimeRequestOnSocket<HostSettingsReplicationApplyResult>(
+      sendRequest: (environmentId, pairing, method, params, timeoutMs) =>
+        sendRemoteRuntimeRequestPreferringSharedControl<HostSettingsReplicationApplyResult>(
+          environmentId,
           pairedRuntimeConnectionFromOffer(pairing),
           method,
           params,
@@ -50,7 +51,8 @@ export function getHostSettingsReplicationSync(): HostSettingsReplicationSync {
       // the reason for it. Pushes are debounced, so this is one status read per host per burst.
       supportsReplication: async (environmentId) => {
         try {
-          const response = await sendRemoteRuntimeRequestOnSocket(
+          const response = await sendRemoteRuntimeRequestPreferringSharedControl(
+            environmentId,
             pairedRuntimeConnectionFromOffer(await resolvePairing(environmentId)),
             'status.get',
             undefined,
