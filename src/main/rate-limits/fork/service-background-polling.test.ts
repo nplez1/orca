@@ -135,20 +135,25 @@ describe('usage polling without a focused window', () => {
       window.visible = false
       window.minimized = true
       service.attach(asRateLimitWindow(window))
+      const waitForFetchAfter = async (previous: number): Promise<number> => {
+        // Why a loop: the cycle awaits dynamic provider imports that resolve on the real event loop,
+        // so one microtask drain is not a deterministic bound under a loaded runner.
+        for (
+          let step = 0;
+          step < 40 && vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length <= previous;
+          step += 1
+        ) {
+          await vi.advanceTimersByTimeAsync(30 * 1000)
+        }
+        return vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length
+      }
       service.start({ fetchImmediately: false })
 
-      await vi.advanceTimersByTimeAsync(1000)
-      await vi.advanceTimersByTimeAsync(0)
-      const afterStartup = vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length
+      const afterStartup = await waitForFetchAfter(0)
       expect(afterStartup).toBeGreaterThan(0)
 
-      for (let step = 0; step < 40; step++) {
-        await vi.advanceTimersByTimeAsync(30 * 1000)
-        if (vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length > afterStartup) {
-          break
-        }
-      }
-      expect(vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length).toBeGreaterThan(afterStartup)
+      const afterPoll = await waitForFetchAfter(afterStartup)
+      expect(afterPoll).toBeGreaterThan(afterStartup)
     } finally {
       service?.stop()
       vi.useRealTimers()
