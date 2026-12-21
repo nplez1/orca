@@ -70,7 +70,16 @@ describe('steady-state requests prefer the ready shared control socket', () => {
       5_000
     )
 
-    expect(dial).toHaveBeenCalledTimes(1)
+    expect(dial).toHaveBeenCalledWith(
+      CONNECTION,
+      'host.graph',
+      {},
+      5_000,
+      undefined,
+      undefined,
+      undefined,
+      undefined
+    )
   })
 
   it('does not ride a control socket cached for another pairing', async () => {
@@ -88,5 +97,54 @@ describe('steady-state requests prefer the ready shared control socket', () => {
 
     expect(shared.request).not.toHaveBeenCalled()
     expect(dial).toHaveBeenCalledTimes(1)
+  })
+
+  it('dials when no shared control socket is cached for the environment', async () => {
+    dial.mockResolvedValue(OK)
+
+    await sendRemoteRuntimeRequestPreferringSharedControl(
+      ENVIRONMENT_ID,
+      CONNECTION,
+      'host.graph',
+      {},
+      5_000
+    )
+
+    expect(dial).toHaveBeenCalledTimes(1)
+  })
+
+  it('forwards the abort signal to whichever path it takes', async () => {
+    dial.mockResolvedValue(OK)
+    const signal = new AbortController().signal
+    await sendRemoteRuntimeRequestPreferringSharedControl(
+      ENVIRONMENT_ID,
+      CONNECTION,
+      'host.graph',
+      {},
+      5_000,
+      { signal }
+    )
+    expect(dial).toHaveBeenCalledWith(
+      CONNECTION,
+      'host.graph',
+      {},
+      5_000,
+      undefined,
+      undefined,
+      signal,
+      undefined
+    )
+
+    const shared = sharedConnection(true)
+    cache(shared)
+    await sendRemoteRuntimeRequestPreferringSharedControl(
+      ENVIRONMENT_ID,
+      CONNECTION,
+      'host.graph',
+      {},
+      5_000,
+      { signal }
+    )
+    expect(shared.request).toHaveBeenCalledWith('host.graph', {}, 5_000, undefined, signal)
   })
 })
