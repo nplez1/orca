@@ -18,7 +18,14 @@ function ancestors(job, seen = new Set()) {
 
 const LEGS = ['macos', 'windows', 'linux']
 /** Every job that creates, uploads into or undrafts the release. */
-const PUBLISHING = ['release-draft', ...LEGS, 'publish']
+const PUBLISHING = ['release-draft', 'bun-aot-publish', ...LEGS, 'publish']
+/** What `bunAotRuntimeDownloadUrl` in src/main/runtime/bun-aot-runtime-download.ts asks for. */
+const ORCA_RUNTIME_ASSETS = [
+  'orca-runtime-darwin-arm64',
+  'orca-runtime-darwin-x64',
+  'orca-runtime-linux-x64',
+  'orca-runtime-win32-x64.exe'
+]
 
 describe('the release dispatch is gated on test evidence', () => {
   it('has a job that runs the fork unit suite', () => {
@@ -315,6 +322,39 @@ describe('a release does not go public without its change summary', () => {
         String(step.uses ?? '').startsWith('actions/checkout@')
       )
       expect(checkout?.with?.['fetch-depth'], job).toBe(0)
+    }
+  })
+})
+
+describe('every release ships the Bun AOT runtime the Experimental Features toggle downloads', () => {
+  it('builds each asset the download URL can ask for, and puts it on the release', () => {
+    const publishAssets = runScripts({ jobs: { job: RELEASE.jobs['bun-aot-publish'] } }).join('\n')
+    const matrix = RELEASE.jobs['bun-aot-runtime'].strategy.matrix.include
+
+    expect(matrix.map((entry) => entry.asset)).toEqual(ORCA_RUNTIME_ASSETS)
+    for (const asset of ORCA_RUNTIME_ASSETS) {
+      expect(publishAssets, asset).toContain(asset)
+    }
+    expect(publishAssets).toContain('gh release upload')
+    expect(publishAssets).toContain('--clobber')
+  })
+
+  it('bundles the runtime into each packaged app rather than leaving it to that download', () => {
+    for (const leg of LEGS) {
+      const upload = RELEASE.jobs[leg].steps.find((step) =>
+        String(step.run ?? '').includes('--publish always')
+      )
+
+      expect(upload?.env?.ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME, leg).toBe('1')
+      expect(upload?.env?.ORCA_BUNDLED_BUN_AOT_RUNTIME, leg).toContain('.build/bun-aot-runtime')
+    }
+  })
+
+  it('refuses to undraft a release missing a runtime asset, where the toggle would 404', () => {
+    const scripts = runScripts({ jobs: { job: RELEASE.jobs.publish } }).join('\n')
+
+    for (const asset of ORCA_RUNTIME_ASSETS) {
+      expect(scripts.indexOf(asset), asset).toBeLessThan(scripts.indexOf('--draft=false'))
     }
   })
 })

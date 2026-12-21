@@ -84,7 +84,10 @@ manifests are on it. The `local/dispatch-release.mjs` gate does not pass `keep_d
 run publishes nothing, so dispatching it directly is not a bypass.
 
 A published release should appear with `latest-mac.yml`, the `.zip`, the `.dmg`, `latest.yml`,
-`orca-windows-setup.exe`, `latest-linux.yml`, the `.AppImage`, the `.deb` and the `.rpm`, and a body that opens with a generated change summary (see
+`orca-windows-setup.exe`, `latest-linux.yml`, the `.AppImage`, the `.deb` and the `.rpm`, the four
+`orca-runtime-<platform>-<arch>[.exe]` assets and their `.sha256` files (the standalone Bun AOT
+runtime the Experimental Features toggle downloads, #554), and a body that opens with a generated
+change summary (see
 [Release notes](#release-notes--read-the-draft-before-it-goes-live) below). Keep that release; it is
 also your rollback artifact.
 
@@ -553,7 +556,9 @@ missed it would each create one. Now `release-draft` creates the draft, with its
 starts; a publisher that finds a draft always appends to it (electron-publish
 `GitHubPublisher.getOrCreateRelease`), so there is no create decision left to race. `publish` waits for
 all three legs, confirms exactly one release carries the tag and that `latest-mac.yml`, `latest.yml`
-and `latest-linux.yml` are all on it, re-checks the body and the guard, and only then undrafts. On
+and `latest-linux.yml` — plus the four `orca-runtime-*` assets and their `.sha256` files, built beside
+the gates by `bun-aot-runtime` and uploaded by `bun-aot-publish` — are all on it, re-checks the body
+and the guard, and only then undrafts. On
 v1.4.214-np.56 that is ~26 minutes of legs instead of 44.
 
 **A re-upload of an existing name is handled by electron-builder itself**: on
