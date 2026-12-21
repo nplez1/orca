@@ -107,6 +107,19 @@ fork ships `orca-np.exe` beside `orca-np.cmd`) and copies the app with upstream'
 sync-fs baseline is the union of both sides' rows; reconcile it with
 `pnpm check:main-sync-fs-ratchet` rather than taking either file whole.
 
+### Upstream tests and stores that encode the fork's layout, identity or server render
+
+**Paths:** `src/main/ipc/filesystem/access/filesystem-allowed-roots.test.ts`, `src/main/agent-hooks/installation/local-agent-hook-footprint.test.ts`, `src/renderer/src/components/wsl-move/wsl-mapped-drive-share-store.ts` — **Resolution:** manual
+
+**Decision:** upstream's WSL allowed-root test expects the bare workspace root; the fork's default
+project-folder layout adds the project container leaf (`Web`), so the test asserts the container on
+both sides of the bridge. Upstream's hook-footprint test removes Orca's own home directories before
+collecting agent-folder changes and must include the fork's `.orca-np`. Upstream's
+`wsl-mapped-drive-share-store` hooks read `useSyncExternalStore` during server render (WorktreeCard
+tests render via react-dom/server), so both pass `getSnapshot` as the server snapshot too.
+
+**Do not:** revert the server snapshot argument — the component tests render server-side.
+
 ### Return of the max-lines exemptions
 
 Upstream-owned files the union pushed over the budget are exempted, not split, with
