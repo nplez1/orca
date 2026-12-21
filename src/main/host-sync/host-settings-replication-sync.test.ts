@@ -87,6 +87,7 @@ function payloadOf(params: unknown): { baseRevision: number | null; revision: nu
 function createSync(
   overrides: {
     sendRequest?: (
+      _environmentId: string,
       pairing: PairingOffer,
       method: string,
       params: unknown
@@ -103,14 +104,14 @@ function createSync(
     ...(overrides.supportsReplication === undefined
       ? {}
       : { supportsReplication: overrides.supportsReplication }),
-    sendRequest: async (_pairing, method, params) => {
+    sendRequest: async (_environmentId, _pairing, method, params) => {
       sent.push({
         method,
         payload: payloadOf(params)
       })
       return overrides.sendRequest === undefined
         ? ok(sent.length)
-        : await overrides.sendRequest(_pairing, method, params)
+        : await overrides.sendRequest(_environmentId, _pairing, method, params)
     }
   })
   return { sync, sent }

@@ -18,6 +18,7 @@ const CHANGE_DEBOUNCE_MS = 250
 const RETRY_DELAY_MS = 2_000
 
 type SendApplyRequest = (
+  environmentId: string,
   pairing: PairingOffer,
   method: string,
   params: unknown,
@@ -91,6 +92,7 @@ export function createHostSettingsReplicationSync(input: {
       let response: RuntimeRpcResponse<HostSettingsReplicationApplyResult>
       try {
         response = await input.sendRequest(
+          environmentId,
           pairing,
           HOST_SETTINGS_APPLY_METHOD,
           { payload },

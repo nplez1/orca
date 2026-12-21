@@ -17,7 +17,7 @@ import {
 import { publishRuntimeEnvironmentCatalogChanged } from '../ipc/runtime-environments/catalog/runtime-environment-catalog-broadcast'
 import { invalidateRuntimeEnvironmentTransport } from '../ipc/runtime-environments/runtime-environments'
 import { pairedRuntimeConnectionFromOffer } from '../../shared/remote-runtime/pairing/paired-runtime-connection'
-import { sendRemoteRuntimeRequestOnSocket } from '../../shared/remote-runtime/requests/remote-runtime-request-socket'
+import { sendRemoteRuntimeRequestPreferringSharedControl } from '../ipc/runtime-environments/requests/runtime-environment-preferring-shared-control'
 import { orcaHostKeyOf, selfLabel } from '../host-graph/host-graph-self-identity'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { isTailnetIPv4Address } from '../../shared/network/tailnet-address'
@@ -358,7 +358,8 @@ function depsFromApp(server: HostMeshRuntimeServer): HostMeshDriverDeps {
     },
     send: async <T>(environmentId: string, method: string, params: unknown): Promise<T> => {
       const offer = await resolveEnvironmentPairingOffer(userDataPath, environmentId)
-      const response = await sendRemoteRuntimeRequestOnSocket<T>(
+      const response = await sendRemoteRuntimeRequestPreferringSharedControl<T>(
+        environmentId,
         pairedRuntimeConnectionFromOffer(offer),
         method,
         params,

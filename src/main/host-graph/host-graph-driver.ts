@@ -21,7 +21,7 @@ import {
 } from '../../shared/remote-runtime/host-store/runtime-environment-store'
 import { RuntimeEnvironmentStoreError } from '../../shared/remote-runtime/host-store/runtime-environment-store-records'
 import { pairedRuntimeConnectionFromOffer } from '../../shared/remote-runtime/pairing/paired-runtime-connection'
-import { sendRemoteRuntimeRequestOnSocket } from '../../shared/remote-runtime/requests/remote-runtime-request-socket'
+import { sendRemoteRuntimeRequestPreferringSharedControl } from '../ipc/runtime-environments/requests/runtime-environment-preferring-shared-control'
 import type { RuntimeRpcResponse } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import {
   FLEET_HOST_CONCURRENCY,
@@ -374,7 +374,8 @@ function defaultDeps(): HostGraphDriverDeps {
       offer: await resolveEnvironmentPairingOffer(userDataPath(), environmentId)
     }),
     sendRequest: (peer, method, params, timeoutMs) =>
-      sendRemoteRuntimeRequestOnSocket<HostGraphExchangeResult>(
+      sendRemoteRuntimeRequestPreferringSharedControl<HostGraphExchangeResult>(
+        peer.environmentId,
         pairedRuntimeConnectionFromOffer(peer.offer),
         method,
         params,
