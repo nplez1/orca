@@ -129,6 +129,7 @@ export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceAn
     zcodeSkipped: boolean
     zcodeMissingCredential: boolean
     zcodeConfigChanged: boolean
+    mistralVibeSkipped: boolean
     changed: Record<ForkUsageStateKey, boolean>
     withFetchingStatus: (
       limits: ProviderRateLimits | null,
@@ -159,6 +160,7 @@ export abstract class RateLimitServiceCycleFetchState extends RateLimitServiceAn
         zcodeSkipped: args.zcodeSkipped,
         zcodeMissingCredential: args.zcodeMissingCredential,
         zcodeConfigChanged: args.zcodeConfigChanged,
+        mistralVibeSkipped: args.mistralVibeSkipped,
         withFetchingStatus
       }),
       deepseek: forkSlot('deepseek', changed.deepseek),

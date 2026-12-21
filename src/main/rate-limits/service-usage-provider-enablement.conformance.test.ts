@@ -24,6 +24,7 @@ import { fetchKimiRateLimits } from './providers/kimi/kimi-fetcher'
 import { fetchOpenCodeGoUsage } from './providers/opencode-go/opencode-go-usage-source-selection'
 import { fetchZcodeRateLimits } from './providers/zcode/zcode-usage-fetcher'
 import { fetchMuseRateLimits } from './providers/muse/muse-usage-fetcher'
+import { fetchMistralVibeRateLimits } from './providers/mistral-vibe/mistral-vibe-usage-fetcher'
 import { fetchMiniMaxRateLimits } from './providers/minimax/minimax-fetcher'
 import { fetchDeepSeekRateLimits } from './deepseek/deepseek-fetcher'
 import { fetchFireworksRateLimits } from './fireworks/fireworks-fetcher'
@@ -74,6 +75,10 @@ vi.mock('./providers/zcode/zcode-usage-fetcher', () => ({
 
 vi.mock('./providers/muse/muse-usage-fetcher', () => ({
   fetchMuseRateLimits: vi.fn()
+}))
+
+vi.mock('./providers/mistral-vibe/mistral-vibe-usage-fetcher', () => ({
+  fetchMistralVibeRateLimits: vi.fn()
 }))
 
 vi.mock('./providers/gemini/gemini-usage-fetcher', () => ({
@@ -301,6 +306,11 @@ function providerWiring(
     muse: {
       query: skipped(() => vi.mocked(fetchMuseRateLimits)),
       credentialReads: []
+    },
+    // Why only the fetch: the Vibe fetcher reads its own env/keyring credential.
+    'mistral-vibe': {
+      query: skipped(() => vi.mocked(fetchMistralVibeRateLimits)),
+      credentialReads: []
     }
   }
 }
@@ -383,6 +393,9 @@ describe('usage provider enablement conformance', () => {
     resetRateLimitProviderMocks()
     mockFreshBackgroundProviderFetches()
     vi.mocked(fetchActiveClaudeRateLimits).mockImplementation(async () => okProvider('claude', 12))
+    vi.mocked(fetchMistralVibeRateLimits).mockImplementation(async () =>
+      okProvider('mistral-vibe', 0)
+    )
     vi.mocked(hasMiniMaxSessionCookie).mockResolvedValue(true)
     vi.mocked(hasMiniMaxApiKey).mockResolvedValue(true)
     vi.mocked(hasZcodePlanApiKey).mockResolvedValue(true)

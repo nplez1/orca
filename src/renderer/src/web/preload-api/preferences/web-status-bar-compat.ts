@@ -22,6 +22,8 @@ const DEFAULT_ON_STATUS_BAR_ENTRIES = [
   ['_zcodeStatusBarDefaultAdded', 'zcode'],
   ['_museStatusBarDefaultAdded', 'muse'],
   ['_deepseekStatusBarDefaultAdded', 'deepseek'],
+  ['_fireworksStatusBarDefaultAdded', 'fireworks'],
+  ['_deepinfraStatusBarDefaultAdded', 'deepinfra'],
   ['_mistralVibeStatusBarDefaultAdded', 'mistral-vibe'],
   ['_gitBlameStatusBarDefaultAdded', 'git-blame']
 ] as const satisfies readonly (readonly [DefaultOnStatusBarFlag, StatusBarItem])[]

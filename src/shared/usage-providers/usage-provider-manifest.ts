@@ -285,6 +285,19 @@ export const USAGE_PROVIDER_MANIFEST = {
     configuredFlags: [],
     pendingReadout: [],
     credentials: [{ kind: 'tool-owned', reason: 'Muse usage is read from the installed CLI.' }]
+  },
+  // Upstream's Vibe Code monthly budget; the Vibe CLI keeps its own key or browser sign-in.
+  'mistral-vibe': {
+    owner: 'upstream',
+    stateKey: 'mistralVibe',
+    configuredFlags: [],
+    pendingReadout: ['monthly'],
+    credentials: [
+      {
+        kind: 'tool-owned',
+        reason: 'The Vibe CLI keeps its API key or browser sign-in in its env and system keyring.'
+      }
+    ]
   }
 } as const satisfies Record<ProviderRateLimits['provider'], UsageProviderManifestEntry>
 

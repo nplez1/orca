@@ -157,6 +157,8 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   terminalHiddenOutputTailReplay: 'replicated',
   // Why hostLocal: main-owned rollout state frozen at first load, like `floatingWorkspaceInSettings`.
   workspaceBoardAvailable: 'hostLocal',
+  // Why hostLocal: frozen at first load, like `workspaceBoardAvailable`.
+  skillsPageAvailable: 'hostLocal',
   worktreeCardStyleInSettings: 'hostLocal',
   // Why hostLocal: repo ids as this host registered them, like `defaultRepoSelection`.
   wslDriveLegacyGitRepoIds: 'hostLocal',

@@ -26,6 +26,7 @@ function renderHeader(): void {
         review={review}
         isRefreshing={false}
         canUnlinkReview
+        canLinkAnotherReview={false}
         modifierHintDestination={null}
         onRefresh={() => {}}
         onOpenReview={() => {}}

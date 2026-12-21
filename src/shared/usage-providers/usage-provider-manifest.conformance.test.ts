@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyRateLimitState } from '../agent-usage/rate-limits/rate-limit-state-factory'
 import type { ProviderRateLimits } from '../agent-usage/rate-limits/rate-limit-types'
-import { StatusBarItem } from '../rpc-contract/client-ui/client-ui-status-bar-params'
+import { STATUS_BAR_ITEM_VALUES } from '../rpc-contract/client-ui/client-ui-status-bar-params'
 import { DEFAULT_STATUS_BAR_ITEMS } from '../status-bar/status-bar-defaults'
 import type { StatusBarItem as StatusBarItemUnion } from '../ui-chrome/ui-chrome-types'
 import { USAGE_PROVIDER_IDS } from '../usage-provider-enablement'
@@ -39,7 +39,7 @@ const NON_PROVIDER_STATUS_BAR_ITEMS = new Set<string>([
 
 // Why: `DEFAULT_STATUS_BAR_ITEMS` is typed `StatusBarItem[]`, so the only way a zod
 // member the TypeScript union lacks can surface is by assigning the zod tuple here.
-const ALL_STATUS_BAR_ITEMS: readonly StatusBarItemUnion[] = StatusBarItem.options
+const ALL_STATUS_BAR_ITEMS: readonly StatusBarItemUnion[] = STATUS_BAR_ITEM_VALUES
 
 const sorted = (values: Iterable<string>): string[] => [...values].sort()
 
@@ -63,7 +63,8 @@ const EXPECTED_PENDING_READOUT: Record<ProviderRateLimits['provider'], object> =
   grok: {},
   cursor: { buckets: [] },
   zcode: {},
-  muse: {}
+  muse: {},
+  'mistral-vibe': { monthly: null }
 }
 
 const allFlagsPresent = (): Record<string, boolean> =>
@@ -89,7 +90,7 @@ describe('USAGE_PROVIDER_MANIFEST', () => {
     )
     // Why: antigravity became a default item upstream (8ab71e14123, #54408), so the enum and
     // the default list must now agree exactly rather than modulo an opt-in set.
-    expect(sorted(StatusBarItem.options)).toEqual(sorted(DEFAULT_STATUS_BAR_ITEMS))
+    expect(sorted(STATUS_BAR_ITEM_VALUES)).toEqual(sorted(DEFAULT_STATUS_BAR_ITEMS))
   })
 
   it('classifies exactly the snapshot slots of the empty rate-limit state', () => {

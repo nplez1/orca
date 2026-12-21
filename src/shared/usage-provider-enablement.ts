@@ -30,7 +30,8 @@ export const USAGE_PROVIDER_IDS = [
   'muse',
   // Metered again off by default: upstream restored the Antigravity usage read behind its opt-in
   // risk disclaimer (0ec69247c2e, #53523), and its switch is the one on the accounts section.
-  'antigravity'
+  'antigravity',
+  'mistral-vibe'
 ] as const
 
 export type DisableableUsageProviderId = (typeof USAGE_PROVIDER_IDS)[number]

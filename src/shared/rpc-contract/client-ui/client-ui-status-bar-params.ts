@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import type { StatusBarItem as StatusBarItemId } from '../../ui-chrome/ui-chrome-types'
 
-const STATUS_BAR_ITEM_VALUES = [
+export const STATUS_BAR_ITEM_VALUES = [
   'claude',
   'codex',
   'gemini',
