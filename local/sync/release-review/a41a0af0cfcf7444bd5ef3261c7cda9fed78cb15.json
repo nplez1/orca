@@ -1,0 +1,407 @@
+{
+  "revision": "a41a0af0cfcf7444bd5ef3261c7cda9fed78cb15",
+  "tree": "734da1528065a49047054d5083a9a5786f86cd01",
+  "base": "c590622bea31ddf024974d781723abed14d79a4b",
+  "upstream": "6e11a969b9e84fd5ab8f0fb09a9bf9254faa5891",
+  "mergeCommit": "269522d52a13958820dbdc7e6bdf6ef268a06917",
+  "reviewer": {
+    "provider": "claude",
+    "alias": "opus",
+    "name": "Opus 5.5",
+    "thinking": "high"
+  },
+  "generatedBy": "node local/release-review-packets.mjs --write",
+  "artifact": {
+    "kind": "remerge-diff",
+    "path": "orca-review/sync-269522d52a13/remerge-diff.patch",
+    "bytes": 145043,
+    "files": 60,
+    "reviewedBytes": 136243,
+    "excluded": {
+      "files": 2,
+      "bytes": 8800,
+      "rules": [
+        {
+          "id": "ratchet-baselines",
+          "covers": ["gate-lint:check:main-sync-fs-ratchet", "gate-lint:check:max-lines-ratchet"],
+          "files": 2,
+          "bytes": 8800,
+          "why": "a list of known offenders; its ratchet fails when the tree grows past it",
+          "residual": "an edit that raises an allowance still passes; the +/- counts show whether a list grew"
+        }
+      ]
+    },
+    "uncovered": []
+  },
+  "note": "1 slice(s) over the remerge diff of 269522d52a1, 136243 of 145043 bytes reviewed (8800 bytes in 2 files left to their verifying checks). Round 1: 0 BLOCKER, 0 SHOULD-FIX, 0 MINOR, 2 NIT. Sweep: 8 fine slice(s) by Opus 5.5, 5 finding(s): 0 BLOCKER, 0 SHOULD-FIX, 0 MINOR, 5 NIT. Adjudication: 1 packet(s) by Opus 5.5, 7 judgment(s) and 0 BLOCKER, 0 SHOULD-FIX, 0 MINOR, 0 NIT the sweep missed. 4 delta round(s) (delta 269522d52a13..c224ed036726; delta c224ed036726..b1063277d473; delta b1063277d473..a37ae4741c1c; delta a37ae4741c1c..a41a0af0cfcf): 0 BLOCKER, 1 SHOULD-FIX, 1 MINOR, 0 NIT. 6/6 slices reported; $10.72 total.",
+  "slices": [
+    {
+      "id": "A",
+      "round": "R1",
+      "scope": "",
+      "files": 58,
+      "bytes": 136243,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 2,
+      "unresolved": 0,
+      "costUsd": 3.3631465999999994,
+      "coverage": "Read the full slice packet plus the resolved on-disk text of the rate-limit service, checks-panel, bot settings/connectors, status-bar, repo clone/create, oauth-credential and session-search files, and compared against both parents for active-content, checks-tab details, clone controller and the monaco patch blob; I did not open every renderer settings-search catalog beyond its hunk.",
+      "findings": [
+        {
+          "id": "A-1",
+          "severity": "NIT",
+          "file": "src/renderer/src/components/right-sidebar/checks-panel/presentation/active-content.tsx",
+          "summary": "Upstream's comment 'A failed GitLab parent leads even when its partial job list passes…' landed above shownReviewRow/canUnlinkReview instead of above shouldShowReviewTriageStrip, which it describes.",
+          "status": "open"
+        },
+        {
+          "id": "A-2",
+          "severity": "NIT",
+          "file": "src/renderer/src/components/status-bar/composition/status-bar-provider-visibility.ts",
+          "summary": "The hand-written mistralVibePendingForBar and !isProviderConfigured(providers.mistralVibe) checks duplicate what the USAGE_PROVIDER_MANIFEST_IDS loop already does, since 'mistral-vibe' is a manifest entry (stateKey mistralVibe, tool-owned credential, no pendingNeedsSetup).",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "adj-1",
+      "round": "adj-1",
+      "scope": "adjudication 1 of 1",
+      "files": 5,
+      "bytes": 28185,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 2.0340393999999997,
+      "coverage": "Read the full adj-1 resolution patch and the HEAD text of all five named files, compared active-content.tsx and client-ui-status-bar-params.ts against both parents, and traced canUnlinkReview to use-checks-panel-review-link-actions.tsx, the mistral-vibe/copilot manifest rows, usageProviderConfiguredFlagDefaults/USAGE_PROVIDER_BY_STATE_KEY, MANAGED_HOOK_SCRIPTS_DIR_NAME, and the post-merge commits cb09e336840/c224ed03; no tests or typecheck were run.",
+      "findings": []
+    },
+    {
+      "id": "delta-1",
+      "round": "delta-1",
+      "scope": "delta 269522d52a13..c224ed036726",
+      "files": 38,
+      "bytes": 104661,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 1,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 1.8927142000000001,
+      "coverage": "Read the delta's code files (fork read-only gate, the mistral-vibe disabled-skip path, the accounts sections, remote-usage types, the WSL share store, the release-guard regex against fork-release.yml) and checked the JSON and markdown baseline moves for consistency.",
+      "findings": [
+        {
+          "id": "delta-1-1",
+          "severity": "MINOR",
+          "file": "src/renderer/src/components/settings/provider-accounts-sections.tsx",
+          "summary": "The remote Mistral Vibe section shows whenever remoteCliUsage exists, but upstream also requires remoteCliUsage.rateLimits.mistralVibe to be present.",
+          "status": "resolved (delta-2)"
+        }
+      ]
+    },
+    {
+      "id": "delta-2",
+      "round": "delta-2",
+      "scope": "delta c224ed036726..b1063277d473",
+      "files": 1,
+      "bytes": 860,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 0.8690624,
+      "coverage": "Read the full one-hunk delta, the surrounding renderBody in provider-accounts-sections.tsx, upstream's equivalent condition in accounts-pane-usage-sections.tsx, and the rate-limit type for mistralVibe.",
+      "findings": []
+    },
+    {
+      "id": "delta-3",
+      "round": "delta-3",
+      "scope": "delta b1063277d473..a37ae4741c1c",
+      "files": 2,
+      "bytes": 35186,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 1,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 1.4352182,
+      "coverage": "Read the full delta for local/unit-known-red.json and service-background-polling.test.ts, and checked the restored entries against the evidence they cite in LOCAL-PATCHES.md, the headline matcher in local/lib/known-red.mjs, how gate-unit.mjs handles stale entries, and which origin/main the v52 probe resolves.",
+      "findings": [
+        {
+          "id": "delta-3-1",
+          "severity": "SHOULD-FIX",
+          "file": "local/unit-known-red.json",
+          "summary": "The bulk restore put back the non-flaky v52-fork-upgrade origin/main probe entry, whose own evidence says to prune it once the sync reaches main; it has (origin/main = a34917e9e48), and the 5e15e2f003 gate already reported it stale.",
+          "status": "resolved (delta-4)"
+        }
+      ]
+    },
+    {
+      "id": "delta-4",
+      "round": "delta-4",
+      "scope": "delta a37ae4741c1c..a41a0af0cfcf",
+      "files": 1,
+      "bytes": 4029,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 1.1291206,
+      "coverage": "Reviewed the single-file delta to local/unit-known-red.json against the gate's entries-only allowlist reader, the observedRun/prunedSince invariants in tests/tools/unit-gate.test.mjs, the LOCAL-PATCHES.md evidence section, and the ancestry of the cited prune commit.",
+      "findings": []
+    }
+  ],
+  "sweep": {
+    "reviewer": {
+      "name": "cheap-tier"
+    },
+    "budgetBytes": 24576,
+    "slices": [
+      {
+        "id": "A",
+        "scope": "config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs, pnpm-lock.yaml, src/main/agent-hooks/installation/scripts/managed-hook-script-path.ts, src/main/ai-vault-search, src/main/antigravity/hook-service-runtime-path.test.ts, src/main/bots/bot-turn-context.ts, src/main/git/repositories/cloning/repo-clone-path.ts",
+        "files": 8,
+        "bytes": 15418,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-A-1",
+            "severity": "NIT",
+            "file": "src/main/antigravity/hook-service-runtime-path.test.ts",
+            "summary": "The resolved test hardcodes the 'agent-hooks' subdirectory name instead of importing MANAGED_HOOK_SCRIPTS_DIR_NAME as production does.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "B",
+        "scope": "src/main/ipc, src/main/providers/accounts/provider-account-services.ts, src/main/rate-limits/providers/claude/claude-oauth-credentials.ts",
+        "files": 6,
+        "bytes": 15032,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "C",
+        "scope": "src/main/rate-limits/service",
+        "files": 7,
+        "bytes": 21946,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "D",
+        "scope": "src/main/{runtime,startup}, src/renderer/src/components/github-item-dialog/inspect-pull-request/checks-tab-request-details.ts, src/renderer/src/components/pull-request-page/checks/details-request.ts",
+        "files": 11,
+        "bytes": 16114,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "E",
+        "scope": "src/renderer/src/components/right-sidebar",
+        "files": 3,
+        "bytes": 17610,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-E-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/right-sidebar/checks-panel/presentation/active-content.tsx",
+            "summary": "Upstream's comment about the GitLab failed parent now sits above `shownReviewRow` instead of `shouldShowReviewTriageStrip`.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "F",
+        "scope": "src/renderer/src/components/settings, src/renderer/src/components/stats/ShareUsageButton.tsx",
+        "files": 4,
+        "bytes": 12331,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "G",
+        "scope": "src/renderer/src/components/status-bar, src/renderer/src/lib/work-items/github/github-work-item-source-lookup.ts, src/renderer/src/store",
+        "files": 8,
+        "bytes": 18033,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 2,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-G-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/status-bar/composition/status-bar-provider-visibility.ts",
+            "summary": "mistralVibePendingForBar and !isProviderConfigured(providers.mistralVibe) duplicate checks the manifest loop now already performs.",
+            "status": "open"
+          },
+          {
+            "id": "S-G-2",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/status-bar/usage/owner-usage-rate-limits.ts",
+            "summary": "Explicit copilotAuthConfigured line duplicates usageProviderConfiguredFlagDefaults and its 'Why not in the manifest' comment is now false.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "H",
+        "scope": "src/shared",
+        "files": 11,
+        "bytes": 19759,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-H-1",
+            "severity": "NIT",
+            "file": "src/shared/rpc-contract/client-ui/client-ui-status-bar-params.ts",
+            "summary": "The merge hunk replaced the exported StatusBarItem zod schema with a non-exported STATUS_BAR_ITEM_VALUES array while the fork's usage-provider conformance test still imported StatusBarItem, leaving the merge revision with a broken import.",
+            "status": "open"
+          }
+        ]
+      }
+    ],
+    "costUsd": 0
+  },
+  "adjudication": {
+    "reviewer": {
+      "provider": "claude",
+      "alias": "opus",
+      "name": "Opus 5.5",
+      "thinking": "high"
+    },
+    "slices": [
+      {
+        "id": "adj-1",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "costUsd": 2.0340393999999997,
+        "judged": 7,
+        "missing": 0
+      }
+    ],
+    "judged": [
+      {
+        "id": "S-A-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "hooksDir() hardcodes 'agent-hooks' while production uses MANAGED_HOOK_SCRIPTS_DIR_NAME (managed-hook-script-path.ts:5, same value); the literal predates the sync on the fork side and the resolution only reused it for tuiStateScriptPath. Fix: import the constant.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-E-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "The upstream GitLab-parent comment sits at active-content.tsx:171 above shownReviewRow, not above shouldShowReviewTriageStrip (line 176); cosmetic only. Fix: move it down to line 176.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-G-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "USAGE_PROVIDER_MANIFEST['mistral-vibe'] (stateKey mistralVibe, one tool-owned credential, no pendingNeedsSetup) makes pendingForBar('mistral-vibe') and the every() loop compute the same thing; the manifest row was added post-merge in cb09e336840, leaving the hand-written terms redundant. Fix: drop both mistral-specific terms.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-G-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "copilotAuthConfigured is in USAGE_PROVIDER_MANIFEST.copilot.configuredFlags, so usageProviderConfiguredFlagDefaults already writes partial.copilotAuthConfigured === true; the 'Why not in the manifest' comment was already stale on the fork side (1cb129353d4). Fix: delete the line and comment.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-H-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "The broken import existed at the merge revision, but the repair is cb09e336840 (export STATUS_BAR_ITEM_VALUES plus the conformance test update), not c224ed03 as claimed; at HEAD the only importers (client-ui-params.ts, the conformance test) are consistent. No fix needed.",
+        "by": "adj-1"
+      },
+      {
+        "id": "A-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "Duplicate of S-E-1: misplaced upstream comment at active-content.tsx:171, no behaviour change.",
+        "by": "adj-1"
+      },
+      {
+        "id": "A-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "Duplicate of S-G-1: the mistral-vibe manifest entry makes the explicit pending/configured checks redundant but equivalent.",
+        "by": "adj-1"
+      }
+    ]
+  },
+  "waiver": null
+}
