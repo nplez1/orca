@@ -4278,6 +4278,22 @@ dispatched commit) and `lint` (`node local/gate-lint.mjs`, after the recorded sy
 and `pnpm tc` was the only thing that noticed — a dispatch between two nightlies would have built and
 published from that tree.
 
+**The release carries the Bun AOT runtime (#554).** A four-target matrix (`darwin-arm64` on
+`macos-15`, `darwin-x64` on `macos-15-intel`, `linux-x64` on `ubuntu-24.04`, `win32-x64` on
+`windows-2022`) runs beside the verdict jobs and builds each asset with
+`.github/actions/build-bun-aot-runtime-asset` from the stamped `package.json` — the binary embeds the
+CLI version, so it has to be built after the stamp or the legs' afterPack probe rejects it. Its
+artifacts feed the two things the fork was missing: each leg downloads its target's binary and
+packages with `ORCA_BUNDLED_BUN_AOT_RUNTIME` / `ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME=1`, so
+`resources/runtime/bun-aot/orca-runtime[.exe]` is inside the app; and `bun-aot-publish` uploads
+`orca-runtime-<platform>-<arch>[.exe]` plus its `.sha256` onto the draft release, which is where
+`bunAotRuntimeDownloadUrl` (`src/main/runtime/bun-aot-runtime-download.ts`) looks when Experimental
+Features downloads the runtime on demand. Until this, `fork-release.yml` referenced the runtime not at
+all, so the toggle failed with HTTP 404 and an installed Orca NP had no `runtime/` directory; `publish`
+now refuses to undraft a release missing any of the four assets or their checksums. Releases published
+before this carry no runtime at all, and upstream's `backfill-bun-aot-runtime.yml` is gated to
+`stablyai/orca`, so those stay without one.
+
 What made it a hole is narrower than "no lane runs it", which the issue's text implies and which is
 stale: `#399` put `pnpm tc` and the lint verdict on both the PR lane and the release line on 2026-11-12.
 The hole is that **nothing at dispatch time reads those verdicts.** `local/dispatch-release.mjs` checks

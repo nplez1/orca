@@ -257,6 +257,116 @@ jobs:
           ORCA_CODE_QUALITY_BASE: HEAD
         run: node local/gate-lint.mjs
 
+  # Why a matrix job of its own, beside the verdicts: the Bun AOT builder compiles one `orca-runtime`
+  # for the runner's own platform/arch (`process.platform`/`process.arch` name the output in
+  # build-desktop-bun-aot-runtime.mjs), so the darwin x64 slice cannot come from the arm64 runner that
+  # packages it. The files feed two things: the legs bundle them into the app
+  # (`ORCA_BUNDLED_BUN_AOT_RUNTIME`), and `bun-aot-publish` puts the same files on the release — the
+  # URL `bunAotRuntimeDownloadUrl` in src/main/runtime/bun-aot-runtime-download.ts asks for when
+  # Experimental Features downloads the runtime on demand. Until #554 this fork did neither, so the
+  # Experimental Features toggle failed with HTTP 404 on every install.
+  bun-aot-runtime:
+    needs: release-ref
+    # Why read-only: only `bun-aot-publish` writes to the release; this job builds and hands the files
+    # over as workflow artifacts. Holding no token is also why it runs beside the verdict jobs instead
+    # of after them, so its minutes overlap the suite's.
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            runner: macos-15
+            asset: orca-runtime-darwin-arm64
+          - target: darwin-x64
+            runner: macos-15-intel
+            asset: orca-runtime-darwin-x64
+          - target: linux-x64
+            # Same base as upstream's dev-channel Linux build, so the binary is held to the same
+            # glibc floor the linux leg's afterPack check enforces.
+            runner: ubuntu-24.04
+            asset: orca-runtime-linux-x64
+          - target: win32-x64
+            runner: windows-2022
+            asset: orca-runtime-win32-x64.exe
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      RELEASE_VERSION: ${{ needs.release-ref.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        with:
+          install: false
+
+      # Why no pnpm store cache here: setup-node's key is shared with the legs on the same OS, and
+      # this job installs for the host arch only — saving that store under the legs' key would hand
+      # the mac leg an arm64-only store for its `--cpu=current,x64,arm64` install. The install is
+      # beside the verdicts, so a cold one costs no wall clock.
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: package.json
+
+      # Why no lifecycle scripts: the runtime build compiles TypeScript and shells out to a pinned Bun
+      # binary, and nothing it needs is produced by an install script (upstream's backfill lane
+      # installs the same way).
+      - name: Install dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile --ignore-scripts
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+
+      # Why before the build: the binary embeds the CLI version from package.json, and the legs'
+      # afterPack smoke probe requires it to equal the app version they package. A runtime built from
+      # the unstamped tree fails that probe with a version mismatch.
+      - name: Stamp the release version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_VERSION" ]; then
+            echo "::error::release-ref passed no version to this job"
+            exit 1
+          fi
+          node -e "const fs=require('fs');const p=require('./package.json');p.version=process.argv[1];fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')" "$RELEASE_VERSION"
+          echo "Releasing $RELEASE_VERSION"
+
+      - name: Build the Bun AOT runtime for ${{ matrix.target }}
+        uses: ./.github/actions/build-bun-aot-runtime-asset
+
+      # Why an explicit check: the composite action lets its Bun install and its build fail without
+      # failing the job, so a failed compile would leave this leg green with no file — and the legs
+      # would then package whatever the download found, or nothing.
+      - name: Require the built binary and its checksum
+        shell: bash
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          set -euo pipefail
+          for file in ".build/bun-aot-runtime/$ASSET" ".build/bun-aot-runtime/$ASSET.sha256"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::The Bun AOT runtime build produced no $file."
+              exit 1
+            fi
+          done
+          ls -l ".build/bun-aot-runtime/$ASSET" ".build/bun-aot-runtime/$ASSET.sha256"
+
+      - name: Upload the runtime asset for the legs and the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bun-aot-runtime-${{ matrix.target }}
+          path: |
+            .build/bun-aot-runtime/${{ matrix.asset }}
+            .build/bun-aot-runtime/${{ matrix.asset }}.sha256
+          if-no-files-found: error
+          # Why: a "Re-run all jobs" attempt reaches this step again under the same artifact name.
+          overwrite: true
+
   # Why a job of its own, ahead of every leg: the legs upload in parallel into one release, and
   # electron-builder's GitHub publisher creates that release itself when its listing finds none for
   # the tag (electron-publish `GitHubPublisher.getOrCreateRelease`, `publish: always`). Two legs that
@@ -362,10 +472,75 @@ jobs:
             echo "created draft $tag"
           fi
 
+  # Why after `release-draft`: uploading needs the draft to exist, and it needs the write token — which
+  # only a job in the `release` environment gets. The build itself is `bun-aot-runtime`, beside the
+  # verdicts; this job is the small part that puts its files where `bunAotRuntimeDownloadUrl` looks.
+  bun-aot-publish:
+    needs: [release-ref, release-draft, unit-tests, typecheck, lint, bun-aot-runtime]
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 15
+    env:
+      RELEASE_VERSION: ${{ needs.release-ref.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bun-aot-runtime-*
+          path: .build/bun-aot-runtime
+          merge-multiple: true
+
+      - name: Upload the runtime assets into this run's draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_VERSION" ]; then
+            echo "::error::release-ref passed no version to this job"
+            exit 1
+          fi
+          tag="v$RELEASE_VERSION"
+          bash .github/scripts/fork-release-require-draft.sh "$PUBLISH_OWNER/orca" "$tag"
+          for asset in orca-runtime-darwin-arm64 orca-runtime-darwin-x64 orca-runtime-linux-x64 orca-runtime-win32-x64.exe; do
+            for file in ".build/bun-aot-runtime/$asset" ".build/bun-aot-runtime/$asset.sha256"; do
+              if [[ ! -s "$file" ]]; then
+                echo "::error::$file was not built; $tag would carry no runtime an install could download."
+                exit 1
+              fi
+            done
+          done
+          gh release upload "$tag" .build/bun-aot-runtime/orca-runtime-* \
+            --repo "$PUBLISH_OWNER/orca" --clobber
+          # Why read back: an upload that returned 0 but left a name off the release still leaves the
+          # Experimental Features toggle failing with 404, and only the listing says what is there.
+          for attempt in 1 2 3 4 5; do
+            assets="$(gh release view "$tag" --repo "$PUBLISH_OWNER/orca" --json assets --jq '.assets[].name')"
+            missing=0
+            for asset in orca-runtime-darwin-arm64 orca-runtime-darwin-x64 orca-runtime-linux-x64 orca-runtime-win32-x64.exe; do
+              for name in "$asset" "$asset.sha256"; do
+                if ! printf '%s\n' "$assets" | grep -qxF "$name"; then
+                  missing=1
+                fi
+              done
+            done
+            if [ "$missing" = 0 ]; then
+              echo "$tag carries every orca-runtime asset and its checksum"
+              exit 0
+            fi
+            echo "waiting for the uploaded orca-runtime assets to appear (attempt $attempt)"
+            sleep 15
+          done
+          echo "::error::An orca-runtime asset never appeared on $tag; enabling the runtime on that platform still fails with HTTP 404."
+          exit 1
+
   macos:
     # Why the three verdicts are named on every leg and not left to `release-draft`: a gate that hangs
     # off another job's `needs` is silently dropped the day that job's own `needs` change.
-    needs: [release-ref, release-draft, unit-tests, typecheck, lint]
+    needs: [release-ref, release-draft, unit-tests, typecheck, lint, bun-aot-runtime]
     runs-on: macos-15
     environment: release
     env:
@@ -412,6 +587,16 @@ jobs:
       # Why here: electron-builder's beforePack requires out/mobile-web, and the bundle
       # build resolves React Native and Expo from mobile/node_modules.
       - uses: ./.github/actions/install-mobile-dependencies
+
+      # Why both mac slices: the config packages x64 and arm64 from this one arm64 runner, and each
+      # slice's staged runtime has to match its arch (bundled-bun-aot-runtime resolves
+      # orca-runtime-darwin-<arch> from the directory the env var names).
+      - name: Download the Bun AOT runtime binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bun-aot-runtime-darwin-*
+          path: .build/bun-aot-runtime
+          merge-multiple: true
 
       # Why conditional: the signed path needs a Developer ID certificate and notarization
       # credentials, but the update mechanism itself works on an unsigned build — Squirrel
@@ -504,6 +689,10 @@ jobs:
           # where the check's whole round trip (token, handshakes, shell output) costs several times
           # its ~14s local cost. The check stays required; only its deadline moves.
           ORCA_TERMINAL_HOST_BOOT_TIMEOUT_MS: '120000'
+          # Why required: the staged runtime is what the packaged app runs instead of downloading one,
+          # and a slice that silently shipped without it is the 404 this env var exists to prevent.
+          ORCA_BUNDLED_BUN_AOT_RUNTIME: ${{ github.workspace }}/.build/bun-aot-runtime
+          ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME: '1'
         run: |
           # Why unset: an unset secret still defines these as empty strings, and electron-builder
           # reads a defined CSC_LINK as a certificate path — resolving '' against the cwd and
@@ -540,7 +729,7 @@ jobs:
   # Why in parallel with `macos` and `linux`: each leg appends into the draft `release-draft`
   # created, and uploads only names no other leg publishes, so the legs share nothing but the release.
   windows:
-    needs: [release-ref, release-draft, unit-tests, typecheck, lint]
+    needs: [release-ref, release-draft, unit-tests, typecheck, lint, bun-aot-runtime]
     runs-on: windows-2022
     environment: release
     env:
@@ -582,6 +771,13 @@ jobs:
       # Why here: electron-builder's beforePack requires out/mobile-web, and the bundle
       # build resolves React Native and Expo from mobile/node_modules.
       - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Download the Bun AOT runtime binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bun-aot-runtime-win32-*
+          path: .build/bun-aot-runtime
+          merge-multiple: true
 
       - name: Stamp the release version
         shell: bash
@@ -625,6 +821,8 @@ jobs:
       - name: Package and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORCA_BUNDLED_BUN_AOT_RUNTIME: ${{ github.workspace }}/.build/bun-aot-runtime
+          ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME: '1'
         run: |
           pnpm exec electron-builder --config config/electron-builder.np.config.cjs --win `
             --publish always `
@@ -655,7 +853,7 @@ jobs:
   # Why in parallel with the other legs: see `windows`. The undraft is not here either — it is
   # `publish`, which waits for all three.
   linux:
-    needs: [release-ref, release-draft, unit-tests, typecheck, lint]
+    needs: [release-ref, release-draft, unit-tests, typecheck, lint, bun-aot-runtime]
     runs-on: ubuntu-latest
     environment: release
     env:
@@ -711,6 +909,13 @@ jobs:
           sudo apt-get update && sudo apt-get install -y
           python3-gi gir1.2-atspi-2.0 at-spi2-core xclip xdotool rpm
 
+      - name: Download the Bun AOT runtime binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bun-aot-runtime-linux-*
+          path: .build/bun-aot-runtime
+          merge-multiple: true
+
       # Why stamp the version: same reason as the other jobs — every release must compare strictly
       # greater than the last, and all three platforms must agree on it.
       - name: Stamp the release version
@@ -760,6 +965,8 @@ jobs:
       - name: Package and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORCA_BUNDLED_BUN_AOT_RUNTIME: ${{ github.workspace }}/.build/bun-aot-runtime
+          ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME: '1'
         run: |
           node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
           pnpm exec electron-builder --config config/electron-builder.np.config.cjs --linux AppImage deb rpm \
@@ -795,7 +1002,18 @@ jobs:
   #
   # Why the verdicts are named here too: the same reason as on the legs.
   publish:
-    needs: [release-ref, release-draft, unit-tests, typecheck, lint, macos, windows, linux]
+    needs:
+      [
+        release-ref,
+        release-draft,
+        unit-tests,
+        typecheck,
+        lint,
+        bun-aot-publish,
+        macos,
+        windows,
+        linux
+      ]
     runs-on: ubuntu-latest
     environment: release
     timeout-minutes: 15
@@ -850,8 +1068,16 @@ jobs:
               missing=1
             fi
           done
+          for runtime in orca-runtime-darwin-arm64 orca-runtime-darwin-x64 orca-runtime-linux-x64 orca-runtime-win32-x64.exe; do
+            for name in "$runtime" "$runtime.sha256"; do
+              if ! printf '%s\n' "$assets" | grep -qxF "$name"; then
+                echo "::error::$name is missing from $tag; enabling the Bun AOT runtime on that platform fails with HTTP 404."
+                missing=1
+              fi
+            done
+          done
           [ "$missing" = 0 ]
-          echo "$tag carries latest-mac.yml, latest.yml and latest-linux.yml"
+          echo "$tag carries latest-mac.yml, latest.yml, latest-linux.yml and every orca-runtime asset"
 
       # Why the body is checked again here: this is the step that makes the release public, and the
       # body can change between generation and now — a re-run keeps the draft it created, and the
