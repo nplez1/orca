@@ -44,13 +44,6 @@
   "recordedAt": "2026-12-01",
   "entries": [
     {
-      "step": "check:code-quality:changed",
-      "wholeStep": true,
-      "class": "upstream-spawnsync-output-cap",
-      "owner": "local(lint)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12 sync's lint gate. That step diffs the sync branch against origin/main, so the whole 2441-commit import reads as added lines and it hands oxlint one ~15k-path argv; spawnSync then aborts with E2BIG before any file is read, so the step prints no failure line and only wholeStep can cover it. Same entry as every prior sync; prune it with `node local/gate-lint.mjs --prune` on the first run after `git push origin main`, when the base stops spanning upstream."
-    },
-    {
       "step": "check-host-mesh-upstream-seams",
       "wholeStep": true,
       "class": "upstream-spawnsync-output-cap",

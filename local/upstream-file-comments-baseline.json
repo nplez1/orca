@@ -1,9 +1,9 @@
 {
   "note": "Fork comments in upstream-owned files (LOCAL-PATCHES.md). Frozen per-file maxima at or above 5 lines plus the frozen total; both may only shrink. Regenerate with `node local/check-upstream-file-comments.mjs --init`.",
-  "base": "3ab02a344c7a5999fbf8561e486ba73715360be6",
+  "base": "6e11a969b9e84fd5ab8f0fb09a9bf9254faa5891",
   "perFileThreshold": 5,
-  "accepted": "2026-12-20 sync Linux-lane repairs: 7 explanatory comments added to upstream-owned test/source files while adapting them to the fork identity and layout; no rationale paragraph was added above upstream code",
-  "total": 4779,
+  "accepted": "2026-12-21 sync re-measured at merge base 6e11a969b9e: +2 fork comment lines from the sync's resolutions on upstream-owned files",
+  "total": 4781,
   "files": {
     ".github/workflows/e2e.yml": 11,
     ".github/workflows/pr.yml": 7,

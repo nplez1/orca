@@ -103,7 +103,7 @@
 7 src/main/ipc/app.ts
 8 src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts
 3 src/main/ipc/ephemeral-vm/lazy-ephemeral-vm-handlers.ts # the fork's one-shot interrupted-provision flagging at startup (flagInterruptedEphemeralVmProvisioning reads shared/ephemeral-vm-provisioning-attempts.ts, which probes synchronously) joins upstream's one-shot reconcile and lazy group load; the session that never opens the VM UI is the one that must still flag them — LOCAL-PATCHES.md § local(vm)
-1 src/main/ipc/filesystem/access/filesystem-allowed-roots.ts
+2 src/main/ipc/filesystem/access/filesystem-allowed-roots.ts # raised from 1: upstream's new WSL creation-placement loop calls getWorktreePathSettings (readdirSync in the fork's project-folder-placement.ts)
 0 src/main/ipc/filesystem/search/filesystem-search-file-paths.ts
 1 src/main/ipc/filesystem/workspace-path-index-ipc.ts
 6 src/main/ipc/jenkins.ts
@@ -154,7 +154,7 @@
 2 src/main/runtime/terminal/launch/agent-launch-scope-runtime.ts
 1 src/main/runtime/terminal/launch/terminal-workspace-scope.ts
 1 src/main/runtime/workspaces/creation/runtime-local-worktree-create.ts
-1 src/main/runtime/workspaces/task-folder/plain-folder-task-folder-plan.ts # raised from 0: upstream's new folder plan reaches the fork's placement probe
+2 src/main/runtime/workspaces/task-folder/plain-folder-task-folder-plan.ts # raised from 0 (1 in the 2026-12-20 sync, 2 in 2026-12-21): upstream's folder plan and its member root-filesystem guard reach the fork's placement probe
 1 src/main/session-summary/session-summary-agent-cli-fold-brain.ts
 1 src/main/session-summary/session-summary-host-service.ts
 4 src/main/session-summary/session-summary-scratch.ts

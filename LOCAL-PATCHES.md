@@ -4105,6 +4105,12 @@ section stays readable. `tests/tools/fork-process-docs.test.mjs` holds the three
     the repair); the identity-sweep report-only baseline was re-frozen at 1131 (was 1119) after
     upstream's new official-Orca coexistence readers/tests and Windows `Orca.exe` provider fixtures;
     the deleted-fork-tests baseline was re-keyed to this sync range (0 paths, 0 cases).
+  - **Lint ratchets re-based at the new merge base.** `check-upstream-file-comments` re-measured
+    with `--init --base 6e11a969b9e --accept` (4781, +2 resolution comments on upstream-owned files,
+    311 per-file entries) and the stale whole-step `check:code-quality:changed` known-red entry
+    pruned; `check:main-sync-fs-ratchet` pruned to 1782 rows; two
+    `config/main-blocking-helper-baseline.fork.txt` rows raised 1→2 because upstream's new
+    creation-placement code reaches the fork's `getWorktreePathSettings` placement probe.
   - **Opened clean:** `post-sync.mjs` passed 16 of 18 rows with 2 info, `pnpm tc` and oxlint are
     green on the merged tip, and the early Linux lane was dispatched on the candidate.
 
