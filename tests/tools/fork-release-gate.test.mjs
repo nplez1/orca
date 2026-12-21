@@ -345,12 +345,15 @@ describe('every release ships the Bun AOT runtime the Experimental Features togg
       const download = steps.findIndex((step) =>
         String(step.uses ?? '').startsWith('actions/download-artifact@')
       )
-      const upload = steps.find((step) => String(step.run ?? '').includes('--publish always'))
+      const upload = steps.findIndex((step) => String(step.run ?? '').includes('--publish always'))
 
       expect(download, leg).toBeGreaterThan(-1)
       expect(steps[download].with?.pattern, leg).toContain('bun-aot-runtime-')
-      expect(upload?.env?.ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME, leg).toBe('1')
-      expect(upload?.env?.ORCA_BUNDLED_BUN_AOT_RUNTIME, leg).toContain('.build/bun-aot-runtime')
+      expect(download, leg).toBeLessThan(upload)
+      expect(upload).toBeGreaterThan(-1)
+      const uploadStep = steps[upload]
+      expect(uploadStep?.env?.ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME, leg).toBe('1')
+      expect(uploadStep?.env?.ORCA_BUNDLED_BUN_AOT_RUNTIME, leg).toContain('.build/bun-aot-runtime')
     }
   })
 
