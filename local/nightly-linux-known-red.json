@@ -1,6 +1,20 @@
 {
   "note": "Tests that fail on the Linux runner for reasons that do not exist on this Mac. The Mac allowlist (unit-known-red.json) does NOT transfer: it names this machine's environment, and the nightly runs ubuntu-24.04-arm. An entry here is a claim with evidence, not a mute button — check it with `node local/check-nightly-linux-parity.mjs --failures <downloaded-artifacts>`, which fails on any red that is not listed and reports a listed test that passed as prunable. An entry stores Vitest's full name, describe chain included, and pins the cause with `match`; a bare title no longer absorbs anything, and an entry with no `match` that is not `flaky: true` is a problem. The 2026-11-05 upstream move of this file (2f217b4d0dd) left its entry naming a path no report contains, so the red it exists to absorb was not being absorbed at all until #317 corrected the path, the name and the cause together. 2026-11-24: pruned 5 entries, which empties `entries`, because upstream #46786 (2cffdeda72c) deleted all four spec files they named — the daemon history-recovery, headless offscreen browser, queued-stop row and updater prerelease-feed suites. Three were upstream environment reds. The two updater cases were the fork's own REST-list-first delay cases: `local/sync/upstream-deleted-fork-tests-baseline.json` accepts the file's retirement; ten of its cases are re-homed in `src/main/updater/releases/updater-fork-feed.test.ts`, but the whole REST-list-first delay describe block is absent there — the two titles listed above and the newest-past-the-delay and no-feed-timestamp cases with them — so the fork's delay coverage is gone rather than re-homed. Nothing is left to absorb, so an empty `entries` is the fail-closed state rather than a widening: with nothing listed, every Linux shard red fails its job until a red is classified with evidence. Each pruned entry keeps the `match` and `flaky` it was recorded with, so a re-add does not have to re-derive the cause, and an entry naming a file this tree no longer has is exactly what `tests/tools/unit-gate.test.mjs` fails on — which is why the five are recorded here rather than still listed.",
-  "entries": [],
+  "entries": [
+    {
+      "file": "src/main/native-chat/agent-session-wire/host/structured-agent-session-focus-chat.performance.test.ts",
+      "test": "focusing a warm idle Claude chat does zero fs, RPC, or SQLite reads at N and 10N saved chats and turns (#69798)",
+      "class": "linux-load-bound-sql-counter",
+      "owner": "upstream",
+      "flaky": true,
+      "firstSeen": "2026-12-21",
+      "evidence": "Failed on GitHub's ubuntu-24.04-arm runner in sync-candidate lane run 50774593559 (nplez1/orca @a41a0af0cfc, shard 13/32): the perf probe counted one SQLite read at size 100 where it requires zero. The suite is upstream-owned (#69798), the tree's code is identical to lane runs 50767110593 / 50771069389 / 50772802005 where all 32 shards passed, and it passed on the local macOS unit gate at the same revision, so the +1 is a counter race under the loaded runner rather than a code change.",
+      "exit": "Remove when the probe passes three consecutive sync-candidate lanes on the same revision, or when the measurement ignores background SQLite reads.",
+      "match": "sql: 1 \\} to deeply equal",
+      "commit": "a41a0af0cfc",
+      "reason": "classified against the 2026-12-21 release candidate; observed only in lane run 50774593559"
+    }
+  ],
   "prunedSince": [
     {
       "file": "src/main/browser/element-grab/grab-capture-clean.electron.test.ts",
