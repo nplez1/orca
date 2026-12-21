@@ -283,6 +283,8 @@ jobs:
             runner: macos-15-intel
             asset: orca-runtime-darwin-x64
           - target: linux-x64
+            # Same base as upstream's dev-channel Linux build, so the binary is held to the same
+            # glibc floor the linux leg's afterPack check enforces.
             runner: ubuntu-24.04
             asset: orca-runtime-linux-x64
           - target: win32-x64
@@ -302,11 +304,14 @@ jobs:
         with:
           install: false
 
+      # Why no pnpm store cache here: setup-node's key is shared with the legs on the same OS, and
+      # this job installs for the host arch only — saving that store under the legs' key would hand
+      # the mac leg an arm64-only store for its `--cpu=current,x64,arm64` install. The install is
+      # beside the verdicts, so a cold one costs no wall clock.
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: package.json
-          cache: pnpm
 
       # Why no lifecycle scripts: the runtime build compiles TypeScript and shells out to a pinned Bun
       # binary, and nothing it needs is produced by an install script (upstream's backfill lane
@@ -359,6 +364,8 @@ jobs:
             .build/bun-aot-runtime/${{ matrix.asset }}
             .build/bun-aot-runtime/${{ matrix.asset }}.sha256
           if-no-files-found: error
+          # Why: a "Re-run all jobs" attempt reaches this step again under the same artifact name.
+          overwrite: true
 
   # Why a job of its own, ahead of every leg: the legs upload in parallel into one release, and
   # electron-builder's GitHub publisher creates that release itself when its listing finds none for

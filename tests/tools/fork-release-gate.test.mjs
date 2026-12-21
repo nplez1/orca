@@ -341,19 +341,37 @@ describe('every release ships the Bun AOT runtime the Experimental Features togg
 
   it('bundles the runtime into each packaged app rather than leaving it to that download', () => {
     for (const leg of LEGS) {
-      const upload = RELEASE.jobs[leg].steps.find((step) =>
-        String(step.run ?? '').includes('--publish always')
+      const steps = RELEASE.jobs[leg].steps
+      const download = steps.findIndex((step) =>
+        String(step.uses ?? '').startsWith('actions/download-artifact@')
       )
+      const upload = steps.find((step) => String(step.run ?? '').includes('--publish always'))
 
+      expect(download, leg).toBeGreaterThan(-1)
+      expect(steps[download].with?.pattern, leg).toContain('bun-aot-runtime-')
       expect(upload?.env?.ORCA_REQUIRE_BUNDLED_BUN_AOT_RUNTIME, leg).toBe('1')
       expect(upload?.env?.ORCA_BUNDLED_BUN_AOT_RUNTIME, leg).toContain('.build/bun-aot-runtime')
     }
+  })
+
+  it('stamps the version before the runtime embeds it', () => {
+    const steps = RELEASE.jobs['bun-aot-runtime'].steps
+    const stamp = steps.findIndex((step) =>
+      String(step.run ?? '').includes('if [ -z "$RELEASE_VERSION" ]; then')
+    )
+    const build = steps.findIndex(
+      (step) => step.uses === './.github/actions/build-bun-aot-runtime-asset'
+    )
+
+    expect(stamp).toBeGreaterThan(-1)
+    expect(stamp).toBeLessThan(build)
   })
 
   it('refuses to undraft a release missing a runtime asset, where the toggle would 404', () => {
     const scripts = runScripts({ jobs: { job: RELEASE.jobs.publish } }).join('\n')
 
     for (const asset of ORCA_RUNTIME_ASSETS) {
+      expect(scripts, asset).toContain(asset)
       expect(scripts.indexOf(asset), asset).toBeLessThan(scripts.indexOf('--draft=false'))
     }
   })
