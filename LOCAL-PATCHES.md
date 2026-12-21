@@ -4113,6 +4113,15 @@ section stays readable. `tests/tools/fork-process-docs.test.mjs` holds the three
     creation-placement code reaches the fork's `getWorktreePathSettings` placement probe.
   - **Opened clean:** `post-sync.mjs` passed 16 of 18 rows with 2 info, `pnpm tc` and oxlint are
     green on the merged tip, and the early Linux lane was dispatched on the candidate.
+  - **Review and gates.** Review gate PASS at `a43211825246`: 8 fine sweep slices, 7 findings
+    adjudicated by Opus 5.5 at high, 4 delta rounds (the last two clean; 0 BLOCKER, 0 SHOULD-FIX
+    open; 4 NITs recorded in the manifest), `gate-unit` PASS (`46882 passed; 0 failed`), `gate-lint`
+    PASS with 1 known red (`check-host-mesh-upstream-seams`, which passes once `origin/main` carries
+    the sync), `pnpm tc` clean, `verify-packaged-bundle` PASS. The early Linux lane found 18 reds on
+    the candidate — all fixed in the repair commits — and the background-polling test was made
+    deterministic in `c3ea2c20467`; the load-bound flakes are back in `local/unit-known-red.json`
+    (13 entries plus the EPERM teardown headline) and the native-chat focus perf probe is classified
+    in `local/nightly-linux-known-red.json`.
 
 - **2026-12-20 — merge of upstream `3ab02a344c7` (1,846 commits) into the release line, from
   `ac05cc91c68`** (merge base `9f742836168`, rollback tag `archive/pre-sync-ac05cc91c68`, merge commit
