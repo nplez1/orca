@@ -413,7 +413,7 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       renderBody: ({ accountOwnerKey, readsOwnerLocalAccounts, remoteCliUsage }) =>
         readsOwnerLocalAccounts ? (
           <MistralVibeAccountsSection key={`mistral-vibe:${accountOwnerKey}`} remote={null} />
-        ) : remoteCliUsage ? (
+        ) : remoteCliUsage?.rateLimits?.mistralVibe ? (
           <MistralVibeAccountsSection
             key={`mistral-vibe:${accountOwnerKey}`}
             remote={remoteCliUsage}
