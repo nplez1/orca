@@ -70,7 +70,7 @@ describe('REVIEWER, read as the object literal it is', () => {
   const source = `export const REVIEWER = {
   provider: 'claude',
   alias: 'opus',
-  name: 'Opus 5.5',
+  name: 'Opus 5.6',
   thinking: 'high'
 }
 export const OTHER = 1
@@ -78,7 +78,7 @@ export const OTHER = 1
 
   it('extracts the literal without the rest of the module', () => {
     const identity = reviewerIdentity(source)
-    expect(identity).toContain('Opus 5.5')
+    expect(identity).toContain('Opus 5.6')
     expect(identity).not.toContain('OTHER')
   })
 

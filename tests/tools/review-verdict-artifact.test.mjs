@@ -126,7 +126,8 @@ describe('whether an artifact clears the merge', () => {
   it('refuses an artifact written by another reviewer or at another reasoning level', () => {
     expect(artifactProblem(artifact({ reviewer: 'claude/sonnet' }))).toMatch(/records the reviewer/)
     expect(artifactProblem(artifact({ thinking: 'low' }))).toMatch(/ran at "low"/)
-    expect(artifactProblem(artifact({ reviewer: 'Opus 5.5' }))).toBeNull()
+    expect(artifactProblem(artifact({ reviewer: 'Opus 5.5' }))).toMatch(/records the reviewer/)
+    expect(artifactProblem(artifact({ reviewer: 'Opus 5.6' }))).toBeNull()
   })
 })
 

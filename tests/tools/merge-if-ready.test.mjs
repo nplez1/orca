@@ -342,7 +342,7 @@ describe('the decision', () => {
 
   // The named regression: prose in the PR body is not an input to this decision.
   it('does not merge on a PR body claim line', () => {
-    const claim = 'Reviewed by Opus 5.5, high: R1 (2 blocking fixed), delta clean on R2'
+    const claim = 'Reviewed by Opus 5.6, high: R1 (2 blocking fixed), delta clean on R2'
     const decision = evaluateMerge({ ...ready({ artifact: null }), body: claim })
     expect(decision.merge).toBe(false)
     expect(decision.refusals).toEqual([

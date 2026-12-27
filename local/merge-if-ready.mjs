@@ -6,7 +6,7 @@
 // file a bot or a gate wrote, and a missing input refuses rather than defaulting (§5: a missing or
 // unparseable `doneMeans` refuses; it never defaults to `auto`).
 //
-// Why the PR body is never read: a claim line is prose the implementer writes, so "Reviewed by Opus 5.5",
+// Why the PR body is never read: a claim line is prose the implementer writes, so "Reviewed by Opus 5.6",
 // tells the gate what its author wanted it to believe. Only the reviewer's artifact counts, stored by
 // revision beside the gate markers (`local/review-verdict-artifact.mjs`).
 //
