@@ -5831,7 +5831,7 @@ instead of a person). Pi's `tool_call` event can block, so pi gets the same two 
 2. **The per-call gate.** A managed extension, written by the fork module below and passed as
    `--extension`, lets `read`/`grep`/`find`/`ls` through (layer 1 bounded those), answers a `bash` call
    from the read-only policy, and refuses **everything else** — an extension's own tool, a subagent —
-   returning `{ block: true, reason: LOOK_AROUND_REFUSAL }`, pi's own contract and the same refusal
+   returning `{ block: true, reason }`, pi's own contract and the same refusal
    text a blocked Claude run gives its owner. Denying by default is deliberate: `--tools` bounds Pi's
    own built-ins, but a look run still loads the user's extensions, and nothing in the tree says
    `--tools` also removes tools those register. It is the answer `lookAroundToolDecision` already gives
@@ -5924,6 +5924,35 @@ the cheap fork version.
 so every tidy-up on such a host fails with `TIDY_UP_FAILURES.couldNotStart` and no cause — the half
 this patch turned on is also the half that inherits the trap. Left alone here because it is a second
 runner and a second upstream anchor; the same one-line treatment is the follow-up.
+
+**The reads Pi gets beyond the policy (2026-12-26).** The gate used to answer every refused command with
+`LOOK_AROUND_REFUSAL`, dropping the reason the mirrored policy had just worked out, so a run that wrote
+double quotes was never told so and tried variants. Between 2026-11 and 2026-12, 1,128 of 4,743 shell
+commands in this owner's look runs were refused, nearly all of them reads. Two changes, both in fork files:
+
+- The gate returns the policy's own reason. A tool that is not `bash`, or a command it cannot read, still
+  gets `LOOK_AROUND_REFUSAL`.
+- `src/main/pi/fork-read-only-gate-reads.ts` allows a listed set of further reads: `date`, `pwd`, `echo`;
+  `cd <absolute path>` and `git -C <absolute path>`; `ls`, `wc`, `head`, `tail` and `grep` with listed
+  flags (Pi's own `read`, `grep` and `ls` reach the same files); `gh release list|view`,
+  `gh search prs|issues`, and `gh api repos/…` with only `--jq` and `--paginate`; double quotes around text
+  no shell expands; and one pipe, ending a command, into `head`, `tail` or `wc`. Replaying the 1,128 allows 958.
+
+`cd` and `git -C` let a run read a repository other than its own folder's, and git honours that
+repository's config, which can name a program to run. A branch can carry a bare repository as ordinary
+files, and with a relative `core.hooksPath` (husky's, so this repository's) a hook is a checked-out file
+that `git status` runs when it refreshes the index, so a checkout is enough to plant either. The gate
+therefore sets `safe.bareRepository=explicit`, `core.fsmonitor=false`, `core.hooksPath=/dev/null` and
+`GIT_OPTIONAL_LOCKS=0` in its process's environment, which every git the run starts inherits and no
+repository can override (git 2.38 or later for the first). Two things are left. A hostile `.git` folder, which git never checks out, so it would have to come from an
+unpacked archive. And a repository whose owner configured a filter, a diff driver or an `include.path` that
+points at a checked-out file, as husky does for hooks: driver names are arbitrary, so no fixed setting covers
+them. This repository configures none. A command the model runs
+also gets a two-minute limit, because a read of a device or a pipe may never end.
+
+Claude and Codex runs keep the policy as upstream wrote it, and so does Pi on Windows. The mirror and its
+pinned hash are unchanged, so a sync still re-mirrors `fork-read-only-gate.ts` first. Tests:
+`src/main/pi/fork-read-only-gate-reads.test.ts`.
 
 **Deliberately not done here.** A read scoped to the bot's home folder would be strictly better than
 Claude's anywhere-read, but the first patch matches Claude rather than exceeding it. And

@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { LOOK_AROUND_REFUSAL, lookAroundCommandAllowed } from '../bots/bot-look-around-policy'
+import {
+  LOOK_AROUND_REFUSAL,
+  lookAroundCommandAllowed,
+  lookAroundCommandRefusal
+} from '../bots/bot-look-around-policy'
 import { PI_LOOK_AROUND_GATE_EXTENSION_SOURCE } from './fork-read-only-gate'
 
 type Handler = (event: unknown) => unknown
@@ -113,7 +117,6 @@ const REFUSED_ARGUMENT_CASES = [
 const REFUSED_COMMANDS = [
   'gh pr merge 12',
   'gh pr merge --squash',
-  'gh api -XPOST /repos/a/b/merges',
   'gh pr list --repo=evil.com/a/b',
   'gh pr list -Rhost/o/r',
   'gh pr list --web',
@@ -134,7 +137,6 @@ const REFUSED_COMMANDS = [
   'gh pr list; rm -rf /',
   'git show | tee /tmp/out',
   'rm -rf /',
-  'echo "hello"',
   '',
   '   ',
   "unbalanced 'quote"
@@ -217,8 +219,9 @@ describe('the look-around gate Pi loads', () => {
   })
 
   it.each(REFUSED_COMMANDS)('%j is refused exactly as the policy refuses it', async (command) => {
-    expect(lookAroundCommandAllowed(command)).toBe(false)
-    expect(await blocks(command)).toBe(true)
+    const reason = lookAroundCommandRefusal(command)
+    expect(reason).not.toBeNull()
+    expect(await toolCall(command)).toEqual({ block: true, reason })
   })
 
   it('leaves the tools the launch already bounded alone', async () => {
@@ -248,14 +251,22 @@ describe('the look-around gate Pi loads', () => {
       reason: LOOK_AROUND_REFUSAL
     })
     expect(await toolCall('git status')).toBeUndefined()
-    expect(await toolCall('git push')).toEqual({ block: true, reason: LOOK_AROUND_REFUSAL })
+    expect(await toolCall('git push')).toEqual({
+      block: true,
+      reason: lookAroundCommandRefusal('git push')
+    })
   })
 
   it('holds a command typed with ! to the same policy', async () => {
     const { userBash } = gate()
     expect(await userBash({ command: 'git status' })).toBeUndefined()
     expect(await userBash({ command: 'git push' })).toEqual({
-      result: { output: LOOK_AROUND_REFUSAL, exitCode: 1, cancelled: true, truncated: false }
+      result: {
+        output: lookAroundCommandRefusal('git push'),
+        exitCode: 1,
+        cancelled: true,
+        truncated: false
+      }
     })
     expect(await userBash({})).toMatchObject({ result: { exitCode: 1 } })
   })

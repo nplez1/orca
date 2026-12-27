@@ -4,11 +4,12 @@
 // the policy; the unit test runs it against `lookAroundCommandRefusal` for every read path the policy
 // declares and pins the text it mirrors - `bot-look-around-policy.ts`'s decision and the
 // `bot-look-around-shell-syntax.ts` module it reads its words and refusals from - so a change to either
-// trips a red here.
+// trips a red here. The reads it allows beyond the policy are `fork-read-only-gate-reads.ts`.
 import { LOOK_AROUND_REFUSAL } from '../bots/bot-look-around-policy'
 import { CHAT_APP_READ_COMMANDS } from './fork-read-only-gate-chat-apps'
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { writePiExtensionFile } from './rpc/launch/pi-extension-file'
+import { PI_LOOK_AROUND_EXTRA_READS_SOURCE } from './fork-read-only-gate-reads'
 import { PI_LOOK_AROUND_WINDOWS_GATE_SOURCE } from './fork-read-only-gate-windows'
 
 export const PI_LOOK_AROUND_GATE_EXTENSION_FILE = 'orca-look-around-gate.ts'
@@ -267,7 +268,7 @@ function partRefusal(part, shell) {
   if (!path) {
     const end = rest.findIndex((word) => !/^[a-z][a-z-]*$/.test(word))
     const subcommand = rest.slice(0, Math.min(3, end === -1 ? 3 : end))
-    return notARead('"' + [program, ...subcommand].join(' ') + " isn't a read")
+    return notARead('"' + [program, ...subcommand].join(' ') + '" isn\\'t a read')
   }
   const name = [program, ...path].join(' ')
   const args = rest.slice(path.length)
@@ -300,24 +301,18 @@ function lookAroundCommandRefusal(command, shell = 'bash') {
   for (const part of parts) {
     const refusal = partRefusal(part, shell)
     if (refusal !== null) {
-      const selector = SELECTOR_FLAG.exec(part)?.[0]
-      if (selector) {
-        // Named by the flag alone: no refusal may echo the part, or the word a shell check quotes.
-        return notARead('"' + selector + '" makes this more than a read of this Orca')
-      }
-      return parts.length > 1 ? refusal + ' Refused part: ' + (part || '(empty)') : refusal
+      return refusalFor(part, refusal, parts.length)
     }
   }
   return null
 }
 
-function allowed(command, shell = 'bash') {
-  return lookAroundCommandRefusal(command, shell) === null
-}
+${PI_LOOK_AROUND_EXTRA_READS_SOURCE}
 
 const BOUNDED_TOOLS = new Set(['read', 'grep', 'find', 'ls'])
 
 export default function (pi) {
+  hardenGit(process.env)
   pi.on('tool_call', async (event) => {
     const toolName = event && typeof event.toolName === 'string' ? event.toolName : null
     if (toolName !== null && BOUNDED_TOOLS.has(toolName)) {
@@ -329,15 +324,21 @@ export default function (pi) {
       toolName === 'bash' && event.input && typeof event.input.command === 'string'
         ? event.input.command
         : null
-    return command !== null && allowed(command) ? undefined : { block: true, reason: REFUSAL }
+    // The reason names what was refused, so the run fixes its command instead of retrying variants.
+    const refusal = command === null ? REFUSAL : gateRefusal(command)
+    if (refusal !== null) {
+      return { block: true, reason: refusal }
+    }
+    return limitTime(event.input)
   })
   // Nobody types in a look run, but a command that arrives that way is held to the same policy.
   pi.on('user_bash', async (event) => {
     const command = event && typeof event.command === 'string' ? event.command : null
-    if (command !== null && allowed(command)) {
+    const refusal = command === null ? REFUSAL : gateRefusal(command)
+    if (refusal === null) {
       return undefined
     }
-    return { result: { output: REFUSAL, exitCode: 1, cancelled: true, truncated: false } }
+    return { result: { output: refusal, exitCode: 1, cancelled: true, truncated: false } }
   })
 }
 `
