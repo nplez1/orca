@@ -242,6 +242,13 @@ function prepare(options) {
     }
   }
   const notes = { preconditionWaiver: waiver }
+  if (options.adjudicate || options.delta) {
+    const swapped = syncReviewerProblems(reviewState(syncDirFor(options)))
+    if (swapped.length) {
+      console.error(`release-review: refusing to prepare — ${swapped[0]}`)
+      return 1
+    }
+  }
   if (options.adjudicate) {
     const state = reviewState(syncDirFor(options))
     const findings = options.findings
@@ -384,20 +391,37 @@ function status(state) {
   return state.slices.every((entry) => entry.report.status === 'reported') ? 0 : 1
 }
 
+/** A packet prepared for another reviewer, as a list of problems. One that names none is older than the field. */
+export function reviewerSwapProblems(packet) {
+  const stale = ['provider', 'alias', 'name', 'thinking'].filter(
+    (key) => packet.reviewer?.[key] !== REVIEWER[key]
+  )
+  return packet.reviewer && stale.length
+    ? [
+        `the packet was prepared for another reviewer (${stale.join(', ')} differ); prepare it again`
+      ]
+    : []
+}
+
+/**
+ * Why the sync packet too: the manifest names the reviewer the sync packet was prepared for, so a round
+ * added under one from before a reviewer swap is paid for and then refused by the release gate.
+ */
+export function syncReviewerProblems(state) {
+  const { dir, packet } = state.rounds[0]
+  return reviewerSwapProblems(packet).length
+    ? [
+        `the sync packet was prepared for ${packet.reviewer.name} at ${packet.reviewer.thinking}, and reviews now run on ${REVIEWER.name} at ${REVIEWER.thinking}; move ${dir} aside and prepare the sync again`
+      ]
+    : []
+}
+
 /**
  * Why refuse before spending: the reviewer reads the working tree while the prompt names a revision, so
  * a dirty tree or a moved HEAD means the answers describe a tree nobody will release.
  */
 function runProblems(packet) {
-  const problems = []
-  const stale = ['provider', 'alias', 'name', 'thinking'].filter(
-    (key) => packet.reviewer?.[key] !== REVIEWER[key]
-  )
-  if (packet.reviewer && stale.length) {
-    problems.push(
-      `the packet was prepared for another reviewer (${stale.join(', ')} differ); prepare it again`
-    )
-  }
+  const problems = reviewerSwapProblems(packet)
   const dirty = git(repoRoot, ['status', '--porcelain', '--untracked-files=no'])
     .split('\n')
     .filter(Boolean)
@@ -445,6 +469,9 @@ async function run(options) {
   const state = packetKind === 'sync' ? reviewState(syncDir) : null
   const packet = state ? state.rounds.at(-1).packet : loadPacket(syncDir)
   const blocked = runProblems(packet)
+  if (state && state.rounds.length > 1) {
+    blocked.push(...syncReviewerProblems(state))
+  }
   if (packetKind === 'delta') {
     blocked.push(...deltaRunProblems(syncDir, options))
   }
