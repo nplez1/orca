@@ -122,18 +122,9 @@ class OrchestrationDbCore {
 
   private open(dbPath: string): void {
     this.db = new Database(dbPath, { timeout: 5000 })
-    // First, so opening beside another connection's checkpoint waits rather than failing.
-    this.db.pragma('busy_timeout = 5000')
-    // Before WAL and any table, so a new file returns free pages in bounded steps; an existing one needs a VACUUM.
-    this.db.pragma('auto_vacuum = INCREMENTAL')
-    this.db.pragma('journal_mode = WAL')
-    this.db.pragma('synchronous = NORMAL')
-    // Truncate the WAL back to 8 MiB after a checkpoint, as the other app databases do; otherwise it stays at its high-water size.
-    this.db.pragma('journal_size_limit = 8388608')
-    // fork-comment-ok: before any DDL, a newer build owns this schema and missing tables would be a write.
+    // fork-comment-ok: first, before any write, because a newer build may own this database.
     assertOrchestrationSchemaNotNewer(this.db)
-    // Savepoint journals otherwise need a temp file; a full or unwritable temp dir then aborts the whole transaction (#38123).
-    this.db.pragma('temp_store = MEMORY')
+    // First, so opening beside another connection's checkpoint waits rather than failing.
     // auto_vacuum before WAL and any table so a new file returns free pages in bounded steps.
     // Truncate WAL back to 8 MiB after checkpoint; temp_store=MEMORY avoids temp-dir failures (#38123).
     // Keep hot B-tree pages resident (32 MiB); avoid mmap_size which conflicts with Windows quit-time

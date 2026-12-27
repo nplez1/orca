@@ -22,7 +22,6 @@ import { LinearAccountSettings } from '@/components/bots/linear/LinearAccountSet
 import { SlackWorkspacesSettings } from '@/components/bots/slack/SlackWorkspacesSettings'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHostBots } from '@/lib/bot-catalog'
 import { useBotHostOrcaAccount } from '@/lib/bot-host-orca-account'
@@ -189,7 +188,7 @@ function ComputerConnectors({
                       bots
                     )
                   : connector.id === 'github' && appLogin && !bots.some((bot) => bot.github)
-                    ? translate('settings.bots.githubActsAs', 'Bots act as {{login}}', {
+                    ? t('settings.bots.githubActsAs', 'Bots act as {{login}}', {
                         login: appLogin
                       })
                     : shown

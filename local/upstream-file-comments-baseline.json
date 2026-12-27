@@ -3,7 +3,7 @@
   "base": "6e11a969b9e84fd5ab8f0fb09a9bf9254faa5891",
   "perFileThreshold": 5,
   "accepted": "2026-12-21 sync re-measured at merge base 6e11a969b9e: +2 fork comment lines from the sync's resolutions on upstream-owned files",
-  "total": 4781,
+  "total": 4778,
   "files": {
     ".github/workflows/e2e.yml": 11,
     ".github/workflows/pr.yml": 7,
