@@ -8,6 +8,7 @@ import { runProcessSync } from '@orca/process-host'
 import { scanAstGrep } from '../../static-analysis/structural-scan/ast-grep-scan.mjs'
 import { resolvePullRequestDiffBase } from '../../git/pr-diff-base/git-pull-request-diff-base.mjs'
 import { resolveOxlintInvocation } from '../../tool-invocation/oxlint-cli-invocation.mjs'
+import { readPatchByFile } from './added-line-diff-batch.mjs'
 import { createExistingTypeAssertionMatcher } from '../../static-analysis/type-assertion-budget/existing-type-assertions.mjs'
 import {
   JS_PLUGINS_CONFIG,
@@ -224,6 +225,7 @@ export function collectAddedLineRanges(
     runGit(root, ['ls-files', '--others', '--exclude-standard', '-z'])
   )
   const rangesByFile = new Map()
+  const patchByFile = readPatchByFile(root, comparisonBase, renamedSources)
 
   for (const file of changedFiles) {
     if (!includePath(file) || !existsSync(path.join(root, file))) {
@@ -231,16 +233,18 @@ export function collectAddedLineRanges(
     }
     const source = renamedSources.get(file)
     const paths = source ? [source, file] : [file]
-    const diff = runGit(root, [
-      '--literal-pathspecs',
-      'diff',
-      '--find-renames',
-      '--unified=0',
-      '--no-color',
-      comparisonBase,
-      '--',
-      ...paths
-    ])
+    const diff =
+      patchByFile.get(file) ??
+      runGit(root, [
+        '--literal-pathspecs',
+        'diff',
+        '--find-renames',
+        '--unified=0',
+        '--no-color',
+        comparisonBase,
+        '--',
+        ...paths
+      ])
     const ranges = parseAddedLineRanges(diff)
     if (ranges.length > 0) {
       rangesByFile.set(file, ranges)

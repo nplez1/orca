@@ -8078,3 +8078,20 @@ and that the allowance expires when the next sync moves the base past it (the to
 4773). The new fork test `src/main/acp/launch/acp-kept-temp-folders-root-race.test.ts` pins both
 halves — the retry (it fails with the exact CI `ENOENT` without the fix) and the serialized release
 order (it fails if `runKeyedSerializedOperation` is removed from either call site).
+
+### `local(lint)`: the changed-code gate reads its patch once, not once per file
+
+`check-changed-code-quality.mjs` started one `git diff` per changed file, so its cost was process
+startup times the size of the branch. During upstream syncs that outlasted the 180 s limit of pi's
+verify-after-edit, which ran it after each edit: 119 timeouts in the 60 days to 2026-12-26. Measured
+on this machine, about 1,650 changed files went from 24.7 s to 6.0 s, and an 11,000-file diff, which had
+not finished at a 95 s cutoff, took 18.8 s.
+
+`added-line-diff-batch.mjs` (fork-owned, beside the gate) reads one patch and splits it by file. A path
+git quotes, a patch git cannot produce, and a rename whose old path the gate does not check all fall
+back to upstream's per-file diff. The last one matters: upstream counts such a file as entirely new, and
+the combined patch would show only the lines the rename changed. The added-line ranges were
+byte-identical to upstream's on a 1,586-file and a 4,548-file diff.
+
+Anchors in the upstream file: the `readPatchByFile` import, the `patchByFile` constant, and
+`patchByFile.get(file) ??` in front of the per-file `runGit` call in `collectAddedLineRanges`.
