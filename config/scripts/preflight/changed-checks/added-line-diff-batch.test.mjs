@@ -62,6 +62,22 @@ describe('added-line diff batch', () => {
     })
   })
 
+  it('counts a file renamed in from outside the checked paths as entirely new', () => {
+    const body = Array.from({ length: 20 }, (_, i) => `export const v${i} = ${i}\n`).join('')
+    const { root, base } = repository({ 'cloud/moved.ts': body, 'notes.txt': `${body}// notes\n` })
+    mkdirSync(path.join(root, 'src'))
+    renameSync(path.join(root, 'cloud/moved.ts'), path.join(root, 'src/moved.ts'))
+    renameSync(path.join(root, 'notes.txt'), path.join(root, 'src/notes.ts'))
+    writeFileSync(path.join(root, 'src/notes.ts'), `${body}export const added = 1\n`)
+    git(root, 'add', '-A')
+
+    const { rangesByFile } = collectAddedLineRanges(root, base)
+    expect(Object.fromEntries(rangesByFile)).toEqual({
+      'src/moved.ts': [{ start: 1, end: 20 }],
+      'src/notes.ts': [{ start: 1, end: 21 }]
+    })
+  })
+
   it('leaves a path git had to quote for the caller to diff on its own', () => {
     const { root, base } = repository({ 'src/é.ts': 'one\n', 'src/a.ts': 'one\n' })
     writeFileSync(path.join(root, 'src/é.ts'), 'two\n')
@@ -78,6 +94,7 @@ describe('added-line diff batch', () => {
       '@@ -1 +1,2 @@',
       '-old',
       '+diff --git a/x b/x',
+      '+one\rdiff --git a/y b/y',
       '+++ b/not-a-file',
       ''
     ].join('\n')

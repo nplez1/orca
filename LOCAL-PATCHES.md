@@ -8088,8 +8088,10 @@ on this machine, about 1,650 changed files went from 24.7 s to 6.0 s, and an 11,
 not finished at a 95 s cutoff, took 18.8 s.
 
 `added-line-diff-batch.mjs` (fork-owned, beside the gate) reads one patch and splits it by file. A path
-git quotes, or a patch git cannot produce, falls back to upstream's per-file diff, so the added-line
-ranges are the same: byte-identical on a 1,586-file and a 4,548-file diff with renames.
+git quotes, a patch git cannot produce, and a rename whose old path the gate does not check all fall
+back to upstream's per-file diff. The last one matters: upstream counts such a file as entirely new, and
+the combined patch would show only the lines the rename changed. The added-line ranges were
+byte-identical to upstream's on a 1,586-file and a 4,548-file diff.
 
 Anchors in the upstream file: the `readPatchByFile` import, the `patchByFile` constant, and
 `patchByFile.get(file) ??` in front of the per-file `runGit` call in `collectAddedLineRanges`.

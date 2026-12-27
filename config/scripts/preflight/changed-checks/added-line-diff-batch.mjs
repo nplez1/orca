@@ -6,19 +6,22 @@ const MAX_PATCH_BYTES = 400 * 1024 * 1024
 /**
  * Split one `git diff --unified=0` patch into its per-file sections, keyed by the new path.
  *
- * With no context lines, every body line starts with `+`, `-`, `\` or `@@`, so `diff --git` at the
- * start of a line is always a new file. A path git had to quote is left out: the caller diffs it alone.
+ * Git prefixes every line of file content, so `diff --git ` right after a newline is always a new file.
+ * Two kinds of file are left out, for the caller to diff alone: a path git had to quote, and a rename
+ * absent from `renamedSources`. The gate treats that second kind as entirely new, because its old path
+ * was outside what the gate checks, and this patch would show only the lines the rename changed.
  */
-export function splitPatchByFile(patch) {
+export function splitPatchByFile(patch, renamedSources = new Map()) {
   const sections = new Map()
-  for (const section of patch.split(/^(?=diff --git )/m)) {
+  for (const section of patch.split(/\n(?=diff --git )/)) {
     const bodyStart = section.search(/^@@ /m)
     const header = bodyStart === -1 ? section : section.slice(0, bodyStart)
     // Git ends a path that contains a space with a tab.
     const file =
       /^\+\+\+ b\/(.*?)\t?$/m.exec(header)?.[1] ?? /^rename to ([^"].*)$/m.exec(header)?.[1]
-    if (file) {
-      sections.set(file, `${sections.get(file) ?? ''}${section}`)
+    const isUnscopedRename = /^rename from /m.test(header) && !renamedSources.has(file)
+    if (file && !isUnscopedRename) {
+      sections.set(file, `${sections.get(file) ?? ''}${section}\n`)
     }
   }
   return sections
@@ -31,7 +34,7 @@ export function splitPatchByFile(patch) {
  * the cost is process startup, once per changed file. Returns an empty map when the combined patch
  * cannot be read, so callers fall back to one file at a time.
  */
-export function readPatchByFile(root, comparisonBase) {
+export function readPatchByFile(root, comparisonBase, renamedSources) {
   try {
     return splitPatchByFile(
       execFileSync(
@@ -47,7 +50,8 @@ export function readPatchByFile(root, comparisonBase) {
           '--'
         ],
         { cwd: root, encoding: 'utf8', maxBuffer: MAX_PATCH_BYTES }
-      )
+      ),
+      renamedSources
     )
   } catch {
     return new Map()

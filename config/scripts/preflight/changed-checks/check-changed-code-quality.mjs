@@ -225,7 +225,7 @@ export function collectAddedLineRanges(
     runGit(root, ['ls-files', '--others', '--exclude-standard', '-z'])
   )
   const rangesByFile = new Map()
-  const patchByFile = readPatchByFile(root, comparisonBase)
+  const patchByFile = readPatchByFile(root, comparisonBase, renamedSources)
 
   for (const file of changedFiles) {
     if (!includePath(file) || !existsSync(path.join(root, file))) {
