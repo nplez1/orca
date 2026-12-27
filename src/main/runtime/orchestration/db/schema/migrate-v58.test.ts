@@ -66,9 +66,13 @@ describe('v58 dispatch creator answer delivery ids', () => {
 
   it('refuses a database stamped ahead before any DDL, without downgrading user_version', () => {
     const { path } = seedWithoutColumn(59)
+    const newer = new Database(path)
+    newer.pragma('journal_mode = DELETE')
+    newer.close()
     expect(() => new OrchestrationDb(path)).toThrow(OrchestrationSchemaNewerThanBuildError)
     const raw = new Database(path)
     try {
+      expect(raw.pragma('journal_mode', { simple: true })).toBe('delete')
       expect(raw.pragma('user_version', { simple: true })).toBe(59)
     } finally {
       raw.close()
