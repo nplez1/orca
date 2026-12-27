@@ -8026,6 +8026,12 @@ branch's own red.
 - **`render-path-translate`** (`src/renderer/src/components/settings/bots/BotSettingsGroups.tsx`). The
   fork's `githubActsAs` label called module `translate()` during render; it uses the component's `t` now.
 
+A third red had not shown because its workflow last ran on 2026-12-15. `Headless Node server` checks out
+only part of the tree on Intel Macs. The fork's `vitest-shared-worker-locale-reset.mjs` imports
+`src/renderer/src/i18n/language-readiness.ts`, which imports `app-shell/platform/web-client-location.ts`,
+so every shared-worker test file there failed to load. That one file is now in `ORCA_INTEL_SERVER_PATHS`
+(`.github/workflows/node-server-tests.yml`); check the list again when either import chain grows.
+
 ### `local(release)`: the 2026-12 suite hang and squash-voided verdicts, closed at the tool
 
 The 2026-12 release took Dec 8 → Dec 15. Two tooling failures account for most of it, and both are

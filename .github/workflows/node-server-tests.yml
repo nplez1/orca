@@ -208,6 +208,7 @@ jobs:
         /src/renderer/src/
         !/src/renderer/src/*
         /src/renderer/src/i18n/
+        /src/renderer/src/app-shell/platform/web-client-location.ts
     steps:
       - name: Parallelize Windows checkout
         if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && runner.os == 'Windows'
