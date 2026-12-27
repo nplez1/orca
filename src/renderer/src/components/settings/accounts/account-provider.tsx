@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { ChevronDown, UsersRound } from 'lucide-react'
+import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { Collapse } from '../../ui/collapse'
 import { Collapsible, CollapsibleTrigger } from '../../ui/collapsible'
@@ -147,7 +148,11 @@ export function AccountProvider({
           <div className="border-t border-border">
             <div className="group/provider relative">
               {searching ? (
-                <h3 className="flex min-h-14 items-center gap-2 py-2">{header}</h3>
+                <h3
+                  className={cn('flex min-h-14 items-center gap-2 py-2', providerSwitch && 'pl-12')}
+                >
+                  {header}
+                </h3>
               ) : (
                 <div className={SETTINGS_GROUP_BLEED_CLASS}>
                   <CollapsibleTrigger
@@ -155,15 +160,22 @@ export function AccountProvider({
                     aria-controls={panelId}
                     className="min-h-14"
                   >
-                    <span className="flex min-w-0 flex-1 px-5">{header}</span>
+                    <span
+                      className={cn(
+                        'flex min-w-0 flex-1 pr-5',
+                        providerSwitch ? 'pl-[4.25rem]' : 'pl-5'
+                      )}
+                    >
+                      {header}
+                    </span>
                   </CollapsibleTrigger>
                 </div>
               )}
-              <div
-                data-provider-actions
-                className="absolute right-8 top-3 flex items-center gap-1 @max-[250px]/providers:right-5 @max-[250px]/providers:gap-0 empty:hidden @min-[596px]/providers:top-1/2 @min-[596px]/providers:-translate-y-1/2"
-              >
-                {providerSwitch && (
+              {providerSwitch && (
+                <div
+                  data-provider-switch
+                  className="absolute left-0 top-3 flex items-center @min-[596px]/providers:top-1/2 @min-[596px]/providers:-translate-y-1/2"
+                >
                   <Switch
                     id={`usage-provider-enabled-${providerSwitch.providerId}`}
                     aria-label={providerSwitch.switchLabel}
@@ -171,7 +183,12 @@ export function AccountProvider({
                     checked={providerSwitch.enabled}
                     onCheckedChange={providerSwitch.onEnabledChange}
                   />
-                )}
+                </div>
+              )}
+              <div
+                data-provider-actions
+                className="absolute right-8 top-3 flex items-center gap-1 @max-[250px]/providers:right-5 @max-[250px]/providers:gap-0 empty:hidden @min-[596px]/providers:top-1/2 @min-[596px]/providers:-translate-y-1/2"
+              >
                 {headerAction}
                 {directory.controls(id)}
               </div>
