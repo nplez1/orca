@@ -8013,6 +8013,19 @@ branch's own red.
 - The `check:agent-status-map-ratchet` whole-step entry stays, as its own note says: the ENOBUFS abort
   it covers is a tree-size effect at this tree's file count, not a merge-base one.
 
+### `local(lint)`: two ratchet reds on `main`, fixed in the code
+
+`pnpm check:changed` failed on `main` itself with two rows, both left by an upstream merge.
+
+- **`main-blocking-sqlite`** (`src/main/runtime/orchestration/db/orchestration-db.ts`, 8 uses, baseline 2).
+  Upstream folded the open pragmas into one `exec`; the 2026-12-20 merge kept the fork's separate calls as
+  well, so six settings were applied twice. The separate calls are gone.
+  `assertOrchestrationSchemaNotNewer` stays and now runs first, so a newer build's database is refused
+  before this build changes any setting stored in the file. The connection's `timeout: 5000` covers the
+  wait that the separate `busy_timeout` call used to give that read.
+- **`render-path-translate`** (`src/renderer/src/components/settings/bots/BotSettingsGroups.tsx`). The
+  fork's `githubActsAs` label called module `translate()` during render; it uses the component's `t` now.
+
 ### `local(release)`: the 2026-12 suite hang and squash-voided verdicts, closed at the tool
 
 The 2026-12 release took Dec 8 → Dec 15. Two tooling failures account for most of it, and both are
