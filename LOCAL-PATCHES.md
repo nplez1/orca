@@ -8143,3 +8143,12 @@ byte-identical to upstream's on a 1,586-file and a 4,548-file diff.
 
 Anchors in the upstream file: the `readPatchByFile` import, the `patchByFile` constant, and
 `patchByFile.get(file) ??` in front of the per-file `runGit` call in `collectAddedLineRanges`.
+
+### `local(ci)`: the macOS compile-cache app-ready timeout
+
+The v1.4.316-np.81 macOS x64 slice failed twice on `[compile-cache] generation timed out before app
+ready/flush completed` (`main-compile-cache.ts:258`, the 60 s in-app generation limit), while the
+outer 300 s generator limit from f0af8353650 was not reached. The x64 slice runs under Rosetta and its
+app-ready/flush phase crossed 60 s on both attempts (run 52257792101, attempts 1 and 2). Raised
+`MAIN_COMPILE_CACHE_GENERATE_TIMEOUT_MS` in `src/main/startup/main-compile-cache.ts` to 300_000 to
+match the outer limit; no test pins the default (tests pass their own `timeoutMs`).
