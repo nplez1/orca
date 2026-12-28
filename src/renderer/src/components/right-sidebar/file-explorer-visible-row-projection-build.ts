@@ -71,7 +71,8 @@ export function getFileExplorerIgnoredQueryRelativePaths(
         continue
       }
       relativePaths.push(row.relativePath)
-      if (row.isDirectory && expanded.has(row.path)) {
+      // Git rejects the whole batch for one path beyond a link.
+      if (row.isDirectory && !row.isSymlink && expanded.has(row.path)) {
         visitChildren(row.path)
       }
     }

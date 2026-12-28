@@ -259,9 +259,12 @@ export function useWorktreeCardReviewDetails({
     (cache) => cache[linkedReviewKey],
     undefined
   )
+  const prDisplayFetchedAt = reviewStateIsBranchGitHubPR
+    ? prCacheEntry?.fetchedAt
+    : hostedReviewEntry?.fetchedAt
   const prDisplay = pickCurrentCardReview(
     branchPrDisplay,
-    hostedReviewEntry?.fetchedAt,
+    prDisplayFetchedAt,
     linkedReviewRequest,
     linkedReviewEntry
   )

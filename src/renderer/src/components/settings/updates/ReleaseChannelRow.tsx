@@ -3,7 +3,7 @@ import { getReleaseChannelLabel } from '@/app-shell/updates/updater-message-copy
 import { useTranslate } from '@/i18n/use-translate'
 import {
   DEV_CHANNEL_PLATFORM_LABEL,
-  RELEASE_CHANNELS,
+  OFFERED_RELEASE_CHANNELS,
   isChannelSupportedOnPlatform,
   type ReleaseChannel
 } from '../../../../../shared/updater/release-channel'
@@ -43,7 +43,7 @@ export function ReleaseChannelRow({
             onChange={onChannelChange}
             ariaLabelledBy={channelLabelId}
             size="sm"
-            options={RELEASE_CHANNELS.map((channel) => {
+            options={OFFERED_RELEASE_CHANNELS.map((channel) => {
               const supported = isChannelSupportedOnPlatform(channel, platform, arch)
               return {
                 value: channel,

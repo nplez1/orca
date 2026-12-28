@@ -182,7 +182,7 @@ export class RuntimeRepositoryRegistrationController {
     const trimmedName = name.trim()
     // fork-comment-ok: `~` is this server's home, and the create path refuses anything relative.
     let trimmedParentPath = await withoutStrayTrailingSpace(
-      withoutWin32Namespace(expandLeadingHomePath(parentPath.trim(), homedir()))
+      withoutWin32Namespace(expandLeadingHomePath(parentPath.trimStart(), homedir()))
     )
     const repoKind: 'git' | 'folder' = kind === 'folder' ? 'folder' : 'git'
     if (!trimmedName) {

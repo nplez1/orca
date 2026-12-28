@@ -185,6 +185,7 @@ export function useChecksPanelManualRefresh(
             readPRComments(repo.path, pickedPRNumber, {
               ...repoOptions,
               prRepo: pr?.prRepo,
+              headSha,
               userRefresh: true,
               wakeWslDistro: true
             })

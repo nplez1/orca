@@ -11,6 +11,8 @@ import { WorktreeRowOpenInSubMenu } from '../open/WorktreeRowOpenInSubMenu'
 import { WorktreeDeveloperMenu } from '../open/WorktreeDeveloperMenu'
 import { WorkspaceSleepMenuItems } from '../sleep/WorkspaceSleepMenuItems'
 import { WorkspaceVmLifecycleMenuItems } from '../sleep/WorkspaceVmLifecycleMenuItems'
+import { EphemeralVmExtendLifetimeMenu } from '../../EphemeralVmExtendLifetimeMenu'
+import { EphemeralVmContextMenuItems } from '../../EphemeralVmContextMenuItems'
 import { useTranslate } from '@/i18n/use-translate'
 import type { WorktreeContextMenuModel } from './use-worktree-context-menu-model'
 import { WorktreeStatusMenuItems } from '../../workspace-status/presentation/WorktreeStatusMenuItems'
@@ -190,6 +192,10 @@ export function WorktreeContextMenuPopup({
                     : t('auto.components.sidebar.WorktreeContextMenu.f50603c6b2', 'Mark Unread')}
                 </DropdownMenuItem>
               )}
+              {!isMultiContext && (
+                <EphemeralVmExtendLifetimeMenu workspaceId={worktree.id} disabled={isDeleting} />
+              )}
+              <EphemeralVmContextMenuItems model={model} />
               {!isMultiContext && (
                 <WorktreeNotificationMuteMenuItem worktreeId={worktree.id} disabled={isDeleting} />
               )}

@@ -7,6 +7,7 @@
  */
 import type { AgentChildWorkKind } from './agent-status/child-work/agent-status-child-work'
 import type { AgentChildDisplayState } from './agent-status/child-work/agent-status-child-work-display'
+import { agentShownMessage } from './agent-status/presentation/agent-shown-message'
 
 /** What a child row says beside its name. Surfaces format it; they never decide it. */
 export type AgentChildRowDetail =
@@ -47,7 +48,7 @@ function roleDetail(source: AgentChildRowDetailSource): AgentChildRowDetail | nu
 }
 
 function messageOrRole(source: AgentChildRowDetailSource): AgentChildRowDetail | null {
-  const text = source.lastMessage?.trim()
+  const text = agentShownMessage(source.lastMessage).trim()
   return text ? { kind: 'message', text } : roleDetail(source)
 }
 

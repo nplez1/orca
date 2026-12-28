@@ -1,4 +1,4 @@
-import type { BotPrecheckHomeOf } from './bot-automation-precheck-env'
+import { botAutomationPrecheckEnv, type BotPrecheckHomeOf } from './bot-automation-precheck-env'
 import { failedPrecheckResult, runAutomationPrecheck } from './precheck-runner'
 import { isDeepStrictEqual } from 'node:util'
 import type { Automation } from '../../../shared/automations/automation-definition'
@@ -299,7 +299,7 @@ export async function runAutomationRequestPrecheck(
   runId: string,
   resolveTarget: (automation: Automation) => AutomationRunTargetResult,
   signal: AbortSignal,
-  _botPrecheckHomeOf?: BotPrecheckHomeOf
+  botPrecheckHomeOf?: BotPrecheckHomeOf
 ): Promise<AutomationPrecheckResult | null> {
   const automation = store.listAutomations().find((entry) => entry.id === automationId)
   if (!automation) {
@@ -321,12 +321,17 @@ export async function runAutomationRequestPrecheck(
     'repo' in target && isWslUncPath(target.cwd) && !isWslUncPath(target.repo.path)
       ? target.repo.path
       : target.cwd
+  const botEnv =
+    automation.bot && 'bot' in target && botPrecheckHomeOf
+      ? botAutomationPrecheckEnv(target.bot, automation.bot, botPrecheckHomeOf)
+      : undefined
   return await runAutomationPrecheck({
     precheck: automation.precheck,
     signal,
     target:
       automation.executionTargetType === 'ssh'
         ? { type: 'ssh', cwd: target.cwd, connectionId: automation.executionTargetId }
-        : { type: 'local', cwd: localCwd }
+        : { type: 'local', cwd: localCwd },
+    ...(botEnv && automation.executionTargetType !== 'ssh' ? { env: botEnv } : {})
   })
 }

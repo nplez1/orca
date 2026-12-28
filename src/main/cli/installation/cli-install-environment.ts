@@ -2,9 +2,12 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
-import { LINUX_CLI_COMMAND_NAME } from '../packaged-assets/bundled-cli-launcher-path'
 import { samePathEntry } from '../command-paths/cli-install-path-format'
-import { DEFAULT_MAC_COMMAND_PATH, DEV_COMMAND_NAME } from './cli-install-constants'
+import {
+  CLI_COMMAND_NAME,
+  DEFAULT_MAC_COMMAND_PATH,
+  DEV_COMMAND_NAME
+} from './cli-install-constants'
 import type { CliInstallerOptions } from './cli-installer-contracts'
 
 /** Which Orca is registering, on which platform, and the folders it registers from and into. */
@@ -41,7 +44,7 @@ export function resolveCliInstallEnvironment(options: CliInstallerOptions): CliI
   const candidateMacPath = options.defaultMacCommandPath ?? DEFAULT_MAC_COMMAND_PATH
   const macCommandPath = existsSync(dirname(candidateMacPath))
     ? candidateMacPath
-    : join(homePath, '.local', 'bin', 'orca')
+    : join(homePath, '.local', 'bin', CLI_COMMAND_NAME)
   return {
     platform,
     isPackaged,
@@ -67,7 +70,8 @@ function resolveCommandName(
     // Why: development builds must not claim the production shell command.
     return DEV_COMMAND_NAME
   }
-  return platform === 'linux' ? LINUX_CLI_COMMAND_NAME : 'orca'
+  void platform
+  return CLI_COMMAND_NAME
 }
 
 /** Packaged Windows ships the command itself, so its registration is only the PATH entry. */

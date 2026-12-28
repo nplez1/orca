@@ -189,7 +189,7 @@ export function useJiraIssueWorkspaceDetail({
     editedFieldsRef,
     setFullIssue,
     setLabelsDraft,
-    setLabelsSource: setLabelsDraft,
+    setLabelsSource,
     onStatusSettled,
     onCommentsChanged
   })

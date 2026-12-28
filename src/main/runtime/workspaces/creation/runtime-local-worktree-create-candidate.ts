@@ -200,11 +200,13 @@ export async function resolveRuntimeLocalWorktreeCreateCandidate(args: {
       }
       continue
     }
-    const branchOverride = getBranchNameOverrideCandidate(
-      args.request.branchNameOverride,
-      // Why: an exact branch keeps its name; only the worktree directory may take the suffix.
-      args.request.exactBranchName ? 1 : suffix
-    )
+    const branchOverride =
+      selectedExistingLocalBranchName ??
+      getBranchNameOverrideCandidate(
+        args.request.branchNameOverride,
+        // Why: an exact branch keeps its name; only the worktree directory may take the suffix.
+        args.request.exactBranchName ? 1 : suffix
+      )
     const branchLeaf = shouldRetireGeneratedName
       ? effectiveSanitizedName
       : getWorktreeCreateCandidate(branchSafeName, suffix)

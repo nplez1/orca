@@ -81,7 +81,6 @@ export class HookServerLifecycle {
       void this.parts.claudeViews.restore(join(runtimeEnv.endpointDir, 'claude-agent-views.json'))
     }
     await (options?.holdIngress ? undefined : openIngress())
-    this.parts.screenPrompt.adoptHydratedScreenPromptRows()
   }
 
   /** Held, there is no server object yet, and the owner was loaded without draining the offline hook spool. */
@@ -110,6 +109,9 @@ export class HookServerLifecycle {
     } catch (error) {
       this.close()
       throw error
+    }
+    if (isCurrent()) {
+      this.parts.screenPrompt.adoptHydratedScreenPromptRows()
     }
     if (isCurrent() && run.statusHooksEnabled) {
       this.parts.openCodeSessionBinding.start()

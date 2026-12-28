@@ -335,7 +335,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
               onMoveTo={() => onMoveTo(n)}
               onCopyTo={() => onCopyTo(n)}
               canCopyTo={canCopyTo(n)}
-              onAddFolderAsProject={onAddFolderAsProject}
+              onAddFolderAsProject={() => onAddFolderAsProject(n)}
               canAddAsProject={canAddFolderAsProject(n)}
               onOpenInTerminal={onOpenInTerminal}
               onRequestDelete={requestDelete}

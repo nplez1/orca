@@ -13,6 +13,7 @@ import {
   requestPullRequestMerge,
   type PullRequestMergeAddress
 } from '@/components/github/pull-request-merge-requests'
+import { buildGitHubPRAdminBypassConfirmation } from '@/components/github-pr-admin-bypass-confirmation'
 import { useTranslate } from '@/i18n/use-translate'
 import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-context'
 import { codeHostErrorText } from '@/lib/source-control/remote/code-host-error-copy'
@@ -26,7 +27,8 @@ export function usePullRequestMerge({
   holdState,
   showState,
   announce,
-  onMutated
+  onMutated,
+  adminBypassRequired = false
 }: {
   address: PullRequestMergeAddress
   expectedHeadSha: string | null
@@ -34,6 +36,7 @@ export function usePullRequestMerge({
   showState: (state: GitHubWorkItem['state']) => void
   announce: (message: string) => void
   onMutated: () => void
+  adminBypassRequired?: boolean
 }): {
   mergePending: boolean
   merge: (method: GitHubPRMergeMethod) => Promise<void>
@@ -47,20 +50,28 @@ export function usePullRequestMerge({
     if (mergePending) {
       return
     }
-    const confirmed = await confirm({
-      title: getPullRequestMergeConfirmationTitle(method, address.item.number),
-      description: t(
-        'auto.components.GitHubItemDialog.a27ee5ca1a',
-        'This will update the pull request on GitHub.'
-      ),
-      confirmLabel: getPullRequestMergeMethodLabel(method)
-    })
+    const confirmed = await confirm(
+      adminBypassRequired
+        ? buildGitHubPRAdminBypassConfirmation()
+        : {
+            title: getPullRequestMergeConfirmationTitle(method, address.item.number),
+            description: t(
+              'auto.components.GitHubItemDialog.a27ee5ca1a',
+              'This will update the pull request on GitHub.'
+            ),
+            confirmLabel: getPullRequestMergeMethodLabel(method)
+          }
+    )
     if (!confirmed) {
       return
     }
     setMergePending(true)
     try {
-      const result = await requestPullRequestMerge(address, { method, expectedHeadSha })
+      const result = await requestPullRequestMerge(address, {
+        method,
+        expectedHeadSha,
+        ...(adminBypassRequired ? { bypassBranchProtection: true } : {})
+      })
       if (!result.ok) {
         toast.error(
           codeHostErrorText(result) ||

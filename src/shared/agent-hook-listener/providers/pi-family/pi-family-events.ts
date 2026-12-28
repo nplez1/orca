@@ -11,7 +11,7 @@ import { clearPaneTurnCacheState, type HookListenerState } from '../../listener-
 import { resolvePrompt, resolveToolState } from '../../prompt-fields'
 import { extractToolFields, isNewTurnEvent } from '../../provider-event-routing'
 import { readString } from '../../tool-input-preview'
-import { isPiRowRestatement, readPiComposerDraftReport } from './pi-row-restatement'
+import { isPiRowRestatement, readPiComposerDraftReport, restatePiRow } from './pi-row-restatement'
 import { parseOmpPlanReviewPrompt } from '../../../native-chat/input/questions/omp-plan-review-prompt'
 import {
   hookPayloadArmsScheduledWork,
@@ -54,6 +54,15 @@ export function normalizePiCompatibleEvent(
   // Each post carries the whole live roster; absence means none.
   const subagents = hookPayload.subagents
   const composerDraft = agentType === 'pi' ? readPiComposerDraftReport(hookPayload) : undefined
+  if (isPiRowRestatement(agentType, eventName) && !PI_RESTATEMENT_EVENTS.has(eventName)) {
+    return restatePiRow(state.lastStatusByPaneKey.get(paneKey), eventName, {
+      agentType,
+      model,
+      modelSwitchCommand,
+      subagents,
+      composerDraft
+    })
+  }
   if (PI_RESTATEMENT_EVENTS.has(eventName) || isPiRowRestatement(agentType, eventName)) {
     // Restate inter-turn model/child/scheduled changes on an existing visible row; hidden resume placeholders carry no state.
     const previous = state.lastStatusByPaneKey.get(paneKey)

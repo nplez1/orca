@@ -22,7 +22,8 @@ import {
 import {
   getPiChatRosterHandlerSourceLines,
   getAgentStatusRunCloseOutSourceLines,
-  getAgentStatusSessionBoundaryHandlerSourceLines
+  getAgentStatusSessionBoundaryHandlerSourceLines,
+  getPiLateBusyPostCompletionSourceLines
 } from './agent-status-session-boundary-source'
 import {
   getPiAgentStatusScheduledWorkBusLines,
@@ -276,6 +277,7 @@ export function getPiAgentStatusHandlerSourceLines(kind: PiAgentKind, managed = 
     '    return true',
     '  }',
     '',
+    ...getPiLateBusyPostCompletionSourceLines(kind),
     ...getAgentStatusRunCloseOutSourceLines(kind),
     '  function checkPendingAgentEnd(): void {',
     '    pendingAgentEndCheck = null',

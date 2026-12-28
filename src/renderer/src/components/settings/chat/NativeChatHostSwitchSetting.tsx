@@ -59,6 +59,7 @@ export function NativeChatHostSwitchSetting({
       disabled={
         setting.state !== 'ready' ||
         readOnly ||
+        !hostScope.available ||
         (hostScope.target?.kind === 'local' && settings[settingKey] === undefined)
       }
       ariaLabel={ariaLabel}

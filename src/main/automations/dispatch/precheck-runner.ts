@@ -11,6 +11,8 @@ import {
 import { killLocalCommandProcessTree } from './command-process-tree-kill'
 import { resolveHookCommand } from '../../workspace-hooks/windows-hook-command'
 import { errorMessage } from '../../../shared/errors/error-message'
+import { isHostShuttingDown, onHostShutdown } from '../../host/host-shutdown-state'
+import { AutomationDispatchCancelledError } from './automation-dispatch-cancelled-error'
 
 /** Every precheck runs plainly, and names itself in a timeout message. */
 const PRECHECK_RUN = {
@@ -38,27 +40,58 @@ export function killWindowsPrecheckProcessTree(child: ChildProcess): void {
   killLocalCommandProcessTree(child, PRECHECK_RUN.killSite)
 }
 
+function localPrecheckSignal(caller?: AbortSignal): {
+  signal: AbortSignal | undefined
+  release: () => void
+} {
+  if (process.platform === 'win32') {
+    return { signal: caller, release: () => {} }
+  }
+  const shutdown = new AbortController()
+  if (isHostShuttingDown()) {
+    shutdown.abort()
+    return {
+      signal: caller ? AbortSignal.any([caller, shutdown.signal]) : shutdown.signal,
+      release: () => {}
+    }
+  }
+  const unsubscribe = onHostShutdown(() => shutdown.abort())
+  return {
+    signal: caller ? AbortSignal.any([caller, shutdown.signal]) : shutdown.signal,
+    release: unsubscribe
+  }
+}
+
 export async function runAutomationPrecheck(args: {
   precheck: AutomationPrecheck
   target: HostCommandTarget
   signal?: AbortSignal
+  env?: Readonly<Record<string, string>>
 }): Promise<AutomationPrecheckResult> {
   if (args.target.type !== 'local') {
     return await runHostCommand(
-      { ...PRECHECK_RUN, command: args.precheck, signal: args.signal },
+      {
+        ...PRECHECK_RUN,
+        command: args.precheck,
+        signal: args.signal,
+        ...(args.env ? { env: args.env } : {})
+      },
       args.target
     )
   }
   const startedAt = Date.now()
+  const localSignal = localPrecheckSignal(args.signal)
+  let result: AutomationPrecheckResult
   try {
     // fork-comment-ok: Windows cmd /c stops at the first line break; the runner script runs every line.
     const runner = await resolveHookCommand(args.precheck.command, { failFast: false })
     try {
-      return await runHostCommand(
+      result = await runHostCommand(
         {
           ...PRECHECK_RUN,
           command: { ...args.precheck, command: runner.command },
-          signal: args.signal
+          signal: localSignal.signal,
+          ...(args.env ? { env: args.env } : {})
         },
         args.target
       )
@@ -66,6 +99,13 @@ export async function runAutomationPrecheck(args: {
       await runner.cleanup?.()
     }
   } catch (error) {
-    return failedPrecheckResult(args.precheck, startedAt, errorMessage(error))
+    result = failedPrecheckResult(args.precheck, startedAt, errorMessage(error))
+  } finally {
+    localSignal.release()
   }
+  if (process.platform !== 'win32' && isHostShuttingDown()) {
+    // Leave the interrupted run for restart recovery instead of recording a precheck skip.
+    throw new AutomationDispatchCancelledError('Orca stopped before this automation could launch.')
+  }
+  return result
 }

@@ -28,7 +28,6 @@ agent-session-context-usage-schema.ts CanonicalContextUsageIsAdmissible
 agent-session-journal-schemas.ts CanonicalJournalTypesAreAdmissible
 agent-session-journal-submission-schema.ts CanonicalJournalSubmissionIsAdmissible
 agent-session-record-store-test-harness.ts ensureTestStructuredAgentSessionHost
-agent-status-session-boundary-source.ts getPiLateBusyPostCompletionSourceLines
 agent-transcript-replay-test-harness.ts finalReadProjection
 agent-transcript-replay-test-harness.ts readTimedRuntimeFixture
 agy-non-google-auth.ts agyAdminSettingsUsesGateway
@@ -232,6 +231,7 @@ run-recording.ts runRecordingMutant
 runtime-agent-sender-associations.ts TerminalHandleAccess
 runtime-agent-sender-worker-history.ts AGENT_SENDER_PANE_READS
 runtime-jira-page-client.ts jiraListIssuesPage
+runtime-legacy-quick-open-inventory.ts invalidateLegacyQuickOpenInventory
 runtime-provider-accounts-client.ts watchProviderAccountsWithoutDataAccounts
 runtime-provisioning-persistence.ts prepareEphemeralVmCompatibilityPersistence
 runtime-rpc-client.ts assertRuntimeEnvironmentCapability

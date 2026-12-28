@@ -3,6 +3,7 @@ import type { DisableableUsageProviderId } from '../../../../shared/usage-provid
 import { ZCODE_PLAN_SITE_CONSOLE_URLS } from '../../../../shared/agent-accounts/usage-credentials/zcode-plan-sites'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { translate } from '@/i18n/i18n'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import {
@@ -116,6 +117,21 @@ const GrokIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="grok" siz
 const CursorIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="cursor" size={size} />
 const ZcodeIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="zcode" size={size} />
 
+function geminiProviderSection(): ProviderAccountsSectionEntry {
+  return {
+    id: 'gemini',
+    title: translate('auto.lib.agent.catalog.12e6baa4f7', 'Gemini'),
+    // Why this copy: the row keeps the legacy Gemini CLI sign-in; Antigravity owns the agy login.
+    description: translate(
+      'auto.components.settings.AccountsPane.973741a871',
+      'Keep existing Gemini CLI sessions available. Gemini credentials do not sign you into Antigravity.'
+    ),
+    Icon: GeminiIcon,
+    searchEntries: getAccountsGeminiSearchEntries,
+    renderBody: ({ model }) => <GeminiCliCredentialsSetting model={model} />
+  }
+}
+
 export const getProviderAccountsSections = createLocalizedCatalog(
   (): ProviderAccountsSectionEntry[] => [
     {
@@ -142,18 +158,8 @@ export const getProviderAccountsSections = createLocalizedCatalog(
       selfHeaded: true,
       renderBody: ({ model }) => renderCodexAccountsSection(model)
     },
-    {
-      id: 'gemini',
-      title: translate('auto.lib.agent.catalog.12e6baa4f7', 'Gemini'),
-      // Why this copy: the row keeps the legacy Gemini CLI sign-in; Antigravity owns the agy login.
-      description: translate(
-        'auto.components.settings.AccountsPane.973741a871',
-        'Keep existing Gemini CLI sessions available. Gemini credentials do not sign you into Antigravity.'
-      ),
-      Icon: GeminiIcon,
-      searchEntries: getAccountsGeminiSearchEntries,
-      renderBody: ({ model }) => <GeminiCliCredentialsSetting model={model} />
-    },
+    // Why: a paired web client can't change its server's Gemini CLI setting yet.
+    ...(isWebClientLocation() ? [] : [geminiProviderSection()]),
     {
       id: 'opencode-go',
       title: translate('auto.components.settings.AccountsPane.4ac10b4d08', 'OpenCode Go'),

@@ -175,7 +175,7 @@ export type UISlicePreferences = {
   swapSidebarSections: (a: SidebarSection, b: SidebarSection) => void
   syncTaskStatusFromWorkspaceBoard: boolean
   setSyncTaskStatusFromWorkspaceBoard: (enabled: boolean) => void
-  // Why absent: the fork ships the dashboard as a page, so upstream's drawer state is not carried.
+  // fork-comment-ok: the fork ships the dashboard as a page, so upstream's drawer state is not in this slice contract.
   statusBarItems: StatusBarItem[]
   toggleStatusBarItem: (item: StatusBarItem) => void
   statusBarVisible: boolean

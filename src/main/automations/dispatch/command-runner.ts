@@ -10,6 +10,7 @@ import { MAX_AUTOMATION_PRECHECK_OUTPUT_CHARS } from '../../../shared/automation
 import { getSshConnectionManager } from '../../ssh/targets/ssh-target-registry'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { remoteCommandLine } from './remote-command-line'
+import { applyHostHookOrcaCliEnv } from '../../workspace-hooks/hook-orca-cli-env'
 import { killLocalCommandProcessTree, type HostCommandKillSite } from './command-process-tree-kill'
 import { decodeWindowsShellOutput } from '../../windows/windows-shell-output-decoding'
 
@@ -45,6 +46,8 @@ export type HostCommandRun = {
   killSite: HostCommandKillSite
   /** Aborting kills the command as a timeout would. */
   signal?: AbortSignal
+  /** Extra environment for a local command (bot automation prechecks). */
+  env?: Readonly<Record<string, string>>
 }
 
 type TailBuffer = {
@@ -136,7 +139,9 @@ function spawnLocalCommand(
   target: Extract<HostCommandTarget, { type: 'local' }>
 ): ChildProcess {
   const { command } = run.command
-  const options = { cwd: target.cwd, env: process.env }
+  const childEnv = { ...process.env, ...run.env }
+  applyHostHookOrcaCliEnv(childEnv)
+  const options = { cwd: target.cwd, env: childEnv }
   if (process.platform === 'win32') {
     // cmd needs the line verbatim; it does not understand Node's argument escaping.
     return spawnProcess({

@@ -20,7 +20,11 @@ export type PullRequestMergeAddress = {
 /** `expectedHeadSha`: the head the user saw; the host refuses the merge if GitHub's has moved past it. */
 export function requestPullRequestMerge(
   { target, item, repoPath, repoId, sourceContext, prRepo }: PullRequestMergeAddress,
-  merge: { method: GitHubPRMergeMethod; expectedHeadSha: string | null }
+  merge: {
+    method: GitHubPRMergeMethod
+    expectedHeadSha: string | null
+    bypassBranchProtection?: boolean
+  }
 ): ReturnType<typeof window.api.gh.mergePR> {
   return target.kind === 'environment'
     ? callRuntimeRpc(
@@ -30,6 +34,7 @@ export function requestPullRequestMerge(
           repo: getGitHubRuntimeRepoId(sourceContext, repoId ?? item.repoId),
           prNumber: item.number,
           method: merge.method,
+          ...(merge.bypassBranchProtection ? { bypassBranchProtection: true } : {}),
           prRepo,
           expectedHeadSha: merge.expectedHeadSha
         },
@@ -41,6 +46,7 @@ export function requestPullRequestMerge(
         sourceContext,
         prNumber: item.number,
         method: merge.method,
+        ...(merge.bypassBranchProtection ? { bypassBranchProtection: true } : {}),
         prRepo,
         expectedHeadSha: merge.expectedHeadSha
       })

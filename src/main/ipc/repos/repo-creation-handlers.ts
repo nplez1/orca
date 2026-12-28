@@ -141,7 +141,7 @@ export function registerRepoCreationHandlers(
       const name = args.name?.trim() ?? ''
       // fork-comment-ok: `~` is this machine's home, and the create path refuses anything relative.
       let parentPath = await withoutStrayTrailingSpace(
-        withoutWin32Namespace(expandLeadingHomePath(args.parentPath?.trim() ?? '', homedir()))
+        withoutWin32Namespace(expandLeadingHomePath(args.parentPath?.trimStart() ?? '', homedir()))
       )
       // Untrusted IPC kinds must not skip Git initialization yet persist as Git projects.
       const repoKind: 'git' | 'folder' = args.kind === 'folder' ? 'folder' : 'git'

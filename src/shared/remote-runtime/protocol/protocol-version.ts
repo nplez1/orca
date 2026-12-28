@@ -9,6 +9,7 @@ import { HOST_SETTINGS_REPLICATION_RUNTIME_CAPABILITY } from '../../host-setting
 import { HOST_GRAPH_RUNTIME_CAPABILITY } from '../../host-graph/host-graph-contract'
 import { JIRA_RUNTIME_CAPABILITIES } from '../../jira-runtime-capabilities'
 export * from '../../runtime-protocol-versions'
+// Protocol 2 shipped in v1.3.51. Protocol 3 shipped in v1.4.5. `pnpm compat:removable` reads this line.
 import * as agentLaunchCapabilities from '../../agent-launch/contracts/agent-launch-runtime-capability'
 import {
   AGENT_SESSION_BOUNDARY_RUNTIME_CAPABILITY,

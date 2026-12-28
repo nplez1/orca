@@ -254,12 +254,30 @@ export function NewWorkspaceComposerAdvancedSection({
             ) : null}
 
             {branchEditable ? (
-              <ComposerAdvancedBranchRow
-                inputId={branchNameInputId}
-                sourceKind={smartNameSelection?.kind}
-                value={branchNameOverride}
-                onValueChange={onBranchNameOverrideChange}
-              />
+              identityLocked ? (
+                <div className={PROPERTY_ROW_CLASS}>
+                  <label htmlFor={branchNameInputId} className={PROPERTY_KEY_CLASS}>
+                    {t('auto.components.NewWorkspaceComposerCard.branch', 'Branch')}
+                  </label>
+                  <div className="flex min-w-0 items-center">
+                    <input
+                      id={branchNameInputId}
+                      type="text"
+                      value={branchNameOverride ?? ''}
+                      readOnly
+                      placeholder={t('auto.components.NewWorkspaceComposerCard.branchAuto', 'Auto')}
+                      className={PROPERTY_INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <ComposerAdvancedBranchRow
+                  inputId={branchNameInputId}
+                  sourceKind={smartNameSelection?.kind}
+                  value={branchNameOverride}
+                  onValueChange={onBranchNameOverrideChange}
+                />
+              )
             ) : null}
 
             {showSetupRow && setupConfig ? (

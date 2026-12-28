@@ -99,7 +99,8 @@ export function PRActionsPanel({
     holdState,
     showState,
     announce,
-    onMutated
+    onMutated,
+    adminBypassRequired: mergePresentation.adminBypassRequired
   })
   const mergeDisabled =
     !canMergeWithRepoContext || mergePending || !mergePresentation.directMergeAvailable

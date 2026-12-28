@@ -86,6 +86,23 @@ export function resolveChildWorkspacesToggleGroupKeys(
   return parentKeys ?? null
 }
 
+function indexRenderedLineageFoldKeys(
+  rows: Parameters<typeof indexLineageFoldKeys>[0]
+): Map<string, readonly string[]> {
+  const keys = indexLineageFoldKeys(rows)
+  for (const row of rows) {
+    if (
+      row.type !== 'folder-workspace' ||
+      (row.lineageChildCount ?? 0) <= 0 ||
+      !row.lineageGroupKey
+    ) {
+      continue
+    }
+    keys.set(row.lineageGroupKey, [row.lineageGroupKey])
+  }
+  return keys
+}
+
 /** Uses mounted rows so temporary reveal and drag policies match the existing chip. */
 export function getRenderedLineageChipKeys(
   state: AppState,
@@ -102,10 +119,10 @@ export function getRenderedLineageChipKeys(
   )
   const rows = computeRenderedSidebarRows(state, statuses, visibleWorktrees)
   if (!shouldMergeSameBranchCards(state)) {
-    return indexLineageFoldKeys(rows)
+    return indexRenderedLineageFoldKeys(rows)
   }
   const projection = getProjectHostSetupProjectionFromState(state)
-  return indexLineageFoldKeys(
+  return indexRenderedLineageFoldKeys(
     mergeSameBranchRows(
       rows.filter((row): row is Row => row.type !== 'host-header'),
       getIndexedRepoMap(state.repos),

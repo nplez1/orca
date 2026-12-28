@@ -8246,3 +8246,23 @@ Linux-only red, settled in the same repair series:
   1 s default, so the lazy-import retry does not time out on a loaded Linux shard (lane 52324421777
   failed both tests at 1,916 ms and 1,049 ms, the second cascading from the first's unfinished retry;
   the file and its sources are byte-identical to upstream).
+
+### `local(release)`: sweep-blocker repairs after the 2026-12-28 sync
+
+The 285-slice fine sweep of the merge resolution flagged real blocker/should-fix regressions at HEAD
+that typecheck and the unit gate did not cover; fixed in the tree: `session-search-hit-builder.ts`
+restored `subagentSource`; `cli-install-environment.ts` uses `CLI_COMMAND_NAME` (`orca-np`) everywhere;
+`agent-status-handler-source.ts` restored the `getPiLateBusyPostCompletionSourceLines` include (the
+generated extension string is not typechecked); `jira-issue-workspace-detail-state.ts` binds
+`setLabelsSource` to the detail setter, not the draft setter; `FileExplorerVirtualRows.tsx` passes the
+row node to `onAddFolderAsProject`; `ReleaseChannelRow.tsx` offers `OFFERED_RELEASE_CHANNELS` only;
+GitHub land-PR merge honours `adminBypassRequired` (confirmation + `bypassBranchProtection` on both
+renderer paths); the worktree context menu restores the ephemeral-VM extend-lifetime and recipe items.
+Triage agents also restored: git-username pinned-account pass-through and `.trimStart()` in repo
+creation/relocation; held-ingress screen-prompt adoption; one connector webhook start; automation
+precheck host-shutdown + bot precheck env through the command runner; branch-reuse override and
+trimmed worktree-create inputs; manual-refresh PR comment `headSha`; file-explorer ignored-query symlink
+guard; host-switch availability guard; Gemini location gating; review-details `fetchedAt`; folder
+workspace lineage keys; Quick Open local path-search delegation; agent-child quiet-marker filtering;
+PI-family restatement routing; removable protocol-version line. Unused-export baseline pruned
+(`getPiLateBusyPostCompletionSourceLines` now read; `invalidateLegacyQuickOpenInventory` signed off).

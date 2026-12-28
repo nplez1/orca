@@ -109,6 +109,7 @@ function sessionFields(
     cwd: session.cwd,
     branch: session.branch,
     updatedAt: session.updated_at,
+    ...(session.subagent_source ? { subagentSource: session.subagent_source } : {}),
     messageCount: session.message_count,
     resumeCommand: session.resume_command
   }

@@ -200,7 +200,6 @@ export function installConnectorHost({
       { consumesTerminalSideEffects: false }
     )
     runtime.onBotsWritten(() => webhooks.botsWritten())
-    void webhooks.start()
   }
   // Once the account's orgs are known, people saved before orgs had rows go in each of them.
   gitHubInstallations.onChange(() => {
