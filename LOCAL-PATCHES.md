@@ -8266,3 +8266,22 @@ guard; host-switch availability guard; Gemini location gating; review-details `f
 workspace lineage keys; Quick Open local path-search delegation; agent-child quiet-marker filtering;
 PI-family restatement routing; removable protocol-version line. Unused-export baseline pruned
 (`getPiLateBusyPostCompletionSourceLines` now read; `invalidateLegacyQuickOpenInventory` signed off).
+
+### `local(release)`: 2026-12-28 round-1 review fixes
+
+The first reviewed round on the merge resolution raised four real should-fix regressions, fixed in the
+tree before the delta round:
+
+- `google-credential-store.ts`, `bot-tool-credentials.ts` and `claude-code-theme-ownership.ts` now
+  resolve through `orcaUserDir()` (`.orca-np`), so each adopts its pre-rename `~/.orca` copy through
+  `home-directory-migration` (`adoptLegacyHomeStore*`) like the jira/jenkins/bitbucket stores; the
+  transitive `main-blocking-helper` charge is in `config/main-blocking-helper-baseline.fork.txt`.
+- `automations/dispatch/command-runner.ts` spawns precheck/command children with
+  `stdio: ['ignore', 'pipe', 'pipe']`: nothing writes their stdin, and an open pipe hung commands that
+  read to EOF (upstream #60854, kept in `precheck-runner` before the fork's shared runner replaced it).
+- `git-username.ts` `resolveLocalGitUsername` takes both a store and a `GhAccountBinding` option (object
+  repo form keeps upstream #83071's saved-username fallback and write-back); local create, runtime
+  create, first-work rename and the plain-folder plan pass the repo object with their gh account.
+- `local-create-terminals.ts` restored the setup-runner observation the re-homed `worktree-remote.ts`
+  delta carried: a `completionToken` in the sequenced setup, `resolveObservedSetupLaunch` for the
+  command/env, and `armWorktreeSetupRunner(setupTerminal.handle, worktreeId, token)` after spawning.

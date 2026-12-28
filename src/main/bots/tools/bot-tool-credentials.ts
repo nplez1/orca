@@ -21,7 +21,7 @@ import {
   BotToolOAuthRecordSchema,
   type BotToolOAuthRecord
 } from '../tool-oauth/bot-tool-oauth-record'
-import { orcaUserDir } from '../../credentials/orca-user-directory'
+import { adoptLegacyHomeStore } from '../../home-directory-migration'
 
 export type { BotToolOAuthRecord }
 
@@ -50,7 +50,7 @@ export function useBotToolCredentialsRoot(root: string | null): void {
   rootOverride = root
 }
 
-const credentialsRoot = (): string => rootOverride ?? join(orcaUserDir(), 'bot-tool-credentials')
+const credentialsRoot = (): string => rootOverride ?? adoptLegacyHomeStore('bot-tool-credentials')
 
 export const botToolCredentialsPath = (folder: string): string =>
   join(

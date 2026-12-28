@@ -322,24 +322,18 @@ type LocalGitUsernameRepo = Pick<
   'id' | 'path' | 'connectionId' | 'executionHostId' | 'gitUsername'
 >
 
+type LocalGitUsernameStore = OptionalStorePartsPick<{ projects: 'setResolvedRepoGitUsername' }>
+
 /** An unknown login keeps the last saved one, so a slow gh does not drop the branch prefix. */
 export async function resolveLocalGitUsername(
   repo: LocalGitUsernameRepo | string,
-  storeOrAccount?:
-    | OptionalStorePartsPick<{ projects: 'setResolvedRepoGitUsername' }>
-    | GhAccountBinding
+  storeOrAccount?: LocalGitUsernameStore | GhAccountBinding,
+  ghAccount?: GhAccountBinding
 ): Promise<string> {
   const repoPath = typeof repo === 'string' ? repo : repo.path
-  const store =
-    typeof repo === 'string'
-      ? undefined
-      : // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: callers pass the store pick exactly when repo is an object.
-        (storeOrAccount as
-          | OptionalStorePartsPick<{ projects: 'setResolvedRepoGitUsername' }>
-          | undefined)
   const account =
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: callers pass a gh account binding exactly when repo is a string.
-    typeof repo === 'string' ? (storeOrAccount as GhAccountBinding | undefined) : undefined
+    ghAccount ?? (storeOrAccount && 'host' in storeOrAccount ? storeOrAccount : undefined)
+  const store = storeOrAccount && !('host' in storeOrAccount) ? storeOrAccount : undefined
   const { username, authoritative } = await resolveLocalGitUsernameDetailed(
     repoPath,
     account ? { ghAccount: account } : {}

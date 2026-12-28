@@ -56,11 +56,15 @@ async function resolveMemberGitUsername(
     return ''
   }
   const memberRepo = member.repoId ? store.getRepo(member.repoId) : undefined
-  return resolveLocalGitUsername({
-    id: member.memberId,
-    path: member.sourcePath,
-    gitUsername: memberRepo?.gitUsername
-  })
+  return resolveLocalGitUsername(
+    {
+      id: member.memberId,
+      path: member.sourcePath,
+      gitUsername: memberRepo?.gitUsername
+    },
+    undefined,
+    memberRepo?.ghAccount
+  )
 }
 
 type MemberBases = { baseBranch?: string; memberBaseBranches?: Record<string, string> }

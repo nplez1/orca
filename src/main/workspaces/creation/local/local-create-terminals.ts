@@ -1,8 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { createSequencedSetupAgentCommands } from '../../../../shared/agent-launch/startup/setup-agent-sequencing'
-import {
-  buildSetupRunnerCommand,
-  getSetupRunnerCommandPlatformForPath
-} from '../../../../shared/agent-launch/startup/setup-runner-command'
+import { getSetupRunnerCommandPlatformForPath } from '../../../../shared/agent-launch/startup/setup-runner-command'
+import { resolveObservedSetupLaunch } from '../../../runtime/workspaces/startup/host-setup-runner-launch'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { errorMessage } from '../../../../shared/errors/error-message'
 import { readableWslDistroHoldText } from '../../../../shared/remote-runtime/wsl-hosts/wsl-distro-stopped-hold'
@@ -48,7 +47,9 @@ export async function startLocalCreateTerminals(
       defaultTabs,
       createdWithAgent: args.createdWithAgent,
       provisionedByHost: Boolean(args.automationProvenance),
-      automationCreate: Boolean(args.automationProvenance)
+      automationCreate: Boolean(args.automationProvenance),
+      armWorktreeSetupRunner: (handle, worktreeId, completionToken) =>
+        runtime.armWorktreeSetupRunner(handle, worktreeId, completionToken)
     })
   )
   if (args.automationProvenance && (setup || defaultTabs?.tabs.length)) {
@@ -80,6 +81,7 @@ async function spawnLocalStartupAndSetupTerminals(args: {
   provisionedByHost: boolean
   /** An automation's create is background work: its terminals never start a stopped WSL distro. */
   automationCreate: boolean
+  armWorktreeSetupRunner: (handle: string, worktreeId: string, completionToken: string) => void
 }): Promise<StagedStartupResult> {
   const { launches, worktree, startup, defaultTabs, createdWithAgent } = args
   const userAct = args.automationCreate ? {} : { wslUserAct: true as const }
@@ -106,25 +108,27 @@ async function spawnLocalStartupAndSetupTerminals(args: {
   let startupTerminal: CreateWorktreeResult['startupTerminal']
 
   let sequencedStartup = startup
-  let wrappedSetupCommandStr: string | undefined
+  let wrappedSetup: Parameters<typeof resolveObservedSetupLaunch>[2]
   if (startup && setup?.waitForAgentStartup === true) {
     const platform = getSetupRunnerCommandPlatformForLaunch(
       setup,
       process.platform === 'win32' ? 'windows' : 'posix'
     )
+    const completionToken = randomUUID()
     const sequenced = createSequencedSetupAgentCommands({
       runnerScriptPath: setup.runnerScriptPath,
       startupCommand: startup.command,
       ...(isTuiAgent(createdWithAgent) ? { launchAgent: createdWithAgent } : {}),
       platform,
-      shell: setup.shell
+      shell: setup.shell,
+      completionToken
     })
     sequencedStartup = {
       ...startup,
       command: sequenced.startupCommand,
       ...(sequenced.startupEnv ? { env: { ...startup.env, ...sequenced.startupEnv } } : {})
     }
-    wrappedSetupCommandStr = sequenced.setupCommand
+    wrappedSetup = { command: sequenced.setupCommand, completionToken }
     setup = { ...setup, envVars: { ...setup.envVars, ...sequenced.setupEnv } }
   }
 
@@ -174,29 +178,31 @@ async function spawnLocalStartupAndSetupTerminals(args: {
   let didSpawnSetup = false
   if (setup) {
     try {
-      const setupCommand =
-        wrappedSetupCommandStr ??
-        buildSetupRunnerCommand(
-          setup.runnerScriptPath,
-          getSetupRunnerCommandPlatformForLaunch(
-            setup,
-            process.platform === 'win32' ? 'windows' : 'posix'
-          ),
-          setup.shell
-        )
-      await launches.createTerminal(
+      const launch = resolveObservedSetupLaunch(
+        setup,
+        getSetupRunnerCommandPlatformForLaunch(
+          setup,
+          process.platform === 'win32' ? 'windows' : 'posix'
+        ),
+        wrappedSetup
+      )
+      const setupTerminal = await launches.createTerminal(
         `id:${worktree.id}`,
         {
           title: launches.getSetupTerminalTitle(),
-          command: setupCommand,
-          env: setup.envVars,
+          command: launch.command,
+          env: { ...setup.envVars, ...launch.env },
           activate: false,
           surfaceOwner: false,
           ...userAct
         },
         worktree
       )
+      // fork-comment-ok: an observation failure must not make a spawned runner look like a failed spawn.
       didSpawnSetup = true
+      if (setupTerminal.handle) {
+        args.armWorktreeSetupRunner(setupTerminal.handle, worktree.id, launch.completionToken)
+      }
     } catch (error) {
       const message = readableWslDistroHoldText(errorMessage(error))
       const nextWarning = `failed to create the setup terminal for ${worktree.path}: ${message}`
@@ -210,9 +216,7 @@ async function spawnLocalStartupAndSetupTerminals(args: {
       ? {
           activationSetup: {
             ...setup,
-            ...(startupTerminalHandle && wrappedSetupCommandStr
-              ? { command: wrappedSetupCommandStr }
-              : {})
+            ...(startupTerminalHandle && wrappedSetup ? { command: wrappedSetup.command } : {})
           }
         }
       : {}),

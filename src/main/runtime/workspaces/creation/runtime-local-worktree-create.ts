@@ -149,7 +149,7 @@ async function performRuntimeLocalWorktreeCreate<T>(
   // Overlap independent username/base reads to remove one serial Git/config round trip.
   const usernamePromise =
     !request.branchNameOverride && settings.branchPrefix === 'git-username'
-      ? resolveLocalGitUsername(repo.path, repo.ghAccount)
+      ? resolveLocalGitUsername(repo, store, repo.ghAccount)
       : Promise.resolve('')
   // Why: a copied workspace's branch lives on a remote Orca added on another host, so this host
   // has to recreate that remote before any base ref can name it.

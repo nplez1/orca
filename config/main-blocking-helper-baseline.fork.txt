@@ -17,37 +17,43 @@
 # upstream's own bounded readers and secure writers, so these files are charged for helpers the fork already
 # depends on. The store is synchronous on purpose: a snapshot is rendered from it, and the file is a few hundred
 # bytes. Evidence: LOCAL-PATCHES.md § local(hosts).
+
+# 2026-12-28 sync: Google accounts, bot tool credentials and the Claude theme-sync record now resolve through orcaUserDir() (~/.orca-np), so each adopts its pre-rename ~/.orca copy via home-directory-migration like jira/jenkins/bitbucket; the transitive blocking-helper charge is that fork adoption.
 1 src/main/agent-hooks/first-work/first-work-folder-rename.ts
 1 src/main/agent-hooks/installation/commands/managed-hook-command-matching.ts
 1 src/main/agent-hooks/official-orca-profile.ts
-1 src/main/agent-hooks/server/ingest/agent-status-applier.ts # 2026-12-28 sync: upstream caller reaches fork writePiClaudeChildParentMarker (writeFileSync)
+1 src/main/agent-hooks/server/ingest/agent-status-applier.ts  # 2026-12-28 sync: upstream caller reaches fork writePiClaudeChildParentMarker (writeFileSync)
 1 src/main/agent-hooks/server/pi-claude-child-parent-marker.ts
-2 src/main/agent-hooks/server/transport/status-hook-owner.ts # 2026-12-28 sync: upstream hook path plus fork spool drain (drainAgentHookSpoolAsync readdirSync)
+2 src/main/agent-hooks/server/transport/status-hook-owner.ts  # 2026-12-28 sync: upstream hook path plus fork spool drain (drainAgentHookSpoolAsync readdirSync)
 7 src/main/agent-launch/trust/agent-trust-presets.ts
 9 src/main/agent-launch/trust/execution-host-workspace-trust.ts
 0 src/main/ai-vault-search/storage/session-search-schema.ts
 12 src/main/ai-vault/parse-cache/session-parse-cache-database.ts
-1 src/main/antigravity/hooks/hooks-json-bundle.ts # 2026-12-28 sync: upstream hook code reaches fork official-orca-profile existsSync matcher
-2 src/main/antigravity/hooks/tui-state-settings.ts # 2026-12-28 sync: upstream hook code reaches fork official-orca-profile existsSync matcher
+1 src/main/antigravity/hooks/hooks-json-bundle.ts  # 2026-12-28 sync: upstream hook code reaches fork official-orca-profile existsSync matcher
+2 src/main/antigravity/hooks/tui-state-settings.ts  # 2026-12-28 sync: upstream hook code reaches fork official-orca-profile existsSync matcher
 2 src/main/bitbucket/client.ts
 5 src/main/bitbucket/credential-connection.ts
 21 src/main/bitbucket/credential-store.ts
 1 src/main/bitbucket/pull-request-creation.ts
 1 src/main/bitbucket/resolve-auth.ts
-1 src/main/bots/photon/photon-cursor.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/bots/photon/photon-files.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/bots/photon/photon-inbox.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/bots/photon/photon-outbox.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/bots/photon/photon-spectrum-secrets.ts # once per connect or release of an owner's own Spectrum project, through writePhotonJson, the seventh module in local(bots): on POSIX only writeSecureFileAsync's publishing renameSync blocks, and on win32 the helper writes, chmods and fsyncs synchronously; every read here is node:fs/promises, and LOCAL-PATCHES § `local(bots)` carries the measurement for the class
-2 src/main/bots/photon/photon-store.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/bots/photon/photon-thread-map.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-22 src/main/bots/tools/bot-tools-file.ts # 2026-12-28 sync: upstream bot-tools path reaches fork bot-tool-credentials readFileSync
+1 src/main/bots/photon/photon-cursor.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/bots/photon/photon-files.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/bots/photon/photon-inbox.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/bots/photon/photon-outbox.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/bots/photon/photon-spectrum-secrets.ts  # once per connect or release of an owner's own Spectrum project, through writePhotonJson, the seventh module in local(bots): on POSIX only writeSecureFileAsync's publishing renameSync blocks, and on win32 the helper writes, chmods and fsyncs synchronously; every read here is node:fs/promises, and LOCAL-PATCHES § `local(bots)` carries the measurement for the class
+2 src/main/bots/photon/photon-store.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/bots/photon/photon-thread-map.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+4 src/main/bots/tools/bot-tool-credentials-async.ts
+19 src/main/bots/tools/bot-tool-credentials.ts
+22 src/main/bots/tools/bot-tools-file.ts  # 2026-12-28 sync: upstream bot-tools path reaches fork bot-tool-credentials readFileSync
 3 src/main/claude-accounts/claude-oauth-credential-store.ts
 24 src/main/claude-accounts/claude-oauth-pending-rotations.ts
 12 src/main/claude-accounts/claude-oauth-token-refresh.ts
-7 src/main/claude-accounts/profiles/setup/claude-profile-settings.ts # 2026-12-28 sync: official-orca-profile matcher + claude profile prompt-history sync fs
+7 src/main/claude-accounts/profiles/setup/claude-profile-settings.ts  # 2026-12-28 sync: official-orca-profile matcher + claude profile prompt-history sync fs
 3 src/main/claude/hooks/hook-settings.ts
-10 src/main/codex/hooks/installation/codex-hook-local-maintenance.ts # 2026-12-28 sync: codex hook legacy cleanup + official-orca-profile matcher sync fs
+5 src/main/claude/theme-sync/claude-code-theme-ownership.ts
+13 src/main/claude/theme-sync/claude-code-theme-sync.ts
+10 src/main/codex/hooks/installation/codex-hook-local-maintenance.ts  # 2026-12-28 sync: codex hook legacy cleanup + official-orca-profile matcher sync fs
 5 src/main/codex/hooks/installation/codex-hook-managed-strip.ts
 1 src/main/codex/hooks/installation/codex-hook-remote-install.ts
 11 src/main/codex/hooks/installation/codex-hook-wsl-runtime.ts
@@ -63,15 +69,15 @@
 1 src/main/composio/composio-key-store.ts
 1 src/main/copilot-credentials/copilot-credentials-store.ts
 1 src/main/copilot/copilot-remote-hook-install.ts
-10 src/main/copilot/hook-service.ts # 2026-12-28 sync: official-orca-profile matcher + hook json reads (overlay replaces base 7)
+10 src/main/copilot/hook-service.ts  # 2026-12-28 sync: official-orca-profile matcher + hook json reads (overlay replaces base 7)
 1 src/main/credentials/encrypted-api-key-file-store.ts
-2 src/main/cursor/hook-script.ts # the fork legacy-home sweep: createManagedCommandMatcher probes hasOfficialOrcaProfile
+2 src/main/cursor/hook-script.ts  # the fork legacy-home sweep: createManagedCommandMatcher probes hasOfficialOrcaProfile
 1 src/main/deepinfra/deepinfra-api-key-store.ts
 1 src/main/deepseek/deepseek-api-key-store.ts
 2 src/main/devin/hook-settings.ts
 1 src/main/diagnostics/main-thread-stall-probe.ts
 4 src/main/diagnostics/ui-hang-log-sink.ts
-4 src/main/droid/droid-hook-config-files.ts # upstream #47853 added hook-install reads; two of the four reach the fork's blocking createManagedCommandMatcher
+4 src/main/droid/droid-hook-config-files.ts  # upstream #47853 added hook-install reads; two of the four reach the fork's blocking createManagedCommandMatcher
 1 src/main/dsh/hook-settings.ts
 2 src/main/ephemeral-vm-runtime-context-menu.ts
 8 src/main/ephemeral-vm-runtime-extend.ts
@@ -80,21 +86,26 @@
 24 src/main/ephemeral-vm/runtime-provisioning-persistence.ts
 2 src/main/ephemeral-vm/runtime-provisioning.ts
 23 src/main/ephemeral-vm/runtime-service.ts
-2 src/main/filesystem/access/filesystem-allowed-roots.ts # 2026-12-28 sync: fork project-folder-placement getWorktreePathSettings readdirSync
+2 src/main/filesystem/access/filesystem-allowed-roots.ts  # 2026-12-28 sync: fork project-folder-placement getWorktreePathSettings readdirSync
 0 src/main/filesystem/search/filesystem-search-file-paths.ts
 1 src/main/fireworks/fireworks-credentials-store.ts
 2 src/main/floating-workspace-launch-directory.ts
-8 src/main/gemini/hook-service.ts # raised from 6: upstream's new hook rows reach the fork's profile probe
-2 src/main/github/app/github-app-connection.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/github/app/github-app-credentials.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+8 src/main/gemini/hook-service.ts  # raised from 6: upstream's new hook rows reach the fork's profile probe
+2 src/main/github/app/github-app-connection.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/github/app/github-app-credentials.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+4 src/main/google/google-account-tokens.ts
+3 src/main/google/google-api-client.ts
+14 src/main/google/google-connect.ts
+33 src/main/google/google-credential-store.ts
+3 src/main/google/google-sign-in-run.ts
 1 src/main/grok/grok-hook-config-cleanup.ts
 1 src/main/grok/grok-hook-config.ts
 12 src/main/home-directory-migration.ts
 1 src/main/host-graph/host-graph-local-adjacency.ts
 2 src/main/host-graph/host-graph-self-identity.ts
 1 src/main/host-mesh/host-mesh-driver.ts
-1 src/main/host-mesh/host-mesh-owned-device-rows.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/host-mesh/host-mesh-pairing-endpoint.ts # why: repairing a moved member rewrites one pairing endpoint, and no async store path exists for pairing rows in this build — every write of that file is synchronous, including the owner's own pairings; it runs at most once per member per repair, after a dial already failed. Reviewer: claude/opus, high (R2 delta, MINOR not BLOCKER: the write is the build's only pairing-row mechanism).
+1 src/main/host-mesh/host-mesh-owned-device-rows.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/host-mesh/host-mesh-pairing-endpoint.ts  # why: repairing a moved member rewrites one pairing endpoint, and no async store path exists for pairing rows in this build — every write of that file is synchronous, including the owner's own pairings; it runs at most once per member per repair, after a dial already failed. Reviewer: claude/opus, high (R2 delta, MINOR not BLOCKER: the write is the build's only pairing-row mechanism).
 1 src/main/host-mesh/host-mesh-rpc-service.ts
 3 src/main/host-mesh/host-mesh-runtime-deps.ts
 1 src/main/host-mesh/host-mesh-startup.ts
@@ -103,10 +114,10 @@
 1 src/main/host-sync/host-settings-credential-ports.ts
 7 src/main/host-sync/host-settings-jenkins-port.ts
 9 src/main/host-sync/host-settings-jira-port.ts
-11 src/main/index.ts # fork's own startup path (resolveOsOpenedDocuments -> filesystem-auth realpathSync) is the extra reference above upstream's base 12; all one-shot startup
+11 src/main/index.ts  # fork's own startup path (resolveOsOpenedDocuments -> filesystem-auth realpathSync) is the extra reference above upstream's base 12; all one-shot startup
 5 src/main/ipc/app.ts
 8 src/main/ipc/ephemeral-vm/ephemeral-vm-runtime-handlers.ts
-3 src/main/ipc/ephemeral-vm/lazy-ephemeral-vm-handlers.ts # the fork's one-shot interrupted-provision flagging at startup (flagInterruptedEphemeralVmProvisioning reads shared/ephemeral-vm-provisioning-attempts.ts, which probes synchronously) joins upstream's one-shot reconcile and lazy group load; the session that never opens the VM UI is the one that must still flag them — LOCAL-PATCHES.md § local(vm)
+3 src/main/ipc/ephemeral-vm/lazy-ephemeral-vm-handlers.ts  # the fork's one-shot interrupted-provision flagging at startup (flagInterruptedEphemeralVmProvisioning reads shared/ephemeral-vm-provisioning-attempts.ts, which probes synchronously) joins upstream's one-shot reconcile and lazy group load; the session that never opens the VM UI is the one that must still flag them — LOCAL-PATCHES.md § local(vm)
 1 src/main/ipc/filesystem/workspace-path-index-ipc.ts
 6 src/main/ipc/jenkins.ts
 2 src/main/ipc/pty/register-handlers.ts
@@ -115,7 +126,7 @@
 1 src/main/ipc/session-summary.ts
 1 src/main/ipc/ui-hang-diagnostics.ts
 1 src/main/ipc/worktrees/listing/register-worktree-catalog-handlers.ts
-1 src/main/ipc/wsl/distro-worktree-move-wiring.ts # 2026-12-28 sync: fork project-folder-placement getWorktreePathSettings readdirSync
+1 src/main/ipc/wsl/distro-worktree-move-wiring.ts  # 2026-12-28 sync: fork project-folder-placement getWorktreePathSettings readdirSync
 2 src/main/jcode/hook-config.ts
 9 src/main/jcode/hook-service.ts
 2 src/main/jenkins/jenkins-build-details.ts
@@ -131,26 +142,29 @@
 0 src/main/network/macos-tailscale-dns-diagnostic.ts
 1 src/main/opencode/accounts/opencode-go-api-key-store.ts
 10 src/main/orcad/credentials/orcad-plaintext-credential-migration.ts
-1 src/main/perf-notices/perf-notice-worktree-roots.ts # raised from 0: upstream's new worktree-root notice reaches the fork's placement probe
+1 src/main/perf-notices/perf-notice-worktree-roots.ts  # raised from 0: upstream's new worktree-root notice reaches the fork's placement probe
 4 src/main/pi/managed-extensions/titlebar-extension-service.ts
 1 src/main/project-folder-relocation.ts
-1 src/main/providers/accounts/provider-account-services.ts # readZcodePlanApiKey probes home-directory-migration at construction
+1 src/main/providers/accounts/provider-account-services.ts  # readZcodePlanApiKey probes home-directory-migration at construction
 5 src/main/providers/local-pty/local-pty-spawn.ts
-1 src/main/pty/host-env/spawn-cwd.ts # 2026-12-28 sync: fork floating-workspace-launch-directory mkdirSync
-2 src/main/pty/host-env/spawn-startup-target.ts # 2026-12-28 sync: filesystem-auth checkedFloatingTerminalStartCwd + managed-ssh-host-login-shell existsSync
+1 src/main/pty/host-env/spawn-cwd.ts  # 2026-12-28 sync: fork floating-workspace-launch-directory mkdirSync
+2 src/main/pty/host-env/spawn-startup-target.ts  # 2026-12-28 sync: filesystem-auth checkedFloatingTerminalStartCwd + managed-ssh-host-login-shell existsSync
 2 src/main/rate-limits/fork/claude-cli-usage-probe.ts
-1 src/main/rate-limits/fork/usage-provider-presence.ts # the zcode presence probe moved here from service/rate-limit-service.ts (now 0), same hasZcodePlanApiKey hop; the split is not a rename, so --prune could not carry the row
+1 src/main/rate-limits/fork/usage-provider-presence.ts  # the zcode presence probe moved here from service/rate-limit-service.ts (now 0), same hasZcodePlanApiKey hop; the split is not a rename, so --prune could not carry the row
 1 src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts
 2 src/main/rate-limits/providers/codex/codex-fetcher.ts
 0 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
-1 src/main/rate-limits/service/service-window-lifecycle.ts # fork's hasZcodePlanApiKey reads the fork home-directory probe (local(identity)); upstream's merged lifecycle now calls it on the active-window path
-25 src/main/runtime/orchestration/db/orchestration-db.ts # 2026-12-28 sync: upstream migration set + fork assertOrchestrationSchemaNotNewer (overlay replaces base 24)
-30 src/main/runtime/orchestration/db/schema/migrate.ts # 2026-12-28 sync: upstream 29 counted pragmas + fork #238 pre-DDL user_version refusal (overlay replaces base 29)
+1 src/main/rate-limits/service/service-window-lifecycle.ts  # fork's hasZcodePlanApiKey reads the fork home-directory probe (local(identity)); upstream's merged lifecycle now calls it on the active-window path
+25 src/main/runtime/orchestration/db/orchestration-db.ts  # 2026-12-28 sync: upstream migration set + fork assertOrchestrationSchemaNotNewer (overlay replaces base 24)
+30 src/main/runtime/orchestration/db/schema/migrate.ts  # 2026-12-28 sync: upstream 29 counted pragmas + fork #238 pre-DDL user_version refusal (overlay replaces base 29)
+2 src/main/runtime/rpc/google-caller-api.ts
+1 src/main/runtime/rpc/methods/bots/connectors/bots-connectors.ts
+1 src/main/runtime/rpc/methods/google/google-status-read.ts
 3 src/main/runtime/rpc/methods/host-settings.ts
 2 src/main/runtime/terminal/launch/agent-launch-scope-runtime.ts
-1 src/main/runtime/terminal/launch/terminal-workspace-targets.ts # 2026-12-28 sync: fork filesystem-auth resolveFloatingTerminalCwd realpathSync
+1 src/main/runtime/terminal/launch/terminal-workspace-targets.ts  # 2026-12-28 sync: fork filesystem-auth resolveFloatingTerminalCwd realpathSync
 1 src/main/runtime/workspaces/creation/runtime-local-worktree-create.ts
-2 src/main/runtime/workspaces/task-folder/plain-folder-task-folder-plan.ts # raised from 0 (1 in the 2026-12-20 sync, 2 in 2026-12-21): upstream's folder plan and its member root-filesystem guard reach the fork's placement probe
+2 src/main/runtime/workspaces/task-folder/plain-folder-task-folder-plan.ts  # raised from 0 (1 in the 2026-12-20 sync, 2 in 2026-12-21): upstream's folder plan and its member root-filesystem guard reach the fork's placement probe
 1 src/main/session-summary/session-summary-agent-cli-fold-brain.ts
 1 src/main/session-summary/session-summary-host-service.ts
 4 src/main/session-summary/session-summary-scratch.ts
@@ -164,22 +178,22 @@
 0 src/main/text-generation/failures/source-control-agent-failure.ts
 0 src/main/text-generation/models/commit-message-model-discovery-policy.ts
 3 src/main/text-generation/models/commit-message-model-discovery.ts
-1 src/main/webhooks/local/local-webhook-listener.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
-1 src/main/webhooks/local/local-webhook-store.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/webhooks/local/local-webhook-listener.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/main/webhooks/local/local-webhook-store.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
 1 src/main/window/main-window/main-window-visual-lifecycle.ts
 2 src/main/window/ui-hang-window-observer.ts
 1 src/main/workspace-path-index/workspace-path-index-runtime.ts
 1 src/main/workspace-path-index/workspace-path-index-worker-client.ts
-1 src/main/workspaces/creation/local/local-create-context.ts # 2026-12-28 sync: fork project-folder-placement getWorktreePathSettings readdirSync
+1 src/main/workspaces/creation/local/local-create-context.ts  # 2026-12-28 sync: fork project-folder-placement getWorktreePathSettings readdirSync
 3 src/main/workspaces/creation/preparation/worktree-create-preparation.ts
 1 src/main/workspaces/creation/worktree-root-preparation.ts
-8 src/main/workspaces/paths/floating-workspace-directory.ts # 2026-12-28 sync: fork filesystem-auth + floating-workspace-launch-directory sync probes
-1 src/main/workspaces/paths/worktree-logic.ts # 2026-12-28 sync: fork project-folder-placement adoptExistingDirectoryName readdirSync
+8 src/main/workspaces/paths/floating-workspace-directory.ts  # 2026-12-28 sync: fork filesystem-auth + floating-workspace-launch-directory sync probes
+1 src/main/workspaces/paths/worktree-logic.ts  # 2026-12-28 sync: fork project-folder-placement adoptExistingDirectoryName readdirSync
 3 src/main/workspaces/removal/retirement/worktree-name-retirement.ts
 1 src/main/workspaces/removal/worktree-trash.ts
-1 src/main/workspaces/watchers/base-directory/worktree-base-directory-watch-targets.ts # 2026-12-28 sync: fork project-folder-placement getWorktreePathSettings readdirSync
+1 src/main/workspaces/watchers/base-directory/worktree-base-directory-watch-targets.ts  # 2026-12-28 sync: fork project-folder-placement getWorktreePathSettings readdirSync
 1 src/main/zcode/hook-settings.ts
-2 src/main/zcode/structured/credentials/zcode-account-config-push.ts # 2026-12-28 sync: fork home-directory-migration readZcodePlanApiKey existsSync
+2 src/main/zcode/structured/credentials/zcode-account-config-push.ts  # 2026-12-28 sync: fork home-directory-migration readZcodePlanApiKey existsSync
 12 src/main/zcode/zcode-plan-api-key-store.ts
 8 src/main/zcode/zcode-plan-credential-commands.ts
 12 src/shared/ephemeral-vm-provisioning-attempts.ts
@@ -187,4 +201,4 @@
 1 src/shared/ephemeral-vm-recipe-extend-runner.ts
 1 src/shared/managed-pi-extension-file.ts
 6 src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-doctor.ts
-1 src/shared/remote-runtime/host-store/runtime-environment-rename.ts # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync
+1 src/shared/remote-runtime/host-store/runtime-environment-rename.ts  # secure-storage write helper: writeSecureFileAsync/writeSecureJson use renameSync

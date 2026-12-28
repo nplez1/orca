@@ -148,6 +148,8 @@ function spawnLocalCommand(
       ...options,
       program: process.env.ComSpec || 'cmd.exe',
       args: ['/d', '/s', '/c', `"${command}"`],
+      // Why ignore: nothing writes precheck input, and an open stdin pipe hangs commands that read to EOF.
+      stdio: ['ignore', 'pipe', 'pipe'],
       windowsVerbatimArguments: true
     })
   }
@@ -156,6 +158,7 @@ function spawnLocalCommand(
     ...options,
     program: login ? process.env.SHELL || '/bin/sh' : '/bin/sh',
     args: [login ? '-lc' : '-c', command],
+    stdio: ['ignore', 'pipe', 'pipe'],
     detached: true
   })
 }

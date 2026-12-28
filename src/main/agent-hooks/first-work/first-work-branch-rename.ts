@@ -239,7 +239,7 @@ async function runAutoRename(
   const renamed = await withCheckoutLock(
     worktreePath,
     async (): Promise<FirstWorkRenameVerdict | string> => {
-      const username = (await resolveLocalGitUsername(repo.path, repo.ghAccount)) || null
+      const username = (await resolveLocalGitUsername(repo, undefined, repo.ghAccount)) || null
       // Companions take this name too, and each repo may store the prefix in its own case.
       const branchSettings =
         companions.length > 0
