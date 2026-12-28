@@ -8232,3 +8232,17 @@ spreads the original for the fork's new `realpath` use):
   the repaired upstream files; unused-export stale rows pruned and three upstream API exports
   signed off (`quick-open-capped-local-listing.ts` ×2, `worktree-apfs-clone.ts`); all new relative
   `src/shared` imports rewritten to `#shared`; 77 quarantined upstream test files remain quarantined.
+
+The 2026-12-28 packaging preflight (`pnpm build:unpack`) also found two build/gate rows and one
+Linux-only red, settled in the same repair series:
+
+- `main-chunk-budget-guard.ts`: the merged tree's fork shared-module deltas lift two worker closures
+  past upstream's budgets (`runtime-environment-store-worker-entry` 1,773,263 B vs 1,650 KiB;
+  `bots-db-worker-entry` 1,855,144 B vs 1,700 KiB). Their rows are raised to 1,760 KiB and 1,830 KiB
+  with `fork-comment-ok:` markers; upstream's other guards still run unchanged.
+- `sync-database.ts`: the Bun/macOS `-shm` bootstrap checks CANTOPEN inline rather than importing
+  `sqlite-read-failure`, keeping that shared chunk out of the environment-store worker closure.
+- `proxy-settings-transition-barrier.test.ts`: its three `vi.waitFor` calls allow 10 s instead of the
+  1 s default, so the lazy-import retry does not time out on a loaded Linux shard (lane 52324421777
+  failed both tests at 1,916 ms and 1,049 ms, the second cascading from the first's unfinished retry;
+  the file and its sources are byte-identical to upstream).

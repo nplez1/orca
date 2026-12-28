@@ -297,11 +297,14 @@ describe('settings:set proxy transition barrier', () => {
     vi.doUnmock('./settings-set-handler')
 
     const retryPromise = invokeSettingsSet({ httpProxyUrl: proxyUrl })
-    await vi.waitFor(() => {
-      expect(defaultSession.pendingSetProxy).toHaveLength(1)
-      expect(browserSession.pendingSetProxy).toHaveLength(1)
-      expect(updaterSession.pendingSetProxy).toHaveLength(1)
-    })
+    await vi.waitFor(
+      () => {
+        expect(defaultSession.pendingSetProxy).toHaveLength(1)
+        expect(browserSession.pendingSetProxy).toHaveLength(1)
+        expect(updaterSession.pendingSetProxy).toHaveLength(1)
+      },
+      { timeout: 10_000 }
+    )
 
     const defaultProbe = defaultSession.probeRequest()
     const browserProbe = browserSession.probeRequest()
@@ -331,11 +334,14 @@ describe('settings:set proxy transition barrier', () => {
 
     const first = invokeSettingsSet({ httpProxyUrl: 'http://proxy-1.example:8080' })
     const second = invokeSettingsSet({ httpProxyUrl: 'http://proxy-2.example:8080' })
-    await vi.waitFor(() => {
-      expect(defaultSession.pendingSetProxy).toHaveLength(1)
-      expect(browserSession.pendingSetProxy).toHaveLength(1)
-      expect(updaterSession.pendingSetProxy).toHaveLength(1)
-    })
+    await vi.waitFor(
+      () => {
+        expect(defaultSession.pendingSetProxy).toHaveLength(1)
+        expect(browserSession.pendingSetProxy).toHaveLength(1)
+        expect(updaterSession.pendingSetProxy).toHaveLength(1)
+      },
+      { timeout: 10_000 }
+    )
 
     const defaultProbe = defaultSession.probeRequest()
     const browserProbe = browserSession.probeRequest()
@@ -349,11 +355,14 @@ describe('settings:set proxy transition barrier', () => {
     browserSession.pendingSetProxy.shift()!.resolve()
     updaterSession.pendingSetProxy.shift()!.resolve()
     await first
-    await vi.waitFor(() => {
-      expect(defaultSession.pendingSetProxy).toHaveLength(1)
-      expect(browserSession.pendingSetProxy).toHaveLength(1)
-      expect(updaterSession.pendingSetProxy).toHaveLength(1)
-    })
+    await vi.waitFor(
+      () => {
+        expect(defaultSession.pendingSetProxy).toHaveLength(1)
+        expect(browserSession.pendingSetProxy).toHaveLength(1)
+        expect(updaterSession.pendingSetProxy).toHaveLength(1)
+      },
+      { timeout: 10_000 }
+    )
 
     expect(defaultProbe.settled).toBe(false)
     expect(browserProbe.settled).toBe(false)

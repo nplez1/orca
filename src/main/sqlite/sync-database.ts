@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs'
 import { basename } from 'node:path'
 import type { BackupOptions, DatabaseSync, SQLInputValue } from 'node:sqlite'
-import { classifySqliteReadFailure } from './sqlite-read-failure'
 import { NodeSqliteStatement } from './node-sqlite-statement'
 import type { SqliteStatement } from './sqlite-statement'
 import { enterSyncCall, exitSyncCall } from '../diagnostics/main-sync-calls'
@@ -36,6 +35,22 @@ export type { SqliteStatement } from './sqlite-statement'
 const STATEMENT_CACHE_LIMIT = 256
 const SHRINK_MEMORY_PRAGMA = /^\s*shrink_memory\b/i
 const SCHEMA_CHANGING_SQL = /\b(?:ALTER|CREATE|DROP|REINDEX|VACUUM|ATTACH|DETACH)\b/i
+
+/** CANTOPEN (14) with the database proven present means the WAL index companions are unavailable. */
+function sqliteCantOpenError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false
+  }
+  const errcode = 'errcode' in error ? error.errcode : undefined
+  if (typeof errcode === 'number' && Number.isFinite(errcode)) {
+    return (errcode & 0xff) === 14
+  }
+  const isBunSqlite =
+    ('name' in error && error.name === 'SQLiteError') ||
+    ('code' in error && typeof error.code === 'string' && error.code.startsWith('SQLITE_'))
+  const errno = isBunSqlite && 'errno' in error ? error.errno : undefined
+  return typeof errno === 'number' && Number.isFinite(errno) && (errno & 0xff) === 14
+}
 
 class SyncDatabase {
   private readonly db: DatabaseSync
@@ -116,9 +131,7 @@ class SyncDatabase {
       return false
     } catch (error) {
       // The read-only open itself succeeded, which proves the file exists.
-      return (
-        classifySqliteReadFailure({ error, databaseFileExists: true }) === 'wal-index-unavailable'
-      )
+      return sqliteCantOpenError(error)
     }
   }
 

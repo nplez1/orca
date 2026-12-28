@@ -134,8 +134,10 @@ const ZOD_ISOLATED_CLOSURE_BUDGETS: Readonly<
     number
   >
 > = {
-  'runtime-environment-store-worker-entry': 1650 * 1024,
-  'bots-db-worker-entry': 1700 * 1024,
+  // fork-comment-ok: merged 2026-12-28 tree closure is 1,773,263 bytes from fork shared-module deltas (upstream budget 1,650 KiB).
+  'runtime-environment-store-worker-entry': 1760 * 1024,
+  // fork-comment-ok: merged 2026-12-28 tree closure is 1,855,144 bytes from fork shared-module deltas (upstream budget 1,700 KiB).
+  'bots-db-worker-entry': 1830 * 1024,
   'foreign-sqlite-reader-entry': 1900 * 1024,
   'journal-sql-worker-entry': 2850 * 1024,
   // Main was 350 bytes under the limit; profile reopen and ZCode history import add shared code.
