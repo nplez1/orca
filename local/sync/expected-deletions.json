@@ -307,6 +307,55 @@
       "class": "fork-test-support",
       "status": "restore",
       "reason": "E2E fixture the surviving pr-review-verdicts spec imports."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-cycle-fetch-state.ts",
+      "commit": "2026-12-28-sync",
+      "class": "upstream-split-rehome",
+      "status": "expected-deletion",
+      "reason": "Re-homed into upstream’s split rate-limit service parts (FullUsageCycle / usage-state-snapshot.ts / fork/fork-provider-cycle.ts) during the 2026-12-28 sync; RateLimitServiceCycleFetchState was the deleted part class, and no caller references it."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-get-status.ts",
+      "commit": "2026-12-28-sync",
+      "class": "upstream-split-rehome",
+      "status": "expected-deletion",
+      "reason": "Duplicate of upstream’s merged runtime status composition after the 2026-12-28 sync (runtime-status-read.ts owns it); OrcaRuntimeWithGetStatus had no remaining caller."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-owned-controllers.ts",
+      "commit": "2026-12-28-sync",
+      "class": "upstream-split-rehome",
+      "status": "expected-deletion",
+      "reason": "Upstream’s runtime parts (RuntimeBotsPart / runtime-api / work-parts) own controller installation after the 2026-12-28 sync; installOrcaRuntimeOwnedControllers and its callers were re-homed there and the wrapper removed."
+    },
+    {
+      "path": "src/main/runtime/workspaces/workspace-process-listing-dependencies.ts",
+      "commit": "2026-12-28-sync",
+      "class": "upstream-split-rehome",
+      "status": "expected-deletion",
+      "reason": "Upstream’s runtime workspace parts and folder-workspace ps summary own the process-listing dependencies after the 2026-12-28 sync; OrcaRuntimeWithWorktreePsDependencies had no remaining caller."
+    },
+    {
+      "path": "src/main/updater/updater-window-binding.ts",
+      "commit": "2026-12-28-sync",
+      "class": "upstream-superseded",
+      "status": "expected-deletion",
+      "reason": "Upstream’s UpdateStatusPublisher.connectWindow/notifyWindow plus the renderer getStatus() pull supersede UpdaterWindowBinding after the 2026-12-28 sync; the adapter and its types were removed with no caller left."
+    },
+    {
+      "path": "src/renderer/src/components/settings/appearance-status-bar-provider-toggles.ts",
+      "commit": "2026-12-28-sync",
+      "class": "upstream-split-rehome",
+      "status": "expected-deletion",
+      "reason": "Upstream split the status-bar toggle search entries into appearance-status-bar-plan-usage-search.ts and appearance-status-bar-token-usage-search.ts, which now list every provider including the fork’s (fireworks, deepinfra); the fork’s provider-toggles module and its StatusBarToggleSearchEntry/getProviderUsageStatusBarToggleEntries exports became dead and were removed."
+    },
+    {
+      "path": "src/renderer/src/components/use-task-page-jira-selection-cleanup.ts",
+      "commit": "2026-12-28-sync",
+      "class": "upstream-superseded",
+      "status": "expected-deletion",
+      "reason": "Upstream renamed the selected Jira issue fields and handles list cleanup inline after the 2026-12-28 sync; useTaskPageJiraSelectionCleanup and its TaskPageJiraSelectionCleanupModel type had no caller and were retired."
     }
   ],
   "symbols": [
@@ -3256,6 +3305,1658 @@
       "status": "expected-deletion",
       "supersededBy": "canSetProjectLocation(missingGitRemote, isAvailable, pendingSetup) in src/renderer/src/lib/workspace/creation/project-host-setup-options.ts, ANDed with getProjectLocationUnavailableDetail",
       "reason": "upstream's rewrite of project-host-setup-options.ts replaced the fork's exported helper with its own local predicate; the fork's host-local and ssh refusals are preserved through getProjectLocationUnavailableDetail, so the old export became dead."
+    },
+    {
+      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-ownership.ts",
+      "symbol": "RUNTIME_HOME_WINDOWS_BRANCH",
+      "status": "expected-deletion",
+      "supersededBy": "windows-powershell-hook-launcher.ts POWERSHELL_RUNTIME_HOME_BRANCH and runtime-home-hook-command.ts WINDOWS_SCRIPT_OPERAND / parseOrcaRuntimeHomeCommand",
+      "reason": "Upstream split the matchers out of managed-hook-command-ownership.ts. The fork's dual .orca-np/.orca home recognition now lives in HOME_DIRECTORY_PATTERN in windows-powershell-hook-launcher.ts (POWERSHELL_RUNTIME_HOME_BRANCH, matched beside POWERSHELL_HOME_BRANCH) and runtime-home-hook-command.ts (WINDOWS_SCRIPT_OPERAND); isManagedPosixWrapperCommand checks parseOrcaRuntimeHomeCommand plus both HOME_DIRECTORY_NAME operands, so the runtime-home Windows branch is still recognised."
+    },
+    {
+      "path": "src/main/agent-hooks/installation/commands/windows-agent-hook-post-command.ts",
+      "symbol": "WINDOWS_HOOK_AGENT_PROCESS_VAR",
+      "status": "expected-deletion",
+      "supersededBy": "upstream native hook post path (native/windows-agent-hook/src/main.rs common_form agentProcess + windowsAgentProcess)",
+      "reason": "Upstream rewrote the Windows hook command to invoke orca-agent-hook.exe post and the Rust helper now reports the agent process identity itself (common_form emits agentProcess, run_post adds windowsAgentProcess). The bat env var and curl form field the fork added are no longer needed."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-held-row-retraction.ts",
+      "symbol": "AgentHookServerHeldRowRetraction",
+      "status": "expected-deletion",
+      "supersededBy": "HeldRowRetraction in src/main/agent-hooks/server/server-held-row-retraction.ts",
+      "reason": "Upstream split renamed the composition class (dropped the AgentHookServer prefix) in the same fork-owned file. HeldRowRetraction keeps retractHeldStatusEntry unchanged and is constructed by ingest/status-ingest-parts.ts for local-hook-ingest.ts and spool-hook-replay.ts."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring",
+      "status": "expected-deletion",
+      "supersededBy": "ScreenPromptWiring in src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "reason": "Upstream split turned the inherited abstract mixin into a composition class ScreenPromptWiring in the same file; wireScreenPromptReader and AgentHookServer delegate to it, and rows/status-row-parts.ts constructs it."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.screenPromptReader",
+      "status": "expected-deletion",
+      "supersededBy": "ScreenPromptWiring.screenPromptReader",
+      "reason": "Same private field moved onto the ScreenPromptWiring composition class after upstream dropped the AgentHookServer prefix."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.screenPromptForgetter",
+      "status": "expected-deletion",
+      "supersededBy": "ScreenPromptWiring.screenPromptForgetter",
+      "reason": "Same private field moved onto the ScreenPromptWiring composition class after upstream dropped the AgentHookServer prefix."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.screenPromptDialogClaim",
+      "status": "expected-deletion",
+      "supersededBy": "ScreenPromptWiring.screenPromptDialogClaim",
+      "reason": "Same private field moved onto the ScreenPromptWiring composition class after upstream dropped the AgentHookServer prefix."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.commitStatusRowMutation",
+      "status": "expected-deletion",
+      "supersededBy": "ScreenPromptWiring.arm, called from StatusRowCommits.commit (src/main/agent-hooks/server/rows/status-row-commits.ts:33)",
+      "reason": "Upstream split replaced the commitStatusRowMutation override with a follower hook: StatusRowCommits.commit calls screenPrompt.arm(after) for every stored row before committing, which preserves the fork's arming of screen-prompt corroboration on every row mutation."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-state.ts",
+      "symbol": "AgentHookServerState.statusCacheHydrationReady",
+      "status": "expected-deletion",
+      "supersededBy": "StatusHookOwner.getStatusCacheHydrationReady / hydrationReady (src/main/agent-hooks/server/transport/status-hook-owner.ts:51) delegated by AgentHookServer.getStatusCacheHydrationReady",
+      "reason": "Upstream split moved owner lifetime state into StatusHookOwner. The fork's hydration-ready promise is published by StatusHookOwner.load() as hydrationReady, exposed via getStatusCacheHydrationReady(), and forwarded by agent-hook-server.ts:65 for main-process-pty-startup.ts:320."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-status-hook-lifecycle.ts",
+      "symbol": "AgentHookServerStatusHookLifecycle.statusSpoolDrainTimer",
+      "status": "expected-deletion",
+      "supersededBy": "StatusHookOwner.spoolDrainTimer (src/main/agent-hooks/server/transport/status-hook-owner.ts:29)",
+      "reason": "Upstream split re-homed the fork's status-spool drain loop into StatusHookOwner, which owns the 5 s timer."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-status-hook-lifecycle.ts",
+      "symbol": "AgentHookServerStatusHookLifecycle.statusSpoolDrainInFlight",
+      "status": "expected-deletion",
+      "supersededBy": "StatusHookOwner.spoolDrainInFlight (src/main/agent-hooks/server/transport/status-hook-owner.ts:30)",
+      "reason": "Upstream split re-homed the single-flight drain guard into StatusHookOwner."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-status-hook-lifecycle.ts",
+      "symbol": "AgentHookServerStatusHookLifecycle.startStatusSpoolDrainLoop",
+      "status": "expected-deletion",
+      "supersededBy": "StatusHookOwner.startSpoolDrain (src/main/agent-hooks/server/transport/status-hook-owner.ts:139)",
+      "reason": "Upstream split moved the live spool drain loop to StatusHookOwner; hook-server-lifecycle.ts and status-hook-owner load() call startSpoolDrain."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-status-hook-lifecycle.ts",
+      "symbol": "AgentHookServerStatusHookLifecycle.stopStatusSpoolDrainLoop",
+      "status": "expected-deletion",
+      "supersededBy": "StatusHookOwner.stopSpoolDrain (src/main/agent-hooks/server/transport/status-hook-owner.ts:147)",
+      "reason": "Upstream split moved the loop teardown to StatusHookOwner; status-hook-switch.ts and hook-server-lifecycle.ts call stopSpoolDrain."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-status-hook-lifecycle.ts",
+      "symbol": "AgentHookServerStatusHookLifecycle.drainStatusHookSpool",
+      "status": "expected-deletion",
+      "supersededBy": "StatusHookOwner.drainLiveSpool (src/main/agent-hooks/server/transport/status-hook-owner.ts:155)",
+      "reason": "Upstream split moved the tick handler (including the single-flight guard) into StatusHookOwner."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-status-hook-lifecycle.ts",
+      "symbol": "AgentHookServerStatusHookLifecycle.drainStatusHookSpoolOnce",
+      "status": "expected-deletion",
+      "supersededBy": "StatusHookOwner.drainLiveSpoolOnce (src/main/agent-hooks/server/transport/status-hook-owner.ts:164)",
+      "reason": "Upstream split moved the drain-once implementation (row stamps, requireNewerThanRow replay, interruption fence) into StatusHookOwner verbatim in behaviour."
+    },
+    {
+      "path": "src/main/agent-launch/trust/execution-host-workspace-trust.ts",
+      "symbol": "withResolvedForm",
+      "status": "expected-deletion",
+      "supersededBy": "withResolvedFormAsync in src/main/agent-launch/trust/execution-host-workspace-trust.ts",
+      "reason": "The fork renamed upstream's async helper during an earlier sync; this merge restored upstream's withResolvedFormAsync name while keeping the fork's deadline-bounded writePresetAfterHomeGuard, so the behaviour lives under the upstream name."
+    },
+    {
+      "path": "src/main/agent-launch/trust/execution-host-workspace-trust.ts",
+      "symbol": "wouldTrustAHome",
+      "status": "expected-deletion",
+      "supersededBy": "wouldTrustAHomeAsync in src/main/agent-launch/trust/execution-host-workspace-trust.ts",
+      "reason": "Same rename: upstream kept the Async suffix and the merged file uses wouldTrustAHomeAsync from writePreset and writePresetAfterHomeGuard."
+    },
+    {
+      "path": "src/main/orca-profiles/host-sync-settings-disposition.ts",
+      "symbol": "GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION.skipClaudeRateLimitResetConfirm",
+      "status": "expected-deletion",
+      "supersededBy": "upstream removed the setting (GlobalSettings now carries skipCodexRateLimitResetConfirm only)",
+      "reason": "Upstream deleted skipClaudeRateLimitResetConfirm from GlobalSettings/types/defaults in this sync; the merged disposition classifies skipCodexRateLimitResetConfirm in rows-b instead, so the fork's entry for the removed key was dropped."
+    },
+    {
+      "path": "src/main/orca-profiles/project-transfer/profile-project-session-field-disposition.ts",
+      "symbol": "WORKSPACE_SESSION_HOST_SYNC_DISPOSITION.desktopRelayOwnerByTabId",
+      "status": "expected-deletion",
+      "supersededBy": "upstream removed desktopRelayOwnerByTabId from WorkspaceSessionState and WORKSPACE_SESSION_FIELD_DISPOSITION",
+      "reason": "Upstream deleted the desktopRelayOwnerByTabId session field during this sync; the merged state type and both disposition tables no longer carry the key, so its host-sync row was removed with it."
+    },
+    {
+      "path": "src/main/orca-profiles/project-transfer/profile-project-session-field-disposition.ts",
+      "symbol": "WORKSPACE_SESSION_HOST_SYNC_DISPOSITION.desktopRelayAdoptionVersion",
+      "status": "expected-deletion",
+      "supersededBy": "upstream removed desktopRelayAdoptionVersion from WorkspaceSessionState and WORKSPACE_SESSION_FIELD_DISPOSITION",
+      "reason": "Upstream deleted the desktopRelayAdoptionVersion session field during this sync; the merged state type and both disposition tables no longer carry the key, so its host-sync row was removed with it."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-policy.ts",
+      "symbol": "RateLimitServiceFetchPolicy.getApiKeyCredentialError",
+      "status": "expected-deletion",
+      "supersededBy": "ForkProviderCycleInput.apiKeyCredentialError (rate-limits/fork/fork-provider-cycle.ts) fulfilled inline in service-full-cycle-preparation.ts:281",
+      "reason": "Upstream split the fetch policy. The fork's per-provider keychain-unavailable error object is now built by the apiKeyCredentialError callback passed to prepareForkProviderCycle, preserving provider/error/status and usageMetadata { failureKind: 'keychain-unavailable', source: 'web' }."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-targets.ts",
+      "symbol": "RateLimitServiceFetchTargets.resolveFireworksConfig",
+      "status": "expected-deletion",
+      "supersededBy": "resolveKeyConfig in service-full-cycle-preparation.ts:103 with ForkProviderStores.fireworks.configResolver (setFireworksConfigResolver in rate-limit-service.ts)",
+      "reason": "Upstream split config resolution into FullCyclePreparation. resolveKeyConfig returns the fallback without invoking the resolver when the provider is disabled, and the merged cycle calls it with forkProviders.fireworks.configResolver."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-targets.ts",
+      "symbol": "RateLimitServiceFetchTargets.resolveDeepInfraConfig",
+      "status": "expected-deletion",
+      "supersededBy": "resolveKeyConfig in service-full-cycle-preparation.ts:103 with ForkProviderStores.deepInfra.configResolver (setDeepInfraConfigResolver in rate-limit-service.ts)",
+      "reason": "Re-homed with the other API-key providers: resolveKeyConfig skips the resolver read when DeepInfra is disabled and the resolver lives on forkProviders.deepInfra."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-targets.ts",
+      "symbol": "RateLimitServiceFetchTargets.resolveCopilotConfig",
+      "status": "expected-deletion",
+      "supersededBy": "resolveKeyConfig in service-full-cycle-preparation.ts:103 with ForkProviderStores.copilot.configResolver (setCopilotConfigResolver in rate-limit-service.ts)",
+      "reason": "Re-homed with the other API-key providers: resolveKeyConfig skips the resolver read when Copilot is disabled and the resolver lives on forkProviders.copilot; resolveCopilotCycleCredentials consumes the config in fork/fork-provider-cycle.ts."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-targets.ts",
+      "symbol": "RateLimitServiceFetchTargets.resolveApiKeyProviderConfig",
+      "status": "expected-deletion",
+      "supersededBy": "resolveKeyConfig in service-full-cycle-preparation.ts:103",
+      "reason": "The generic disabled-aware API-key config helper moved to FullCyclePreparation.resolveKeyConfig, keeping the fork's rule that a disabled provider returns the fallback without reading credentials and resolver errors become the provider's error string."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-polling.ts",
+      "symbol": "RateLimitServicePolling.isUsageWatched",
+      "status": "expected-deletion",
+      "supersededBy": "UsagePolling.isWatched (src/main/rate-limits/service/usage-polling.ts:96) and shouldTimerPoll (usage-polling.ts:101)",
+      "reason": "Upstream split polling into UsagePolling. The foreground viewer gate is UsagePolling.isWatched (isWatchedRateLimitWindow over gate.viewers and the window), and the fork's timer poll for an unfocused desktop window survives as shouldTimerPoll used by syncTimerPoll and refreshIfPolling."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-polling.ts",
+      "symbol": "RateLimitServicePolling.retryAfterBlocksAutomaticRefresh",
+      "status": "expected-deletion",
+      "supersededBy": "retryAfterBlocksAutomatedRefresh in src/main/rate-limits/service/failure-backoff.ts:31",
+      "reason": "Upstream split moved the Retry-After predicate to failure-backoff.ts; usage-refresh-plan.ts supplies it as isRetryAfterActive, and it still returns false when canRefreshThroughRetryAfter allows the CLI probe through an endpoint Retry-After."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.fireworksFetchGeneration",
+      "status": "expected-deletion",
+      "supersededBy": "ForkProviderStores.fireworks.generation (UsageConfigGeneration.current) in rate-limit-service-parts.ts and service-types.ts",
+      "reason": "Upstream split replaced per-provider state fields with ForkProviderStores; the fireworks fetch/invalidation generation is forkProviders.fireworks.generation, invalidated by rate-limit-service.ts:394 and read in service-full-cycle-application.ts."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.deepinfraFetchGeneration",
+      "status": "expected-deletion",
+      "supersededBy": "ForkProviderStores.deepInfra.generation (UsageConfigGeneration.current) in rate-limit-service-parts.ts",
+      "reason": "Same split re-home: DeepInfra's generation is forkProviders.deepInfra.generation, invalidated at rate-limit-service.ts:399 and stamped into the cycle."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.copilotFetchGeneration",
+      "status": "expected-deletion",
+      "supersededBy": "ForkProviderStores.copilot.generation (UsageConfigGeneration.current) in rate-limit-service-parts.ts",
+      "reason": "Same split re-home: Copilot's generation is forkProviders.copilot.generation, invalidated at rate-limit-service.ts:404 and stamped into the cycle."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.lastFireworksConfigHash",
+      "status": "expected-deletion",
+      "supersededBy": "UsageConfigGeneration.lastConfigHash (src/main/rate-limits/service/sibling-providers/usage-config-generation.ts) for forkProviders.fireworks",
+      "reason": "Config-hash change detection moved into UsageConfigGeneration.advance, driven by prepareForkProviderCycle's synced fingerprint for fireworks; a hash change still discards stale readings and outranks Retry-After."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.lastDeepInfraConfigHash",
+      "status": "expected-deletion",
+      "supersededBy": "UsageConfigGeneration.lastConfigHash for forkProviders.deepInfra",
+      "reason": "Same re-home: DeepInfra's last config hash lives on forkProviders.deepInfra.generation.lastConfigHash."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.lastCopilotConfigHash",
+      "status": "expected-deletion",
+      "supersededBy": "UsageConfigGeneration.lastConfigHash for forkProviders.copilot",
+      "reason": "Same re-home: Copilot's last config hash lives on forkProviders.copilot.generation.lastConfigHash."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.fireworksConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "ForkProviderStores.fireworks.configResolver (service-types.ts:162, set by setFireworksConfigResolver in rate-limit-service.ts:377)",
+      "reason": "Upstream split moved provider resolver storage into ForkProviderStores; the merged service exposes setFireworksConfigResolver assigning forkProviders.fireworks.configResolver, read by FullCyclePreparation.resolveKeyConfig."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.deepInfraConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "ForkProviderStores.deepInfra.configResolver (service-types.ts:166, set by setDeepInfraConfigResolver in rate-limit-service.ts:381)",
+      "reason": "Same split re-home: the resolver is forkProviders.deepInfra.configResolver."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.copilotConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "ForkProviderStores.copilot.configResolver (service-types.ts:170, set by setCopilotConfigResolver in rate-limit-service.ts:385)",
+      "reason": "Same split re-home: the resolver is forkProviders.copilot.configResolver."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.resetDisabledProviderCredentialFlags",
+      "status": "expected-deletion",
+      "supersededBy": "service-full-cycle-preparation.ts disabled-flag reset (lines 75-80) plus ProviderUsageGate.reconcileState",
+      "reason": "Upstream split replaced the method with per-cycle handling: FullCyclePreparation clears cursor.authConfigured and openCodeGo.apiKeyConfigured when those providers are disabled, and ProviderUsageGate.reconcileState transitions disabled slots to providerDisabledUsageSnapshot."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.readGrokAuthConfiguredIfEnabled",
+      "status": "expected-deletion",
+      "supersededBy": "GrokUsage.initializeAuthRead (src/main/rate-limits/service/sibling-providers/grok-usage.ts)",
+      "reason": "The disabled-aware Grok auth read moved to the GrokUsage sibling; initializeAuthRead returns false when Grok is disabled and otherwise reads readGrokAuthSession(), and FullCyclePreparation re-initialises it per cycle."
+    },
+    {
+      "path": "src/main/runtime/construction/runtime-host-services.ts",
+      "symbol": "OrcaRuntimeWithPreservedBranchCleanup.handleClaudeAccountSelected",
+      "status": "expected-deletion",
+      "supersededBy": "RuntimeHostPart.accounts wiring RuntimeAccountController to AgentUsageLimits.onClaudeAccountSelected (runtime/construction/runtime-host-part.ts:49)",
+      "reason": "Upstream split deleted runtime-host-services.ts and its fork-only controllers installer. RuntimeHostPart now owns accounts and forwards the selection change to deps.usageLimits().onClaudeAccountSelected, implemented by AgentUsageLimitsPart.onClaudeAccountSelected, preserving the handler seam."
+    },
+    {
+      "path": "src/main/runtime/construction/runtime-host-services.ts",
+      "symbol": "OrcaRuntimeWithPreservedBranchCleanup.runtimeOwnedControllers",
+      "status": "expected-deletion",
+      "supersededBy": "upstream runtime parts (RuntimeHostPart, RuntimeProjectsPart, RuntimeRepositoryCommands, RuntimeWorkspaceSessionController, BotWorkStores, WorktreeSetupRunnerState in parts/work-parts.ts)",
+      "reason": "Upstream split removed the host-services mixin and the fork's orca-runtime-owned-controllers.ts installer. Every controller it installed now lives on an upstream part: accounts on RuntimeHostPart, projectGroups/repositoryRelocation/repositories on RuntimeProjectsPart (relocation still calls notifyWorktreeFolderRenamed), workspaceSessions on saved-sessions-part, ai-vault on runtime-orchestration-part, bot work on BotWorkStores, setup runner on WorktreeSetupRunnerState."
+    },
+    {
+      "path": "src/main/runtime/construction/runtime-service-state.ts",
+      "symbol": "OrcaRuntimeWithStopRequestedPtyIds._orchestrationDbRefusal",
+      "status": "expected-deletion",
+      "supersededBy": "OrchestrationDatabase.refusal (src/main/runtime/orchestration/db/orchestration-database.ts:46) remembered in openForReceipts and cleared in replace",
+      "reason": "Upstream moved orchestration DB opening into OrchestrationDatabase. It remembers an OrchestrationSchemaNewerThanBuildError in refusal and rethrows it on later openForReceipts calls, and clears it in replace, which is the fork's schema-refusal memory."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-bots.ts",
+      "symbol": "OrcaRuntimeWithBots.botWorkStore",
+      "status": "expected-deletion",
+      "supersededBy": "BotWorkStores.workStore (src/main/runtime/agent-session/bots/bot-work-stores.ts:50)",
+      "reason": "Upstream split bots state into RuntimeBotsPart and BotWorkStores. workStore() returns this.db.work(botWorkStoreFile(getProfileUserDataPath())), and RuntimeBotsPart.isBotWorkPullRequest uses it for the fork's own-PR guard rows."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-setup-runner-state.ts",
+      "symbol": "OrcaRuntimeWithSetupRunnerState",
+      "status": "expected-deletion",
+      "supersededBy": "WorktreeSetupRunnerState in src/main/runtime/orca-runtime-setup-runner-state.ts",
+      "reason": "Upstream restructured the runtime into parts and the fork's setup-runner state was re-homed as the ports-based WorktreeSetupRunnerState class in the same file; parts/work-parts.ts constructs it and passes armWorktreeSetupRunner into WorkspaceCreationsPart."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-setup-runner-state.ts",
+      "symbol": "OrcaRuntimeWithSetupRunnerState.notifyWorktreeSetupRunnerState",
+      "status": "expected-deletion",
+      "supersededBy": "WorktreeSetupRunnerState.notifyWorktreeSetupRunnerState (src/main/runtime/orca-runtime-setup-runner-state.ts:181)",
+      "reason": "The method survives unchanged in name on WorktreeSetupRunnerState, emitting the worktreeSetupRunnerState client event through the ports emitter."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "useRuntimeFileListForWorktree.previousResults",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's capped-listing host search shape — `whenCapped: 'filter-on-host' | 'search-host'` and `hostSearch` (CappedListingHostSearch) from quick-open-capped-local-listing.ts",
+      "reason": "Upstream replaced the fork's client-side runtime path-search scheduler with host-side capped search (b31); the merged hook returns hostSearch instead of the scheduler's stale-page flag. No merged production caller reads previousResults: use-file-explorer-name-filter passes whenCapped:'filter-on-host' and the tree projection receives nameFilter:null, and the fork's query-lifecycle test was retired."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "useRuntimeFileListForWorktree.correlationId",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's capped-listing host search shape — `whenCapped`/`hostSearch` in quick-open-file-list.ts",
+      "reason": "Upstream replaced the fork's runtime path-search scheduler response with host-side capped search (b31). The correlation id was only set on the fork scheduler's request outcome; the merged hook's hostSearch path has no correlation id and no merged production caller reads it."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "useRuntimeFileListForWorktree.workspacePathSearch",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's capped-listing host search shape — `whenCapped`/`hostSearch` in quick-open-file-list.ts",
+      "reason": "Upstream's rewrite replaced the fork's workspace path-search response with the host-filtered/capped listing and hostSearch result (b31). The merged hook no longer produces a WorkspacePathSearchResponse; the name-filter tree projection in FileExplorer.tsx now receives nameFilter:null."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "useRuntimeFileListForWorktree.scopeIdentity",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's capped-listing host search shape — `whenCapped`/`hostSearch` in quick-open-file-list.ts",
+      "reason": "Upstream's capped-listing rewrite dropped the fork scheduler's display-scope identity field (b31). The hook scope is now keyed internally by `scope`/`listingKey`; no merged production caller reads scopeIdentity."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/panel/use-checks-panel-controller-state.tsx",
+      "symbol": "useChecksPanelControllerState.retractStalePRRefreshError",
+      "status": "expected-deletion",
+      "supersededBy": "use-checks-panel-polling.tsx reading appStoreActions.retractStalePRRefreshError directly (lines 89 and 133)",
+      "reason": "Upstream split checks polling into refresh/use-checks-panel-polling.tsx, which destructures retractStalePRRefreshError from appStoreActions and calls it after a settled PR check read. The controller-state return no longer needs to re-export it; the store action and the fork's stale-error retraction survive and are wired in the polling hook."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/worktree-list/listing/host-status-test-fixtures.ts",
+      "symbol": "visibilityArgs.filterState.hiddenWorkspaceStatusIds",
+      "status": "expected-deletion",
+      "supersededBy": "upstream #80928 (6649937f8fe), which removed the unused `visibilityArgs` test-fixture export; hiddenWorkspaceStatusIds remains on visible-worktree-options-from-state.ts and compute-visible-worktrees.ts",
+      "reason": "Upstream pruned this unreferenced test-fixture export; nothing in the merged tree references visibilityArgs. The fork's hiddenWorkspaceStatusIds visibility option itself survives in the sidebar visibility modules and UI store slice (ui-slice-contract-preferences.ts, sidebar-filter-actions.ts)."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/github/listing/use-task-page-github-list-state.ts",
+      "symbol": "useTaskPageGitHubListState.paginationError",
+      "status": "expected-deletion",
+      "supersededBy": "useTaskPageGitHubListState.githubPages.paginationError in the same file",
+      "reason": "Upstream's named-groups task-page refactor (d00d99f7355) nests paging state under the githubPages group; the merge kept the fork's pagination error state there, List.tsx reads groups.githubPages.paginationError, and use-task-page-github-list-state.test.tsx asserts view.githubPages.paginationError."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/github/listing/use-task-page-github-list-state.ts",
+      "symbol": "useTaskPageGitHubListState.setPaginationError",
+      "status": "expected-deletion",
+      "supersededBy": "useTaskPageGitHubListState.githubPages.setPaginationError in the same file",
+      "reason": "Same named-groups move as paginationError: upstream d00d99f7355 puts the setter under the githubPages group, where the fork's generation reset and search-pagination tests consume it (use-task-page-github-list-state.test.tsx:33)."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.jiraSavedBoards",
+      "status": "expected-deletion",
+      "supersededBy": "useTaskPageJiraListState.jiraView.jiraSavedBoards in the same file",
+      "reason": "Upstream's named-groups task-page refactor moved jira board selection into the jiraView group; BoardSwitcher.tsx reads jiraSavedBoards from groups.jiraView (line 39), fed by the fork's useJiraBoardSelection."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.jiraConnectedSiteIds",
+      "status": "expected-deletion",
+      "supersededBy": "useTaskPageJiraListState.jiraView.jiraConnectedSiteIds in the same file",
+      "reason": "Named-groups move: jiraConnectedSiteIds now lives under jiraView (use-task-page-jira-list-state.ts:280) and BoardSwitcher.tsx consumes groups.jiraView.jiraConnectedSiteIds; behavior is unchanged."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.selectJiraBoard",
+      "status": "expected-deletion",
+      "supersededBy": "useTaskPageJiraListState.jiraView.selectJiraBoard in the same file",
+      "reason": "Named-groups move: selectJiraBoard is still the fork's callback (selectJiraBoard + board view-mode persistence) and is exposed under jiraView; BoardSwitcher.tsx:39,154 calls groups.jiraView.selectJiraBoard."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-source-display.test-fixture.tsx",
+      "symbol": "NO_ROW_MUTATIONS",
+      "status": "expected-deletion",
+      "supersededBy": "upstream's named-groups task-page model — the merged fixture builds real githubMutations via useTaskPageGitHubMutationState and passes groups={model} to TaskPageGitHubList",
+      "reason": "Fork-local test stub for the old flat useTaskPageGitHubListProjection cast. Upstream's named-groups refactor removed that cast; the merged fixture no longer calls the projection or search actions with a cast, so the row-mutation stub has no consumer. Test-only, no production behavior lost."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-store-bindings.ts",
+      "symbol": "useTaskPageStoreBindings.searchJiraIssuePage",
+      "status": "expected-deletion",
+      "supersededBy": "appStoreActions.searchJiraIssuePage read directly in jira/listing/use-task-page-jira-list-effects.ts (line 95)",
+      "reason": "Upstream's named-groups refactor split useTaskPageStoreBindings into taskPage/repoCatalog/providerStatus groups; the fork's jira page-search action is read from appStoreActions in use-task-page-jira-list-effects.ts where the jira list uses it (line 189). Behavior survives."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-store-bindings.ts",
+      "symbol": "useTaskPageStoreBindings.listJiraIssuePage",
+      "status": "expected-deletion",
+      "supersededBy": "appStoreActions.listJiraIssuePage read directly in jira/listing/use-task-page-jira-list-effects.ts (line 96)",
+      "reason": "Same named-groups refactor as searchJiraIssuePage: use-task-page-jira-list-effects.ts destructures listJiraIssuePage from appStoreActions and calls it at line 224 for active presets. The store action itself is in jira-collection-page-read-actions.ts."
+    },
+    {
+      "path": "src/renderer/src/components/terminal/workspace-files/use-terminal-editor-close-foundation.ts",
+      "symbol": "useTerminalEditorCloseFoundation.handleWindowCloseDialogCancel",
+      "status": "expected-deletion",
+      "supersededBy": "useTerminalEditorCloseFoundation.cancelNativeWindowClose in the same file, wired to the running-work close dialog's cancel/onOpenChange in TerminalWorkspaceDialogs.tsx:104,124",
+      "reason": "Upstream moved the window-close dialog into TerminalWorkspaceDialogs; its dismiss/cancel path calls cancelNativeWindowClose, which the merge gave endWindowClose + reportQuitCancelled + cancelWindowClose. The fork's reportQuitCancelled on dialog dismiss survives (and handleSaveDialogCancel also reports cancellation at use-terminal-editor-close-dialog-actions.ts:217)."
+    },
+    {
+      "path": "src/renderer/src/hooks/composer-state/workspace-target/target-store-model.ts",
+      "symbol": "ComposerTargetStoreModel.initialBranchNameOverride",
+      "status": "expected-deletion",
+      "supersededBy": "ComposerStateInput.initialBranchNameOverride in composer-target-store.ts (replaces target-store-model.ts)",
+      "reason": "Upstream's composer named-groups refactor (43a88a21762) deleted target-store-model.ts. The merge kept the fork's initialBranchNameOverride on ComposerStateInput (composer-target-store.ts:44), which forwards it to workspace-identity-state.ts:73 and is supplied by NewWorkspaceComposerModal.tsx:164."
+    },
+    {
+      "path": "src/renderer/src/hooks/useComposerState.ts",
+      "symbol": "UseComposerStateOptions.initialBranchNameOverride",
+      "status": "expected-deletion",
+      "supersededBy": "ComposerStateInput.initialBranchNameOverride in composer-target-store.ts, the options type useComposerState now takes",
+      "reason": "Upstream replaced the flat UseComposerStateOptions type with ComposerStateInput; initialBranchNameOverride is declared there (composer-target-store.ts:44) and still flows from NewWorkspaceComposerModal.tsx:164 through useComposerState into workspace-identity state."
+    },
+    {
+      "path": "src/renderer/src/lib/workspace/activation/worktree-activation.test-fixture.ts",
+      "symbol": "MockActivationStore.queueTabSetupSplit",
+      "status": "expected-deletion",
+      "supersededBy": "upstream test pruning (#80928 / #81904) deleted the unreferenced fixture and its only consumer test worktree-initial-terminal-seeding.test.ts",
+      "reason": "Fork-added spy stub on a test fixture only; queueTabSetupSplit has no store action or implementation at the pre-sync tip or in the merged tree, and no merged file imports the fixture. Dead test-only code removed with upstream's prune."
+    },
+    {
+      "path": "src/renderer/src/lib/workspace/activation/worktree-activation.test-fixture.ts",
+      "symbol": "createMockStore.queueTabSetupSplit",
+      "status": "expected-deletion",
+      "supersededBy": "upstream test pruning (#80928 / #81904) deleted the unreferenced fixture and its only consumer test worktree-initial-terminal-seeding.test.ts",
+      "reason": "Same dead test fixture: createMockStore built a vi.fn() for a queueTabSetupSplit action that does not exist in the store and was never asserted; the fixture is deleted in the merged tree with its consumer test."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchHit",
+      "status": "expected-deletion",
+      "supersededBy": "upstream test pruning (#81904, 7263935c610) removed the fork-only shared test fixture; surviving ai-vault search tests build their own data",
+      "reason": "Test-fixture builder with no remaining importer in the merged tree (no reference to ai-vault-search-test-fixture anywhere under src/tests). The wire types in ai-vault-search-types.ts and the search client are unchanged; no production behavior involved."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchResults",
+      "status": "expected-deletion",
+      "supersededBy": "upstream test pruning (#81904, 7263935c610) removed the fork-only shared test fixture; surviving ai-vault search tests build their own data",
+      "reason": "Same test-only fixture file: aiVaultSearchResults had no remaining importer after upstream pruned the low-value tests, and the merged tree has no reference to the fixture module."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-setup-runner-state.ts",
+      "symbol": "OrcaRuntimeWithSetupRunnerState.endWorktreeSetupRunner",
+      "status": "expected-deletion",
+      "supersededBy": "WorktreeSetupRunnerState / observeSetupRunnerEnd in orca-runtime-setup-runner-state.ts",
+      "reason": "The 2026-12-28 sync replaced the mixin class chain with upstream’s port-based runtime parts; setup-runner end observation moved to observeSetupRunnerEnd and the WorktreeSetupRunnerState port in the same file."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-pane-screen-prompt.ts",
+      "symbol": "OrcaRuntimeWithPaneScreenPrompt",
+      "status": "expected-deletion",
+      "supersededBy": "PaneScreenPrompts in terminal/wait/terminal-pane-screen-prompt.ts",
+      "reason": "Upstream’s runtime parts replaced the runtime mixin with a PaneScreenPrompts class wired through PaneAgentsPart after the 2026-12-28 sync; the old mixin class name is gone, the reader is carried by PaneScreenPrompts."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-pane-screen-prompt.ts",
+      "symbol": "OrcaRuntimeWithPaneScreenPrompt.piAskDialogs",
+      "status": "expected-deletion",
+      "supersededBy": "PaneScreenPrompts.piAskDialogs (private field)",
+      "reason": "Moved with the class into PaneScreenPrompts during the 2026-12-28 sync; the Pi ask-dialog state now lives on the PaneScreenPrompts instance."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-pane-screen-prompt.ts",
+      "symbol": "OrcaRuntimeWithPaneScreenPrompt.copilotDialogs",
+      "status": "expected-deletion",
+      "supersededBy": "PaneScreenPrompts.copilotDialogs (private field)",
+      "reason": "Moved with the class into PaneScreenPrompts during the 2026-12-28 sync; the Copilot dialog state now lives on the PaneScreenPrompts instance."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-pane-screen-prompt.ts",
+      "symbol": "OrcaRuntimeWithPaneScreenPrompt.readPiAskDialogPrompt",
+      "status": "expected-deletion",
+      "supersededBy": "PaneScreenPrompts.readPiAskDialogPrompt (private method)",
+      "reason": "Moved with the class into PaneScreenPrompts during the 2026-12-28 sync; the Pi ask-dialog reader is now a private method of PaneScreenPrompts."
+    },
+    {
+      "path": "src/main/startup/cloud-startup/main-process-connector-startup.ts",
+      "symbol": "connectorHost",
+      "status": "expected-deletion",
+      "supersededBy": "module-level photonChannel(runtime).startStreams() in main-process-connector-startup.ts",
+      "reason": "Upstream’s connector-startup rewrite dropped the long-lived connectorHost capture during the 2026-12-28 sync; the fork’s photon start and stop-on-quit now act on the runtime through photonChannel(runtime) and the module-level lifecycle host."
+    },
+    {
+      "path": "src/main/updater/lifecycle/updater-state.ts",
+      "symbol": "INITIAL_UPDATE_STATUS",
+      "status": "expected-deletion",
+      "supersededBy": "UpdateStatusPublisher (lifecycle/update-status-publisher.ts)",
+      "reason": "Upstream deleted the UpdaterState class hierarchy in the 2026-12-28 sync; UpdateStatusPublisher owns the initial status and window binding, so the fork constant had no remaining consumer."
+    },
+    {
+      "path": "src/main/updater/lifecycle/updater-types.ts",
+      "symbol": "UpdaterRendererChannel",
+      "status": "expected-deletion",
+      "supersededBy": "UpdateStatusPublisher.connectWindow/notifyWindow",
+      "reason": "The fork’s renderer channel type existed only for updater-window-binding.ts, which upstream’s UpdateStatusPublisher superseded in the 2026-12-28 sync; both were removed together."
+    },
+    {
+      "path": "src/main/agent-hooks/installation/commands/managed-hook-command-ownership.ts",
+      "symbol": "POWERSHELL_RUNTIME_HOME_BRANCH",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-held-row-retraction.ts",
+      "symbol": "AgentHookServerHeldRowRetraction.retractHeldStatusEntry",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-ingest-normalization.ts",
+      "symbol": "statusRowReceivedAt",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-ingest-normalization.ts",
+      "symbol": "spoolReplayIsNewer",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-lifecycle.ts",
+      "symbol": "AgentHookServerLifecycle.getStatusCacheHydrationReady",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.screenPromptCorroboration",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.setScreenPromptReader",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.setScreenPromptForgetter",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.setScreenPromptDialogClaim",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.noteScreenPromptGained",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.clearScreenPromptReads",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-screen-prompt-wiring.ts",
+      "symbol": "AgentHookServerScreenPromptWiring.adoptHydratedScreenPromptRows",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-status-hook-lifecycle.ts",
+      "symbol": "STATUS_SPOOL_DRAIN_INTERVAL_MS",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-status-hook-lifecycle.ts",
+      "symbol": "AgentHookServerStatusHookLifecycle.captureStatusRowStamps",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/agent-hooks/server/server-types.ts",
+      "symbol": "NormalizedLocalHook.retractedHold",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-skill-projects.ts",
+      "symbol": "linkedSkillKeys",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-skill-projects.ts",
+      "symbol": "resolveSkillRoot",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-skill-projects.ts",
+      "symbol": "withoutRepeatedSkills",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-skill-projects.ts",
+      "symbol": "withoutRepeatedSkills.skills",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-skill-projects.ts",
+      "symbol": "linkedSkillListing.kind",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-skill-projects.ts",
+      "symbol": "linkedSkillProjects.projects.kind",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "BotLaunchedAppIdentity",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "BotLaunchedAppIdentity.epoch",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "BotLaunchedAppIdentity.installationId",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "BotLaunchedAppIdentity.expiresAtMs",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "BotLaunchedAppIdentity.identity",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "BotLaunchedTools.appIdentity",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "botLaunchedToolsOutdated",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "botLaunchToolsChecks",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "botLaunchToolsChecks.changed",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/bots/bot-tools-revision.ts",
+      "symbol": "botLaunchToolsChecks.outdated",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/github/client/fetch/pr-conversation-response.ts",
+      "symbol": "parsePRConversationResponse.reviewSummaries",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/filesystem/watchers/filesystem-watcher-wsl.ts",
+      "symbol": "WatchedRoot.indexConsumers",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/filesystem/watchers/filesystem-watcher-wsl.ts",
+      "symbol": "WatchedRoot.eventSequence",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/filesystem/watchers/filesystem-watcher-wsl.ts",
+      "symbol": "WatchedRoot.indexReconciliationPromise",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/filesystem/watchers/filesystem-watcher-wsl.ts",
+      "symbol": "WatchedRoot.indexReconciliationController",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/filesystem/watchers/filesystem-watcher-wsl.ts",
+      "symbol": "WatchedRoot.indexCoverageTimer",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/runtime-environments/requests/runtime-environment-unreachable-hint.ts",
+      "symbol": "EPHEMERAL_VM_ENDPOINT_HINT",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/runtime-environments/requests/runtime-environment-unreachable-hint.ts",
+      "symbol": "withEphemeralVmUnreachableHint",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/ssh/ssh-ipc-context.ts",
+      "symbol": "currentGetMainWindow",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/ssh/ssh-ipc-context.ts",
+      "symbol": "setCurrentGetMainWindow",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/ssh/ssh-ipc-context.ts",
+      "symbol": "getCurrentMainWindow",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/floating-workspace-directory.ts",
+      "symbol": "LEGACY_FLOATING_NOTES_DIRNAME",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/floating-workspace-directory.ts",
+      "symbol": "ensureFloatingWorkspaceDirectory",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/floating-workspace-directory.ts",
+      "symbol": "moveLegacyFloatingNotes",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/floating-workspace-directory.ts",
+      "symbol": "moveLegacyFloatingNote",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/floating-workspace-directory.ts",
+      "symbol": "pathExists",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/floating-workspace-directory.ts",
+      "symbol": "grantFloatingWorkspaceDirectory",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/ipc-context-schemas.ts",
+      "symbol": "RemoveWorktreeArgs.deleteRemoteBranch",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/linked-paths/worktree-symlinks.ts",
+      "symbol": "findExistingWorktreeSymlinkPaths",
+      "status": "expected-deletion",
+      "supersededBy": "src/main/workspaces/linked-paths/worktree-symlinks.ts",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/listing/watched-worktree-catalog-notification.ts",
+      "symbol": "notifyWorktreeCatalogChangedForPairedClients",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/listing/watched-worktree-catalog-notification.ts",
+      "symbol": "notifyWorktreeCatalogChanged",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/ipc/worktrees/worktree-remote.ts",
+      "symbol": "worktreePathTaken",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/orca-profiles/host-sync-settings-disposition.ts",
+      "symbol": "GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION.experimentalThreadsView",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-account-refresh.ts",
+      "symbol": "RateLimitServiceAccountRefresh.invalidateFireworksCredentialState",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-account-refresh.ts",
+      "symbol": "RateLimitServiceAccountRefresh.invalidateDeepInfraCredentialState",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-account-refresh.ts",
+      "symbol": "RateLimitServiceAccountRefresh.invalidateCopilotCredentialState",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-policy.ts",
+      "symbol": "RateLimitServiceFetchPolicy.canRefreshThroughRetryAfter",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-targets.ts",
+      "symbol": "RateLimitServiceFetchTargets.setFireworksConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-targets.ts",
+      "symbol": "RateLimitServiceFetchTargets.setDeepInfraConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-fetch-targets.ts",
+      "symbol": "RateLimitServiceFetchTargets.setCopilotConfigResolver",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-polling.ts",
+      "symbol": "RateLimitServicePolling.shouldTimerPoll",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-polling.ts",
+      "symbol": "RateLimitServicePolling.refreshIfPolling",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-polling.ts",
+      "symbol": "RateLimitServicePolling.refreshActiveWindowWhen",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "disabledUsageProviderSnapshot",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "disabledUsageProviderSnapshot.provider",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "disabledUsageProviderSnapshot.session",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "disabledUsageProviderSnapshot.weekly",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "disabledUsageProviderSnapshot.updatedAt",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "disabledUsageProviderSnapshot.error",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "disabledUsageProviderSnapshot.status",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.usageProviderDisabledProbe",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.initializeUsageProviderReads",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.isUsageProviderDisabled",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.disabledUsageProviderIds",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.disabledUsageProviderStateOverrides",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/rate-limits/service/service-state.ts",
+      "symbol": "RateLimitServiceState.disabledUsageProviderSnapshot",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/construction/runtime-construction.ts",
+      "symbol": "OrcaRuntimeWithStateFields.onPaneScreenPromptGained",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/construction/runtime-host-services.ts",
+      "symbol": "OrcaRuntimeWithPreservedBranchCleanup.onPaneScreenPromptGained",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/construction/runtime-host-services.ts",
+      "symbol": "OrcaRuntimeWithPreservedBranchCleanup.repositoryRelocation",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-bots.ts",
+      "symbol": "OrcaRuntimeWithBots.isBotWorkPullRequest",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-setup-runner-state.ts",
+      "symbol": "OrcaRuntimeWithSetupRunnerState.setupRunnerAnnouncements",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-setup-runner-state.ts",
+      "symbol": "OrcaRuntimeWithSetupRunnerState.armWorktreeSetupRunner",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-setup-runner-state.ts",
+      "symbol": "OrcaRuntimeWithSetupRunnerState.getSetupRunnerClientEventSnapshot",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/orca-runtime-setup-runner-state.ts",
+      "symbol": "OrcaRuntimeWithSetupRunnerState.reapWorktreeSetupRunnerState",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/lifecycle/pty-exit-lifecycle.ts",
+      "symbol": "OrcaRuntimeWithOnPtyExit.reapWorktreeSetupRunnerState",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/output/terminal-transient-facts.ts",
+      "symbol": "OrcaRuntimeWithEmitDaemonPtyTransientFact.getTrackedVisiblePtyTitle",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-pane-screen-prompt.ts",
+      "symbol": "OrcaRuntimeWithPaneScreenPrompt.readPaneScreenPrompt",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-pane-screen-prompt.ts",
+      "symbol": "OrcaRuntimeWithPaneScreenPrompt.forgetPaneScreenPrompt",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-pane-screen-prompt.ts",
+      "symbol": "OrcaRuntimeWithPaneScreenPrompt.paneClaimsDialog",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-pane-screen-prompt.ts",
+      "symbol": "OrcaRuntimeWithPaneScreenPrompt.notePaneScreenPromptGained",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-wait-blocked-checks.ts",
+      "symbol": "WAIT_BLOCKED_KEYWORD_PATTERN",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-wait-blocked-checks.ts",
+      "symbol": "WAIT_BLOCKED_KEYWORD_CARRY_CHARS",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-wait-blocked-checks.ts",
+      "symbol": "COPILOT_DIALOG_CANDIDATE",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/runtime/terminal/wait/terminal-wait-blocked-checks.ts",
+      "symbol": "OrcaRuntimeWithScheduleWaitBlockedCheck.notePaneScreenPromptGained",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/updater/lifecycle/updater-state.ts",
+      "symbol": "INITIAL_UPDATE_STATUS.state",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/main/updater/lifecycle/updater-state.ts",
+      "symbol": "UpdaterState.mainWindowRef",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "getNestedWorktreeExcludeRequest",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "getRuntimeFileListTarget",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "getNestedWorktreeExcludePaths",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "isNestedWorktreePath",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "NestedWorktreeExcludeRequest",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "RuntimeFileListTarget",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "useRuntimeFileListForWorktree.searching",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "useRuntimeFileListForWorktree.resultQuery",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "useRuntimeFileListForWorktree.totalCount",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/file-actions/quick-open/quick-open-file-list.ts",
+      "symbol": "useRuntimeFileListForWorktree.ignoredFiles",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-panel-polling.tsx",
+      "symbol": "ChecksPanelPollingInput.checks",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "EMPTY_PANE_IDS_BY_TAB_ID",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "ForkActivityFields",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "EMPTY_FORK_ACTIVITY_FIELDS",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "EMPTY_FORK_ACTIVITY_FIELDS.terminalPaneIdsByTabId",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "EMPTY_FORK_ACTIVITY_FIELDS.permissionYieldingAgentTypes",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "CachedActivitySummary",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "CachedActivitySummary.rows",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "CachedActivitySummary.activityTabs",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "CachedActivitySummary.agentStatusEpoch",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "CachedActivitySummary.summary",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "CachedActivitySummary.result",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "activitySummaries",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "forkActivityFields",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "forkActivityFields.terminalPaneIdsByTabId",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "forkActivityFields.permissionYieldingAgentTypes",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "knownTabPredicate",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/sidebar/workspace-card/activity/worktree-agent-activity-summary.ts",
+      "symbol": "withPaneId",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.jiraListPage",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.setJiraListPage",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.jiraListGenerationRef",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.jiraListLoadingMore",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.setJiraListLoadingMore",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.jiraListLoadMoreError",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.setJiraListLoadMoreError",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.jiraBoardViewMode",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.setJiraBoardViewMode",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts",
+      "symbol": "useTaskPageJiraListState.jiraSelectedBoard",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.openComposerForLinearItem",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.handleUseLinearItem",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.handleOpenOrUseLinearItem",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.handleLinearWorkspaceChange",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.handleLinearTeamSelectionChange",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.handleLinearScopeOpen",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.handleLinearAccessConnected",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.openComposerForJiraItem",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.handleUseJiraItem",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.handleOpenOrUseJiraItem",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.jiraIssueAttachmentIndex",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-composer-actions.ts",
+      "symbol": "useTaskPageComposerActions.taskPageListChromeHidden",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-source-display.test-fixture.tsx",
+      "symbol": "NO_ROW_MUTATIONS.softHiddenItemKeys",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-store-bindings.ts",
+      "symbol": "useTaskPageStoreBindings.hiddenSshTargetIds",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/components/task-page/use-task-page-store-bindings.ts",
+      "symbol": "useTaskPageStoreBindings.loadMoreJiraIssues",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/lib/workspace/activation/worktree-activation.test-fixture.ts",
+      "symbol": "MockActivationStore.queueTabStartupCommand",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/lib/workspace/activation/worktree-activation.test-fixture.ts",
+      "symbol": "createMockStore.queueTabStartupCommand",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/store/slices/worktrees/teardown/remove-worktree-body.ts",
+      "symbol": "createCompleteWorktreeRemoval.warning",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/store/slices/worktrees/teardown/remove-worktree-body.ts",
+      "symbol": "createCompleteWorktreeRemoval.preservedBranch",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/renderer/src/store/slices/worktrees/teardown/remove-worktree-body.ts",
+      "symbol": "createCompleteWorktreeRemoval.remoteBranchCleanup",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchResults.kind",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchResults.hits",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchResults.page",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchResults.page.cursor",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchResults.page.hasMore",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchResults.generation",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchResults.truncated",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
+    },
+    {
+      "path": "src/shared/ai-vault/search/ai-vault-search-test-fixture.ts",
+      "symbol": "aiVaultSearchResults.durationMs",
+      "status": "expected-deletion",
+      "supersededBy": "the merged file on an upstream-authored line",
+      "reason": "Relocated by upstream's rewrite in the 2026-12-28 sync: the merged file declares this name on an upstream-authored line, not on a line the fork added; the fork delta rides there or upstream superseded it. Verified present in the merged tree."
     }
   ]
 }

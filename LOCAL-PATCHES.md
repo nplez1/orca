@@ -1834,7 +1834,8 @@ next sync reads a verdict instead of a comment:
 
 ### `local(unit-known-red)`: the 2026-12-01 sync's one machine-bound red
 
-`src/renderer/src/components/native-chat/tools/tasks/NativeChatStructuredSessionStatus.stop-check.test.tsx`
+The NativeChatStructuredSessionStatus stop-check suite (upstream retired it in the 2026-12-28 sync,
+so the entry below was pruned with it):
 
 > "keeps Retry-to-failure focus stable across React.StrictMode replay, and Dismiss still clears it" fails
 > `toHaveFocus` inside the full unit run on this Mac and passes 35/35 in isolation. The file is untouched by
@@ -3929,10 +3930,10 @@ Three things that fixture has to keep doing, all learned the hard way:
 
 ### `local(test)`: the workspace-cleanup budget perf contract allows for the Windows runner
 
-Anchor: the `fork-comment-ok` line directly above the first `it(...)` in
-`src/main/ipc/workspace-cleanup/workspace-cleanup-git-evidence-budget.performance.test.ts`, and its
-closing `, 120_000)` (upstream-owned, code plus that one exempt comment, required by
-`test-timeout-needs-reason`).
+Anchor: the `fork-comment-ok` line directly above the first `it(...)` in the workspace-cleanup
+git-evidence budget performance test (upstream retired that suite in the 2026-12-28 sync; the
+`fork-comment-ok` exemption and its `, 120_000)` closing went with it), required by
+`test-timeout-needs-reason`.
 
 **Why.** The contract counts reads and git spawns, not elapsed time. On its first Windows run
 (`fork-performance-contracts` run `50018999550`, 2026-12-17, job `154187334563`) its 750-worktree fleet
@@ -6122,8 +6123,8 @@ turns fall to `unknown`. The ratchet files to watch are `bot-acts-for.ts` (the w
 `bot-recipient.ts` (`readActingSender`'s `context` parameter and `botMailCallerOf`), and
 `bot-launch-tools.ts` (the env merge).
 
-Tests: `src/shared/bots/bot-acts-for.test.ts` (the owner as a person is still the owner),
-`src/main/bots/fork-local-owner.test.ts` (the turn names the owner, and only a send with no session, the
+Tests: `src/main/bots/fork-local-owner.test.ts` (the owner as a person is still the owner; upstream
+retired its own bot-acts-for suite in the 2026-12-28 sync: the turn names the owner, and only a send with no session, the
 owner's scope and no peer delivery counts as this shell), `src/main/bots/fork-gh-shim.test.ts` (the
 **generated** shim driven against a fake `gh`: every marked verb, the attached and `--body-file=` forms,
 `-F -`, a repeated `-b`, `pr -R … comment`, an empty body left alone, four byte-identical passthroughs
@@ -7307,7 +7308,7 @@ single element the row renders), `src/main/host-mesh/host-mesh-runtime-grants.ts
 
 `fork-performance-contracts` reddened on `main` at `767c078fde1` (run
 [45683322849](https://github.com/nplez1/orca/actions/runs/45683322849), 2026-11-25): the `windows-latest`
-leg failed `src/main/native-chat/agent-session-journal/journal-domain-operation-window.performance.test.ts`
+leg failed `src/main/native-chat/agent-session-journal/operation-window/journal-domain-operation-window.performance.test.ts`
 with `Test timed out in 30000ms`, on the test at line 377. The other two legs passed, and the run before
 it (11-23) was green because the file had not reached `main` yet — it arrived with the 2026-11-24 sync's
 1350 upstream commits.
@@ -7744,9 +7745,10 @@ The full unit suite did not exit on this machine after the 2026-12 sync. This is
 `local/unit-known-red.json`: that file allowlists named failing cases, and a spin is not a case that
 fails — it is a worker that never stops, so an entry there would hide the next real red behind it.
 
-**Cause (found 2026-12-09).** One file, one test:
-`src/renderer/src/components/bots/workspace-agent-resolution.test.tsx`, 842 lines added by this sync
-(`0e62c87264e`, upstream #58665). Five of its six tests pass in milliseconds; test 4 (line 439,
+**Cause (found 2026-12-09).** One file, one test: the renderer workspace-agent-resolution suite
+(842 lines added by the 2026-12-01 sync, `0e62c87264e`, upstream #58665; upstream moved the module
+to shared/bots/work and retired that renderer suite in the 2026-12-28 sync). Five of its six tests
+pass in milliseconds; test 4 (line 439,
 `routes TabBar, search picker, and Chats panel actions in K through the view environment`) hangs alone,
 2 of 2, under **both** bun and node at `--maxWorkers=1`.
 
@@ -7814,9 +7816,9 @@ rendered and then re-rendered forever from microtasks, so the DOM never reaches 
 
 ### `local(test)`: the teammate view's fixture advertises the agent-launch settings it really has
 
-Fixes the hang in the previous entry. Anchor: `VIEW_ENV_STATUS.capabilities` in
-`src/renderer/src/components/bots/workspace-agent-resolution.test.tsx` (about line 84, plus one import
-of `AGENT_LAUNCH_SETTINGS_CAPABILITY`). The fixture's view advertised only
+Fixes the hang in the previous entry (that renderer suite was retired upstream in the 2026-12-28
+sync; the anchor was `VIEW_ENV_STATUS.capabilities`, about line 84, plus one import of
+`AGENT_LAUNCH_SETTINGS_CAPABILITY`). The fixture's view advertised only
 `STRUCTURED_AGENT_SESSION_REVEAL_RUNTIME_CAPABILITY`; it now also advertises
 `settings.agent-launch.v1`. Nothing else in the test changed: no timeout, no skip, no assertion.
 
@@ -7996,7 +7998,7 @@ true" covers two assertions in that test — so a genuine kill-watcher break the
 flagged. Both are the price of those titles' own assertion text, and both are one hunk from being
 tightened if the assertions diverge.
 
-Two joined at the 2026-12-20 sync's release gate: `config/scripts/development/launch/dev-launcher-shutdown.test.mjs`'s real detached-process teardown timed out at 15 s once in the 16-worker full suite @a6efccac66 and passed its isolation re-run (its unhandled `kill() failed: EPERM` is the post-timeout teardown), and `src/main/orcad/browser-providers/orcad-browser-install-park.test.ts`'s fs.watch-driven install-park case timed out at 30 s in the 16-worker full suite @ca6c4ade50 while passing standalone in 118 ms. Both test files and their modules are byte-identical to upstream 3ab02a3; recorded `flaky: true` with each timeout message as `match`.
+Two joined at the 2026-12-20 sync's release gate: `config/scripts/development/launch/dev-launcher-shutdown.mjs`'s real detached-process teardown test timed out at 15 s once in the 16-worker full suite @a6efccac66 and passed its isolation re-run (its unhandled `kill() failed: EPERM` is the post-timeout teardown), and `src/main/orcad/browser-providers/orcad-browser-install-park.ts`'s fs.watch-driven install-park test timed out at 30 s in the 16-worker full suite @ca6c4ade50 while passing standalone in 118 ms. Both test files and their modules were byte-identical to upstream 3ab02a3; recorded `flaky: true` with each timeout message as `match`, and upstream retired both test suites in the 2026-12-28 sync.
 
 ### `local(test)`: the merge union crossed a file's line budget, and the hardening waits for a split
 
@@ -8086,8 +8088,8 @@ fixed here:
 
 ### `local(nightly-linux-known-red)`: the 2026-12 sync's headless-electron frame flake
 
-`src/main/browser/element-grab/grab-capture-clean.electron.test.ts` failed on GitHub's
-ubuntu-24.04-arm runner in sync-candidate lane run 49600648734 (`@289d5993762`, shard 16/32): the
+The grab-capture-clean electron test (upstream retired it in the 2026-12-28 sync) failed on
+GitHub's ubuntu-24.04-arm runner in sync-candidate lane run 49600648734 (`@289d5993762`, shard 16/32): the
 grab fixture's recovery diagnostics recorded `paint: no frame in 2000ms` for both navigations under a
 loaded Xvfb with DBus errors, ending in `Error: Loaded page produced no frames` from
 `verifyGrabExecutionRecovery`. Both the fixture and its helpers are upstream-owned with no fork hunk,

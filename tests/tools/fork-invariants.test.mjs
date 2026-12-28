@@ -323,7 +323,7 @@ describe('install-owned names', () => {
   })
 
   it('routes pane URLs to this build launcher, not a bare orca', async () => {
-    const { buildPtyHostEnv } = await definingModule('buildPtyHostEnv', 'src/main/ipc')
+    const { buildPtyHostEnv } = await definingModule('buildPtyHostEnv', 'src/main/pty')
     // Why: the branch is skipped when the pane or the test host already exports BROWSER, which VS Code
     // devcontainers and Codespaces do — that would turn this into a silent no-op.
     vi.stubEnv('BROWSER', undefined)

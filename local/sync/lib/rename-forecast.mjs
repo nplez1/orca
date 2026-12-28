@@ -156,6 +156,10 @@ function basePath(importer, spec, kind, set) {
     const joined = path.posix.normalize(path.posix.join(path.posix.dirname(importer), clean))
     return joined.startsWith('..') ? null : joined
   }
+  // Docs site has its own `@/*` -> docs/site/src/* map in docs/site/tsconfig.json.
+  if (clean.startsWith('@/') && importer.startsWith('docs/site/')) {
+    return `docs/site/src/${clean.slice(2)}`
+  }
   const alias = RENDERER_ALIASES.find(({ prefix }) => clean.startsWith(prefix))
   if (alias) {
     return alias.root + clean.slice(alias.prefix.length)
