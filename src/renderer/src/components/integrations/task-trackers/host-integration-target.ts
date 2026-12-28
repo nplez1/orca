@@ -2,24 +2,9 @@ import type { Translate } from '@/i18n/use-translate'
 import type { IntegrationHostWritePin } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { getLocalExecutionHostLabel } from '../../../../../shared/execution-host/execution-host'
-import {
-  hostAcceptsIntegrationWrite,
-  type HostOwnedIntegration
-} from '../../../../../shared/settings/host-owned-integrations'
 import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
-import type { HostSettingsReply } from '../../settings/host-scope/use-host-setting'
 
 export const LOCAL_HOST_KEY = 'local'
-
-// Referentially stable per integration so useServerSettingValue does not re-read on re-render.
-export const READ_INTEGRATION_WRITES: Record<
-  HostOwnedIntegration,
-  (settings: HostSettingsReply) => boolean
-> = {
-  bitbucket: (settings) => hostAcceptsIntegrationWrite(settings, 'bitbucket'),
-  linear: (settings) => hostAcceptsIntegrationWrite(settings, 'linear'),
-  jira: (settings) => hostAcceptsIntegrationWrite(settings, 'jira')
-}
 
 export type PinnedCall<Arg, Result> = (
   target: RuntimeClientTarget,

@@ -1,6 +1,6 @@
 // Public entry point for the version-1 prefix block codec. Implementation is split by concern:
 // format/bounds, varint primitives, encoding, decoding, and the bounded decoded-block read window.
-// See docs/reference/workspace-path-catalog-block-format.md.
+// See the workspace path catalog block format notes.
 export {
   WORKSPACE_PATH_CATALOG_BLOCK_CODE_UNIT_LIMIT,
   WORKSPACE_PATH_CATALOG_BLOCK_PATH_LIMIT,

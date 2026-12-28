@@ -100,6 +100,15 @@ export type PhotonSpectrumConnectInput = z.infer<typeof PhotonSpectrumConnectPar
 export type PhotonSpectrumSecretRejection = 'refused' | 'gone'
 
 /** What the channel looks like right now, for a settings card or `orca bot connectors`. */
+export type PhotonConnectResult = {
+  organizationId: string
+  stored: boolean
+  sealed: boolean
+  message: string
+}
+
+export type PhotonReconcileResult = { repaired: boolean; notes: string[] }
+
 export type PhotonChannelStatus = {
   connected: boolean
   organizationId: string | null

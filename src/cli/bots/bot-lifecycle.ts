@@ -7,6 +7,7 @@ import {
 import { BOT_GITHUB_IDENTITIES } from '../../shared/bots/core/bot-record-schemas'
 import type { Bot } from '../../shared/bot-types'
 import type { BotUpdateParams } from '../../shared/rpc-contract/bots-params'
+import type { RpcResultByMethod } from '../../shared/rpc-contract/rpc-result-by-method'
 import { getBotAgentSetupEdit } from '../automations/automation-bot-create'
 import { getOptionalStringFlag, getPresentStringFlag } from '../arguments/flags'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
@@ -80,7 +81,7 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
       `Deleting ${bot.name} removes the bot, its automations and its linked accounts here, and takes its home out of Orca's workspace list. ${folderLabel(bot)} stays on disk, with its soul and memory. Re-run with --yes to confirm.`
     )
     // Why: `bots.delete` is missing from RpcResultByMethod, so name its reply shape here.
-    const result = await client.call<{ deleted: boolean }>('bots.delete', {
+    const result = await client.call<RpcResultByMethod['bots.delete']>('bots.delete', {
       botId: bot.id,
       // As Delete bot… in Orca: the folder, its soul and its memory stay on disk.
       deleteFolder: false

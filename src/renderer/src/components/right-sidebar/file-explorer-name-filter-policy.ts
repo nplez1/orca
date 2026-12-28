@@ -1,6 +1,4 @@
-import { normalizeRelativePath } from '../../../../shared/file-access/cross-platform-path'
 import {
-  createFileNameFilterMatcher,
   FILE_NAME_FILTER_QUERY_MAX_BYTES,
   isFileNameFilterQueryTooLarge,
   splitFileNameFilterTokens
@@ -8,7 +6,6 @@ import {
 import type { WorkspacePathSearchResponse } from '../../../../shared/workspace-path-search-contract'
 import type { WorkspacePathSearchCorrelationId } from '../../../../shared/workspace-path-search-instrumentation'
 import type { FileExplorerOperationOwner } from '@/lib/files/explorer/file-explorer-types'
-import { isDotfileRelativePath } from './file-explorer/tree/file-explorer-entries'
 
 export type FileExplorerNameFilterProjectionSource = {
   query: string
@@ -77,38 +74,6 @@ export function getFileExplorerNameFilterEmptyMessageKind({
 
 export const FILE_EXPLORER_NAME_FILTER_QUERY_MAX_BYTES = FILE_NAME_FILTER_QUERY_MAX_BYTES
 
-/**
- * Bounded page the name filter keeps. Filters are usually narrow; when one is broad the host
- * still counts every match, and the pane reports the count instead of implying completeness.
- */
-export const FILE_EXPLORER_NAME_FILTER_MAX_RESULTS = 5_000
-
-export function getNextNameFilterCollapsedPaths(
-  collapsedPaths: ReadonlySet<string>,
-  dirPath: string,
-  isExpanded: boolean
-): Set<string> {
-  const next = new Set(collapsedPaths)
-  if (isExpanded) {
-    next.add(dirPath)
-  } else {
-    next.delete(dirPath)
-  }
-  return next
-}
-
-export function getNameFilterCollapsedPathsAfterExpand(
-  collapsedPaths: ReadonlySet<string>,
-  dirPath: string
-): Set<string> {
-  if (!collapsedPaths.has(dirPath)) {
-    return new Set(collapsedPaths)
-  }
-  const next = new Set(collapsedPaths)
-  next.delete(dirPath)
-  return next
-}
-
 export function isFileExplorerNameFilterQueryTooLarge(
   query: string | undefined,
   maxBytes = FILE_EXPLORER_NAME_FILTER_QUERY_MAX_BYTES
@@ -122,26 +87,4 @@ export function getFileExplorerNameFilterTokens(query: string | undefined): stri
     return []
   }
   return splitFileNameFilterTokens(query ?? '')
-}
-
-export function getFileExplorerNameFilterIgnoredQueryRelativePaths(
-  source: FileExplorerNameFilterProjectionSource,
-  showDotfiles: boolean
-): string[] {
-  if (isFileExplorerNameFilterQueryTooLarge(source.query)) {
-    return []
-  }
-  if (source.relativePaths === null) {
-    return []
-  }
-  const tokens = getFileExplorerNameFilterTokens(source.query)
-  const { matches } = createFileNameFilterMatcher(tokens)
-  return source.relativePaths
-    .map((relativePath) => normalizeRelativePath(relativePath))
-    .filter(
-      (relativePath) =>
-        Boolean(relativePath) &&
-        (showDotfiles || !isDotfileRelativePath(relativePath)) &&
-        matches(relativePath.toLowerCase())
-    )
 }

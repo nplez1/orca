@@ -59,23 +59,13 @@ export {
   jiraListTransitionsForTarget
 } from './runtime-jira-detail-client'
 import { JIRA_CURRENT_SPRINT_RUNTIME_CAPABILITY } from '../../../../shared/jira/jira-detail-capabilities'
-export { jiraLookupIssueSummary, jiraReadStatus } from './runtime-jira-summary-client'
-export {
-  jiraCreateIssue,
-  jiraListAssignableUsers,
-  jiraListAssignableUsersForTarget,
-  jiraListAssignableUsersForProject,
-  jiraSearchUsers
-} from './runtime-jira-user-fields-client'
+export { jiraListAssignableUsers, jiraSearchUsers } from './runtime-jira-user-fields-client'
 export { jiraStatusForTarget } from './runtime-jira-project-client'
 export {
-  jiraListIssuesPage,
   jiraListIssuesPageForTarget,
   jiraSearchIssuesPage,
-  jiraSearchIssuesPageForTarget,
-  type JiraIssuePageCursor
+  jiraSearchIssuesPageForTarget
 } from './runtime-jira-page-client'
-export { jiraListFavouriteFiltersForTarget } from './runtime-jira-favourite-filters-client'
 export type { RuntimeJiraSettings } from './runtime-jira-target'
 export {
   jiraGetBoardOverview,
@@ -206,16 +196,6 @@ export async function jiraSearchIssuesForTarget(
     })
   }
   return signal ? searchLocalJiraIssues(args, signal) : window.api.jira.searchIssues(args)
-}
-
-export async function jiraListIssues(
-  settings: RuntimeJiraSettings,
-  filter?: JiraIssueFilter,
-  limit?: number,
-  siteId?: JiraSiteSelection | null,
-  filters?: JiraIssueListFilters
-): Promise<JiraIssue[]> {
-  return jiraListIssuesForTarget(getJiraRuntimeTarget(settings), filter, limit, siteId, filters)
 }
 
 export async function jiraListIssuesForTarget(

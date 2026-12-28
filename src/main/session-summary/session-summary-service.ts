@@ -1,7 +1,7 @@
 // Orchestration for the session-summary materialized view. The summary is
 // folded only while the user reads it: open() starts (or resumes) a fold,
 // close() cancels it. Staleness facts are tracked for free at all times so
-// laziness costs nothing but latency. See docs/reference/session-summary.md.
+// laziness costs nothing but latency. See the session-summary design notes.
 //
 // A session on a paired Orca server is folded *there*, by that host's own instance
 // of this class, and the desktop subscribes to its snapshots — the same code that

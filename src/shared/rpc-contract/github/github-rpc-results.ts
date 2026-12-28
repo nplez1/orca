@@ -20,6 +20,7 @@ import type { GitHubPRFileContents, IssueInfo } from '../../github/pull-requests
 import type { PRSnapshotReply } from '../../github/pull-requests/refresh/pull-request-refresh-types'
 import type { GitHubRepositoryIdentity } from '../../github/repositories/repository-identity'
 import type { GitHubPreviewRefused } from '../../github/work-items/work-item-preview-refusal'
+import type { GithubAppStatus } from './github-app-params'
 import type { GitHubWorkItem, ListWorkItemsResult } from '../../github/work-items/work-item-types'
 import type { CodeHostFailure } from '../../source-control/code-host-failure-copy'
 import type {
@@ -34,6 +35,10 @@ export type GitHubRpcResults = {
   'github.addIssueComment': GitHubCommentResult
   'github.addPRReviewComment': GitHubCommentResult
   'github.addPRReviewCommentReply': GitHubCommentResult
+  'github.app.connect': GithubAppStatus
+  'github.app.disconnect': void
+  'github.app.refresh': GithubAppStatus
+  'github.app.status': GithubAppStatus
   'github.countWorkItems': number
   'github.createIssue': GitHubCreateIssueResult
   'github.issue': IssueInfo | null

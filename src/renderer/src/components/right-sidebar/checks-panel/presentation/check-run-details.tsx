@@ -4,31 +4,23 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { JENKINS_INTEGRATION_SETTINGS_TARGET_ID } from '@/components/settings/navigation/settings-navigation-types'
 import type { GitLabProjectRef } from '../../../../../../shared/gitlab/gitlab-types'
-import type { PRCheckDetail, PRCheckJob } from '../../../../../../shared/github/checks/check-types'
-import { paneCheckSteps } from '../../../../../../shared/check-step-visibility'
+import type { PRCheckDetail } from '../../../../../../shared/github/checks/check-types'
 import type { GitHubRepositoryIdentity } from '../../../../../../shared/github/repositories/repository-identity'
-import { CheckJobLogTail } from '../logs/check-job-log-tail'
-import { CheckStepOutcomeIcon } from '@/components/check-step-outcome-icon'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { useDelayedFlag } from '@/hooks/use-delayed-flag'
-import { checkJobIdentities } from '@/lib/editor/view-state/check-details-reading-cache'
 import { resolveStepOutcome } from '../../../../../../shared/source-control/checks/pr-check-step-status'
-import {
-  getCheckStatusLabel,
-  formatCheckTimestamp,
-  isGitLabAllowedFailureJob
-} from '@/components/github/pr-check-presentation'
 import {
   type CheckDetailsLoadState,
   type CheckDetailsStickySurface,
   getCheckDetailsStickySurfaceClass,
   getCheckDurationMs
 } from './check-details-model'
-import { CheckBuildMetadata, formatBuildDuration } from '@/components/check-build-metadata'
-import { JenkinsRebuildButton } from '@/components/jenkins-rebuild-button'
+import { CheckBuildMetadata } from '@/components/check-build-metadata'
 import { getCheckConclusion } from '../../../../../../shared/source-control/checks/pr-check-status-label'
 import { appStoreActions } from '@/store/actions'
 import { CheckRunAnnotationsSection } from './check-run-annotations-section'
+import { CheckRunJobsSection } from './check-run-jobs-section'
+import { CheckRunMetadata } from './check-run-metadata'
 import { CheckRunOutputSection } from './check-run-output-section'
 
 function ViewFullCheckDetailsButton({
@@ -43,43 +35,6 @@ function ViewFullCheckDetailsButton({
       <PanelRight className="size-3" />
       {label}
     </Button>
-  )
-}
-
-/**
- * One job's steps or CI stages.
- *
- * GitHub Actions keeps its compact failures-only list here; a stage list (Jenkins) is reduced to
- * the stages still moving and the ones that failed, capped, because a pipeline can list hundreds.
- */
-function CheckJobSteps({ job }: { job: PRCheckJob }): React.JSX.Element | null {
-  const t = useTranslate()
-  const { steps, hiddenCount } = paneCheckSteps(job)
-  if (steps.length === 0 && hiddenCount === 0) {
-    return null
-  }
-  return (
-    <div className="mt-1 grid gap-0.5 pl-2">
-      {steps.map((step) => (
-        <div
-          // Why the id: a Jenkins stage list can repeat a stage name in a loop, and duplicate
-          // React keys would make it drop or duplicate rows.
-          key={step.id ?? `${step.name}:${step.startedAt ?? ''}`}
-          className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground"
-        >
-          <CheckStepOutcomeIcon outcome={resolveStepOutcome(step)} />
-          <span className="min-w-0 flex-1 truncate">{step.name}</span>
-          <span className="shrink-0">{step.conclusion ?? step.status}</span>
-        </div>
-      ))}
-      {hiddenCount > 0 && (
-        <div className="text-[11px] text-muted-foreground">
-          {t('checkDetails.hiddenStages', '+{{value0}} more stages', {
-            value0: hiddenCount
-          })}
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -104,66 +59,21 @@ export function CheckRunDetails({
   onRetry: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const intlLocale = useIntlLocale()
   const openCheckRunDetails = appStoreActions.openCheckRunDetails
   const openSettingsTarget = appStoreActions.openSettingsTarget
   const details = state?.details
-  const startedAt = formatCheckTimestamp(details?.startedAt, intlLocale)
-  const completedAt = formatCheckTimestamp(details?.completedAt, intlLocale)
   const durationMs = getCheckDurationMs(details?.startedAt, details?.completedAt)
   const detailsStatusCheck: PRCheckDetail = {
     ...check,
     status: (details?.status as PRCheckDetail['status'] | undefined) ?? check.status,
     conclusion: (details?.conclusion as PRCheckDetail['conclusion'] | undefined) ?? check.conclusion
   }
-  const entries = checkJobIdentities(details?.jobs ?? [])
-  const failedEntries = entries.filter(({ job }) => resolveStepOutcome(job) === 'failure')
-  const jobs = failedEntries.length > 0 ? failedEntries : entries
   const hasOutput = Boolean(details?.title || details?.summary || details?.text)
   const hasAnnotations = (details?.annotations.length ?? 0) > 0
   const hasJobs = (details?.jobs.length ?? 0) > 0
   const refreshing = useDelayedFlag(Boolean(state?.loading && details))
   const jobsSection =
-    details && hasJobs ? (
-      <div key="jobs" className="min-w-0 border-t border-border/60 pt-2">
-        <div className="mb-1.5 text-3xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {failedEntries.length > 0
-            ? t('auto.components.right.sidebar.checks.panel.content.066fedd446', 'Failed jobs')
-            : t('auto.components.right.sidebar.checks.panel.content.49731703ea', 'Jobs')}
-        </div>
-        <div className="flex flex-col gap-2">
-          {jobs.map(({ job, identity }) => (
-            <div key={identity} className="min-w-0">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-                  {job.name}
-                </span>
-                <span className="shrink-0 text-2xs text-muted-foreground">
-                  {isGitLabAllowedFailureJob(check, job)
-                    ? getCheckStatusLabel(check, t)
-                    : (job.conclusion ??
-                      job.status ??
-                      t(
-                        'auto.components.right.sidebar.checks.panel.content.ee07b33924',
-                        'unknown'
-                      ))}
-                </span>
-              </div>
-              <CheckJobSteps job={job} />
-              <CheckJobLogTail job={job} surface="sidebar" jobIdentity={identity} />
-            </div>
-          ))}
-        </div>
-        {details.jobs.length >= 100 && (
-          <div className="mt-1.5 text-3xs text-muted-foreground">
-            {t(
-              'auto.components.right.sidebar.checks.panel.content.a2fb3f4408',
-              'Showing first 100 jobs'
-            )}
-          </div>
-        )}
-      </div>
-    ) : null
+    details && hasJobs ? <CheckRunJobsSection key="jobs" check={check} jobs={details.jobs} /> : null
   const annotationsSection =
     details && hasAnnotations ? (
       <CheckRunAnnotationsSection key="annotations" annotations={details.annotations} />
@@ -223,49 +133,13 @@ export function CheckRunDetails({
         </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-2.5 py-1.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
-            <span>
-              {t('auto.components.right.sidebar.checks.panel.content.a54ae21c6f', 'Status:')}{' '}
-              {getCheckStatusLabel(detailsStatusCheck, t)}
-            </span>
-            {startedAt && (
-              <span>
-                {t('auto.components.right.sidebar.checks.panel.content.fd46a70f1a', 'Started')}{' '}
-                {startedAt}
-              </span>
-            )}
-            {completedAt && (
-              <span>
-                {t('auto.components.right.sidebar.checks.panel.content.00e1c1658a', 'Completed')}{' '}
-                {completedAt}
-              </span>
-            )}
-            {durationMs !== null && (
-              <span>
-                {t('checkDetails.duration', 'Duration')} {formatBuildDuration(durationMs)}
-              </span>
-            )}
-            {check.checkRunId && (
-              <span className="font-mono">
-                {t('auto.components.right.sidebar.checks.panel.content.aa8494ae3c', 'check #')}
-                {check.checkRunId}
-              </span>
-            )}
-            {check.workflowRunId && (
-              <span className="font-mono">
-                {t('auto.components.right.sidebar.checks.panel.content.2dd5ddabc4', 'workflow #')}
-                {check.workflowRunId}
-              </span>
-            )}
-            {refreshing && (
-              <span role="status" aria-live="polite" className="flex items-center gap-1">
-                <LoaderCircle className="size-3 animate-spin" />
-                {t('githubChecks.refreshingDetails', 'Refreshing check details…')}
-              </span>
-            )}
-            {/* Why no onStarted: this panel polls, so the row picks the new build up on its own. */}
-            <JenkinsRebuildButton check={check} className="ml-auto" />
-          </div>
+          <CheckRunMetadata
+            check={detailsStatusCheck}
+            startedAt={details?.startedAt}
+            completedAt={details?.completedAt}
+            durationMs={durationMs}
+            refreshing={refreshing}
+          />
 
           {state?.error && (
             <div role="alert" className="flex items-center justify-between gap-2">

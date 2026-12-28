@@ -59,7 +59,6 @@ const forwarding = createConnectorHostState<GhForwardingView>({
   returnUrl: () => null
 })
 
-export const readGhForwarding = forwarding.read
 export const refreshGhForwarding = forwarding.refresh
 export const useGhForwarding = forwarding.useView
 

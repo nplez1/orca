@@ -11,7 +11,6 @@ import type {
 } from './host-settings-credential-port'
 import {
   createInMemoryHostSettingsReplicationHoldings,
-  EMPTY_HOST_SETTINGS_REPLICATION_RECORD,
   type HostSettingsReplicationHoldings
 } from './host-settings-replication-holdings'
 import {
@@ -254,8 +253,6 @@ export async function applyHostSettingsReplication(
   lastState = state
   return { decision: 'applied', report, state }
 }
-
-export { EMPTY_HOST_SETTINGS_REPLICATION_RECORD }
 
 /**
  * Ids this host already holds with the main's exact value, when the holdings record says it never synced.

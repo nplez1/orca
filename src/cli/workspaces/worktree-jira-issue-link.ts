@@ -1,3 +1,5 @@
+import { errorMessage } from '#shared/errors/error-message'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import { parseIssueLinkInput, type ParsedIssueLinkInput } from '../../shared/issue-link-input'
 import { getJiraSummaryLookupErrorCode } from '../../shared/jira/jira-summary-lookup'
 import { getJiraSiteIdentityKey, parseJiraIssueUrl } from '../../shared/jira/jira-issue-url'
@@ -8,7 +10,7 @@ import {
   normalizeTaskSourceContext
 } from '../../shared/work-items/task-source-context'
 import { workspaceAttachmentReferenceLabel } from '../../shared/workspace-attachments/workspace-attachments'
-import type { JiraConnectionStatus, JiraIssue, JiraSite } from '../../shared/jira/jira-types'
+import type { JiraIssue, JiraSite } from '../../shared/jira/jira-types'
 import type { TaskProvider } from '../../shared/work-items/task-providers'
 import type { TaskSourceContext } from '../../shared/work-items/task-source-context'
 import type { WorkspaceLinkedItem } from '../../shared/worktree/types'
@@ -40,11 +42,13 @@ const PROVIDER_LABELS: Record<TaskProvider, string> = {
 /** The provider whose item `worktree.set` would overwrite, if the workspace carries one.
  *  `linkedWorkItem` and its routing context are the pair a Jira link writes, so those
  *  are the fields the guard has to read — a legacy `--pr`-only link stays untouched. */
-function existingLinkProvider(worktree: RuntimeWorktreeRecord): TaskProvider | null {
+type LinkWorkspace = Pick<RuntimeWorktreeRecord, 'linkedWorkItem' | 'linkedTaskSourceContext'>
+
+function existingLinkProvider(worktree: LinkWorkspace): TaskProvider | null {
   return worktree.linkedWorkItem?.provider ?? worktree.linkedTaskSourceContext?.provider ?? null
 }
 
-function describeLink(worktree: RuntimeWorktreeRecord, provider: TaskProvider): string {
+function describeLink(worktree: LinkWorkspace, provider: TaskProvider): string {
   const item = worktree.linkedWorkItem
   return item
     ? `${PROVIDER_LABELS[provider]} ${workspaceAttachmentReferenceLabel(item)}`
@@ -80,7 +84,7 @@ export async function getJiraIssueLinkFlagUpdates(args: {
   if (value !== null && !parseJiraIssueReference(value)) {
     throw invalidJiraIssueReference()
   }
-  const shown = await args.client.call<{ worktree: RuntimeWorktreeRecord }>('worktree.show', {
+  const shown = await args.client.call<RpcResultByMethod['worktree.show']>('worktree.show', {
     worktree: args.worktree
   })
   const worktree = shown.result.worktree
@@ -208,7 +212,7 @@ export async function resolveJiraIssueLinkUpdates(args: {
     throw invalidJiraIssueReference()
   }
 
-  const status = (await client.call<JiraConnectionStatus>('jira.status')).result
+  const status = (await client.call<RpcResultByMethod['jira.status']>('jira.status')).result
   const sites = status.sites ?? []
   const selection = selectJiraLinkSite({
     siteUrl: parsed.siteUrl,
@@ -223,7 +227,7 @@ export async function resolveJiraIssueLinkUpdates(args: {
   let looked: JiraIssue | null
   try {
     looked = (
-      await client.call<JiraIssue | null>('jira.lookupIssueSummary', {
+      await client.call<RpcResultByMethod['jira.lookupIssueSummary']>('jira.lookupIssueSummary', {
         key: parsed.key,
         siteId: site.id
       })
@@ -235,7 +239,7 @@ export async function resolveJiraIssueLinkUpdates(args: {
     if (getJiraSummaryLookupErrorCode(error) !== 'not-found') {
       throw new RuntimeClientError(
         error instanceof RuntimeClientError ? error.code : 'jira_issue_lookup_failed',
-        `Couldn't read ${parsed.key} from ${site.displayName || site.siteUrl}, so the link was not changed: ${error instanceof Error ? error.message : String(error)}`,
+        `Couldn't read ${parsed.key} from ${site.displayName || site.siteUrl}, so the link was not changed: ${errorMessage(error)}`,
         error instanceof RuntimeClientError ? error.data : undefined
       )
     }

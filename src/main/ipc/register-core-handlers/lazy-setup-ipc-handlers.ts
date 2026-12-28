@@ -19,12 +19,6 @@ export const CLI_IPC_CHANNELS = [
 
 export { PREFLIGHT_IPC_CHANNELS }
 
-export const ONBOARDING_IPC_CHANNELS = [
-  'onboarding:get',
-  'onboarding:update',
-  'onboarding:getChatUiLaunchTipVariant'
-] as const
-
 export const CODEX_CONFIG_SYNC_IPC_CHANNELS = ['codexConfigSync:status'] as const
 
 export const LOCALHOST_WORKTREE_LABELS_IPC_CHANNELS = ['localhostWorktreeLabels:register'] as const

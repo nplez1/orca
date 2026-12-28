@@ -20,25 +20,12 @@ import {
 export { MIN_REFETCH_MS, type FullFetchOptions }
 
 export type {
-  CodexRateLimitResetResult,
   RateLimitState,
-  ProviderRateLimits,
-  InactiveAccountUsage,
-  RateLimitRuntimeTarget
+  ProviderRateLimits
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-export type { ClaudeStatusLineRateLimits } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
-export type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 export type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
-export type {
-  ClaudeAccountSelectionTarget,
-  NormalizedClaudeAccountSelectionTarget
-} from '../../claude-accounts/selection/runtime-selection'
-export { normalizeClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
-export type {
-  CodexAccountSelectionTarget,
-  NormalizedCodexAccountSelectionTarget
-} from '../../../shared/agent-accounts/codex/codex-selection-lane'
-export { normalizeCodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
+export type { ClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
+export type { CodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 export type { CodexRateLimitHomeResolution } from '../../codex-accounts/runtime-home/runtime-home-service-types'
 
 export type InactiveCodexHome =

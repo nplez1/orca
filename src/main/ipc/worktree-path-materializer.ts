@@ -21,15 +21,13 @@ import { targetExists } from './worktree-materialization-staging'
 import { recordSwallowedFailure } from '../observability/swallowed-failure'
 import { getSafeRelativePath } from '../git/worktrees/content-paths/worktree-symlink-detection'
 
+import { hasErrorCode } from '#shared/errors/errno-code'
+
 const APFS_PATH_MATERIALIZATION_CONCURRENCY = 4
 
 type PathMaterializationOutcome = {
   skipped?: SkippedWorktreeCopyPath
   failedPath?: string
-}
-
-function hasErrorCode(error: unknown, code: string): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === code
 }
 
 function materializationPathsAreIndependentTopLevelPaths(paths: readonly string[]): boolean {

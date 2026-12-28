@@ -12,6 +12,7 @@ import type {
   RuntimeRepoSearchRefs
 } from '../worktree/catalog/runtime-worktree-contracts'
 import type { SparsePreset } from '../worktree/create-types'
+import type { RuntimeRepoRelocationResult } from '../repo-relocation-contracts'
 
 export type HookCheckResult = {
   status?: 'ok' | 'error'
@@ -66,6 +67,7 @@ export type RepoRpcResults = {
   'repo.issueCommandRead': IssueCommandReadResult
   /** `unchanged` only answers a call that sent `afterSnapshotId`. */
   'repo.list': RepoListReply | { unchanged: true; snapshotId: string }
+  'repo.relocate': RuntimeRepoRelocationResult
   'repo.reorder': { status: 'applied' | 'rejected' }
   'repo.saveSparsePreset': { preset: SparsePreset }
   'repo.searchRefs': RuntimeRepoSearchRefs

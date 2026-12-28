@@ -71,7 +71,6 @@
 1 src/renderer/src/components/dashboard/board/use-agent-kanban-lane-virtualizer.ts
 1 src/renderer/src/components/dashboard/snapshot/useLiveDashboardSnapshot.ts
 1 src/renderer/src/components/dictation/use-audio-capture.ts
-1 src/renderer/src/components/diff-comments/DiffCommentCard.tsx
 5 src/renderer/src/components/diff-comments/DiffCommentPopover.tsx
 1 src/renderer/src/components/diff-comments/diff-comment-draft-zone.ts
 3 src/renderer/src/components/editor/check-details/actions/check-run-details-fix-with-ai.ts
@@ -257,7 +256,6 @@
 1 src/renderer/src/components/right-sidebar/checks-panel/presentation/check-run-time.tsx
 1 src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-list-state.tsx
 1 src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-panel-entry-refresh-and-title-actions.tsx
-3 src/renderer/src/components/right-sidebar/checks-panel/refresh/use-checks-panel-polling.tsx
 1 src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-composer-state.tsx
 2 src/renderer/src/components/right-sidebar/checks-panel/review-actions/use-checks-panel-create-review.tsx
 2 src/renderer/src/components/right-sidebar/checks-panel/review-data/use-checks-panel-review-data.tsx
@@ -444,7 +442,6 @@
 2 src/renderer/src/components/task-page/jira/issue-workspace/use-jira-issue-remote-details.ts
 1 src/renderer/src/components/task-page/jira/listing/use-task-page-jira-list-effects.ts
 1 src/renderer/src/components/task-page/jira/use-task-page-jira-list-load-more.ts
-1 src/renderer/src/components/task-page/jira/use-task-page-jira-list-state.ts
 1 src/renderer/src/components/task-page/linear/creation/use-task-page-linear-issue-creation.ts
 1 src/renderer/src/components/task-page/linear/creation/use-task-page-linear-project-creation.ts
 2 src/renderer/src/components/task-page/linear/issue-workspace/LinearIssueTextEditor.tsx
@@ -455,7 +452,6 @@
 1 src/renderer/src/components/task-page/linear/item-drawer/LinearItemDrawer.tsx
 1 src/renderer/src/components/task-page/linear/item-drawer/linear-item-drawer-comment-footer.tsx
 3 src/renderer/src/components/task-page/use-task-page-detail-routing.ts
-9 src/renderer/src/components/task-page/use-task-page-provider-metadata.ts
 1 src/renderer/src/components/task-page/use-task-page-store-bindings.ts
 2 src/renderer/src/components/terminal-pane/chat/use-covered-terminal-focus-handoff.ts
 2 src/renderer/src/components/terminal-pane/chat/use-terminal-pane-chat-projection.ts

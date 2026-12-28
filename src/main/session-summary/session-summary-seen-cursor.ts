@@ -2,7 +2,7 @@
 //
 // Kept as a small module rather than a service method because no view reads it any more: the
 // pane's window is computed from the transcript's own message indexes (see
-// docs/reference/session-summary.md), and this remains for older peers whose close RPC carries
+// the session-summary design notes), and this remains for older peers whose close RPC carries
 // a count.
 import type { SessionSummaryStore } from './session-summary-store'
 

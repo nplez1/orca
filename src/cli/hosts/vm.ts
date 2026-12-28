@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { errorMessage } from '#shared/errors/error-message'
 import { parseOrcaYaml } from '#shared/workspace-setup/orca-yaml'
 import {
   getEphemeralVmRecipeResultProjectRoot,
@@ -307,7 +308,7 @@ function loadRecipe(
     hooks = parseOrcaYaml(readTextFile(yamlPath))
   } catch (error) {
     return {
-      error: `orca.yaml at ${yamlPath} could not be read: ${error instanceof Error ? error.message : String(error)}`
+      error: `orca.yaml at ${yamlPath} could not be read: ${errorMessage(error)}`
     }
   }
   const recipe = hooks?.environmentRecipes?.find((entry) => entry.id === recipeId)

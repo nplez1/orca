@@ -1,5 +1,5 @@
 // Session summary: a materialized view over an agent session's transcript,
-// folded only while the user reads the summary pane. See docs/reference/session-summary.md.
+// folded only while the user reads the summary pane. See the session-summary design notes.
 import type { AgentStatusState, AgentType } from './agent-status/contracts/agent-status-types'
 import {
   normalizeAgentProviderSession,

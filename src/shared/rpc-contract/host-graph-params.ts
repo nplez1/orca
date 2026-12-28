@@ -28,7 +28,7 @@ export const HostGraphMachineRefParams = lazyZodSchema(() =>
 
 // Why no `.strict()` on the payload: an unknown key is a field a newer sender added, and rejecting
 // the whole adjacency would turn a new field into a host disappearing from everyone's fleet.
-// See docs/reference/remote-wire-compatibility.md.
+// See the remote-wire compatibility notes.
 export const HostGraphAdjacencyParams = lazyZodSchema(() =>
   z.object({
     // Why a range and not `z.literal(1)`: a newer sender's payload must reach the handler, which can

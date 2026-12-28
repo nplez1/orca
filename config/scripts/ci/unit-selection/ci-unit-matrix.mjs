@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url'
 
 export const FULL_SHARD_COUNT = 32
 
-function fullUnitMatrix(requestedCount = String(FULL_SHARD_COUNT)) {
+export function fullUnitMatrix(requestedCount = String(FULL_SHARD_COUNT)) {
   if (!/^([2-9]|[1-3][0-9]|40)$/.test(requestedCount)) {
     throw new Error('ORCA_UNIT_FULL_SHARD_COUNT must be an integer from 2 to 40')
   }

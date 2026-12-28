@@ -15,7 +15,7 @@ export function writeRelayOmpStatusExtension(homeDir: string, source: string): s
     // metadata survives a relaunch; a user-owned same-named file is never touched.
     const written = writeManagedPiExtension(path, source, (error) => {
       process.stderr.write(
-        `[plugin-overlay] failed to write OMP managed status extension: ${error instanceof Error ? error.message : String(error)}\n`
+        `[plugin-overlay] failed to write OMP managed status extension: ${errorMessage(error)}\n`
       )
     })
     return isManagedPiExtensionInPlace(written) ? path : null

@@ -161,6 +161,7 @@ export function parseEntryBaseline(text) {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'))
+    .map((line) => line.replace(/\s+#\s.*$/, '').trim())
 }
 
 /** `added`: not in the baseline (fails). `stale`: gone, must be pruned so it cannot come back. */

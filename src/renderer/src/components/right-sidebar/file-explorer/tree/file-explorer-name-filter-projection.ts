@@ -35,13 +35,7 @@ export type { FileExplorerNameFilterProjectionSource }
 
 export { isFileExplorerNameFilterQueryTooLarge, getFileExplorerNameFilterTokens }
 
-export {
-  FILE_EXPLORER_NAME_FILTER_MAX_RESULTS,
-  FILE_EXPLORER_NAME_FILTER_QUERY_MAX_BYTES,
-  getNameFilterCollapsedPathsAfterExpand,
-  getFileExplorerNameFilterEmptyMessageKind,
-  getNextNameFilterCollapsedPaths
-} from '../../file-explorer-name-filter-policy'
+export { getFileExplorerNameFilterEmptyMessageKind } from '../../file-explorer-name-filter-policy'
 export {
   MAX_NAME_FILTER_PROJECTION_ESTIMATED_BYTES,
   getFileExplorerNameFilterProjectionCacheKey,

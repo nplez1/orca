@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors/error-message'
 import type { GitCommandRunner } from '../git/remotes/git-effective-upstream'
 import { resolveEffectiveGitUpstreamForBranchName } from '../git/remotes/git-effective-upstream'
 
@@ -188,7 +189,7 @@ export async function deleteRemoteBranchAfterLocalBranchRemoval(args: {
     ])
     return { status: 'deleted', ...target }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     if (REMOTE_REF_ABSENT_RE.test(message)) {
       return { status: 'already-absent', ...target }
     }

@@ -1,6 +1,6 @@
 // The ledger is a cache: corrupt, stale, or missing is never data loss, just a
 // rebuild. One JSON file keyed by paneKey, written on fold completion / view
-// close only — never on the status path (docs/reference/agent-status-store.md).
+// close only — never on the status path (the agent-status store notes).
 //
 // Electron-free: a paired Orca host serves this store too, so the path is always
 // passed in rather than resolved from `app`.

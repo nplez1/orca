@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../
 import { AdvancedNetworkSettingsSection } from './network/AdvancedNetworkSettingsSection'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { Switch } from '@/components/ui/switch'
-import { getAdvancedPaneSearchEntries, getAdvancedSearchEntry } from './advanced-search'
+import { getAdvancedSearchEntry } from './advanced-search'
 import { useTranslate } from '@/i18n/use-translate'
 import { UiHangDiagnosticsSetting } from '../UiHangDiagnosticsSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
@@ -19,8 +19,6 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { OrcaUninstallSection } from './uninstall/OrcaUninstallSection'
 import { DeleteAccountSection } from './account-deletion/DeleteAccountSection'
-
-export { getAdvancedPaneSearchEntries }
 
 type AdvancedPaneProps = {
   settings: GlobalSettings

@@ -19,12 +19,9 @@ import {
 } from './rpc/compatibility/runtime-compatibility-cache'
 
 export {
-  clearRecentRuntimeCompatibilityFailure,
   clearRuntimeCompatibilityCache,
   clearRuntimeCompatibilityCacheForTests,
   getCachedRuntimeEnvironmentStatus,
-  markRuntimeEnvironmentCompatible,
-  peekRuntimeEnvironmentCapability,
   subscribeRuntimeWorkspacePathSearchCapabilityInvalidation
 } from './rpc/compatibility/runtime-compatibility-cache'
 export { type RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'

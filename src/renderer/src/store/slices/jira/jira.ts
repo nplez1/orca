@@ -4,7 +4,7 @@ import { deferAsyncActions } from '../../lazy-async-slice-actions'
 import { createJiraIssuePatchAction } from './jira-issue-patch-action'
 import { jiraStatusUpdate } from './jira-read-coordination'
 import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
-import { defaultScopeSource } from '@/runtime/hosts/selection/default-creation-host'
+import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import type { JiraSlice } from './jira-slice-contract'
 
 // Mirrors the failed status read so cards leave "Checking" and show disconnected.
@@ -62,7 +62,7 @@ function createDeferredJiraActions(set: AppStoreSet, get: AppStoreGet) {
     }
   )
   // Read when the user acts: an API token must never follow a default-host switch made during the load.
-  const source = () => defaultScopeSource(get().settings)
+  const source = () => defaultScopeHost(get().settings)
   return {
     ...deferred,
     connectJira: (args) => deferred.connectJira(source(), args),

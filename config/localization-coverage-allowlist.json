@@ -553,12 +553,6 @@
     "reason": "Search keyword literals (index terms, not rendered copy)."
   },
   {
-    "filePath": "src/renderer/src/components/settings/repository/hosts/RepositoryHostSetupsSection.tsx",
-    "kind": "jsx-attribute:keywords",
-    "count": 5,
-    "reason": "Search keyword literals (index terms, not rendered copy)."
-  },
-  {
     "filePath": "src/renderer/src/components/task-page/linear/issue-workspace/LinearIssueLinkPopover.tsx",
     "kind": "jsx-attribute:placeholder",
     "text": "https://",

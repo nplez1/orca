@@ -42,13 +42,5 @@
     "2026-12-01 sync (upstream 81b3c26f073): five `check:code-quality:changed` entries, three upstream casts and the star toast's amber palette. They red here because that step diffs `origin/main` (`acc45632bef`, the pre-sync tip), so the whole 1535-commit import reads as added lines, while every one of the flagged lines is upstream's own code: the flagged files are byte-identical to `upstream/main`, or carry the fork's delta elsewhere in them. The step's other three findings, the fork's own `link-affordance-declares-url` rule on upstream's new GitHub link buttons, were closed in the tree with `data-link-url` rather than recorded. Prune all five with `node local/gate-lint.mjs --prune` on the first run after this sync lands on `main`: LOCAL-PATCHES.md § `local(lint)`: the 2026-12-01 sync's changed-code gate."
   ],
   "recordedAt": "2026-12-01",
-  "entries": [
-    {
-      "step": "check-host-mesh-upstream-seams",
-      "wholeStep": true,
-      "class": "upstream-spawnsync-output-cap",
-      "owner": "local(hosts)",
-      "evidence": "LOCAL-PATCHES.md § local(lint): the 2026-12 sync's lint gate. The step reads its seam register through one `spawnSync git` call over the merge-sized diff and now aborts with ENOBUFS before it measures a single seam, so it prints no per-file row for a `match` entry to name. Its per-file findings on the previous sync were closed in the tree; prune this after `git push origin main`, where the diff base stops spanning upstream."
-    }
-  ]
+  "entries": []
 }

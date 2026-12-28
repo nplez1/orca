@@ -1,6 +1,5 @@
 export const WORKSPACE_PATH_CATALOG_SIZES = [100_000, 300_000, 500_000, 1_000_000] as const
 
-export type WorkspacePathCatalogSize = (typeof WORKSPACE_PATH_CATALOG_SIZES)[number]
 export type WorkspacePathCatalogProfile = 'realistic-shared-prefixes' | 'adversarial-long-unshared'
 
 export type WorkspacePathCatalogOptions = {

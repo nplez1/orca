@@ -485,9 +485,7 @@
           "index": {
             "issue": "Issue"
           },
-          "Search": {
-            "98c8435e36": "Select a workspace to search"
-          }
+          "Search": {}
         }
       },
       "settings": {
@@ -844,18 +842,6 @@
           "addProjectHostHelp": "Choose where this project should also be available.",
           "closeHostSetup": "Close",
           "setupHostLabel": "Host",
-          "82733ff808": "Available hosts",
-          "availableHostsDescription": "Hosts where this project is set up.",
-          "viewingHost": "Viewing host",
-          "availableHostsHelp": "Project paths and worktree settings are host-specific; creating a workspace can target any ready setup.",
-          "hostStateDisconnected": "Disconnected",
-          "hostStateWorkspaceWindowClosed": "Workspace window closed",
-          "hostStateUnknown": "Unknown",
-          "setupPathPending": "Path pending",
-          "hostWorkspaceWindowClosedHelp": "The server is reachable but its Orca window is closed. Open Orca on {{value0}} to use this setup.",
-          "currentSetup": "Current",
-          "openSetup": "Open",
-          "removeSetup": "Remove",
           "browseFolder": "Browse folder",
           "browseFolderHelp": "Use an existing checkout or folder on this host.",
           "otherWaysToAdd": "Other ways to add",
@@ -959,6 +945,14 @@
           "inGroup": "Every member is paired with this computer, so each host lists the same workspaces.",
           "notInGroup": "This computer is not in a mesh yet. A computer that has paired with it joins it on its next sync; nothing else is needed here.",
           "inGroupIncomplete": "Not every pair is joined yet: each host above says which, and this computer keeps retrying on its own."
+        },
+        "browser": {
+          "search": {
+            "linkRoutingModifier": {
+              "cmd": "cmd",
+              "ctrl": "ctrl"
+            }
+          }
         }
       },
       "sidebar": {
@@ -1029,13 +1023,7 @@
         "WorktreeCardMetadataStatusBadges": {
           "mergeVerdictTitle": "Merge: {{value0}}"
         },
-        "WorktreeContextMenu": {
-          "addToAnotherHost": "Add to another host…",
-          "copyRefusedFolderProject": "Folder projects have no branch to copy to another host.",
-          "copyRefusedNoSharedRemote": "Add a remote to this project first — another host can only find it through one.",
-          "copyRefusedPublishRemote": "This workspace's branch lives on a remote another host can't recreate.",
-          "439fa94d53": "Update"
-        },
+        "WorktreeContextMenu": {},
         "WorktreeIssueLinkField": {},
         "WorktreeList": {
           "addToHost": "Add to…",

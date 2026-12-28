@@ -3,7 +3,7 @@
 // Deliberately its own setting rather than a Source Control AI operation: a fold is
 // not a source-control action (it feeds no command template and no PR/branch flow),
 // and borrowing the commit-message recipe meant a user could not change summary cost
-// without changing commit messages. See docs/reference/session-summary.md.
+// without changing commit messages. See the session-summary design notes.
 import {
   CUSTOM_AGENT_ID,
   getCommitMessageAgentSpec,

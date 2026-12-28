@@ -8158,3 +8158,39 @@ outer 300 s generator limit from f0af8353650 was not reached. The x64 slice runs
 app-ready/flush phase crossed 60 s on both attempts (run 52257792101, attempts 1 and 2). Raised
 `MAIN_COMPILE_CACHE_GENERATE_TIMEOUT_MS` in `src/main/startup/main-compile-cache.ts` to 300_000 to
 match the outer limit; no test pins the default (tests pass their own `timeoutMs`).
+
+### `local(lint)`: the 2026-12-28 sync's lint gate
+
+Closed the gate reds the 2026-12-28 sync of upstream `8e1787743aa` left on the release line (merge
+`93cb9d0b16a`), then re-ran every ratchet on the merged tree:
+
+- **Focus-read:** the merge had reverted Jira's `OwnedSource` routing to upstream's row-less
+  `RowLessSource`/`DefaultScopeSource`; `runtime-jira-target.ts`, `jira-connection-actions.ts` and
+  `jira.ts` were restored to owner routing and the fork overlay pruned/raised with causes.
+- **Unused exports:** 32 dead fork-only modules and 79 unread exports/re-exports were deleted or
+  trimmed. Two `CheckRun*` sections were wired into `check-run-details.tsx` per the sync's b09, and
+  127 remaining entries were signed off in `config/unused-export-baseline.txt` by category. The
+  ambiguous `ratchet-baseline` parser now drops trailing `# why` comments before matching.
+- **Runtime-electron:** the fork's workspace path-index IPC/runtime read Electron's `app` directly;
+  they now use `getAppEnvironment()` from `#shared/app-lifecycle/app-environment` and take the
+  `IpcHandleRegistrar` parameter (no `ipcMain` default), so orcad/CLI imports stay Electron-free.
+- **Hand-typed RPC replies:** the upstream ratchet arrived with the sync. Every call is now typed by
+  the reply map (`RpcResultByMethod[...]` / `Extract<...>`); the fork's `github.app.*`,
+  `bots.photon.*`, `bots.delete`, `repo.relocate` and Jira board/page/edit-field replies were added
+  to `src/shared/rpc-contract/**/*-rpc-results.ts` with their handler-checked types.
+- **React-compiler:** fixed the default-reader arrow bailout in `use-worktree-activity-statuses.ts`;
+  the two Jira workspace files whose memo reads live request scope now join
+  `config/react-compiler-uncompiled-files.txt` (replacing the upstream-deleted hazard allowlist).
+- **Base tables:** path-literal stale doc refs were pointed at surviving docs (`ssh-execution-boundary`
+  moved to `docs/agents-md-refs/`); the recurring `status-hook-owner.ts` spool-drain interval row was
+  carried with its start/stop reason; whole-hot-map sleep rows moved to the file's new `lib/` path;
+  `migrate.ts`/`orchestration-db.ts` sqlite overlay totals now sum upstream's counted pragmas plus the
+  fork's #238 pre-DDL refusal; 20 main-blocking-helper rows raised for upstream code that now reaches
+  the fork's synchronous identity/path helpers (`official-orca-profile.ts`, `project-folder-placement.ts`,
+  `home-directory-migration.ts`, `filesystem-auth.ts`). Evidence is the ratchet run on this tree.
+- **Localization & comments:** the 18 fork `en.json` keys orphaned when the merge retired three dead
+  fork components were deleted; `local/upstream-file-comments-baseline.json` was re-taken at 4621
+  fork comment lines; `src/renderer` fork comments moved into `check-run-jobs-section.tsx` carry
+  `fork-comment-ok:` markers.
+- **Unit selection:** restored the fork-owned `ci-unit-plan.mjs` plus its `discoverUnitFiles` and
+  `fullUnitMatrix` exports so the fork's `fork-main-tests.yml` / `fork-release.yml` plan jobs run.

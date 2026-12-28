@@ -5,13 +5,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 
 import { normaliseHandle } from './photon-fake-server.handles'
-import type {
-  FakeAssignment,
-  FakeMessage,
-  FakePhotonState,
-  FakeProject
-} from './photon-fake-server.state'
-export type { FakeAssignment, FakeMessage, FakePhotonState, FakeProject }
+import type { FakePhotonState, FakeProject } from './photon-fake-server.state'
+export type { FakePhotonState, FakeProject }
 
 export type FakePhotonServer = {
   baseUrl: string

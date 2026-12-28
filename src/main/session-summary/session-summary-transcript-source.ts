@@ -1,5 +1,5 @@
 // Reads a session's provider transcript (the agent CLI's own JSONL) into
-// ordered fold events. Preferred source per docs/reference/session-summary.md;
+// ordered fold events. Preferred source per the session-summary design notes;
 // structured journal and PTY fallbacks are later adapters over the same events.
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'

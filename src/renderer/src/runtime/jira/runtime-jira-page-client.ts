@@ -93,7 +93,7 @@ export async function jiraSearchIssuesPageForTarget(
   return readJiraIssuePage(
     () =>
       target.kind === 'environment'
-        ? callRuntimeRpc<JiraIssueSearchPage>(target, 'jira.searchIssuesPage', args, {
+        ? callRuntimeRpc(target, 'jira.searchIssuesPage', args, {
             timeoutMs: 30_000,
             signal
           })
@@ -102,7 +102,7 @@ export async function jiraSearchIssuesPageForTarget(
           : window.api.jira.searchIssuesPage(args),
     () =>
       target.kind === 'environment'
-        ? callRuntimeRpc<JiraIssue[]>(
+        ? callRuntimeRpc(
             target,
             'jira.searchIssues',
             { ...args, limit: limit + 1 },
@@ -157,7 +157,7 @@ export async function jiraListIssuesPageForTarget(
     async () => {
       if (target.kind === 'environment') {
         await assertListIssuePageCapabilities(target, filters)
-        return callRuntimeRpc<JiraIssueSearchPage>(target, 'jira.listIssuesPage', args, {
+        return callRuntimeRpc(target, 'jira.listIssuesPage', args, {
           timeoutMs: 30_000
         })
       }
@@ -166,7 +166,7 @@ export async function jiraListIssuesPageForTarget(
     async () => {
       if (target.kind === 'environment') {
         await assertListIssuePageCapabilities(target, filters)
-        return callRuntimeRpc<JiraIssue[]>(target, 'jira.listIssues', probeArgs, {
+        return callRuntimeRpc(target, 'jira.listIssues', probeArgs, {
           timeoutMs: 30_000
         })
       }

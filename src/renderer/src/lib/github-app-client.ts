@@ -12,14 +12,11 @@ import { botHostTarget } from './bot-hosts'
 export function githubAppCalls(hostId: ExecutionHostId) {
   const target = botHostTarget(hostId)
   return {
-    status: (): Promise<GithubAppStatus> =>
-      callRuntimeRpc<GithubAppStatus, 'github.app.status'>(target, 'github.app.status', null),
+    status: (): Promise<GithubAppStatus> => callRuntimeRpc(target, 'github.app.status'),
     connect: (params: GithubAppConnectParams): Promise<GithubAppStatus> =>
-      callRuntimeRpc<GithubAppStatus, 'github.app.connect'>(target, 'github.app.connect', params),
-    refresh: (): Promise<GithubAppStatus> =>
-      callRuntimeRpc<GithubAppStatus, 'github.app.refresh'>(target, 'github.app.refresh', null),
-    disconnect: (): Promise<null> =>
-      callRuntimeRpc<null, 'github.app.disconnect'>(target, 'github.app.disconnect', null)
+      callRuntimeRpc(target, 'github.app.connect', params),
+    refresh: (): Promise<GithubAppStatus> => callRuntimeRpc(target, 'github.app.refresh'),
+    disconnect: (): Promise<void> => callRuntimeRpc(target, 'github.app.disconnect')
   }
 }
 

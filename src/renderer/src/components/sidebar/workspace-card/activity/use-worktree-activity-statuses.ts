@@ -129,11 +129,13 @@ function useStatuses<T extends Target>(
   )
 }
 
+const readLocal = (state: WorktreeActivityInputs, id: string): WorktreeStatus =>
+  asSharedWorktreeStatus(selectWorktreeActivityStatus(state, id))
+
 /** A custom reader may only read agent rows for the given workspace. */
 export function useWorktreeActivityStatuses(
   worktreeIds: readonly string[],
-  read: (state: WorktreeActivityInputs, id: string) => WorktreeStatus = (state, id) =>
-    asSharedWorktreeStatus(selectWorktreeActivityStatus(state, id))
+  read: (state: WorktreeActivityInputs, id: string) => WorktreeStatus = readLocal
 ): Map<string, WorktreeStatus> {
   return useStatuses(worktreeIds, idKey, read)
 }

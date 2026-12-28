@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { errorMessage } from '#shared/errors/error-message'
 import {
   getEphemeralVmLifetimeLossError,
   getEphemeralVmRecipeResultLifetime,
@@ -253,7 +254,7 @@ export function writeEphemeralVmRecipeResultFile(
     })
     return { written: true, path, restricted }
   } catch (error) {
-    return { written: false, error: error instanceof Error ? error.message : String(error) }
+    return { written: false, error: errorMessage(error) }
   }
 }
 

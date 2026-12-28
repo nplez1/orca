@@ -14,7 +14,6 @@
 1 src/main/runtime/browser/client-pages/runtime-browser-page-registry.ts # pagesOf itself: the per-list filter over every page
 1 src/main/runtime/integrations/git/create-runtime-git-commands.ts # census: terminals in a checkout before switching its branch
 1 src/main/runtime/integrations/git/runtime-branch-switch-host.ts # census: terminals in a workspace whose branch is switching
-1 src/main/runtime/orca-runtime-owned-controllers.ts # census: upstream's own project-host-setup read (countRepoTerminalsNotKnownExited over this.ptysById.values() in runtime-host-services.ts), mechanically moved here when this fork split the controllers out
 1 src/main/runtime/orchestration/crew/agent-orchestration-reads.ts # lookup by id: orchestration resolves a worker's terminal by handle
 2 src/main/runtime/orchestration/crew/orchestration-terminal-candidates.ts # lookup by pane: the PTYs a worker's pane may hold
 1 src/main/runtime/orchestration/mailbox/routing/mailbox-terminal-identity.ts # lookup by id: a mailbox names its terminal by handle

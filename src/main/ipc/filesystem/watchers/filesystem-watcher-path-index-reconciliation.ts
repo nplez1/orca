@@ -1,4 +1,5 @@
 import { lstat } from 'node:fs/promises'
+import { isDefinitiveAbsence as isMissingPath } from '#shared/errors/definitive-filesystem-absence'
 import * as path from 'node:path'
 import type { FsChangeEvent } from '../../../../shared/file-watch/filesystem-change-event'
 import type { WorkspacePathIndexDeltaMutation } from '../../../workspace-path-index/workspace-path-index-worker-protocol'
@@ -178,14 +179,5 @@ export function needsWorkspacePathIndexReconciliation(event: FsChangeEvent): boo
     event.kind === 'delete' ||
     event.kind === 'rename' ||
     isWorkspacePathIndexPolicyEvent(event)
-  )
-}
-
-function isMissingPath(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error.code === 'ENOENT' || error.code === 'ENOTDIR')
   )
 }

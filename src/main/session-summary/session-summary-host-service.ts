@@ -2,7 +2,7 @@
 //
 // Electron-free on purpose: a paired Orca server (`orcad`) serves the same methods with
 // no Electron app, so this module reaches user data and status rows only through the
-// app-environment shim and the hook server. See docs/reference/session-summary.md.
+// app-environment shim and the hook server. See the session-summary design notes.
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { ResolvedSourceControlAiGenerationParams } from '../../shared/source-control/ai/source-control-ai-operation-resolution'

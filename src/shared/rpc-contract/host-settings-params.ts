@@ -30,7 +30,7 @@ export const ReplicatedHostCredentialParams = lazyZodSchema(() =>
 // Why no `.strict()` on the payload: an unknown key here is a field a newer sender added, and the
 // remote-wire rules say an optional field must be survivable. Rejecting the whole payload — and
 // reporting it as a transport failure — is what turns a new field into an outage.
-// See docs/reference/remote-wire-compatibility.md.
+// See the remote-wire compatibility notes.
 export const HostSettingsReplicationPayloadParams = lazyZodSchema(() =>
   z.object({
     // Why a range and not `z.literal(1)`: a literal makes a newer sender fail schema validation, which

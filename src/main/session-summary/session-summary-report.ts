@@ -23,8 +23,7 @@ import {
 } from './session-summary-report-sections'
 import {
   buildSessionSummaryReportPrompt,
-  parseSessionSummaryReportReply,
-  type SessionSummaryReportInput
+  parseSessionSummaryReportReply
 } from './session-summary-report-prompt'
 
 export {
@@ -32,7 +31,7 @@ export {
   buildSessionSummaryReportPrompt,
   parseSessionSummaryReportReply
 }
-export type { SessionSummaryReportInput, SessionSummaryReportReply }
+export type { SessionSummaryReportReply }
 import type { SessionFoldBrain } from './session-summary-fold'
 
 /**

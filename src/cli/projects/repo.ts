@@ -161,7 +161,7 @@ export const REPO_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, formatRepoRefs)
   },
   'repo relocate': async ({ flags, client, json }) => {
-    const result = await client.call<RuntimeRepoRelocationResult>('repo.relocate', {
+    const result = await client.call<RpcResultByMethod['repo.relocate']>('repo.relocate', {
       repo: getRequiredStringFlag(flags, 'repo'),
       dryRun: flags.has('dry-run') ? true : undefined
     })

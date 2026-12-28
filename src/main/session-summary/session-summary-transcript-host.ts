@@ -1,5 +1,5 @@
 // Where a session's transcript is read from: this machine, an SSH target, or a paired
-// Orca server that folds the session itself. See docs/reference/session-summary.md.
+// Orca server that folds the session itself. See the session-summary design notes.
 import {
   parseExecutionHostId,
   toSshExecutionHostId,

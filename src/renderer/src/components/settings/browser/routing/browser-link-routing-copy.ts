@@ -89,6 +89,9 @@ export function getLinkRoutingModifierSearchEntry(
   platform: { isMac: boolean },
   t: Translate = translate
 ): SettingsSearchEntry {
+  const modifierKeyword = platform.isMac
+    ? t('auto.components.settings.browser.search.linkRoutingModifier.cmd', 'cmd')
+    : t('auto.components.settings.browser.search.linkRoutingModifier.ctrl', 'ctrl')
   return {
     title: getLinkRoutingModifierTitle(false, t),
     description: getLinkRoutingModifierDescription(
@@ -108,7 +111,7 @@ export function getLinkRoutingModifierSearchEntry(
         ['auto.components.settings.browser.search.linkRoutingModifier.invert', 'invert'],
         ['auto.components.settings.browser.search.linkRoutingModifier.opposite', 'opposite'],
         getLinkRoutingModifierTitle(true, t),
-        platform.isMac ? 'cmd' : 'ctrl'
+        modifierKeyword
       ],
       t
     )

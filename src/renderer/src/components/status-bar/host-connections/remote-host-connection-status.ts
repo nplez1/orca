@@ -123,7 +123,7 @@ export function runtimeHostBlockedCopy(
  * Hiding a host takes it out of this list too, with one exception: a host that is connected
  * or still working on a connection stays, because this popover is where a live connection is
  * seen and ended. Dropping it there would hide a session that is actually up, which reads as
- * "the host is gone" (docs/reference/ssh-execution-boundary.md) — and dropping a
+ * "the host is gone" (docs/agents-md-refs/ssh-execution-boundary.md) — and dropping a
  * `connecting` host would make a hidden host blink out and back on every reconnect.
  */
 export function isSshTargetListedInStatusBar(args: {

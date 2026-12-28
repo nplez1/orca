@@ -1,4 +1,9 @@
 import type { BotRosterClient, BotRosterEntry } from '../bot-roster'
+import type {
+  PhotonChannelStatus,
+  PhotonConnectResult,
+  PhotonReconcileResult
+} from './bots-photon-params'
 import type { BotToolSignInAttemptView } from '../bot-tool-sign-in'
 import type { BotOwnTool, BotToolProblem, BotTools } from '../bot-tools'
 import type { BotChatCloseOutcome, BotChatRow } from '../bots/chats/bot-chat-row'
@@ -100,6 +105,7 @@ export type BotRpcResults = {
   'bots.connectors': BotConnectorsView
   'bots.create': { bot: Bot }
   'bots.createOffer': { offered: boolean; message: string }
+  'bots.delete': { deleted: boolean }
   'bots.discord.state': BotSlackResult<ConnectorDiscordState>
   'bots.googleSetup.read': BotGoogleSetupAnswer
   'bots.googleSetup.write':
@@ -127,6 +133,9 @@ export type BotRpcResults = {
   'bots.list': BotsListAnswer
   'bots.lookAround.set': { change: string }
   'bots.memory.forget': { forgot: boolean }
+  'bots.photon.connect': PhotonConnectResult
+  'bots.photon.reconcile': PhotonReconcileResult
+  'bots.photon.status': PhotonChannelStatus
   'bots.request.outcome': BotRequestCardReading
   'bots.roster': {
     bots: BotRosterEntry[]

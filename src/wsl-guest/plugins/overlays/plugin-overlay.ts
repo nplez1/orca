@@ -279,7 +279,7 @@ export class PluginOverlayManager {
       const extensionPath = join(extensionsDir, PI_EXTENSION_FILE)
       const installed = writeManagedPiExtension(extensionPath, extensionSource, (error) => {
         process.stderr.write(
-          `[plugin-overlay] failed to install ${kind} extension: ${error instanceof Error ? error.message : String(error)}\n`
+          `[plugin-overlay] failed to install ${kind} extension: ${errorMessage(error)}\n`
         )
       })
       // Why: no status path for a user-owned file, or for a write that already logged its reason.

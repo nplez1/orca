@@ -36,13 +36,10 @@ import { buildWorkspacePathSearchResponse } from './workspace-path-catalog-query
 
 export { workspacePathCatalogJsonStringByteLength } from './workspace-path-catalog-query-policy'
 export {
-  WORKSPACE_PATH_CATALOG_QUERY_CHUNK_MILLISECONDS,
-  WORKSPACE_PATH_CATALOG_QUERY_CHUNK_PATHS,
   WorkspacePathCatalogFoldVersionError,
   WorkspacePathCatalogGenerationUnavailableError,
   WorkspacePathSearchCancelledError,
-  type WorkspacePathCatalogQueryOptions,
-  type WorkspacePathSearchCancellationToken
+  type WorkspacePathCatalogQueryOptions
 } from './workspace-path-catalog-query-scheduling'
 
 type RetainedPath = {

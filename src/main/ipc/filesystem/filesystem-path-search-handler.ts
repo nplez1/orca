@@ -1,5 +1,4 @@
 import { performance } from 'node:perf_hooks'
-import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { buildExcludePathPrefixes } from '../../../shared/quick-open/quick-open-filter'
 import {
@@ -37,7 +36,7 @@ export function registerFilesystemPathSearchHandler(
   context: FilesystemHandlerContext,
   pathIndexService: WorkspacePathIndexService,
   indexRequestFences: FilesystemIndexRequestFences,
-  ipc: IpcHandleRegistrar = ipcMain
+  ipc: IpcHandleRegistrar
 ): void {
   const { store, listFilesCancellations } = context
   const sequenceByConsumer = new Map<string, number>()

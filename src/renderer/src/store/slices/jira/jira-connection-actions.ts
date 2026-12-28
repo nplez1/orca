@@ -22,10 +22,10 @@ import {
   jiraStatusUpdate,
   nextJiraStatusReadGeneration
 } from './jira-read-coordination'
-import {
-  defaultScopeHost,
-  type DefaultScopeSource
-} from '@/runtime/hosts/selection/default-creation-host'
+import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { getTaskSourceRuntimeSettings } from '../../../../../shared/work-items/task-source-context'
+import { runtimeTargetEnvironmentId } from '../../../runtime/rpc/targets/runtime-client-target'
+import type { OwnedSource } from '@/lib/provider-source-target'
 import type { AppStoreGet, AppStoreSet } from '../../types'
 
 type JiraMutation = 'connectJira' | 'testJiraConnection' | 'selectJiraSite' | 'disconnectJira'
@@ -33,7 +33,7 @@ type JiraMutation = 'connectJira' | 'testJiraConnection' | 'selectJiraSite' | 'd
 /** Each mutation takes the host read when the user acted: the default can change while this chunk loads. */
 type JiraConnectionActions = Pick<JiraSlice, 'checkJiraConnection' | 'readJiraStatus'> & {
   [K in JiraMutation]: (
-    source: DefaultScopeSource,
+    source: OwnedSource,
     ...args: Parameters<JiraSlice[K]>
   ) => ReturnType<JiraSlice[K]>
 }
@@ -102,7 +102,11 @@ export function createJiraConnectionActions(
 
     connectJira: async (source, args) => {
       const requestGeneration = beginJiraMutation()
-      const contextKey = getProviderRuntimeContextKey(source.settings)
+      const contextKey = getProviderRuntimeContextKey(
+        source.kind === 'task-source'
+          ? getTaskSourceRuntimeSettings(source)
+          : { activeRuntimeEnvironmentId: runtimeTargetEnvironmentId(source) }
+      )
       try {
         const result = await jiraConnect(source, args)
         if (
@@ -134,7 +138,11 @@ export function createJiraConnectionActions(
 
     testJiraConnection: async (source, siteId) => {
       const requestGeneration = beginJiraMutation()
-      const contextKey = getProviderRuntimeContextKey(source.settings)
+      const contextKey = getProviderRuntimeContextKey(
+        source.kind === 'task-source'
+          ? getTaskSourceRuntimeSettings(source)
+          : { activeRuntimeEnvironmentId: runtimeTargetEnvironmentId(source) }
+      )
       try {
         const result = await jiraTestConnection(source, siteId)
         if (
@@ -158,7 +166,11 @@ export function createJiraConnectionActions(
 
     selectJiraSite: async (source, siteId) => {
       const requestGeneration = beginJiraMutation()
-      const contextKey = getProviderRuntimeContextKey(source.settings)
+      const contextKey = getProviderRuntimeContextKey(
+        source.kind === 'task-source'
+          ? getTaskSourceRuntimeSettings(source)
+          : { activeRuntimeEnvironmentId: runtimeTargetEnvironmentId(source) }
+      )
       const status = await jiraSelectSite(source, siteId)
       if (
         !isCurrentJiraMutation(requestGeneration) ||
@@ -172,7 +184,11 @@ export function createJiraConnectionActions(
 
     disconnectJira: async (source, siteId) => {
       const requestGeneration = beginJiraMutation()
-      const contextKey = getProviderRuntimeContextKey(source.settings)
+      const contextKey = getProviderRuntimeContextKey(
+        source.kind === 'task-source'
+          ? getTaskSourceRuntimeSettings(source)
+          : { activeRuntimeEnvironmentId: runtimeTargetEnvironmentId(source) }
+      )
       await jiraDisconnect(source, siteId)
       if (
         !isCurrentJiraMutation(requestGeneration) ||

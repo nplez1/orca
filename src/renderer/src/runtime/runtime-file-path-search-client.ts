@@ -3,6 +3,7 @@ import type { PathSearchMode } from '../../../shared/quick-open/quick-open-path-
 import type { WorkspacePathSearchCorrelationId } from '../../../shared/workspace-path-search-instrumentation'
 import { validateWorkspacePathSearchQuery } from '../../../shared/workspace-path-search-contract'
 import type { RuntimeFileListResult } from '../../../shared/file-listing/runtime-file-list'
+import type { RpcResultByMethod } from '../../../shared/rpc-contract/rpc-result-by-method'
 import {
   buildExcludePathPrefixes,
   shouldExcludeQuickOpenRelPath
@@ -142,7 +143,9 @@ export async function searchRuntimeFilePaths(
   }
   let result: RuntimeFileListResult
   try {
-    result = await callRuntimeRpc<RuntimeFileListResult>(
+    result = await callRuntimeRpc<
+      Extract<RpcResultByMethod['files.searchPaths'], RuntimeFileListResult>
+    >(
       target,
       'files.searchPaths',
       {

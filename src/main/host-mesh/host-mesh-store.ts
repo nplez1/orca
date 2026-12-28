@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { isFileMissing as isMissingFile } from '#shared/errors/errno-code'
 import { z } from 'zod'
 import { readNodeFileSyncWithinLimit } from '../../shared/file-content/node-bounded-file-reader'
 import type { HostMeshSettings } from '../../shared/host-mesh/host-mesh-admission'
@@ -108,11 +109,6 @@ function migrationRecordOf(raw: unknown): HostMeshMigrationRecord | null {
     .object({ version: z.number(), appliedAt: z.number(), peerCount: z.number() })
     .safeParse(raw)
   return parsed.success ? parsed.data : null
-}
-
-/** Whether a read failed because the file is not there, which is a first run rather than a fault. */
-function isMissingFile(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -57,7 +57,6 @@ export type { SessionSummarySourceEvent }
 export {
   buildSessionSummaryChunks,
   buildSessionSummaryChunkPrompt,
-  type SessionSummaryChunkRange,
   type SessionSummaryGap
 } from './session-summary-chunk-prompt'
 

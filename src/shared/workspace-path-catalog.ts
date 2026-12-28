@@ -1,6 +1,5 @@
 import type { WorkspacePathSearchPathSet } from './workspace-path-search-contract'
 import type { WorkspacePathCatalogOverlay } from './workspace-path-catalog-overlay'
-import { compareFileNames } from './file-listing/file-name-sort'
 import { shouldIncludeQuickOpenPath } from './quick-open/quick-open-filter'
 import type { WorkspacePathCatalogTrigramPostings } from './workspace-path-catalog-trigram'
 import {
@@ -23,8 +22,6 @@ export const WORKSPACE_PATH_CATALOG_FLAGS = {
   ignoreClassificationKnown: 8,
   ignored: 16
 } as const
-
-export type WorkspacePathCatalogFlags = number
 
 export type WorkspacePathCatalogMetadata = {
   foldLocale: string
@@ -229,8 +226,4 @@ export function isEligibleWorkspaceCatalogPath(path: string): boolean {
     !path.startsWith('../') &&
     shouldIncludeQuickOpenPath(path)
   )
-}
-
-export function compareWorkspaceCatalogPaths(a: string, b: string): number {
-  return compareFileNames(a, b)
 }

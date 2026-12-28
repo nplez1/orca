@@ -1,4 +1,4 @@
-import { app, ipcMain } from 'electron'
+import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type {
   WorkspacePathSearchCorrelationId,
@@ -20,7 +20,7 @@ import type { FilesystemHandlerContext } from './filesystem-handler-context'
 /** Registers shared path-index leases and development-only diagnostics. */
 export function registerWorkspacePathIndexIpc(
   context: FilesystemHandlerContext,
-  ipc: IpcHandleRegistrar = ipcMain
+  ipc: IpcHandleRegistrar
 ) {
   const { store } = context
   const eventsByCorrelationId = new Map<string, WorkspacePathSearchInstrumentationEvent[]>()
@@ -139,7 +139,7 @@ export function registerWorkspacePathIndexIpc(
 }
 
 function requireDevelopmentDiagnostics(): void {
-  if (app.isPackaged) {
+  if (getAppEnvironment().isPackaged()) {
     throw new Error('Workspace path search diagnostics are available only in development.')
   }
 }

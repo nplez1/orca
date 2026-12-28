@@ -18,7 +18,6 @@ import {
 
 export type {
   WorkspacePathCatalogBuildRecord,
-  WorkspacePathCatalogBuilderOptions,
   WorkspacePathCatalogStorage
 } from './workspace-path-catalog-builder-collection'
 

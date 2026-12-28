@@ -1,7 +1,6 @@
 import React from 'react'
 import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
-  FORK_USAGE_PROVIDER_IDS,
   isForkUsageProvider,
   type ForkUsageProviderId
 } from '../../../../shared/usage-providers/usage-provider-manifest'
@@ -9,7 +8,7 @@ import { hasCreditsData } from './provider-credits-format'
 
 // Why re-exported: the fork id set lives in the manifest, so main and the renderer
 // cannot disagree about which providers this fork added.
-export { FORK_USAGE_PROVIDER_IDS, isForkUsageProvider, type ForkUsageProviderId }
+export { isForkUsageProvider, type ForkUsageProviderId }
 
 // Why: the official DeepSeek whale, taken verbatim from deepseek.com. It is a single
 // currentColor path, so it inlines like the Claude/OpenAI marks and inherits the

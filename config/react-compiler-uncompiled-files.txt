@@ -4,6 +4,12 @@
 # structuredSessionSelectionAuthority/Controller read module state the selection lifetime replaces (live-read-in-memo-block).
 src/renderer/src/components/native-chat/session/options/structured/use-structured-agent-session-option-state.ts
 
+# The Jira issue workspace memo keys on jiraIssueRequestScope()/getJiraReadIdentity() and the environment
+# runtime context key; upstream removed the compiler hazard allowlist in the 2026-12-28 sync, so these
+# two fork-modified files opt out of compilation instead (live-read-in-memo-block).
+src/renderer/src/components/jira-issue-workspace-detail-state.ts
+src/renderer/src/components/task-page/jira/issue-workspace/JiraIssueWorkspace.tsx
+
 # applyTerminalColdActivation mutates controller refs during render on the terminal hot path.
 src/renderer/src/components/terminal/workbench/use-terminal-controller.ts
 

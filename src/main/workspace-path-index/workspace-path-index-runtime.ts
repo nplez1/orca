@@ -1,5 +1,5 @@
-import { app } from 'electron'
 import { join } from 'node:path'
+import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import {
   WORKSPACE_PATH_INDEX_BUILD_PEAK_RESERVATION_BYTES,
   WORKSPACE_PATH_INDEX_ROOT_MEMORY_BUDGET_BYTES
@@ -36,6 +36,7 @@ import {
   workspacePathCatalogCheckpointIdentityHash,
   workspacePathCatalogCheckpointIdentityKey
 } from './workspace-path-catalog-checkpoint-manifest'
+// upward-import-ok: fork path-index subscription helper predates the layer rule; moving it is tracked.
 import {
   subscribeLocalPathIndexWatcher,
   unsubscribeLocalPathIndexWatcher
@@ -57,7 +58,7 @@ export function createLocalWorkspacePathIndexService(
   }
   localStore = store
   const spillDirectory = join(
-    app.getPath('userData'),
+    getAppEnvironment().getPath('userData'),
     'workspace-path-index-spill',
     String(process.pid)
   )
@@ -269,7 +270,7 @@ function localWorkspaceOwner(rootPath: string): WorkspacePathSearchOwnerIdentity
  */
 function checkpointDirectoryFor(owner: WorkspacePathSearchOwnerIdentity): string {
   return workspacePathCatalogCheckpointDirectory(
-    join(app.getPath('userData'), 'workspace-path-checkpoints'),
+    join(getAppEnvironment().getPath('userData'), 'workspace-path-checkpoints'),
     workspacePathCatalogCheckpointIdentityHash(
       workspacePathCatalogCheckpointIdentityKey({
         owner,

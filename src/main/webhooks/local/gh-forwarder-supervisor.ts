@@ -13,7 +13,6 @@ export {
   deleteGhWebhook,
   ensureGhWebhookExtension,
   forwarderHookId,
-  KILL_GRACE_MS,
   spawnGhWebhookForward,
   type GhForwarderChild,
   type GhForwarderSpawn

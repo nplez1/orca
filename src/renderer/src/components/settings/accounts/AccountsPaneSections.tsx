@@ -9,7 +9,6 @@ import type {
   AccountProviderSectionEntry
 } from '../account-provider-sections'
 import { ProviderAccountsSection } from '../ProviderAccountsSection'
-import { SettingsSectionStack } from '../section-layout/SettingsSectionStack'
 
 /** A pane section that belongs to no provider, so there is nothing to switch off. */
 export type AccountsPaneSwitchlessSectionId = 'location' | 'automatic-switching'
@@ -148,13 +147,4 @@ export function buildAccountsPaneSections(
     })
   }
   return descriptors
-}
-
-/** Units on a WSL host, one per computer, and then every provider, each behind a switch. */
-export function AccountsPaneSections(input: AccountsPaneSectionsInput): ReactElement {
-  return (
-    <SettingsSectionStack
-      sections={buildAccountsPaneSections(input).map((descriptor) => descriptor.node)}
-    />
-  )
 }

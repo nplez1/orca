@@ -22,7 +22,7 @@ export async function jiraListBoards(
       ? { ...(siteId ? { siteId } : {}), ...(trimmedName ? { name: trimmedName } : {}) }
       : undefined
   return target.kind === 'environment'
-    ? callRuntimeRpc<JiraBoard[]>(target, 'jira.listBoards', args, { timeoutMs: 30_000 })
+    ? callRuntimeRpc(target, 'jira.listBoards', args, { timeoutMs: 30_000 })
     : window.api.jira.listBoards(args)
 }
 
@@ -34,7 +34,7 @@ export async function jiraGetBoardOverview(
   const target = getJiraRuntimeTarget(settings)
   const args = { boardId, siteId }
   return target.kind === 'environment'
-    ? callRuntimeRpc<JiraBoardOverview>(target, 'jira.getBoardOverview', args, {
+    ? callRuntimeRpc(target, 'jira.getBoardOverview', args, {
         timeoutMs: 30_000
       })
     : window.api.jira.getBoardOverview(args)
@@ -46,7 +46,7 @@ export async function jiraListBoardIssues(
 ): Promise<JiraBoardIssuePage> {
   const target = getJiraRuntimeTarget(settings)
   return target.kind === 'environment'
-    ? callRuntimeRpc<JiraBoardIssuePage>(target, 'jira.listBoardIssues', request, {
+    ? callRuntimeRpc(target, 'jira.listBoardIssues', request, {
         timeoutMs: 30_000
       })
     : window.api.jira.listBoardIssues(request)
@@ -67,7 +67,7 @@ export async function jiraGetIssueSprintAssignment(
   const args = { key, ...(siteId ? { siteId } : {}), ...(boardId ? { boardId } : {}) }
   try {
     return target.kind === 'environment'
-      ? await callRuntimeRpc<JiraSprintAssignment>(target, 'jira.getIssueSprintAssignment', args, {
+      ? await callRuntimeRpc(target, 'jira.getIssueSprintAssignment', args, {
           timeoutMs: 30_000
         })
       : await window.api.jira.getIssueSprintAssignment(args)

@@ -6,13 +6,9 @@
 2 src/renderer/src/components/new-workspace/source-search/use-linear-source-connection.ts
 0 src/renderer/src/components/new-workspace/source-search/use-smart-workspace-secondary-searches.ts
 4 src/renderer/src/components/new-workspace/source-search/use-work-item-source-foundation.ts
-1 src/renderer/src/components/right-sidebar/checks-panel/review-state/use-checks-panel-context-state.tsx # transitive reader: calls useWorkspaceReviewSelection, whose only reader is the cache key in use-workspace-review-selection.ts; the pane routes checks, comments and review reads by the shown review's own number
-1 src/renderer/src/components/right-sidebar/source-control/review/use-review-context.ts # transitive reader: calls useWorkspaceReviewSelection, whose only reader is the cache key in use-workspace-review-selection.ts; pushes and PR creation still resolve through the workspace's own review
 1 src/renderer/src/components/right-sidebar/use-linked-issue-pane-actions.ts # transitive reader: openHttpLink reads the setting for Link Routing, which is not a Jira/Linear surface (2026-10-16 owner-routing migration)
-1 src/renderer/src/components/right-sidebar/use-workspace-review-selection.ts # transitive reader: getWorkspaceReferenceRuntimeVersion folds getProviderRuntimeContextKey(null) into the hosted-review cache key, and null is this app rather than the focused host. Reusing the sidebar card's key is the point, so this is not routing
 1 src/renderer/src/components/settings/JiraBoardSettings.tsx # settings scope: the default Jira board is a global setting, so the pane's board list belongs to the focused host's Jira account, and the memo keys on that host id alone (2026-10-16 owner-routing migration)
 1 src/renderer/src/components/settings/Settings.tsx
-0 src/renderer/src/components/settings/general/WorkspaceDirectorySetting.tsx
 2 src/renderer/src/components/settings/host-scope/use-settings-host-scope.ts # settings scope: the pane's defaultHostId is the host Settings is showing, which is the focused host by definition until the pane's own host picker overrides it (#361, the per-host settings scope). Same rule as JiraBoardSettings.tsx above
 0 src/renderer/src/components/sidebar/workspace-board/projection/workspace-board-task-status-sync.ts # fork has 0 where upstream allows 4; lowered by a fork prune
 10 src/renderer/src/components/task-page/TaskPage.tsx # 10 where upstream allows 9: the merge added one transitive reader under the page. The page routes by the row s owner; the extra is a composition-root reader. Follow-up: re-route it and lower this row
@@ -37,8 +33,8 @@
 1 src/renderer/src/components/task-page/linear/item-drawer/linear-item-drawer-comment-footer.tsx
 0 src/renderer/src/components/task-page/linear/item-drawer/linear-item-drawer-edit-controller.tsx
 0 src/renderer/src/components/task-page/linear/item-drawer/linear-item-drawer-edit-section.tsx
-2 src/renderer/src/components/task-page/linear/use-task-page-linear-context-state.ts
-3 src/renderer/src/components/task-page/linear/use-task-page-linear-view-state.ts
+1 src/renderer/src/components/task-page/linear/use-task-page-linear-context-state.ts
+2 src/renderer/src/components/task-page/linear/use-task-page-linear-view-state.ts
 1 src/renderer/src/components/task-page/use-task-page-detail-routing.ts
 1 src/renderer/src/components/task-page/use-task-page-provider-metadata.ts
 1 src/renderer/src/components/worktree-jump/tasks/use-worktree-jump-palette-task-url.ts
@@ -55,24 +51,24 @@
 0 src/renderer/src/runtime/linear/runtime-linear-project-client.ts # fork has 0 where upstream allows 12; lowered by a fork prune
 1 src/renderer/src/store/slices/jira/jira-async-actions.ts
 2 src/renderer/src/store/slices/jira/jira-collection-read-actions.ts # fork has 2 where upstream allows 5; lowered by a fork prune
-20 src/renderer/src/store/slices/jira/jira-connection-actions.ts # fork has 20 where upstream allows 32; lowered by a fork prune
+14 src/renderer/src/store/slices/jira/jira-connection-actions.ts # fork has 20 where upstream allows 32; lowered by a fork prune
 6 src/renderer/src/store/slices/jira/jira-issue-read-actions.ts # fork has 6 where upstream allows 8; lowered by a fork prune
-0 src/renderer/src/store/slices/linear/linear-async-actions.ts
+3 src/renderer/src/store/slices/linear/linear-async-actions.ts # transitive reader: the scan now follows exported reader creators, and three it spreads call getLinearReadScope, whose row-less fallback resolves defaultScopeHost until a page source is chosen
 0 src/renderer/src/store/slices/linear/linear-cache.ts
-4 src/renderer/src/store/slices/linear/linear-custom-view-detail-actions.ts # fork has 4 where upstream allows 5; lowered by a fork prune
+2 src/renderer/src/store/slices/linear/linear-custom-view-detail-actions.ts # fork has 4 where upstream allows 5; lowered by a fork prune
 2 src/renderer/src/store/slices/linear/linear-custom-view-issue-actions.ts # fork has 4 where upstream allows 5; lowered by a fork prune
-5 src/renderer/src/store/slices/linear/linear-custom-view-list-actions.ts # fork has 5 where upstream allows 6; lowered by a fork prune
-4 src/renderer/src/store/slices/linear/linear-custom-view-project-actions.ts # fork has 4 where upstream allows 5; lowered by a fork prune
+3 src/renderer/src/store/slices/linear/linear-custom-view-list-actions.ts # fork has 5 where upstream allows 6; lowered by a fork prune
+2 src/renderer/src/store/slices/linear/linear-custom-view-project-actions.ts # fork has 4 where upstream allows 5; lowered by a fork prune
 4 src/renderer/src/store/slices/linear/linear-issue-detail-actions.ts # fork has 5 where upstream allows 6; lowered by a fork prune
 4 src/renderer/src/store/slices/linear/linear-issue-list-actions.ts # fork has 8 where upstream allows 9; lowered by a fork prune
 5 src/renderer/src/store/slices/linear/linear-issue-read-actions.ts
-4 src/renderer/src/store/slices/linear/linear-project-detail-actions.ts # fork has 4 where upstream allows 5; lowered by a fork prune
+2 src/renderer/src/store/slices/linear/linear-project-detail-actions.ts # fork has 4 where upstream allows 5; lowered by a fork prune
 2 src/renderer/src/store/slices/linear/linear-project-issue-actions.ts # fork has 4 where upstream allows 5; lowered by a fork prune
-5 src/renderer/src/store/slices/linear/linear-project-list-actions.ts # fork has 5 where upstream allows 6; lowered by a fork prune
-2 src/renderer/src/store/slices/linear/linear-slice-connection-actions.ts # fork has 21 where upstream allows 33; lowered by a fork prune
+3 src/renderer/src/store/slices/linear/linear-project-list-actions.ts # fork has 5 where upstream allows 6; lowered by a fork prune
+1 src/renderer/src/store/slices/linear/linear-slice-connection-actions.ts # fork has 21 where upstream allows 33; lowered by a fork prune
 0 src/renderer/src/store/slices/linear/linear-slice-request-state.ts
 4 src/renderer/src/store/slices/linear/linear-slice-scope.ts
 2 src/renderer/src/store/slices/linear/linear-slice-status-actions.ts # fork has 4 where upstream allows 9; lowered by a fork prune
-5 src/renderer/src/store/slices/linear/linear-team-actions.ts # fork has 5 where upstream allows 6; lowered by a fork prune
+3 src/renderer/src/store/slices/linear/linear-team-actions.ts # fork has 5 where upstream allows 6; lowered by a fork prune
 1 src/renderer/src/store/slices/settings/settings-write-failure.ts # settings write target: defaultScopeHost names the host a failed worktreeVisibilityDefaults write was aimed at, which is the host the write itself resolved through persistVisibilityAwareSettings; there is no source row to route by (#425). Follow-up: hand the already-resolved target to the toast and drop this row
 6 src/renderer/src/store/slices/store-test-state.ts # fork-retained test store: upstream moved its copy to store/testing/app-store-test-fixture.ts (c231b5d7da8, excluded as test support) and dropped its row; four fork tests still import this copy (renamed from store-test-helpers.ts to drop the vague name), same 8 as before the 2026-11-08 sync

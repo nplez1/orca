@@ -44,7 +44,6 @@ export {
   type BotLinear,
   type BotGithubIdentity,
   BotGithubIdentitySchema,
-  BOT_GITHUB_IDENTITIES,
   type BotDiscordServer,
   type BotLarkApp,
   type Bot,

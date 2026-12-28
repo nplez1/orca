@@ -18,18 +18,12 @@ import { nestAiVaultSubagentSessions } from '../../../../../../shared/ai-vault-s
 // repo:/path: operator values (e.g. path:"/a/My Project"), which the old
 // renderer tokenizer split on spaces.
 export type {
-  AiVaultSessionProject,
   AiVaultSessionFilterState,
   AiVaultSessionGroup
 } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-filters'
 export {
-  AI_VAULT_SESSION_FILTER_QUERY_MAX_BYTES,
-  agentLabel,
   filterAiVaultSessions,
-  folderLabel,
-  groupAiVaultSessions,
-  isAiVaultSessionFilterQueryTooLarge,
-  parseVaultQuery
+  groupAiVaultSessions
 } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-filters'
 
 /** What the list renders: a null label is a group of rows with no header of its own. */

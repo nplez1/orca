@@ -33,7 +33,6 @@ import { mergeSessionRef, sessionSummaryIdentityOf } from './session-summary-ses
 export {
   hasSessionRef,
   mergeSessionRef,
-  sessionSummaryIdentityChanged,
   sessionSummaryIdentityOf
 } from './session-summary-session-ref'
 

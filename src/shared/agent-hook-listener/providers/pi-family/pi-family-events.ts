@@ -2,7 +2,10 @@ import {
   normalizeAgentStatusPayload,
   type ParsedAgentStatusPayload
 } from '../../../agent-status/contracts/agent-status-types'
-import { failedMainAgentStatus } from '../../../agent-status/lifecycle/main-agent-status'
+import {
+  failedMainAgentStatus,
+  mainAgentState
+} from '../../../agent-status/lifecycle/main-agent-status'
 import { isAskUserQuestionTool } from '../../../agent-status/lifecycle/agent-question-answered-intent'
 import { clearPaneTurnCacheState, type HookListenerState } from '../../listener-state'
 import { resolvePrompt, resolveToolState } from '../../prompt-fields'
@@ -10,7 +13,6 @@ import { extractToolFields, isNewTurnEvent } from '../../provider-event-routing'
 import { readString } from '../../tool-input-preview'
 import { isPiRowRestatement, readPiComposerDraftReport } from './pi-row-restatement'
 import { parseOmpPlanReviewPrompt } from '../../../native-chat/input/questions/omp-plan-review-prompt'
-import { mainAgentState } from '../../../agent-status/lifecycle/main-agent-status'
 import {
   hookPayloadArmsScheduledWork,
   forgetPiHoldOpenedOnPlaceholder,

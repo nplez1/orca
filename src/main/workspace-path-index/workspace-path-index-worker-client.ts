@@ -25,10 +25,7 @@ import { assertWorkerResponse, collectEvents } from './workspace-path-index-work
 import { packPathBatch } from './workspace-path-index-worker-transfer'
 
 export const WORKSPACE_PATH_INDEX_WORKER_MAX_CONSECUTIVE_DEATHS = 3
-export {
-  createDefaultWorkspacePathIndexWorker,
-  WORKSPACE_PATH_INDEX_WORKER_ENTRY_FILENAME
-} from './workspace-path-index-worker-client-entry'
+export { createDefaultWorkspacePathIndexWorker } from './workspace-path-index-worker-client-entry'
 
 export class WorkspacePathIndexWorkerClient {
   private readonly requests: WorkspacePathIndexWorkerRequestQueue
@@ -276,11 +273,4 @@ export class WorkspacePathIndexWorkerClient {
     this.activeCancellationIds.clear()
     this.requests.dispose()
   }
-}
-
-export function createWorkspacePathIndexWorkerClient(
-  workerFactory: WorkerThreadFactory,
-  log?: (message: string) => void
-): WorkspacePathIndexWorkerClient {
-  return new WorkspacePathIndexWorkerClient({ workerFactory, log })
 }

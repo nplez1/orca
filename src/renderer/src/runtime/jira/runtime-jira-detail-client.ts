@@ -32,8 +32,8 @@ export type { JiraCommentResult } from '../../../../shared/rpc-contract/jira/jir
 async function readRemoteJiraPayload<TResult>(
   target: { kind: 'environment'; environmentId: string },
   streamMethod: RpcMethodName,
-  fallbackMethod: RpcMethodName,
-  args: unknown
+  args: unknown,
+  fallback: () => Promise<TResult>
 ): Promise<TResult> {
   try {
     return await readRuntimeJiraPayload<TResult>(target, streamMethod, args)
@@ -42,7 +42,7 @@ async function readRemoteJiraPayload<TResult>(
       throw error
     }
     // Older runtimes lack image streaming but still serve text through the original one-shot method.
-    return callRuntimeRpc<TResult>(target, fallbackMethod, args, { timeoutMs: 30_000 })
+    return fallback()
   }
 }
 
@@ -65,11 +65,8 @@ export async function jiraGetIssueForTarget(
         ? await callRuntimeRpc(target, 'jira.getIssue', args, {
             timeoutMs: 30_000
           })
-        : await readRemoteJiraPayload<JiraIssue | null>(
-            target,
-            'jira.getIssueStream',
-            'jira.getIssue',
-            args
+        : await readRemoteJiraPayload<JiraIssue | null>(target, 'jira.getIssueStream', args, () =>
+            callRuntimeRpc(target, 'jira.getIssue', args, { timeoutMs: 30_000 })
           )
       : await window.api.jira.getIssue(args)
   return issue
@@ -103,7 +100,7 @@ export async function jiraUpdateIssueForTarget(
   const args = { key, updates, siteId: siteId ?? undefined }
   return withJiraWriteDeadline(
     (target.kind === 'environment'
-      ? callRuntimeRpc<JiraMutationResult>(target, 'jira.updateIssue', args, {
+      ? callRuntimeRpc(target, 'jira.updateIssue', args, {
           timeoutMs: JIRA_WRITE_RPC_TIMEOUT_MS
         })
       : window.api.jira.updateIssue(args)
@@ -145,7 +142,7 @@ export async function jiraListEditFieldsForTarget(
   const args = { key, siteId: siteId ?? undefined, ...(strict ? { strict: true } : {}) }
   try {
     return target.kind === 'environment'
-      ? await callRuntimeRpc<JiraEditableField[]>(target, 'jira.listEditFields', args, {
+      ? await callRuntimeRpc(target, 'jira.listEditFields', args, {
           timeoutMs: 30_000
         })
       : await window.api.jira.listEditFields(args)
@@ -180,11 +177,8 @@ export async function jiraIssueCommentsForTarget(
         ? await callRuntimeRpc(target, 'jira.issueComments', args, {
             timeoutMs: 30_000
           })
-        : await readRemoteJiraPayload<JiraComment[]>(
-            target,
-            'jira.issueCommentsStream',
-            'jira.issueComments',
-            args
+        : await readRemoteJiraPayload<JiraComment[]>(target, 'jira.issueCommentsStream', args, () =>
+            callRuntimeRpc(target, 'jira.issueComments', args, { timeoutMs: 30_000 })
           )
       : await window.api.jira.issueComments(args)
   return comments.map((comment) => ({
@@ -200,7 +194,7 @@ export async function jiraListPrioritiesForTarget(
 ): Promise<JiraPriority[]> {
   const args = { ...(siteId ? { siteId } : {}), ...(strict ? { strict: true } : {}) }
   return target.kind === 'environment'
-    ? callRuntimeRpc<JiraPriority[]>(target, 'jira.listPriorities', args, { timeoutMs: 30_000 })
+    ? callRuntimeRpc(target, 'jira.listPriorities', args, { timeoutMs: 30_000 })
     : window.api.jira.listPriorities(args)
 }
 
