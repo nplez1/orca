@@ -206,8 +206,7 @@ export function getPiAgentStatusPostQueueSourceLines(kind: PiAgentKind): string[
     '}',
     '',
     'function noteEndpointWatchAttempt(hookEventName, extra, metadata, ompRuntime, endpointKey, latest) {',
-    // Why: composer_draft is upstream's typing snapshot, not the pane's event state; letting it
-    // speak for the watch would overwrite the working/completion state and the attempted endpoint.
+    // fork-comment-ok: composer_draft is upstream's typing snapshot, not the pane's event state; letting it speak for the watch would overwrite the working/completion state and the attempted endpoint.
     "  if (hookEventName !== 'composer_draft') {",
     '    postQueue.watchAttemptedKey = endpointKey',
     '    // Why only the latest enqueue speaks: a final retried while a newer turn is already queued',

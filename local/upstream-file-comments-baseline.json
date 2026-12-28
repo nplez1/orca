@@ -3,7 +3,7 @@
   "base": "8e1787743aa9d01b6bf02b7eb24d68965bb28d87",
   "perFileThreshold": 5,
   "accepted": "2026-12-28 sync repairs restored fork delegation/harness comments in 5 upstream-owned files (worktree removal/symlinks, PI test harness, SQLite WAL bootstrap, quick-open hook); frozen at the repaired tip",
-  "total": 4640,
+  "total": 4638,
   "files": {
     ".github/workflows/e2e.yml": 11,
     ".github/workflows/pr.yml": 7,
