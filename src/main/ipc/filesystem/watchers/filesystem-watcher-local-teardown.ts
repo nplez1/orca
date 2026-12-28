@@ -1,10 +1,10 @@
-import type { WatchedRoot } from './filesystem-watcher-wsl'
+import type { WatchedRoot } from '../../../filesystem/local-watchers/watched-root'
 import {
   WATCHER_TEARDOWN_GRACE_MS,
   watcherLifecycleState
-} from './filesystem-watcher-lifecycle-state'
+} from '../../../filesystem/local-watchers/filesystem-watcher-lifecycle-state'
 import { trackDetachedLocalUnsubscribe } from './filesystem-watcher-listener-lifecycle'
-import { cancelLocalBatchFlush } from './filesystem-watcher-batch-control'
+import { cancelLocalBatchFlush } from '../../../filesystem/local-watchers/filesystem-watcher-batch-control'
 import { evictQuickOpenPathInventory } from '../../quick-open-path-inventory'
 
 /**

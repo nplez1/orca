@@ -39,7 +39,7 @@ export const RECOVERABLE_MESSAGE_FRAGMENTS: readonly string[] = [
  * delete may stop waiting for a guest at all — a VM Orca allocated is released provider-side,
  * which needs no guest. Two spellings of the rule would let those two disagree.
  */
-const REMOTE_RUNTIME_UNREACHABLE_RE =
+export const REMOTE_RUNTIME_UNREACHABLE_RE =
   /could not connect to the remote orca runtime|remote orca runtime closed the connection|timed out (?:waiting for|while connecting to) the remote orca runtime/i
 
 export function isRemoteRuntimeUnreachableMessage(message: string): boolean {

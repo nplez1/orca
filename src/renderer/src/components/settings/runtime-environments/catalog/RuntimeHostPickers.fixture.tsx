@@ -1,7 +1,10 @@
 import type { PublicKnownRuntimeEnvironment } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { SettingsHostScopePicker } from '../../host-scope/SettingsHostScopePicker'
-import type { SettingsHostScope, SettingsHostScopeHost } from '../../host-scope/settings-host-scope'
+import type {
+  SettingsHostScope,
+  SettingsHostScopeHost
+} from '@/runtime/hosts/selection/settings-host-scope'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId,

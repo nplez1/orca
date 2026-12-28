@@ -26,7 +26,7 @@ import {
 } from '../../../../../../shared/worktree/removal/archive-hook-removal-gate'
 import type { EphemeralVmCleanupSummary } from '@/runtime/ephemeral-vm/ephemeral-vm-runtime-cleanup'
 import { listEphemeralVmRuntimesForWorkspace } from '@/runtime/ephemeral-vm/ephemeral-vm-runtime-cleanup'
-import type { WorktreeSliceGet } from '../listing/worktree-slice-types'
+import type { AppStoreGet } from '../../../types'
 
 export type UnreachableVmRemovalFallback =
   /** Not a machine Orca owns, not a "host did not answer" failure, or the archive gate refused. */
@@ -66,7 +66,7 @@ function isHostNotAnswering(error: unknown): boolean {
  */
 type HostOwnership = 'orca' | 'not-orca' | 'unknown'
 
-function classifyHostOwnership(get: WorktreeSliceGet, hostId: ExecutionHostId): HostOwnership {
+function classifyHostOwnership(get: AppStoreGet, hostId: ExecutionHostId): HostOwnership {
   const parsed = parseExecutionHostId(hostId)
   if (parsed?.kind === 'ssh') {
     // Runtime-owned targets exist only because a recipe VM created them.
@@ -91,7 +91,7 @@ function classifyHostOwnership(get: WorktreeSliceGet, hostId: ExecutionHostId): 
  * is gone from this client — the one case the host id cannot classify.
  */
 async function isOrcaOwnedWorkspace(args: {
-  get: WorktreeSliceGet
+  get: AppStoreGet
   worktreeId: string
   hostId: ExecutionHostId
 }): Promise<boolean> {
@@ -127,7 +127,7 @@ async function isOrcaOwnedWorkspace(args: {
  * takes today, which this path does not make worse. Only the machine's remaining lease is at stake,
  * and its provider ends that on its own.
  */
-function wouldRunArchiveHook(get: WorktreeSliceGet, repoId: string): boolean {
+function wouldRunArchiveHook(get: AppStoreGet, repoId: string): boolean {
   const trust = get().trustedOrcaHooks[repoId]
   if (trust?.all || trust?.archive) {
     return true
@@ -200,7 +200,7 @@ export async function resolveUnreachableVmRemovalFallback(args: {
   hostId: ExecutionHostId | undefined
   repoId: string
   allowFailedArchiveHook: boolean
-  get: WorktreeSliceGet
+  get: AppStoreGet
 }): Promise<UnreachableVmRemovalFallback> {
   if (!args.hostId || !isHostNotAnswering(args.error)) {
     return { kind: 'not-applicable' }

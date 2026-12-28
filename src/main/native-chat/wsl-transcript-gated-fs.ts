@@ -4,9 +4,15 @@ import {
   NodeFileReadTooLargeError,
   readNodeFileWithinLimit
 } from '../../shared/file-content/node-bounded-file-reader'
-import { throwIfSignalAborted, waitForPromiseWithSignal } from '../../shared/concurrency/abort-signal-reason'
+import {
+  throwIfSignalAborted,
+  waitForPromiseWithSignal
+} from '../../shared/concurrency/abort-signal-reason'
 import { isWslUncPath } from '../../shared/file-access/wsl-paths'
-import { runWslTranscriptFsTask, type WslTranscriptFsTaskPriority } from './transcript-filesystem/wsl-transcript-fs-gate'
+import {
+  runWslTranscriptFsTask,
+  type WslTranscriptFsTaskPriority
+} from './transcript-filesystem/wsl-transcript-fs-gate'
 import { runWslTranscriptFsProcess } from './transcript-filesystem/process/wsl-transcript-fs-process-dispatch'
 import type { WslTranscriptFsReusableProcessCall } from './transcript-filesystem/process/wsl-transcript-fs-process-protocol'
 import { wslTranscriptFsLaneKey } from './transcript-filesystem/wsl-transcript-fs-route'
@@ -16,15 +22,20 @@ import { parseSshTranscriptPath } from './transcript-filesystem/ssh-transcript-p
 
 export type TranscriptFileStats = Pick<Stats, 'size' | 'mtimeMs' | 'ctimeMs' | 'dev' | 'ino'>
 
+type GatedFsReusableProcessCall = Exclude<
+  WslTranscriptFsReusableProcessCall,
+  { operation: 'drive-root' }
+>
+
 // One request defines both route/dedup identity and child operation, preventing mismatches.
 function runReusableFsOperation<T>(
-  request: WslTranscriptFsReusableProcessCall,
+  request: GatedFsReusableProcessCall,
   priority: WslTranscriptFsTaskPriority,
   signal: AbortSignal | undefined,
   localTask: () => Promise<T>
 ): Promise<T> {
   throwIfSignalAborted(signal)
-  const pending = isWslUncPath(request.path)
+  const pending: Promise<T> = isWslUncPath(request.path)
     ? admitWslTranscriptPath(request.path).then(() =>
         runWslTranscriptFsTask(
           { operation: request.operation, path: request.path, priority, signal },

@@ -3,7 +3,7 @@ import { createNonSecureContextUuid as createBrowserUuid } from '../../../shared
 import { QUICK_OPEN_LISTING_MAX_RESULTS } from '../../../shared/quick-open/quick-open-listing-limits'
 import { cancelRuntimeFileList, listRuntimeFiles } from '@/runtime/runtime-file-client'
 import { runtimeTargetForOwnerEnvironment } from '../runtime/rpc/targets/runtime-client-target'
-import type { FileExplorerOperationOwner } from './right-sidebar/file-explorer/tree/file-explorer-types'
+import type { FileExplorerOperationOwner } from '@/lib/files/explorer/file-explorer-types'
 import {
   NO_LISTING,
   cleanRuntimeFileListError,

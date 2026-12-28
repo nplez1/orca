@@ -10,7 +10,7 @@
 // message already being handled is refused rather than run again, because Photon documents duplicate
 // delivery and two of the same text would open two chats — which the inbox's own dedupe refuses, because
 // the chain means the repeat arrives after the first has been marked handled.
-import type { BotRequestPerson } from '../../../shared/bots/bot-acts-for'
+import type { BotRequestPerson } from '../../../shared/bots/access/bot-acts-for'
 import type { PhotonCursorStore } from './photon-cursor'
 import {
   PHOTON_INBOX_PARK_HORIZON_MS,

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TEST_REPO } from '../repos/repo.test-fixture'
 import { makeWorktree } from './worktrees/worktree.test-fixture'
+import type { CreateWorktreeCall } from './worktrees/create/worktree-create-payload'
 import {
   createTestStore,
   mockApi,
@@ -39,25 +40,18 @@ describe('createWorktree with an implied branch', () => {
     return store
   }
 
-  function create(store: ReturnType<typeof createTestStore>, options: Record<string, unknown>) {
+  function create(
+    store: ReturnType<typeof createTestStore>,
+    options: NonNullable<CreateWorktreeCall['options']>
+  ) {
     const createWorktree = store.getState().createWorktree
-    const args: Parameters<typeof createWorktree> = [
-      TEST_REPO.id,
-      'fix-login',
-      'origin/fix-login',
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      'fix-login'
-    ]
-    args[25] = options
-    return createWorktree(...args)
+    return createWorktree({
+      repoId: TEST_REPO.id,
+      name: 'fix-login',
+      baseBranch: 'origin/fix-login',
+      branchNameOverride: 'fix-login',
+      options
+    })
   }
 
   it('surfaces the host refusal instead of retrying into a suffixed branch', async () => {

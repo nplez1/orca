@@ -125,6 +125,16 @@ function setArchForTest(arch: NodeJS.Architecture): void {
   Object.defineProperty(process, 'arch', { value: arch })
 }
 
+async function firstNewerTag(version: string): Promise<string | null> {
+  const { fetchNewerReleaseTagsWithReadiness } = await import('./updater-prerelease-feed')
+  return (await fetchNewerReleaseTagsWithReadiness(version, 1)).tags[0] ?? null
+}
+
+async function newerReleaseTags(version: string, count: number): Promise<string[]> {
+  const { fetchNewerReleaseTagsWithReadiness } = await import('./updater-prerelease-feed')
+  return (await fetchNewerReleaseTagsWithReadiness(version, count)).tags
+}
+
 describe('fetchNewerReleaseTag', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -144,10 +154,9 @@ describe('fetchNewerReleaseTag', () => {
       ['v1.4.1-rc.4', 'v1.4.1-rc.3']
     )
 
-    const { fetchNewerReleaseTag, fetchNewerReleaseTagsWithReadiness } =
-      await import('./updater-prerelease-feed')
+    const { fetchNewerReleaseTagsWithReadiness } = await import('./updater-prerelease-feed')
 
-    expect(await fetchNewerReleaseTag('1.4.1-rc.1')).toBeNull()
+    expect(await firstNewerTag('1.4.1-rc.1')).toBeNull()
     expect(await fetchNewerReleaseTagsWithReadiness('1.4.1-rc.1', 2)).toEqual({
       tags: [],
       state: 'not-ready',
@@ -170,10 +179,9 @@ describe('fetchNewerReleaseTag', () => {
   it('reports not-ready with last-good when newer manifest assets are not reachable yet', async () => {
     respondWithAtom(['v1.4.3', 'v1.4.2', 'v1.4.1'], [], ['v1.4.3'])
 
-    const { fetchNewerReleaseTag, fetchNewerReleaseTagsWithReadiness } =
-      await import('./updater-prerelease-feed')
+    const { fetchNewerReleaseTagsWithReadiness } = await import('./updater-prerelease-feed')
 
-    expect(await fetchNewerReleaseTag('1.4.0')).toBeNull()
+    expect(await firstNewerTag('1.4.0')).toBeNull()
     expect(await fetchNewerReleaseTagsWithReadiness('1.4.0', 1)).toEqual({
       tags: [],
       state: 'not-ready',
@@ -184,11 +192,8 @@ describe('fetchNewerReleaseTag', () => {
   it('does not return the current tag as the primary update when newer manifests are missing', async () => {
     respondWithAtom(['v1.4.1-rc.3', 'v1.4.1-rc.2', 'v1.4.1-rc.1'], ['v1.4.1-rc.3', 'v1.4.1-rc.2'])
 
-    const { fetchNewerReleaseTag, fetchNewerReleaseTags } =
-      await import('./updater-prerelease-feed')
-
-    expect(await fetchNewerReleaseTag('1.4.1-rc.1')).toBeNull()
-    expect(await fetchNewerReleaseTags('1.4.1-rc.1', 2)).toEqual([])
+    expect(await firstNewerTag('1.4.1-rc.1')).toBeNull()
+    expect(await newerReleaseTags('1.4.1-rc.1', 2)).toEqual([])
   })
 
   // Every candidate in the probe window is in flight at once, so a slow manifest does not serialize
@@ -218,8 +223,7 @@ describe('fetchNewerReleaseTag', () => {
       })
     })
 
-    const { fetchNewerReleaseTags } = await import('./updater-prerelease-feed')
-    const result = fetchNewerReleaseTags('1.4.2-rc.0', 2)
+    const result = newerReleaseTags('1.4.2-rc.0', 2)
 
     await vi.waitFor(() => {
       expect(manifestUrls).toHaveLength(newerTags.length)
@@ -246,9 +250,7 @@ describe('fetchNewerReleaseTag', () => {
       return respond?.(url, init)
     })
 
-    const { fetchNewerReleaseTag } = await import('./updater-prerelease-feed')
-
-    expect(await fetchNewerReleaseTag('1.4.214-np.40')).toBe('v1.4.214-np.41')
+    expect(await firstNewerTag('1.4.214-np.40')).toBe('v1.4.214-np.41')
     expect(urls[0]).toBe(ATOM_FEED_URL)
     expect(
       urls.every(

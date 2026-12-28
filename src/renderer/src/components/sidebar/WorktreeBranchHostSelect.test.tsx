@@ -10,7 +10,7 @@ import {
   worktree
 } from './worktree-list/grouping/worktree-list-groups-test-fixtures'
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 vi.mock('@/components/ui/dropdown-menu', async () => {
   const ReactModule = await import('react')

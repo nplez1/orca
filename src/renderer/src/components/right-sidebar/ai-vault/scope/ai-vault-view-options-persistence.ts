@@ -2,11 +2,13 @@ import {
   AI_VAULT_AGENTS,
   AI_VAULT_SEARCH_SORTS,
   type AiVaultAgent,
+  type AiVaultSessionKind,
   type AiVaultGroup,
   type AiVaultSearchSort,
   type AiVaultSort
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import {
+  DEFAULT_AI_VAULT_SESSION_KIND,
   DEFAULT_AI_VAULT_GROUP,
   DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS,
   DEFAULT_AI_VAULT_SEARCH_SORT,
@@ -17,7 +19,9 @@ import {
   DEFAULT_AI_VAULT_SESSION_LIMIT,
   normalizeAiVaultSessionLimit,
   type AiVaultSessionLimit
-} from '../session-list/ai-vault-session-limit'
+} from '@/lib/agent-session/history/ai-vault-session-limit'
+
+const MAX_COLLAPSED_GROUPS = 512
 
 export const AI_VAULT_VIEW_OPTIONS_STORAGE_KEY = 'orca.aiVault.viewOptions.v1'
 
@@ -25,10 +29,12 @@ export type AiVaultViewOptions = {
   disabledAgents: AiVaultAgent[]
   sort: AiVaultSort
   searchSort: AiVaultSearchSort
+  sessionKind: AiVaultSessionKind
   group: AiVaultGroup
   hideEmptySessions: boolean
   showSubagentSessions: boolean
   sessionLimit: AiVaultSessionLimit
+  collapsedGroups: string[]
 }
 
 type AiVaultViewOptionsStorage = {
@@ -41,10 +47,12 @@ export function createDefaultAiVaultViewOptions(): AiVaultViewOptions {
     disabledAgents: [],
     sort: DEFAULT_AI_VAULT_SORT,
     searchSort: DEFAULT_AI_VAULT_SEARCH_SORT,
+    sessionKind: DEFAULT_AI_VAULT_SESSION_KIND,
     group: DEFAULT_AI_VAULT_GROUP,
     hideEmptySessions: DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS,
     showSubagentSessions: DEFAULT_AI_VAULT_SHOW_SUBAGENT_SESSIONS,
-    sessionLimit: DEFAULT_AI_VAULT_SESSION_LIMIT
+    sessionLimit: DEFAULT_AI_VAULT_SESSION_LIMIT,
+    collapsedGroups: []
   }
 }
 
@@ -81,6 +89,10 @@ export function normalizeAiVaultViewOptions(value: unknown): AiVaultViewOptions 
     searchSort: isAiVaultSearchSort(record.searchSort)
       ? record.searchSort
       : DEFAULT_AI_VAULT_SEARCH_SORT,
+    sessionKind:
+      record.sessionKind === 'main' || record.sessionKind === 'subagents'
+        ? record.sessionKind
+        : DEFAULT_AI_VAULT_SESSION_KIND,
     group: isAiVaultGroup(record.group) ? record.group : DEFAULT_AI_VAULT_GROUP,
     hideEmptySessions:
       typeof record.hideEmptySessions === 'boolean'
@@ -90,8 +102,34 @@ export function normalizeAiVaultViewOptions(value: unknown): AiVaultViewOptions 
       typeof record.showSubagentSessions === 'boolean'
         ? record.showSubagentSessions
         : DEFAULT_AI_VAULT_SHOW_SUBAGENT_SESSIONS,
-    sessionLimit: normalizeAiVaultSessionLimit(record.sessionLimit)
+    sessionLimit: normalizeAiVaultSessionLimit(record.sessionLimit),
+    collapsedGroups: Array.isArray(record.collapsedGroups)
+      ? [
+          ...new Set(
+            record.collapsedGroups.filter(
+              (key): key is string => typeof key === 'string' && key.length > 0
+            )
+          )
+        ].slice(-MAX_COLLAPSED_GROUPS)
+      : []
   }
+}
+
+export function toggleAiVaultCollapsedGroup(
+  current: ReadonlySet<string>,
+  key: string
+): ReadonlySet<string> {
+  const next = new Set(current)
+  if (next.has(key)) {
+    next.delete(key)
+    return next
+  }
+  next.add(key)
+  const oldest = next.values().next().value
+  if (next.size > MAX_COLLAPSED_GROUPS && oldest !== undefined) {
+    next.delete(oldest)
+  }
+  return next
 }
 
 function getRendererStorage(): AiVaultViewOptionsStorage | null {

@@ -1,7 +1,7 @@
-import type { AppState } from '../../types'
+import type { AppState, AppStoreSet } from '../../types'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { CacheEntry } from '../../github/cache/cache-model'
-import type { JiraSlice, JiraSliceSet } from './jira-slice-contract'
+import type { JiraSlice } from './jira-slice-contract'
 import type {
   JiraConnectionStatus,
   JiraIssue,
@@ -17,6 +17,7 @@ import { runtimeTargetEnvironmentId } from '../../../runtime/rpc/targets/runtime
 import type { OwnedSource } from '@/lib/provider-source-target'
 import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import { parseJiraStatusError } from '../../../../../shared/jira/jira-status-error'
+import { errorMessage } from '../../../../../shared/errors/error-message'
 
 const CACHE_TTL = 60_000
 const MAX_CACHE_ENTRIES = 150
@@ -91,7 +92,7 @@ export function evictStaleJiraCacheEntries<E extends { fetchedAt: number }>(
 }
 
 export function looksLikeJiraAuthError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error)
+  const message = errorMessage(error)
   // Jira query echoes can resemble errors; use wording only when status is absent.
   const status = parseJiraStatusError(message)
   if (status) {
@@ -259,7 +260,7 @@ function nextJiraConnectionRevisions(
   return { ...revisions, [contextKey]: (revisions[contextKey] ?? 0) + 1 }
 }
 
-export function markJiraConnectionLost(set: JiraSliceSet, scope: JiraReadScope): void {
+export function markJiraConnectionLost(set: AppStoreSet, scope: JiraReadScope): void {
   const revisionContextKey = jiraConnectionRevisionContextKey(scope.settings)
   set((state) => ({
     ...(scope.explicitSource ? {} : { jiraStatus: { connected: false, viewer: null } }),

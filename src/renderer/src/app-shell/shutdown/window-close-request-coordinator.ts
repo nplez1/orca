@@ -79,6 +79,21 @@ export function reportQuitCancelled(): void {
   window.api.ui.cancelQuit()
 }
 
+const closeCancelledListeners = new Set<() => void>()
+
+/** The user, or a save that failed, kept the window open: a restart that asked for the close is off. */
+export function onWindowCloseCancelled(listener: () => void): () => void {
+  closeCancelledListeners.add(listener)
+  return () => {
+    closeCancelledListeners.delete(listener)
+  }
+}
+
+export function cancelWindowClose(): void {
+  window.api.ui.cancelWindowClose()
+  closeCancelledListeners.forEach((listener) => listener())
+}
+
 function reportQuitCancelledIfQuitting(data: { isQuitting: boolean }): void {
   if (data.isQuitting) {
     reportQuitCancelled()
@@ -92,10 +107,6 @@ let closeInFlight = false
 /** Unmounting Terminal hands rich close handling back to App’s fallback. */
 export function setWindowCloseRequestHandler(handler: WindowCloseRequestHandler | null): void {
   activeHandler = handler
-}
-
-export function getWindowCloseRequestHandler(): WindowCloseRequestHandler | null {
-  return activeHandler
 }
 
 export function registerWindowCloseGuard(guard: WindowCloseGuard): () => void {
@@ -123,7 +134,7 @@ export async function dispatchWindowCloseRequest(data: { isQuitting: boolean }):
   try {
     if (!(await runWindowCloseGuards())) {
       reportQuitCancelledIfQuitting(data)
-      window.api.ui.cancelWindowClose()
+      cancelWindowClose()
       return
     }
     if (activeHandler) {
@@ -140,7 +151,7 @@ export async function dispatchWindowCloseRequest(data: { isQuitting: boolean }):
     }
     showShutdownCheckpointFailureToast()
     reportQuitCancelledIfQuitting(data)
-    window.api.ui.cancelWindowClose()
+    cancelWindowClose()
   } finally {
     closeInFlight = false
   }

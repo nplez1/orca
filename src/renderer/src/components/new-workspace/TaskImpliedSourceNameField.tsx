@@ -4,7 +4,7 @@ import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-ke
 import { replaceCompletedWorkspaceEmojiShortcode } from '@/lib/workspace/display/workspace-emoji-shortcodes'
 import { useTranslate } from '@/i18n/use-translate'
 import { SelectionIcon } from './source-search/smart-workspace-source-row-content'
-import type { SmartWorkspaceNameSelection } from './name-field/smart-workspace-name-field-model'
+import type { SmartWorkspaceNameSelection } from '@/lib/workspace/creation/smart-workspace-name-field-model'
 
 /** The name field for a composer opened from a task.
  *

@@ -4,7 +4,7 @@ import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { launchAgentInNewTab } from '../../lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 import { shouldQueueTerminalFocusAfterMenuClose } from '../../lib/agent-session/launch/new-tab/launch-agent-in-new-tab-host-agents'
-import { captureNativeChatComposerFocusIntent } from '../native-chat/composer/focus/native-chat-composer-focus-intent'
+import { captureNativeChatComposerFocusIntent } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 
 export type DefaultAgentLaunchContext = {

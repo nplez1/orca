@@ -4,7 +4,7 @@ import { act, cloneElement, isValidElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SetupHostOption } from '@/components/settings/repository/hosts/repository-host-setup-options'
-import { ConfirmationDialogContext } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { ConfirmationDialogContext } from '@/lib/confirmation/confirmation-dialog-context'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import {
   RepoHeaderProjectActionsMenu,

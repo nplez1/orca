@@ -1,7 +1,7 @@
 import { joinPath } from '@/lib/path'
 import { isWindowsAbsolutePathLike } from '../../../../shared/file-access/cross-platform-path'
 import { getUtf8ByteLength } from '../../../../shared/text/utf8-byte-limits'
-import type { FileExplorerOperationOwner, TreeNode } from './file-explorer/tree/file-explorer-types'
+import type { FileExplorerOperationOwner, TreeNode } from '@/lib/files/explorer/file-explorer-types'
 import type { AcceptedNameFilterPath } from './file-explorer-name-filter-path-acceptance'
 
 export type SyntheticTreeEntry = {

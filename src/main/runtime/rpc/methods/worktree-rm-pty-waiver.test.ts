@@ -17,8 +17,19 @@ function makeRuntime(hostId = 'local'): OrcaRuntimeService {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the dispatcher only reaches the three worktree.rm members this double supplies.
   return {
     getRuntimeId: () => 'test-runtime',
-    resolveWorktreeRemovalTarget: vi.fn().mockResolvedValue(resolvedTarget(hostId)),
-    removeManagedWorktree: vi.fn().mockResolvedValue({})
+    parts: {
+      catalog: {
+        listRepos: () => [{ id: 'repo-1', path: '/repo', executionHostId: 'local' }]
+      },
+      queries: { listTerminals: vi.fn().mockResolvedValue([]) },
+      workspaces: {
+        workspaceLifecycle: null,
+        ownsRecipeWorkspaceRemoval: () => false,
+        resolveWorktreeRemovalTarget: vi.fn().mockResolvedValue(resolvedTarget(hostId)),
+        removeManagedWorktree: vi.fn().mockResolvedValue({})
+      },
+      workspaceRemoval: { nestedWorktreeRemoval: { remove: vi.fn().mockResolvedValue({}) } }
+    }
   } as unknown as OrcaRuntimeService
 }
 
@@ -89,7 +100,7 @@ describe('worktree.rm waivers travel on their own fields', () => {
   ])('%s', async (_name, params, expected) => {
     const runtime = makeRuntime()
     await dispatchRm(runtime, params)
-    expect(runtime.removeManagedWorktree).toHaveBeenCalledWith('id:wt-1', expected)
+    expect(runtime.parts.workspaces.removeManagedWorktree).toHaveBeenCalledWith('id:wt-1', expected)
   })
 
   // Why: an older mobile client sends no hostId, so the host the removal runs on comes from the
@@ -98,8 +109,11 @@ describe('worktree.rm waivers travel on their own fields', () => {
     const runtime = makeRuntime('ssh:builder')
     await dispatchRm(runtime, { force: true, runHooks: false })
 
-    expect(runtime.resolveWorktreeRemovalTarget).toHaveBeenCalledWith('id:wt-1', undefined)
-    expect(runtime.removeManagedWorktree).toHaveBeenCalledWith(
+    expect(runtime.parts.workspaces.resolveWorktreeRemovalTarget).toHaveBeenCalledWith(
+      'id:wt-1',
+      undefined
+    )
+    expect(runtime.parts.workspaces.removeManagedWorktree).toHaveBeenCalledWith(
       'id:wt-1',
       forwarded('ssh:builder', { force: true })
     )

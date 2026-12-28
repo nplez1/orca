@@ -2,13 +2,14 @@ import type { TerminalTab } from '../../../../../shared/workspace-layout/termina
 import { buildByIdIndex } from '../../../../../shared/collections/first-row-by-id-index'
 import { buildWorktreeByIdIndex } from './workspace-terminal-worktree-index'
 import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
-import type { TerminalSlice, TerminalStoreGet, TerminalStoreSet } from '../terminal-state'
+import type { TerminalSlice } from '../terminal-state'
 import { selectWorktreesByRepo } from '../../workspaces/catalog/workspace-record-fields'
 import {
   markFullResync,
   recordDraft,
   tabBucketDraft
 } from '../../record-transitions/keyed-record-transitions'
+import type { AppStoreGet, AppStoreSet } from '../../types'
 
 export type PersistedTerminalHints = {
   tabsByWorktree: Record<string, TerminalTab[]> | null
@@ -75,8 +76,8 @@ export function buildPersistedTerminalHints({
 }
 
 export function createWorkspaceTerminalReconnectActions(
-  set: TerminalStoreSet,
-  get: TerminalStoreGet
+  set: AppStoreSet,
+  get: AppStoreGet
 ): Pick<TerminalSlice, 'publishPersistedTerminalHints' | 'reconnectPersistedTerminals'> {
   return {
     publishPersistedTerminalHints: () => {

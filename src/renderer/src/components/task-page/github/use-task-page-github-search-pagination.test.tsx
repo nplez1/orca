@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
+import { appStoreActions } from '@/store/actions'
 import type { GitHubPageLoadError } from './listing/use-task-page-github-list-state'
 import { useTaskPageGitHubSearchPagination } from './listing/use-task-page-github-search-pagination'
 
@@ -32,9 +33,10 @@ function issue(number: number): GitHubWorkItem {
 }
 
 type PaginationInput = Parameters<typeof useTaskPageGitHubSearchPagination>[0]
-type FetchNextPage = PaginationInput['fetchWorkItemsNextPage']
+type FetchNextPage = typeof appStoreActions.fetchWorkItemsNextPage
 
 function harness(fetchWorkItemsNextPage: FetchNextPage) {
+  vi.spyOn(appStoreActions, 'fetchWorkItemsNextPage').mockImplementation(fetchWorkItemsNextPage)
   return renderHook(() => {
     const [pages, setPages] = useState<(GitHubWorkItem[] | null)[]>([[issue(1)]])
     const [currentPage, setCurrentPage] = useState(0)
@@ -47,35 +49,37 @@ function harness(fetchWorkItemsNextPage: FetchNextPage) {
     const currentPageRef = useRef(currentPage)
     const paginationGenerationRef = useRef(0)
     const countedTotalPagesRef = useRef<number | null>(null)
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the hook reads only the fields listed here; the projection it types against supplies the rest, which its paging path never touches.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the hook reads only the fields listed here; later pipeline stages supply the rest, which its paging path never touches.
     const model = {
-      setTaskResumeState: vi.fn(),
-      selectedRepos: [repo],
-      githubSearchPersistReadyRef: useRef(false),
-      taskResumeApplied: false,
-      taskSearchInput: '',
-      appliedTaskSearch: 'is:issue',
-      setAppliedTaskSearch: vi.fn(),
-      activeTaskPreset: null,
-      setTasksFiltering: vi.fn(),
-      paginationGenerationRef,
-      githubPerRepoPageLimit: 36,
-      githubPageSize: 36,
-      setPages,
-      currentPage,
-      setCurrentPage,
-      pagesRef,
-      currentPageRef,
-      paginationLoading,
-      setPaginationLoading,
-      setLoadingTargetPage,
-      setPaginationError,
-      setCountedTotalPages,
-      setProvenPageLimit,
-      countedTotalPagesRef,
-      fetchWorkItemsNextPage,
-      activeGithubTaskKind: 'issues',
-      unreachableTaskSourceHostIds: new Set<string>()
+      repoScope: { selectedRepos: [repo] },
+      sourceHosts: { unreachableTaskSourceHostIds: new Set<string>() },
+      resumeState: { githubSearchPersistReadyRef: useRef(false), taskResumeApplied: false },
+      githubSearch: {
+        taskSearchInput: '',
+        appliedTaskSearch: 'is:issue',
+        setAppliedTaskSearch: vi.fn(),
+        activeTaskPreset: null,
+        setActiveTaskPreset: vi.fn()
+      },
+      githubPages: {
+        paginationGenerationRef,
+        githubPerRepoPageLimit: 36,
+        githubPageSize: 36,
+        setPages,
+        currentPage,
+        setCurrentPage,
+        pagesRef,
+        currentPageRef,
+        paginationLoading,
+        setPaginationLoading,
+        setLoadingTargetPage,
+        setPaginationError,
+        setCountedTotalPages,
+        setProvenPageLimit,
+        countedTotalPagesRef
+      },
+      githubLoad: { setTasksFiltering: vi.fn() },
+      githubMutations: { activeGithubTaskKind: 'issues' }
     } as unknown as PaginationInput
     const withPagination = useTaskPageGitHubSearchPagination(model)
     return {
@@ -92,7 +96,10 @@ function harness(fetchWorkItemsNextPage: FetchNextPage) {
   })
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('useTaskPageGitHubSearchPagination', () => {
   it('reports a rejected next-page read with the reason and the page it failed on', async () => {

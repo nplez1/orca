@@ -1,10 +1,10 @@
-import type { LinearConnectResult } from '@/runtime/linear/runtime-linear-client'
+import type { LinearConnectResult } from '../../../../../shared/rpc-contract/linear/linear-rpc-results'
 import type { LinearConnectionStatus } from '../../../../../shared/linear/workspace-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   LOCAL_SETTINGS_HOST_SCOPE,
   type SettingsHostScope
-} from '../../settings/host-scope/settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 import type { HostSettingsReply } from '../../settings/host-scope/use-host-setting'
 import {
   hostAcceptsIntegrationWrite,

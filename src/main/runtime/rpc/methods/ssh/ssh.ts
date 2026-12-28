@@ -99,6 +99,7 @@ export const SSH_METHODS = [
     name: 'ssh.getState',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: SshTarget,
     handler: (params) => ({
       state: getPublicSshState(getRegisteredSshState(params.targetId) ?? null)
@@ -108,6 +109,8 @@ export const SSH_METHODS = [
     name: 'ssh.connect',
     permission: 'host-admin',
     share: 'not-shared',
+    // SSH targets belong to the host that holds them; untargeted calls stay the Mac's own, as on the desktop.
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: SshConnect,
     handler: async (params) => {
       try {
@@ -125,6 +128,7 @@ export const SSH_METHODS = [
     name: 'ssh.listTargets',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: null,
     // Legacy direct calls must preserve the HUB-private secret boundary too.
     handler: () => ({ targets: listRegisteredSshTargetSummaries() })
@@ -133,6 +137,7 @@ export const SSH_METHODS = [
     name: 'ssh.listTargetSummaries',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: null,
     // Expose only display identity; SSH addresses, jump chains and credentials stay HUB-private.
     handler: () => ({ targets: listRegisteredSshTargetSummaries() })
@@ -141,6 +146,7 @@ export const SSH_METHODS = [
     name: 'ssh.listRemovedTargetLabels',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: null,
     handler: () => ({ labels: listRegisteredRemovedSshTargetLabels() })
   }),
@@ -149,6 +155,7 @@ export const SSH_METHODS = [
     name: 'ssh.listEditableTargets',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: () => ({ targets: listRegisteredSshTargets().map(toSshEditableTarget) })
   }),
@@ -156,6 +163,7 @@ export const SSH_METHODS = [
     name: 'ssh.addTarget',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: SshTargetAdd,
     handler: (params) => {
       const result = getRegisteredSshTargetMutations().add({
@@ -172,6 +180,7 @@ export const SSH_METHODS = [
     name: 'ssh.updateTarget',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: SshTargetUpdate,
     handler: (params) => {
       // Replace semantics clear omitted optional fields, matching SSH settings.
@@ -189,6 +198,7 @@ export const SSH_METHODS = [
     name: 'ssh.removeTarget',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: SshTarget,
     handler: async (params) => {
       await getRegisteredSshTargetMutations().remove(params.targetId)
@@ -199,6 +209,7 @@ export const SSH_METHODS = [
     name: 'ssh.browseDir',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: SshBrowseDir,
     handler: (params) => {
       const manager = getSshConnectionManager()

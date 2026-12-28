@@ -5,7 +5,7 @@ import {
 } from '../../../shared/agent-screen-prompt'
 import { CodexSubagentPollScheduler } from '../../../shared/agent-hook-listener/transcripts/codex-subagent-poll-scheduler'
 import type { AgentHookEventPayload } from '../../../shared/agent-hook-listener/listener-event'
-import type { EnrichedAgentHookEventPayload } from './server-types'
+import type { EnrichedAgentHookEventPayload } from './rows/status-row-types'
 
 /**
  * Why deferred: the hook that asks for permission is posted before the dialog is painted, so a read

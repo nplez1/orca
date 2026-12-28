@@ -5,7 +5,7 @@ import {
   shouldIncludeQuickOpenPath
 } from '../../shared/quick-open/quick-open-filter'
 import { getQuickOpenRgOutputMode } from '../../shared/quick-open/quick-open-ripgrep-output-mode'
-import { RipgrepFilenameDecoder } from '../../shared/ripgrep/ripgrep-filename-decoder'
+import { RipgrepFilenameDecoder } from '../../shared/file-listing/ripgrep-filename-decoder'
 import {
   absorbPendingRipgrepSpawnError,
   classifySynchronousRipgrepSpawnFailure,

@@ -1,7 +1,7 @@
 // `orca bot ask`: ask a bot on this computer a question from the owner's own shell. It is the mail
 // path, so the bot knows who asked, and the answer comes back to the terminal that asked.
 import type { Bot } from '../../shared/bot-types'
-import type { BotChatRow } from '../../shared/bots/bot-chat-row'
+import type { BotChatRow } from '../../shared/bots/chats/bot-chat-row'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
 import { readTextOrFileFlag } from '../arguments/command-body-input'
@@ -10,7 +10,7 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import type { RuntimeClient } from '../runtime/client'
 import { isDevCliInvocation } from '../orchestration/recovery/runtime-compatibility'
 import { resolveOrchestrationTerminalHandle } from '../orchestration/identity/terminal-identity'
-import { callBots, type BotsListResult } from './bot'
+import { callBots } from './bot'
 
 /** `--chat new` starts a chat for the ask; every other value names one of the bot's chats. */
 export const BOT_ASK_NEW_CHAT = 'new'
@@ -88,14 +88,13 @@ export function botAskChat(
  *  sibling pane, take its mail, and be answered into its agent. */
 async function askerTerminal(
   flags: Map<string, string | boolean>,
-  cwd: string,
   client: RuntimeClient
 ): Promise<string | undefined> {
   if (!process.env.ORCA_TERMINAL_HANDLE) {
     return undefined
   }
   try {
-    return await resolveOrchestrationTerminalHandle(flags, cwd, client, 'from', {
+    return await resolveOrchestrationTerminalHandle(flags, client, 'from', {
       validateEnvHandle: true
     })
   } catch (error) {
@@ -111,20 +110,20 @@ type AskReceipt = { message?: { id: string } }
 export const BOT_ASK_HANDLERS: Record<string, CommandHandler> = {
   'bot ask': async ({ flags, client, cwd, json }) => {
     const bot = botOfSelector(
-      (await callBots<BotsListResult>(client, 'bots.list')).result.bots,
+      (await callBots(client, 'bots.list')).result.bots,
       getRequiredStringFlag(flags, 'bot')
     )
     const body = await readTextOrFileFlag(flags, cwd, 'body', true)
     const chat = getOptionalStringFlag(flags, 'chat')
     if (chat && chat !== BOT_ASK_NEW_CHAT) {
-      const chats = await callBots<{ chats: BotChatRow[] }>(client, 'bots.chats', {
+      const chats = await callBots(client, 'bots.chats', {
         botId: bot.id
       })
       botAskChat(chat, chats.result.chats)
     }
     const subject = askSubject(body, getOptionalStringFlag(flags, 'subject'))
     // The id, not the name: two bots may differ only in case, and the address matches by name.
-    const from = await askerTerminal(flags, cwd, client)
+    const from = await askerTerminal(flags, client)
     const result = await client.call<AskReceipt>('orchestration.send', {
       to: `bot:${bot.id}`,
       ...(from ? { from } : {}),

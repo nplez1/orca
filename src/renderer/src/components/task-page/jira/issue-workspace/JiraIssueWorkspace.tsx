@@ -13,6 +13,7 @@ import {
 } from '@/lib/work-items/jira/jira-issue-workspace-attachment'
 import { getWorktreeAttachmentLabel } from '@/lib/workspace/display/worktree-attachment-label'
 import { useTranslate } from '@/i18n/use-translate'
+import { useBotsEnabled, useHasReachableBot } from '@/lib/bot-catalog'
 import { JiraIssueMetadataBar, JiraIssueWorkspaceHeader } from './jira-issue-workspace-chrome'
 import { getJiraSelfUser } from '@/components/task-page/jira/project-selection/jira-self-user'
 import { JiraIssueCommentComposer, JiraIssueWorkspaceContent } from './jira-issue-workspace-content'
@@ -58,6 +59,8 @@ export default function JiraIssueWorkspace({
   onSprintChange
 }: JiraIssueWorkspaceProps): React.JSX.Element {
   const t = useTranslate()
+  // Closed, the sheet stays mounted, and must not start the bot listing.
+  const hasReachableBot = useHasReachableBot(useBotsEnabled() && issue !== null)
   // Why the bound source: the label resolves `sourceContext` (the detail source, which
   // Cmd-J can set to another host than the task source), so the click must hand the
   // handler the same source or the two can name different workspaces for one link.
@@ -142,6 +145,7 @@ export default function JiraIssueWorkspace({
               attachedWorkspaceLabel={attachedWorkspaceLabel}
               displayed={displayed}
               issueLoading={detail.issueLoading}
+              hasReachableBot={hasReachableBot}
               onOpenOrStartWorkspace={handleOpenOrStart}
               onClose={onClose}
             />
@@ -188,6 +192,7 @@ export default function JiraIssueWorkspace({
               retryComments={detail.retryComments}
               attachedWorkspaceLabel={attachedWorkspaceLabel}
               onOpenOrStartWorkspace={handleOpenOrStart}
+              hasReachableBot={hasReachableBot}
               actionItems={actionItems}
             />
 

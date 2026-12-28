@@ -1,6 +1,6 @@
 import { normalizeRelativePath } from '../../../../../../shared/file-access/cross-platform-path'
 import { createFileNameFilterMatcher } from '../../../../../../shared/file-listing/file-name-filter-tokens'
-import type { TreeNode } from './file-explorer-types'
+import type { TreeNode } from '@/lib/files/explorer/file-explorer-types'
 import {
   createFileExplorerRowProjectionFromParts,
   type FileExplorerRowProjection

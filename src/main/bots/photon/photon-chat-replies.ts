@@ -3,7 +3,7 @@
 // the chat is one the channel opened, reads that turn's own answer, and sends it.
 import type { Bot } from '../../../shared/bot-types'
 import type { TurnEndedRows } from '../../native-chat/agent-session-wire/structured-agent-session-turn-context'
-import { botOfSession } from '../bot-session-tabs'
+import { botOfSession } from '../chats/bot-session-tabs'
 import { photonServiceOf } from './photon-runtime'
 
 export type PhotonChatReplyHost = {

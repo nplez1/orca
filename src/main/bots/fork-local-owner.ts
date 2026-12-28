@@ -1,10 +1,10 @@
 // A local ask is the owner's own: the command runs as their user on this computer, so the turn it
 // opens names them as a person instead of the bare owner a cloud turn falls back to.
 import { userInfo } from 'node:os'
-import { ownerAsPerson, type BotRequestAsker } from '../../shared/bots/bot-acts-for'
+import { ownerAsPerson, type BotRequestAsker } from '../../shared/bots/access/bot-acts-for'
 import { sessionCallerOf } from '../runtime/orchestration/addressing/orchestration-caller-identity'
 import type { RpcContext } from '../runtime/rpc/core'
-import type { BotActingTurn } from './bot-request-asker'
+import type { BotActingTurn } from './access/bot-request-asker'
 
 /** What a send to a bot says about its caller: the session behind it, and what the transport proved. */
 export type BotMailContext = Pick<

@@ -16,7 +16,7 @@ import {
   jiraBoardSelectionsFromBoards
 } from '../../../../../shared/jira/jira-board-selection'
 import { useJiraBoardRuntimeSettingsForHost, useJiraBoardSearch } from '../../jira-board-search'
-import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
+import type { TaskPageGroups } from '../task-page-groups'
 
 /**
  * The board switcher in the Tasks source bar.
@@ -26,22 +26,20 @@ import type { TaskPageComposerActionsModel } from '../use-task-page-composer-act
  * by Jira's own name search — one page per site, because that is what `jira.listBoards` returns.
  */
 export function TaskPageJiraBoardSwitcher({
-  model
+  groups
 }: {
-  model: TaskPageComposerActionsModel
+  groups: Pick<
+    TaskPageGroups,
+    'sourceState' | 'providerStatus' | 'jiraView' | 'accountScope' | 'sourceHosts'
+  >
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const {
-    taskSource,
-    jiraConnected,
-    jiraSelectedBoard,
-    jiraSavedBoards,
-    jiraConnectedSiteIds,
-    jiraSites,
-    selectJiraBoard,
-    jiraTaskSourceContext,
-    accountBackedTaskSourceHostId
-  } = model
+  const { taskSource } = groups.sourceState
+  const { jiraConnected } = groups.providerStatus
+  const { jiraSelectedBoard, jiraSavedBoards, jiraConnectedSiteIds, selectJiraBoard } =
+    groups.jiraView
+  const { jiraSites } = groups.accountScope
+  const { jiraTaskSourceContext, accountBackedTaskSourceHostId } = groups.sourceHosts
   const [open, setOpen] = useState(false)
   // Why the page's own host and not the settings focus: the board loads through this host, so a
   // list from anywhere else would offer boards that cannot open.

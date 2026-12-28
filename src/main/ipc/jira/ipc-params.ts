@@ -3,7 +3,7 @@ import type {
   JiraIssueUpdate,
   JiraSiteSelection
 } from '../../../shared/jira/jira-types'
-import { isRecord } from '../../../shared/agent-status/child-work/agent-status-child-work-value-guards'
+import { isPlainRecord } from '../../../shared/validation/plain-record'
 
 export function normalizeJiraSiteId(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined
@@ -35,7 +35,7 @@ function normalizeStringArray(value: unknown): string[] | undefined {
 
 /** Narrows an untrusted IPC payload to the issue-update fields the host accepts. */
 export function normalizeJiraIssueUpdate(value: unknown): JiraIssueUpdate | null {
-  if (!isRecord(value)) {
+  if (!isPlainRecord(value)) {
     return null
   }
   const update: JiraIssueUpdate = {}
@@ -54,7 +54,7 @@ export function normalizeJiraIssueUpdate(value: unknown): JiraIssueUpdate | null
   }
   if (value.labelOperations !== undefined) {
     const operations = value.labelOperations
-    if (!isRecord(operations)) {
+    if (!isPlainRecord(operations)) {
       return null
     }
     const add = normalizeStringArray(operations.add)
@@ -89,7 +89,7 @@ export function normalizeJiraIssueUpdate(value: unknown): JiraIssueUpdate | null
     update.transitionId = value.transitionId
   }
   if (value.transitionFields !== undefined) {
-    if (!isRecord(value.transitionFields)) {
+    if (!isPlainRecord(value.transitionFields)) {
       return null
     }
     update.transitionFields = value.transitionFields

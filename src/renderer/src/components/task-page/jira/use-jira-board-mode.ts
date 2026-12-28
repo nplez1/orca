@@ -2,7 +2,7 @@ import { useMemo, useState, type ComponentProps } from 'react'
 import type { JiraBoardSelection, JiraIssue } from '../../../../../shared/jira/jira-types'
 import { accountBackedDetailSource } from '@/lib/account-backed-detail-source'
 import type JiraIssueWorkspace from '@/components/task-page/jira/issue-workspace/JiraIssueWorkspace'
-import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
+import type { TaskPageGroups } from '../task-page-groups'
 
 type JiraIssueWorkspaceBoardProps = Pick<
   ComponentProps<typeof JiraIssueWorkspace>,
@@ -35,19 +35,18 @@ export type JiraBoardMode = {
 }
 
 /** The configured-board view mode the fork layers over upstream's Jira task content. */
-export function useJiraBoardMode(model: TaskPageComposerActionsModel): JiraBoardMode {
-  const {
-    selectedJiraIssue,
-    jiraDetailSourceContext,
-    jiraTaskSourceContext,
-    accountBackedTaskSourceHostId,
-    setJiraRefreshNonce,
-    jiraBoardViewMode,
-    setJiraBoardViewMode,
-    jiraIssueAttachmentIndex,
-    handleOpenOrUseJiraItem
-  } = model
-  const defaultJiraBoard = model.jiraSelectedBoard ?? null
+export function useJiraBoardMode(
+  groups: Pick<
+    TaskPageGroups,
+    'jiraDetail' | 'sourceHosts' | 'jiraView' | 'jiraLoad' | 'composerActions'
+  >
+): JiraBoardMode {
+  const { selectedJiraIssue, jiraDetailSourceContext } = groups.jiraDetail
+  const { jiraTaskSourceContext, accountBackedTaskSourceHostId } = groups.sourceHosts
+  const { jiraBoardViewMode, setJiraBoardViewMode, jiraSelectedBoard } = groups.jiraView
+  const { setJiraRefreshNonce } = groups.jiraLoad
+  const { jiraIssueAttachmentIndex, handleOpenOrUseJiraItem } = groups.composerActions
+  const defaultJiraBoard = jiraSelectedBoard ?? null
   const boardOwnerHostId = jiraTaskSourceContext?.hostId ?? accountBackedTaskSourceHostId
   const [jiraDetailRefreshSignal, setJiraDetailRefreshSignal] = useState(0)
   const [jiraBoardRefreshSignal, setJiraBoardRefreshSignal] = useState(0)

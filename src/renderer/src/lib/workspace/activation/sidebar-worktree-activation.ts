@@ -10,6 +10,7 @@ import { refreshEphemeralVmRuntimesAfterMutation } from '@/hooks/useEphemeralVmR
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { EphemeralVmWorkspaceLifecycleResult } from '../../../../../shared/remote-runtime/ephemeral-vm-store/ephemeral-vm-runtimes'
 import { ephemeralVmErrorText } from '@/runtime/ephemeral-vm/ephemeral-vm-error-copy'
+import { showVmWakeFailure } from './vm-wake-failure-toast'
 import { ephemeralVmFailureFromError } from '../../../../../shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-failure-copy'
 
 /** Coded failures render through the catalog; a thrown IPC error only has its message. */
@@ -72,15 +73,7 @@ export async function resumeEphemeralVmWorkspace(worktreeId: string): Promise<vo
     const result = await settleLifecycleCall(resume)
     if (!result.ok) {
       // The record keeps the reason for the row tooltip; the toast reports it now.
-      const reason = ephemeralVmErrorText(result)
-      toast.error(
-        translate(
-          'auto.lib.sidebarWorktreeActivation.wakeEphemeralVmFailed',
-          'Failed to wake ephemeral VM workspace'
-        ),
-        // The row's Resume failed tooltip says how to retry; not every failed wake leaves one.
-        { description: reason }
-      )
+      showVmWakeFailure(result)
       return
     }
     const runtime = result.runtime

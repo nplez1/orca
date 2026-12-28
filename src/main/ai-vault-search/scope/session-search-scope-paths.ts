@@ -17,7 +17,7 @@ import { buildKnownOrcaWorkspaceLayouts } from '../../../shared/worktree/visibil
 import {
   resolveNestedRepoContainerName,
   resolveProjectFolderName
-} from '../../ipc/worktrees/paths/worktree-logic'
+} from '../../workspaces/paths/worktree-logic'
 import type { SessionSearchScopeCatalog } from './session-search-scope-catalog'
 
 type ScopeRepo = SessionSearchScopeCatalog['repos'][number]

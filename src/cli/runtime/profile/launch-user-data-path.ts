@@ -1,6 +1,6 @@
 import { dirname, join, resolve } from 'node:path'
 import { DEV_APP_DATA_DIRECTORY_NAME } from '../../../shared/app-directory-names'
-import { SERVE_USER_DATA_PATH_ENV } from '../../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
+import { SERVE_USER_DATA_PATH_ENV } from '#shared/remote-runtime/serve-supervisor/serve-user-data-path'
 import { getPlatformUserDataPath } from './metadata'
 
 /** Dev builds read ORCA_DEV_USER_DATA_PATH rather than --user-data-dir. */

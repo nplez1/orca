@@ -10,6 +10,7 @@ import { AgentAwakeService } from '../power/agent-awake-service'
 import { bindAgentAwakeToHookStatus } from '../power/agent-awake-hook-status-binding'
 import { normalizeComputerAwakeMode } from '../../shared/app-lifecycle/computer-awake-mode'
 import { registerSystemResumeBroadcast } from '../power/system-resume-broadcast'
+import { startPRRefreshEaseMonitor } from '../power/pr-refresh-ease-monitor'
 import { recordWakeSignal } from '../power/wake-signal-clock'
 import { installBackgroundRunAwakeHold } from '../power/background-run-awake-hold'
 import { holdPowerSaveBlocker } from '../power/power-save-blocker-hold'
@@ -27,7 +28,7 @@ import { initTelemetry, isTelemetryEnabled, track } from '../telemetry/client'
 import { installMainThreadStallProbe } from '../diagnostics/main-thread-stall-probe'
 import { installUiHangLifecycleObserver } from '../diagnostics/ui-hang-lifecycle-observer'
 import { setUiHangLogMeta } from '../diagnostics/ui-hang-log-sink'
-import { setBunAotRuntimeHealthSink } from '../runtime/bun-aot-runtime-health'
+import { setBunAotRuntimeHealthSink } from '../bun-runtime/bun-aot-runtime-health'
 import { trackRustNativeDaemonLaunch } from '../telemetry/rust-native-daemon-telemetry'
 import {
   getLastRustPtyHostLaunchStatus,
@@ -35,9 +36,11 @@ import {
   type RustPtyHostLaunchStatus
 } from '../pty/rust-pty-host/pty-backend'
 import { setCodexTrustGrantTelemetry } from '../codex/trust/grants/codex-trust-grant-telemetry'
+import { setWindowsClaudeHookHelperTelemetry } from '../claude/hooks/windows-hook-helper-state'
 import {
   dedupeCodexSharedServerProblemTelemetry,
   setCodexServerLaunchTelemetry,
+  setCodexServerStartedTelemetry,
   setCodexSharedServerProblemTelemetry
 } from '../codex/app-server/codex-server-launch-telemetry'
 import { initObservability } from '../observability/index'
@@ -55,15 +58,37 @@ const TELEMETRY_CLIENT_START_FALLBACK_MS = 15_000
 function feedWakeSignalClock(): () => void {
   const onResume = (): void => recordWakeSignal('resume')
   const onUnlock = (): void => recordWakeSignal('unlock-screen')
-  const onUserActive = (): void => recordWakeSignal('user-did-become-active')
   powerMonitor.on('resume', onResume)
   powerMonitor.on('unlock-screen', onUnlock)
-  powerMonitor.on('user-did-become-active', onUserActive)
   return () => {
     powerMonitor.off('resume', onResume)
     powerMonitor.off('unlock-screen', onUnlock)
-    powerMonitor.off('user-did-become-active', onUserActive)
   }
+}
+
+/** Wires Codex app-server launch, start, and problem telemetry into main's telemetry client. */
+export function registerCodexServerTelemetry(): void {
+  const codexModesTracked = new Set<string>()
+  setCodexServerLaunchTelemetry((mode, reason) => {
+    const key = reason ? `${mode}:${reason}` : mode
+    if (codexModesTracked.has(key) || !isTelemetryEnabled()) {
+      return
+    }
+    codexModesTracked.add(key)
+    track('codex_server_launched', reason ? { mode, reason } : { mode })
+  })
+  setCodexServerStartedTelemetry((mode, relayed) => {
+    if (!isTelemetryEnabled()) {
+      return false
+    }
+    track('codex_server_started', { mode, relayed })
+    return true
+  })
+  setCodexSharedServerProblemTelemetry(
+    dedupeCodexSharedServerProblemTelemetry(isTelemetryEnabled, (props) =>
+      track('codex_shared_server_problem', props)
+    )
+  )
 }
 
 /** Main's power, presence, awake, telemetry and hang observers; core observers start in composition. */
@@ -81,8 +106,10 @@ export function initializeMainProcessObservers(store: Store): void {
       ? holdWindowsAwakeWithFallback('An Orca bot is working')
       : holdPowerSaveBlocker('prevent-app-suspension')
   })
-  state.stopDesktopPresenceReporter = startDesktopPresenceReporter({
-    readAway: () => readDesktopAwayState(powerMonitor),
+  const prRefreshEase = startPRRefreshEaseMonitor()
+  const stopPresenceReporter = startDesktopPresenceReporter({
+    onSample: prRefreshEase.sample,
+    readAway: (recentInputSeconds) => readDesktopAwayState(powerMonitor, recentInputSeconds),
     listTargets: listCapableSharedControlSockets,
     subscribePowerEvents: ({ away, back }) => {
       powerMonitor.on('suspend', away)
@@ -97,6 +124,10 @@ export function initializeMainProcessObservers(store: Store): void {
       }
     }
   })
+  state.stopDesktopPresenceReporter = () => {
+    stopPresenceReporter()
+    prRefreshEase.stop()
+  }
   if (process.platform === 'linux') {
     // Chromium 156 lazily sends ext_idle_notifier_v1.get_idle_notification(5000) without calling
     // connection_->Flush(); warming up before window creation lets first-window Wayland traffic flush it.
@@ -166,7 +197,7 @@ export function initializeMainProcessObservers(store: Store): void {
     isVisible: () =>
       BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isVisible())
   })
-  // Why: telemetry must init before any IPC handler/renderer can call track(); it's a no-op in dev and while TELEMETRY_ENABLED is false, so it's safe early.
+  // Initialize before IPC/renderers can track; the telemetry client gates dev/disabled cases itself.
   // Load the SDK after first paint (#35752); headless serve and GPU failures never show a window.
   initTelemetry(store, (start) =>
     runAfterFirstWindowShown(start, TELEMETRY_CLIENT_START_FALLBACK_MS)
@@ -189,21 +220,7 @@ export function initializeMainProcessObservers(store: Store): void {
   if (existingRustPtyHostLaunch) {
     reportMainRustPtyHostLaunch(existingRustPtyHostLaunch)
   }
-  const codexModesTracked = new Set<string>()
-  setCodexServerLaunchTelemetry((mode, reason) => {
-    const key = reason ? `${mode}:${reason}` : mode
-    if (
-      !codexModesTracked.has(key) &&
-      track('codex_server_launched', reason ? { mode, reason } : { mode })
-    ) {
-      codexModesTracked.add(key)
-    }
-  })
-  setCodexSharedServerProblemTelemetry(
-    dedupeCodexSharedServerProblemTelemetry(isTelemetryEnabled, (props) =>
-      track('codex_shared_server_problem', props)
-    )
-  )
+  registerCodexServerTelemetry()
   const profileStateStartup = state.profileStateStartup
   if (profileStateStartup) {
     track('profile_state_authority_selected', {
@@ -215,6 +232,9 @@ export function initializeMainProcessObservers(store: Store): void {
     })
   }
   // Inject tracking because plain-Node CLI imports cannot load the telemetry client.
+  setWindowsClaudeHookHelperTelemetry((reason, program) =>
+    track('windows_claude_hook_helper_checked', { program, reason })
+  )
   setCodexTrustGrantTelemetry(({ outcome, hostKind, lane, reason, errorClass, verifyClass }) => {
     track('codex_trust_grant', {
       outcome,

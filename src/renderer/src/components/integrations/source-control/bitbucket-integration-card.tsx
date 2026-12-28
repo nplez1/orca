@@ -37,7 +37,7 @@ import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostSc
 import {
   isServerScope,
   type SettingsHostScope
-} from '../../settings/host-scope/settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 import { useHostIntegrationConnection } from '../task-trackers/use-host-integration-connection'
 import { BITBUCKET_ADAPTER } from './source-control-host-adapters'
 

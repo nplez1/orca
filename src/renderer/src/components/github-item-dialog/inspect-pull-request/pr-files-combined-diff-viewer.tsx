@@ -19,6 +19,8 @@ import {
   getPRFileSectionKey,
   gitHubPRFileToBranchEntry,
   indexPRFiles,
+  usePRFileCommentableLines,
+  getPRFilesViewKey,
   type PRFilesCombinedDiffViewerProps
 } from '@/components/github/pr-file-diff-mapping'
 import { PRViewedCheckbox } from '@/components/github/PRViewedCheckbox'
@@ -118,12 +120,7 @@ function PRFilesCombinedDiffSections({
     }))
   )
   const { fileByPath, viewedSectionKeys } = useMemo(() => indexPRFiles(files), [files])
-  // Why: an inline arrow here re-keys every mounted row's comment decorator on every render.
-  const getCommentableLineNumbers = useCallback(
-    (section: DiffSection): readonly number[] | undefined =>
-      fileByPath.get(section.path)?.reviewCommentLineNumbers,
-    [fileByPath]
-  )
+  const getCommentableLineNumbers = usePRFileCommentableLines(fileByPath)
   const prCommentsInlineEnabled = useAppStoreKey('settings', (settings) =>
     isPRCommentsInlineEnabled(settings)
   )
@@ -356,6 +353,7 @@ function PRFilesCombinedDiffSections({
       files={files}
       repoPath={repoPath}
       repoId={repoId}
+      draftScope={getPRFilesViewKey({ repoId, repoPath, prNumber, prRepo, sourceContext })}
       prNumber={prNumber}
       fileTreeCollapsed={fileTreeCollapsed}
       allSectionsCollapsed={allSectionsCollapsed}
@@ -374,11 +372,11 @@ function PRFilesCombinedDiffSections({
       isDark={isDark}
       sectionHeights={sectionHeights}
       prCommentReview={prCommentReview}
+      openFilesOnGitHubUrl={filesOnGitHubUrl}
       loadSection={loadSection}
       retrySection={retrySection}
       toggleSection={toggleSection}
       openFilesOnGitHub={openFilesOnGitHub}
-      openFilesOnGitHubUrl={filesOnGitHubUrl}
       renderViewedCheckbox={renderViewedCheckbox}
       handleAddLineComment={handleAddLineComment}
       getCommentableLineNumbers={getCommentableLineNumbers}

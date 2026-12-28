@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's 21-code-line delta rides inside it, and splitting costs a permanent sync hunk. */
 import type { Repo } from '../../../../shared/repository/repo-types'
 import type { WorktreeLayoutMode } from '../../../../shared/worktree/paths/orca-workspace-layout'
+import { withStoredBranchPrefixCase } from '../../../workspaces/creation/stored-branch-prefix'
 import { WorktreeCreateCollisionError } from '../../../../shared/new-workspace/worktree-create-collision'
 import { getLocalGitHubPrForBranch } from '../../../github/client/lookup/local-worktree-branch-pr'
 import {
@@ -10,12 +11,13 @@ import {
   sanitizeWorktreeName,
   sanitizeWorktreeBranchName,
   type getWorktreePathSettings
-} from '../../../ipc/worktrees/paths/worktree-logic'
-import { resolveWorktreeCreateDisplayNameRequest } from '../../../ipc/worktrees/creation/worktree-display-name'
+} from '../../../workspaces/paths/worktree-logic'
+import { resolveWorktreeCreateDisplayNameRequest } from '../../../workspaces/creation/worktree-display-name'
 import { exactNameTakenError } from '../../../workspaces/creation/worktree-create-exact-name'
 import {
   getBranchNameOverrideCandidate,
   getGeneratedWorktreeCreateCandidate,
+  getSuffixAfterHighestTakenBranch,
   getWorktreeCreateCandidate,
   WORKTREE_CREATE_MAX_SUFFIX_ATTEMPTS
 } from '../../../workspaces/creation/worktree-create-candidates'
@@ -30,12 +32,12 @@ import {
   getSelectedReviewBranch,
   isAllowedPushTargetRemoteConflict,
   isMatchingSelectedGitHubPr
-} from '../../integrations/reviews/selected-review-branch'
+} from '../../../workspaces/creation/selected-review-branch'
 import {
   getSelectedHostedReviewForBranch,
   resolveCandidateBranchConflict,
   resolveCreateBranchName
-} from './runtime-worktree-create-git'
+} from '../../../workspaces/creation/worktree-create-branch'
 import { runtimePathExists } from '../catalog/runtime-worktree-filesystem'
 import { assertNoPendingWorktreeRemovalConflict } from '../../../workspaces/removal/worktree-removal-table'
 import { isWorktreePathReserved } from '../../../workspaces/creation/reserved-worktree-path'
@@ -61,6 +63,7 @@ export async function resolveRuntimeLocalWorktreeCreateCandidate(args: {
   worktreePathSettings: ReturnType<typeof getWorktreePathSettings>
   workspaceRoot: string
   username: string
+  hasGitCompanion?: boolean
   store?: RuntimeStore
   baseBranch: string
   remoteTrackingBase?: RemoteTrackingBase | null
@@ -83,6 +86,24 @@ export async function resolveRuntimeLocalWorktreeCreateCandidate(args: {
     (args.store
       ? getLocalProjectGhExecOptions(args.store, args.repo)
       : args.localWorktreeGitOptions)
+  const branchSettings =
+    args.request.branchNameOverride || args.hasGitCompanion
+      ? args.settings
+      : await withStoredBranchPrefixCase(
+          args.repo.path,
+          args.localWorktreeGitOptions,
+          args.settings,
+          args.username
+        )
+  const nameBranch = (override: string | undefined, leaf: string, prefix: typeof args.settings) =>
+    resolveCreateBranchName(
+      args.repo.path,
+      override,
+      leaf,
+      prefix,
+      args.username,
+      args.localWorktreeGitOptions
+    )
   let effectiveRequestedName = args.request.name
   let effectiveSanitizedName = sanitizedName
   let branchName = ''
@@ -95,12 +116,9 @@ export async function resolveRuntimeLocalWorktreeCreateCandidate(args: {
     args.request.nameWasGenerated === true && isGeneratedWorktreeCreateName(sanitizedName)
   const exactName = args.request.branchIntent === 'create-exact'
   const retiredNameRegistry =
-    shouldRetireGeneratedName &&
-    args.store?.getRetiredWorktreeNameRegistry &&
-    args.store.addRetiredWorktreeName &&
-    args.store.mergeRetiredWorktreeNames
+    shouldRetireGeneratedName && args.store
       ? await getRetiredNameRegistryForRepo(
-          args.store as Parameters<typeof getRetiredNameRegistryForRepo>[0],
+          args.store,
           args.repo,
           args.store.getRepos(),
           args.settings
@@ -118,14 +136,7 @@ export async function resolveRuntimeLocalWorktreeCreateCandidate(args: {
             ),
       branch:
         args.request.branchNameOverride ||
-        (await resolveCreateBranchName(
-          args.repo.path,
-          undefined,
-          branchSafeName,
-          args.settings,
-          args.username,
-          args.localWorktreeGitOptions
-        ))
+        (await nameBranch(undefined, branchSafeName, branchSettings))
     })
   }
   let selectedReuseBranchName = await resolveLegacyRemoteBranch({ ...args, sanitizedName })
@@ -150,9 +161,21 @@ export async function resolveRuntimeLocalWorktreeCreateCandidate(args: {
       args.pathClaim.claim(worktreePath)
     )
   }
-  for (let suffix = 1, attempts = 0; attempts < WORKTREE_CREATE_MAX_SUFFIX_ATTEMPTS; suffix += 1) {
+  const maxAttempts =
+    shouldRetireGeneratedName || selectedReuseBranchName || args.request.branchNameOverride
+      ? WORKTREE_CREATE_MAX_SUFFIX_ATTEMPTS
+      : WORKTREE_CREATE_MAX_SUFFIX_ATTEMPTS * 2
+  for (let suffix = 1, attempts = 0; attempts < maxAttempts; suffix += 1) {
     if (exactName && suffix > 1) {
       throw exactNameTakenError(args.request.name)
+    }
+    if (attempts === WORKTREE_CREATE_MAX_SUFFIX_ATTEMPTS) {
+      suffix = await getSuffixAfterHighestTakenBranch(
+        args.repo.path,
+        branchName,
+        suffix - 1,
+        args.localWorktreeGitOptions
+      )
     }
     effectiveSanitizedName = shouldRetireGeneratedName
       ? getGeneratedWorktreeCreateCandidate(
@@ -177,24 +200,22 @@ export async function resolveRuntimeLocalWorktreeCreateCandidate(args: {
       }
       continue
     }
-    branchName = await resolveCreateBranchName(
-      args.repo.path,
-      selectedExistingLocalBranchName ??
-        getBranchNameOverrideCandidate(
-          args.request.branchNameOverride,
-          // Why: an exact branch keeps its name; only the worktree directory may take the suffix.
-          args.request.exactBranchName ? 1 : suffix
-        ),
-      shouldRetireGeneratedName
-        ? effectiveSanitizedName
-        : getWorktreeCreateCandidate(branchSafeName, suffix),
-      args.settings,
-      args.username,
-      args.localWorktreeGitOptions
+    const branchOverride = getBranchNameOverrideCandidate(
+      args.request.branchNameOverride,
+      // Why: an exact branch keeps its name; only the worktree directory may take the suffix.
+      args.request.exactBranchName ? 1 : suffix
     )
+    const branchLeaf = shouldRetireGeneratedName
+      ? effectiveSanitizedName
+      : getWorktreeCreateCandidate(branchSafeName, suffix)
+    branchName = await nameBranch(branchOverride, branchLeaf, branchSettings)
     const resolvedBranch = await resolveCandidateBranchConflict({
       repoPath: args.repo.path,
       branchName,
+      configuredBranchName:
+        branchSettings === args.settings
+          ? branchName
+          : await nameBranch(branchOverride, branchLeaf, args.settings),
       baseBranch: args.baseBranch,
       exactName,
       preferExistingBranch: Boolean(
@@ -241,7 +262,7 @@ export async function resolveRuntimeLocalWorktreeCreateCandidate(args: {
             args.repo,
             branchName,
             args.request,
-            args.hostedReviewExecutionContext
+            args.hostedReviewExecutionContext ?? {}
           ).catch(() => null)
           if (review?.matchesSelected) {
             branchConflictKind = null

@@ -3,13 +3,16 @@
 // computer's own group (its Enable switch, connectors, Google and Composio key).
 import React, { useSyncExternalStore } from 'react'
 import { ChevronRight, Laptop, Server, UserRound } from 'lucide-react'
-import { ACCOUNT_CONNECTORS, useBotConnectorAvailable } from '@/components/bots/bot-connectors'
-import { BotHostSignInNotice } from '@/components/bots/BotConnectorsHostNotice'
+import {
+  ACCOUNT_CONNECTORS,
+  useBotConnectorAvailable
+} from '@/components/bots/connectors/bot-connectors'
+import { BotHostSignInNotice } from '@/components/bots/connectors/BotConnectorsHostNotice'
 import { ComposioKeyControl } from '@/components/bots/composio/ComposioKeyControl'
 import { useComposioEventsHolder } from '@/components/bots/composio/composio-key-client'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
 import { DiscordAccountSettings } from '@/components/bots/discord/DiscordAccountSettings'
-import { useOrcaCloudSignedOut } from '@/components/bots/orca-cloud-signed-out'
+import { useOrcaCloudSignedOut } from '@/components/bots/connectors/orca-cloud-signed-out'
 import { useBotDiscordRead } from '@/lib/bot-discord-state'
 import { GitHubAccountSettings } from '@/components/bots/github/GitHubAccountSettings'
 import { GitHubAppSettings } from '@/components/bots/github/GitHubAppSettings'
@@ -26,8 +29,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useHostBots } from '@/lib/bot-catalog'
 import { useBotHostOrcaAccount } from '@/lib/bot-host-orca-account'
 import { useBotHostNeedsBot } from '@/lib/bot-host-page'
-import { botHostNeedsBotMessage } from '@/components/bots/bot-host-copy'
+import { botHostNeedsBotMessage } from '@/lib/host-copy/bot-host-copy'
 import { botHostTarget } from '@/lib/bot-hosts'
+import { botSettingsKey } from '@/lib/bots/settings/bot-settings-place'
 import { useAppStore } from '@/store'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
@@ -48,9 +52,9 @@ import { useBotSettingsServerDetail } from './bot-settings-server-detail'
 import { PairedServerAgentAccessSection } from './PairedServerAgentAccessSwitch'
 import { PairedHostServerAccessSwitches } from './PairedHostServerAccessSwitches'
 import { usePairedServerAgentAccess } from './use-paired-server-agent-access'
-import { BotAvatar } from '@/components/bots/BotAvatar'
-import { botAgentLabel } from '@/components/bots/bot-presentation'
-import { openBotSettingsPage } from '@/components/bots/bot-settings-open'
+import { BotAvatar } from '@/components/bots/avatars/BotAvatar'
+import { botAgentLabel } from '@/components/bots/core/bot-presentation'
+import { openBotSettingsPage } from '@/lib/bots/settings/bot-settings-open'
 import { SettingsInsetRow } from '@/components/bots/settings-view/BotSettingsRows'
 import {
   SETTINGS_GROUP_BLOCK_CLASS,
@@ -118,11 +122,7 @@ export function BotAccountGroup({ account }: { account: BotSettingsAccount }): R
             : computers
       }
     >
-      <SlackWorkspacesSettings
-        hostId={account.hostId}
-        botHostIds={account.hostIds}
-        account={account.email}
-      />
+      <SlackWorkspacesSettings hostIds={account.hostIds} account={account.email} />
       <LinearAccountSettings hostId={account.hostId} hostName={account.hostName} />
       <DiscordAccountSettings
         hostId={account.hostId}
@@ -226,7 +226,7 @@ function ComputerBots({ computer }: { computer: BotSettingsComputer }): React.JS
                 ? t('bots.settingsPage.paused', 'Paused')
                 : t('bots.settingsPage.active', 'Active')
             ].join(' · ')}
-            onOpen={() => openBotSettingsPage(bot.id)}
+            onOpen={() => openBotSettingsPage(botSettingsKey(bot))}
             className="text-sm"
           />
         ))}

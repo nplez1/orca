@@ -3,7 +3,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { readdir, readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { HOME_DIRECTORY_NAME, LEGACY_HOME_DIRECTORY_NAME } from '../../shared/app-directory-names'
+import { LEGACY_HOME_DIRECTORY_NAME } from '../../shared/app-directory-names'
+import { orcaUserDir } from '../credentials/orca-user-directory'
 
 const ownerToken = randomUUID()
 const OWNER_FILE_PATTERN = /^owner-([\da-f-]{36})\.json$/i
@@ -16,7 +17,7 @@ function ownerDirectoryIn(homeDirectoryName: string): string {
 }
 
 function ownerDirectory(): string {
-  return ownerDirectoryIn(HOME_DIRECTORY_NAME)
+  return join(orcaUserDir(), 'agent-hooks', GROK_OWNER_DIRECTORY_NAME)
 }
 
 /**
@@ -30,7 +31,7 @@ function ownerDirectory(): string {
  * must not be held open by a dead record this build is not allowed to prune.
  */
 function ownerDirectories(): string[] {
-  return [ownerDirectoryIn(HOME_DIRECTORY_NAME), ownerDirectoryIn(LEGACY_HOME_DIRECTORY_NAME)]
+  return [ownerDirectory(), ownerDirectoryIn(LEGACY_HOME_DIRECTORY_NAME)]
 }
 
 function ownerPath(directory = ownerDirectory()): string {

@@ -12,7 +12,10 @@ import {
   SettingsHostScopeMachineOnlyNotice,
   SettingsHostScopeUnavailableNotice
 } from '../host-scope/SettingsHostScopePicker'
-import { LOCAL_SETTINGS_HOST_SCOPE, isServerScope } from '../host-scope/settings-host-scope'
+import {
+  LOCAL_SETTINGS_HOST_SCOPE,
+  isServerScope
+} from '@/runtime/hosts/selection/settings-host-scope'
 import { McpServersSettings } from '../mcp-servers/McpServersSettings'
 import { wslHostDistroForTarget } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { translate } from '@/i18n/i18n'

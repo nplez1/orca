@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { JiraSite } from '../../../../shared/jira/jira-types'
 import type { SourceOption } from './task-page-localized-options'
-import type { TaskPageComposerActionsModel } from './use-task-page-composer-actions'
 import { TaskPageSourceBar } from './SourceBar'
+
+type SourceBarGroups = Parameters<typeof TaskPageSourceBar>[0]['groups']
 
 const openSettingsPage = vi.fn()
 const openSettingsTarget = vi.fn()
@@ -36,15 +37,19 @@ function jiraSite(id: string): JiraSite {
   }
 }
 
-function model(overrides: Partial<TaskPageComposerActionsModel>): TaskPageComposerActionsModel {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This fixture supplies every field read by the source bar.
-  return {
-    settings: { defaultJiraBoard: null },
-    jiraBoardViewMode: 'board',
-    openTaskPage: vi.fn(),
-    closeTaskPage: vi.fn(),
-    updateSettings: vi.fn().mockResolvedValue(undefined),
-    selectJiraSite: vi.fn().mockResolvedValue(undefined),
+type SourceBarTestState = {
+  linearConnected: boolean
+  jiraConnected: boolean
+  linearWorkspaces: []
+  selectedLinearWorkspaceId: null
+  jiraSites: JiraSite[]
+  selectedJiraSiteId: null
+  visibleSourceOptions: SourceOption[]
+  taskSource: 'github' | 'jira' | 'linear'
+}
+
+function model(overrides: Partial<SourceBarTestState> = {}): SourceBarGroups {
+  const state: SourceBarTestState = {
     linearConnected: false,
     jiraConnected: true,
     linearWorkspaces: [],
@@ -53,34 +58,48 @@ function model(overrides: Partial<TaskPageComposerActionsModel>): TaskPageCompos
     selectedJiraSiteId: null,
     visibleSourceOptions: sourceOptions,
     taskSource: 'github',
-    taskSourceAvailabilityNoticeByProvider: {},
-    taskSourceContextSummary: { title: '', label: '' },
-    githubMode: 'issues',
-    accountBackedTaskSourceHostId: 'local',
-    hostRegistryById: new Map(),
-    hostLabelById: new Map(),
-    taskSourceManuallyChangedRef: { current: false },
-    setSelectedJiraIssueKey: vi.fn(),
-    setSelectedJiraIssueFallback: vi.fn(),
-    setJiraIssues: vi.fn(),
-    setJiraLoading: vi.fn(),
-    setJiraError: vi.fn(),
-    defaultLinearTeamSelection: null,
-    linearTeamSelection: [],
-    linearTeamOptions: [],
-    selectedLinearTeamForExternalLink: null,
-    setLinearConnectOpen: vi.fn(),
-    handleLinearWorkspaceChange: vi.fn(),
-    handleLinearTeamSelectionChange: vi.fn(),
-    handleLinearScopeOpen: vi.fn(),
     ...overrides
-  } as unknown as TaskPageComposerActionsModel
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This fixture supplies every field read by the source bar.
+  return {
+    providerStatus: {
+      linearConnected: state.linearConnected,
+      jiraConnected: state.jiraConnected
+    },
+    accountScope: {
+      linearWorkspaces: state.linearWorkspaces,
+      selectedLinearWorkspaceId: state.selectedLinearWorkspaceId,
+      jiraSites: state.jiraSites,
+      selectedJiraSiteId: state.selectedJiraSiteId
+    },
+    listOptions: { visibleSourceOptions: state.visibleSourceOptions },
+    sourceState: { taskSource: state.taskSource },
+    sourceHosts: { accountBackedTaskSourceHostId: 'local', jiraTaskSourceContext: null },
+    availabilityNotices: { taskSourceAvailabilityNoticeByProvider: {} },
+    resumeState: { taskSourceManuallyChangedRef: { current: false } },
+    jiraDetail: { setSelectedJiraIssueKey: vi.fn(), setSelectedJiraIssueFallback: vi.fn() },
+    jiraLoad: { setJiraIssues: vi.fn(), setJiraLoading: vi.fn(), setJiraError: vi.fn() },
+    jiraView: { jiraBoardViewMode: 'board', jiraSelectedBoard: null },
+    linearTeamPicker: {
+      defaultLinearTeamSelection: null,
+      linearTeamSelection: [],
+      linearTeamOptions: []
+    },
+    linearPresentation: { selectedLinearTeamForExternalLink: null },
+    connectDialogs: { setLinearConnectOpen: vi.fn() },
+    sourceDisplay: { taskSourceContextSummary: { title: '', label: '' } },
+    composerActions: {
+      handleLinearWorkspaceChange: vi.fn(),
+      handleLinearTeamSelectionChange: vi.fn(),
+      handleLinearScopeOpen: vi.fn()
+    }
+  } as unknown as SourceBarGroups
 }
 
-function renderSourceBar(state: TaskPageComposerActionsModel): void {
+function renderSourceBar(state: SourceBarGroups): void {
   render(
     <TooltipProvider>
-      <TaskPageSourceBar model={state} />
+      <TaskPageSourceBar groups={state} />
     </TooltipProvider>
   )
 }

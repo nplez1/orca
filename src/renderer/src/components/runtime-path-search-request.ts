@@ -9,7 +9,7 @@ import {
 import type { WorkspacePathSearchCorrelationId } from '../../../shared/workspace-path-search-instrumentation'
 import { cancelRuntimeFileList, searchRuntimeFilePaths } from '@/runtime/runtime-file-client'
 import { runtimeTargetForOwnerEnvironment } from '../runtime/rpc/targets/runtime-client-target'
-import type { FileExplorerOperationOwner } from './right-sidebar/file-explorer/tree/file-explorer-types'
+import type { FileExplorerOperationOwner } from '@/lib/files/explorer/file-explorer-types'
 import { recordRendererPathSearchDuration } from './right-sidebar/file-explorer-name-filter-timing'
 import {
   queueLatestRuntimePathSearch,

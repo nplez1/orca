@@ -11,7 +11,7 @@ import {
 } from '../../../../../shared/usage-provider-enablement'
 import { useAppStore } from '../../../store'
 import { TooltipProvider } from '../../ui/tooltip'
-import { LOCAL_SETTINGS_HOST_SCOPE } from '../host-scope/settings-host-scope'
+import { LOCAL_SETTINGS_HOST_SCOPE } from '@/runtime/hosts/selection/settings-host-scope'
 import { AccountsPane } from './AccountsPane'
 import {
   ACCOUNTS_PANE_SWITCHLESS_SECTIONS,

@@ -5,7 +5,7 @@
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { writeSecureFileAsync } from '../../../shared/secure-storage/secure-file-async-write'
-import { isMissingFileError } from '../../runtime/rpc/server/pairing/device-registry-corruption'
+import { isFileMissing } from '../../../shared/errors/errno-code'
 
 export type PhotonFileRead =
   | { kind: 'missing' }
@@ -19,7 +19,7 @@ export async function readPhotonJson(path: string, what: string): Promise<Photon
   try {
     text = await readFile(path, 'utf-8')
   } catch (error) {
-    if (!isMissingFileError(error)) {
+    if (!isFileMissing(error)) {
       console.warn('[photon] could not read the', what, 'file')
       return { kind: 'unreadable' }
     }
@@ -47,7 +47,7 @@ export async function listPhotonDir(path: string): Promise<string[]> {
   try {
     return await readdir(path)
   } catch (error) {
-    if (!isMissingFileError(error)) {
+    if (!isFileMissing(error)) {
       console.warn('[photon] could not list a directory:', path)
     }
     return []

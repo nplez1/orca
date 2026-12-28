@@ -6,10 +6,8 @@ import {
 } from '../../../../../../shared/execution-host/execution-host'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import { getWorktreeLineageGroupKey } from '../../../../../../shared/sidebar-list/sections/group-keys'
-import type {
-  WorktreeOccurrence,
-  WorktreeOccurrencePlan
-} from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
+import type { WorktreeOccurrence } from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
+import type { SidebarOccurrencePlan } from '../../../../../../shared/sidebar-list/hosts/sidebar-row-host'
 import { getWorktreeRevealCollapsedGroupKeys } from './worktree-reveal-group-keys'
 import {
   project,
@@ -64,7 +62,7 @@ function occurrenceKey(worktree: Worktree): string {
   return `project:p1:${getWorktreeHostIdentity(worktree)}`
 }
 
-function planFor(worktrees: readonly Worktree[]): WorktreeOccurrencePlan<Worktree> {
+function planFor(worktrees: readonly Worktree[]): SidebarOccurrencePlan {
   const byIdentity = new Map<string, WorktreeOccurrence<Worktree>>()
   for (const row of worktrees) {
     byIdentity.set(getWorktreeHostIdentity(row), {
@@ -90,7 +88,8 @@ function planFor(worktrees: readonly Worktree[]): WorktreeOccurrencePlan<Worktre
   }
   return {
     preferredByIdentity: byIdentity,
-    bySection: new Map([['project:p1', [...byIdentity.values()]]])
+    bySection: new Map([['project:p1', [...byIdentity.values()]]]),
+    hostIdOf: (row) => row.hostId ?? LOCAL_EXECUTION_HOST_ID
   }
 }
 

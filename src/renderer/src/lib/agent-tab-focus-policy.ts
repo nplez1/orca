@@ -1,7 +1,7 @@
-import { paneIsCoveredByNativeChat } from '../components/terminal-pane/chat/native-chat-covered-pane'
-import { requestNativeChatComposerFocus } from '../components/native-chat/composer/focus/native-chat-composer-focus-intent'
+import { paneIsCoveredByNativeChat } from '@/lib/pane-manager/pane-focus/native-chat-covered-pane'
+import { requestNativeChatComposerFocus } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import { shouldPreserveEditableFocus } from '@/lib/text-input/focus/editable-focus-preservation'
-import { refreshTerminalImeInputContext } from '../components/terminal-pane/input/ime/terminal-ime-input-context-refresh'
+import { refreshTerminalImeInputContext } from '@/lib/text-input/ime/terminal-ime-input-context-refresh'
 import {
   findRegisteredTerminalTab,
   focusRuntimeTerminalSurface

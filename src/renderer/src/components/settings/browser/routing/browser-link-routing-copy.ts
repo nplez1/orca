@@ -1,10 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsSearchEntry } from '../../search/settings-search'
-import {
-  searchKeywordTranslator,
-  translateSearchKeyword
-} from '../../search/settings-search-keywords'
+import { searchKeywords } from '../../search/settings-search-keywords'
 
 export function getBrowserLinkRoutingShortcutLabel(
   platform: { isMac: boolean },
@@ -12,7 +9,7 @@ export function getBrowserLinkRoutingShortcutLabel(
 ): string {
   return platform.isMac
     ? t('auto.components.settings.BrowserLinkRoutingSetting.shortcutMac', '⇧⌘-click')
-    : t('auto.components.settings.BrowserLinkRoutingSetting.shortcutOther', 'Shift+Ctrl+click')
+    : t('auto.components.settings.BrowserLinkRoutingSetting.shortcutOther', '⇧+Ctrl+click')
 }
 
 // Modifier inversion changes always-copy; use complete localized variants because sentence suffixes cannot be safely stitched across locales.
@@ -61,7 +58,7 @@ export function getLinkRoutingModifierDescription(
   },
   t: Translate = translate
 ): string {
-  const chord = isMac ? '⇧⌘' : 'Shift+Ctrl'
+  const chord = isMac ? '⇧⌘' : '⇧+Ctrl'
   return openLinksInApp
     ? t(
         'auto.components.settings.BrowserLinkRoutingModifierSetting.descriptionSystem',
@@ -92,7 +89,6 @@ export function getLinkRoutingModifierSearchEntry(
   platform: { isMac: boolean },
   t: Translate = translate
 ): SettingsSearchEntry {
-  const translateSearchKeyword = searchKeywordTranslator(t)
   return {
     title: getLinkRoutingModifierTitle(false, t),
     description: getLinkRoutingModifierDescription(
@@ -102,29 +98,20 @@ export function getLinkRoutingModifierSearchEntry(
       },
       t
     ),
-    keywords: [
-      ...translateSearchKeyword('auto.components.settings.browser.search.2d2d995c58', 'browser'),
-      ...translateSearchKeyword('auto.components.settings.browser.search.bea27bac4b', 'links'),
-      ...translateSearchKeyword('auto.components.settings.browser.search.90425d313c', 'shift'),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkRoutingModifier.routing',
-        'routing'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkRoutingModifier.modifier',
-        'modifier'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkRoutingModifier.invert',
-        'invert'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkRoutingModifier.opposite',
-        'opposite'
-      ),
-      getLinkRoutingModifierTitle(true, t),
-      platform.isMac ? 'cmd' : 'ctrl'
-    ]
+    keywords: searchKeywords(
+      [
+        ['auto.components.settings.browser.search.2d2d995c58', 'browser'],
+        ['auto.components.settings.browser.search.bea27bac4b', 'links'],
+        ['auto.components.settings.browser.search.90425d313c', 'shift'],
+        ['auto.components.settings.browser.search.linkRoutingModifier.routing', 'routing'],
+        ['auto.components.settings.browser.search.linkRoutingModifier.modifier', 'modifier'],
+        ['auto.components.settings.browser.search.linkRoutingModifier.invert', 'invert'],
+        ['auto.components.settings.browser.search.linkRoutingModifier.opposite', 'opposite'],
+        getLinkRoutingModifierTitle(true, t),
+        platform.isMac ? 'cmd' : 'ctrl'
+      ],
+      t
+    )
   }
 }
 
@@ -146,38 +133,16 @@ export function getLinkRoutingBackgroundSearchEntry(t?: Translate): SettingsSear
   return {
     title: getLinkRoutingBackgroundTitle(t),
     description: getLinkRoutingBackgroundDescription(t),
-    keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.2d2d995c58',
-        'browser',
-        undefined,
-        t
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.bea27bac4b',
-        'links',
-        undefined,
-        t
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkRoutingBackground.background',
-        'background',
-        undefined,
-        t
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkRoutingBackground.focus',
-        'focus',
-        undefined,
-        t
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkRoutingBackground.tab',
-        'tab',
-        undefined,
-        t
-      )
-    ]
+    keywords: searchKeywords(
+      [
+        ['auto.components.settings.browser.search.2d2d995c58', 'browser'],
+        ['auto.components.settings.browser.search.bea27bac4b', 'links'],
+        ['auto.components.settings.browser.search.linkRoutingBackground.background', 'background'],
+        ['auto.components.settings.browser.search.linkRoutingBackground.focus', 'focus'],
+        ['auto.components.settings.browser.search.linkRoutingBackground.tab', 'tab']
+      ],
+      t
+    )
   }
 }
 
@@ -188,37 +153,15 @@ export function getLinkPlacementSearchEntry(t: Translate = translate): SettingsS
       'auto.components.settings.BrowserLinkPlacementSetting.description',
       'Split opens beside the current pane. Tab opens inside it.'
     ),
-    keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.2d2d995c58',
-        'browser',
-        undefined,
-        t
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.bea27bac4b',
-        'links',
-        undefined,
-        t
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkPlacement.split',
-        'split',
-        undefined,
-        t
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkRoutingBackground.tab',
-        'tab',
-        undefined,
-        t
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.search.linkPlacement.group',
-        'group',
-        undefined,
-        t
-      )
-    ]
+    keywords: searchKeywords(
+      [
+        ['auto.components.settings.browser.search.2d2d995c58', 'browser'],
+        ['auto.components.settings.browser.search.bea27bac4b', 'links'],
+        ['auto.components.settings.browser.search.linkPlacement.split', 'split'],
+        ['auto.components.settings.browser.search.linkRoutingBackground.tab', 'tab'],
+        ['auto.components.settings.browser.search.linkPlacement.group', 'group']
+      ],
+      t
+    )
   }
 }

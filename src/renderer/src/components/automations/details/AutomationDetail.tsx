@@ -19,7 +19,7 @@ import { getAutomationSourceDisplay } from './automation-source-display'
 import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { AutomationPromptDisclosure } from './AutomationPromptDisclosure'
-import { automationRunErrorText } from '../runs/automation-run-error-copy'
+import { automationRunErrorText, automationRunSkipReason } from '../runs/automation-run-error-copy'
 import {
   automationAgentLabel,
   botRunsInChatLabel,
@@ -143,6 +143,7 @@ export function AutomationDetail({
     latestRun?.status === 'dispatch_failed'
       ? automationRunErrorText(latestRun, automation.agentId ? agentLabel : undefined)
       : null
+  const latestRunSkipReason = latestRun ? automationRunSkipReason(latestRun, agentLabel) : null
 
   const whenLabel = automationCadenceLabel(automation, t, intlLocale)
   const statusLabel = !automation.enabled
@@ -351,6 +352,17 @@ export function AutomationDetail({
           )}
           error={latestRunError}
         />
+      ) : null}
+
+      {latestRunSkipReason ? (
+        <DetailNotice>
+          <span className="min-w-0 wrap-anywhere">
+            <span className="font-medium text-foreground">
+              {t('auto.components.automations.AutomationDetail.a7c312430d', 'Last run')}
+            </span>{' '}
+            {latestRunSkipReason}
+          </span>
+        </DetailNotice>
       ) : null}
 
       <AutomationDetailHealth

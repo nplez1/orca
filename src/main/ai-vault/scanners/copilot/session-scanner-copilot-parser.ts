@@ -1,6 +1,6 @@
-import { openTranscriptReadStream } from '../../../native-chat/transcript-filesystem/wsl-transcript-fs-access'
-import { createInterface } from 'node:readline'
 import { basename, dirname, extname } from 'node:path'
+import { readTranscriptLines } from '../../../native-chat/transcript-streaming/transcript-stream-lines'
+import { openTranscriptReadStream } from '../../../native-chat/transcript-filesystem/wsl-transcript-fs-access'
 import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type {
@@ -37,10 +37,9 @@ export async function parseCopilotSessionFile(
   messages?: TranscriptMessageSink,
   signal?: AbortSignal
 ): Promise<AiVaultSession | null> {
-  const lines = createInterface({
-    input: openTranscriptReadStream(file.path, { encoding: 'utf-8' }, 'scan', signal),
-    crlfDelay: Infinity
-  })
+  const lines = readTranscriptLines(
+    openTranscriptReadStream(file.path, { encoding: 'utf-8' }, 'scan', signal)
+  )
   return parseCopilotSessionLines({ file, lines, platform, messages })
 }
 

@@ -19,7 +19,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '../../../ui/dropdown-menu'
-import { TruncatedSidebarLabel } from '../../../ui/truncated-sidebar-label'
 import { SshTargetVisibilityToggle } from '../../SshTargetVisibilityToggle'
 import { isConnectingSshStatus } from '../../../../ssh/ssh-connection-recoverability'
 import type { SshTargetBusyAction } from './ssh-target-action-state'
@@ -31,7 +30,6 @@ import {
   SshTargetServerStatusLine,
   type SshTargetServerDialog
 } from '../server-actions/SshTargetServerStatus'
-import { useStatusAnnouncement } from '@/hooks/use-status-announcement'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -84,12 +82,13 @@ type SshTargetCardProps = {
   target: SshTarget
   state: SshConnectionState | undefined
   testing: boolean
+  testPassed: boolean
   busyAction?: SshTargetBusyAction
   selected?: boolean
   onSelectClick?: (targetId: string, shiftKey: boolean) => void
   onConnect: (targetId: string) => void | Promise<void>
   onDisconnect: (targetId: string) => void | Promise<void>
-  onTest: (targetId: string) => Promise<boolean>
+  onTest: (target: SshTarget) => Promise<void>
   onEdit: (target: SshTarget) => void
   onRemove: (targetId: string) => void
   onServerChanged?: () => void
@@ -101,6 +100,7 @@ export function SshTargetCard({
   target,
   state,
   testing,
+  testPassed,
   busyAction,
   selected = false,
   onSelectClick,
@@ -113,7 +113,6 @@ export function SshTargetCard({
   onSetHidden
 }: SshTargetCardProps): React.JSX.Element {
   const t = useTranslate()
-  const { announce, message, statusRegion, clear } = useStatusAnnouncement(3500)
   const status: SshConnectionStatus = state?.status ?? 'disconnected'
   const [actionInFlight, setActionInFlight] = useState<'connect' | 'disconnect' | null>(null)
   const [serverDialog, setServerDialog] = useState<SshTargetServerDialog | null>(null)
@@ -252,8 +251,8 @@ export function SshTargetCard({
 
       <div className="min-w-0 grow basis-52">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="min-w-0 max-w-full text-sm font-medium">
-            <TruncatedSidebarLabel text={target.label} tooltipSide="top" tooltipSideOffset={4} />
+          <span className="min-w-0 max-w-full text-sm font-medium wrap-anywhere">
+            {target.label}
           </span>
           {hidden ? (
             <Badge variant="hostContext" className="self-center">
@@ -285,14 +284,13 @@ export function SshTargetCard({
       </div>
 
       <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-        {statusRegion}
-        {message && !testing && !hasActionInFlight ? (
+        {testPassed && !testing && !hasActionInFlight ? (
           <span
             aria-hidden="true"
             className="flex items-center gap-1.5 text-xs text-status-success"
           >
             <Check className="size-3.5" />
-            {message}
+            {t('auto.components.settings.SshPane.81d08bcddf', 'Connection successful')}
           </span>
         ) : null}
         {renderStatus()}
@@ -328,14 +326,7 @@ export function SshTargetCard({
                 status === 'connected' ||
                 isConnectingSshStatus(status)
               }
-              onSelect={async () => {
-                clear()
-                if (await onTest(target.id)) {
-                  announce(
-                    t('auto.components.settings.SshPane.81d08bcddf', 'Connection successful')
-                  )
-                }
-              }}
+              onSelect={() => void onTest(target)}
             >
               <PlugZap />
               {t('auto.components.settings.SshTargetCard.testConnection', 'Test connection')}

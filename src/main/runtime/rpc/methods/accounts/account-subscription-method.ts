@@ -45,6 +45,7 @@ export const ACCOUNT_SUBSCRIPTION_METHOD = defineStreamingMethod({
   name: 'accounts.subscribe',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'paired-desktop', teammate: 'refused', viewWindow: 'own-fact' },
   params: AccountsSubscribeParams,
   handler: async (params, { runtime, connectionId, signal, caller, clientCapabilities }, emit) => {
     if (signal?.aborted) {

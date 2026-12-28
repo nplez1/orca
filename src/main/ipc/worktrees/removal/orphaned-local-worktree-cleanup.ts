@@ -3,11 +3,11 @@ import type { GitPushTarget } from '../../../../shared/worktree/types'
 import type { LocalProjectWorktreeGitOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
 import { removeMissingWorktreeRegistration } from '../../../git/worktrees/removal/worktree-removal'
 import { cleanupLocalOrphanedWorktreeDirectory } from '../../../workspaces/removal/local-orphaned-worktree-cleanup'
-import { cleanupUnusedWorktreePushTargetRemote } from '../worktree-remote'
+import { cleanupUnusedWorktreePushTargetRemote } from '../../../git/remotes/worktree-push-target-reconciliation'
 import { preservedBranchCleanupScopeKey } from '../../../../shared/git/branches/preserved-branch-cleanup'
 import type { WorktreeIpcContext } from '../worktree-ipc-context'
-import { preservedBranchCleanupByScope } from './preserved-branch-cleanup'
-import { removeDeletedCheckoutMetadataAndTransientState } from './worktree-removal-ownership'
+import { preservedBranchCleanupByScope } from '../../../workspaces/removal/execution/preserved-branch-cleanup'
+import { removeDeletedCheckoutMetadataAndTransientState } from '../../../workspaces/removal/execution/worktree-removal-ownership'
 
 /**
  * Finishes a removal Git refused because it no longer tracks the worktree: the directory, the
@@ -37,7 +37,8 @@ export async function cleanupOrphanedLocalWorktreeRemoval(args: {
     args.repoPath,
     args.canonicalWorktreePath,
     args.localWorktreeGitOptions,
-    (path) => runtime.closeFileWatchersForRemoval(path),
+    null,
+    (path) => runtime.parts.commands.closeFileWatchersForRemoval(path),
     args.signal,
     args.markerOptions,
     args.onTrashed
@@ -56,11 +57,14 @@ export async function cleanupOrphanedLocalWorktreeRemoval(args: {
   await cleanupUnusedWorktreePushTargetRemote(
     args.repoPath,
     args.worktreeId,
-    args.removedPushTarget,
+    {
+      pushTarget: args.removedPushTarget,
+      instanceId: args.context.store.getWorktreeMeta(args.worktreeId)?.instanceId
+    },
     store,
     args.localWorktreeGitOptions
   )
-  runtime.clearOptimisticReconcileToken(args.worktreeId)
+  runtime.parts.workspaces.clearOptimisticReconcileToken(args.worktreeId)
   // Why the deleted-checkout purge: the directory above is gone, so a trusted path left behind would
   // pre-trust whatever worktree is created there next.
   await removeDeletedCheckoutMetadataAndTransientState(

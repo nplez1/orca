@@ -1,8 +1,10 @@
-import { getIndexedAllWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
 import { getWorktreeOnHostFromState } from '@/store/workspaces/selection/worktree-on-host-selector'
 import type { AppState } from '@/store/types'
-import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import {
+  readRuntimeStatuses,
+  type RuntimeStatuses
+} from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import { getHoveredWorkspaceIdentity } from './hovered-workspace-identity'
@@ -16,57 +18,48 @@ import {
 import { buildProjectGroupingIndex } from '../../../../../../shared/sidebar-list/sections/project-section-grouping'
 import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
-import { computeVisibleWorktrees } from '../../worktree-list/listing/compute-visible-worktrees'
-import { buildVisibleWorktreeOptionsFromState } from '../../worktree-list/listing/visible-worktree-options-from-state'
-import { getWorktreeLineageGroupKey } from '../../../../../../shared/sidebar-list/sections/group-keys'
-import {
-  getHostScopedWorktreeLineageInputs,
-  getWorktreeLineageAncestors
-} from '../../../../../../shared/sidebar-list/lineage/worktree-lineage-projection'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import type { Row } from '../../../../../../shared/sidebar-list/row-types'
+import { computeVisibleWorktrees } from '@/lib/workspace/sidebar-visibility/compute-visible-worktrees'
+import { buildVisibleWorktreeOptionsFromState } from '@/lib/workspace/sidebar-visibility/visible-worktree-options-from-state'
+import { getWorktreeLineageGroupKey } from '../../../../../../shared/sidebar-list/sections/group-keys'
+import { getSidebarLineageParentsByIdentity } from '../../../../../../shared/sidebar-list/lineage/worktree-lineage-projection'
+import { isActiveSidebarWorkspace } from '../../../../../../shared/sidebar-list/selection/active-workspace'
+import { selectSidebarLineageParentIdentities } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
+import {
+  buildRowsByHostIdentity,
+  type CrossStoreLineageInputs
+} from '@/store/slices/worktrees/metadata/cross-store-lineage-records'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
 
-type ChildWorkspacesToggleState = Pick<
-  AppState,
-  'activeWorkspaceExecutionHostId' | 'activeWorktreeId' | 'worktreeLineageById' | 'worktreesByRepo'
->
+type ChildWorkspacesToggleState = CrossStoreLineageInputs &
+  Pick<AppState, 'activeWorkspaceExecutionHostId' | 'activeWorktreeId' | 'folderWorkspaces'>
 type HoverDocument = NonNullable<Parameters<typeof getHoveredWorkspaceIdentity>[0]>
 
 function resolveTargetWorktree(
   state: ChildWorkspacesToggleState,
+  rows: ReadonlyMap<string, Worktree>,
   doc: HoverDocument
 ): Worktree | undefined {
   const hovered = getHoveredWorkspaceIdentity(doc)
   if (hovered) {
-    return getIndexedAllWorktrees(selectWorktreesByRepo(state)).find(
-      (worktree) =>
-        worktree.id === hovered.workspaceId &&
-        getWorktreeHostIdentity(worktree) === hovered.hostIdentity
-    )
+    return rows.get(hovered.hostIdentity)
   }
-  return state.activeWorktreeId
-    ? getWorktreeOnHostFromState(
-        state,
-        state.activeWorktreeId,
-        state.activeWorkspaceExecutionHostId ?? undefined
-      )
-    : undefined
-}
-
-function getParentWorktree(
-  state: ChildWorkspacesToggleState,
-  target: Worktree
-): Worktree | undefined {
-  // Only non-archived rows on the same host can be rendered lineage children.
-  const worktrees = getIndexedAllWorktrees(selectWorktreesByRepo(state)).filter(
-    (worktree) => worktree.hostId === target.hostId && !worktree.isArchived
+  const { activeWorktreeId: worktreeId, activeWorkspaceExecutionHostId: hostId } = state
+  if (!worktreeId) {
+    return undefined
+  }
+  const exact = getWorktreeOnHostFromState(state, worktreeId, hostId ?? undefined)
+  if (exact) {
+    return exact
+  }
+  // Folder rows, and SSH rows a paired server activates under its own host id.
+  const matches = [...rows.values()].filter((row) =>
+    isActiveSidebarWorkspace(row, { worktreeId, hostId })
   )
-  const { worktreeMap, lineageById } = getHostScopedWorktreeLineageInputs(
-    worktrees,
-    state.worktreeLineageById,
-    target.hostId
-  )
-  return getWorktreeLineageAncestors(target, lineageById, worktreeMap)[0]
+  return matches.length === 1 ? matches[0] : undefined
 }
 
 export function resolveChildWorkspacesToggleGroupKeys(
@@ -74,7 +67,9 @@ export function resolveChildWorkspacesToggleGroupKeys(
   renderedChipKeys: ReadonlyMap<string, readonly string[]>,
   doc: HoverDocument = document
 ): readonly string[] | null {
-  const target = resolveTargetWorktree(state, doc)
+  // Folder workspaces are sidebar rows too: they own chips and parent worktrees.
+  const rows = buildRowsByHostIdentity(selectWorktreesByRepo(state), selectFolderWorkspaces(state))
+  const target = resolveTargetWorktree(state, rows, doc)
   if (!target || target.isArchived) {
     return null
   }
@@ -82,7 +77,11 @@ export function resolveChildWorkspacesToggleGroupKeys(
   if (ownKeys) {
     return ownKeys
   }
-  const parent = getParentWorktree(state, target)
+  const parent = getSidebarLineageParentsByIdentity(
+    state.worktreeLineageById,
+    rows,
+    selectSidebarLineageParentIdentities(state, readRuntimeStatuses())
+  ).get(getWorktreeHostIdentity(target))
   const parentKeys = parent ? renderedChipKeys.get(getWorktreeLineageGroupKey(parent)) : undefined
   return parentKeys ?? null
 }

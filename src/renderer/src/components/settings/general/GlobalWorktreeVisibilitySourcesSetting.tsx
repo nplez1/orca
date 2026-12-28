@@ -3,7 +3,7 @@ import type {
   CustomWorktreeVisibilitySource,
   WorktreeVisibilityDefaults
 } from '../../../../../shared/repository/repo-types'
-import type { SettingsServerScope } from '../host-scope/settings-host-scope'
+import type { SettingsServerScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
 import { useWorktreeVisibilityDefaults } from './use-worktree-visibility-defaults'
 

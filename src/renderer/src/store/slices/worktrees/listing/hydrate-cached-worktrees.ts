@@ -4,13 +4,13 @@ import {
 } from '../../../../../../shared/execution-host/execution-host'
 import type { DetectedWorktreeListResult } from '../../../../../../shared/worktree/types'
 import type { WorktreeSlice } from '../worktree-slice-contract'
-import type { WorktreeSliceGet, WorktreeSliceSet } from './worktree-slice-types'
+import type { AppStoreGet, AppStoreSet } from '../../../types'
 import { mergeFetchedWorktrees } from './fetched-worktree-merge'
 import { getProjectHostSetupForRepoHost } from './worktree-host-ownership'
 
 export function createHydrateCachedWorktrees(
-  set: WorktreeSliceSet,
-  get: WorktreeSliceGet
+  set: AppStoreSet,
+  get: AppStoreGet
 ): Pick<WorktreeSlice, 'hydrateCachedWorktrees'> {
   return {
     hydrateCachedWorktrees: (results: readonly DetectedWorktreeListResult[]) => {

@@ -36,7 +36,6 @@ function renderDetails(worktree: Worktree, workspaceRow: Repo = workspaceRepo) {
     useWorktreeCardReviewDetails({
       worktree,
       repo: workspaceRow,
-      settings: initialState.settings,
       hasProjectGroups: false,
       cardProps: ['issue'],
       newCardStyle: true

@@ -12,7 +12,7 @@ export type TerminalPreviewApi = {
   input: (ptyId: string, data: string) => Promise<boolean>
   /** Claim the PTY grid for the preview dialog; resolves to the size actually in effect. */
   fit: (ptyId: string, cols: number, rows: number) => Promise<{ cols: number; rows: number } | null>
-  ack: (ptyId: string, bytes: number) => void | Promise<void>
+  ack: (ptyId: string, bytes: number, discarded?: true) => void | Promise<void>
   unsubscribe: (ptyId: string) => Promise<void>
   onData: (callback: (payload: TerminalPreviewDataPayload) => void) => () => void
 }

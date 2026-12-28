@@ -40,6 +40,7 @@ export const GITHUB_APP_METHODS = [
     name: 'github.app.status',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async () => {
       const status = await githubAppStatus()
@@ -52,6 +53,7 @@ export const GITHUB_APP_METHODS = [
     name: 'github.app.connect',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: GithubAppConnect,
     handler: async ({ appId, privateKey }) =>
       answered(() => connectGithubApp({ appId, privateKey, fetch: getMainHttpClient().fetch }))
@@ -61,6 +63,7 @@ export const GITHUB_APP_METHODS = [
     name: 'github.app.refresh',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async () => answered(() => refreshGithubApp({ fetch: getMainHttpClient().fetch }))
   }),
@@ -68,6 +71,7 @@ export const GITHUB_APP_METHODS = [
     name: 'github.app.disconnect',
     permission: 'accounts-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async () => answered(() => disconnectGithubApp({ fetch: getMainHttpClient().fetch }))
   }),
@@ -76,6 +80,7 @@ export const GITHUB_APP_METHODS = [
     name: 'github.app.gitCredential',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: GithubAppGitCredential,
     handler: async ({ repo, path, asApp }, { runtime }) =>
       answered(() => runtime.appGitCredential(repo, path, asApp))

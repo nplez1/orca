@@ -99,7 +99,7 @@ export type TerminalTitleTracker = {
    * Titles are unaffected; un-suppressing resets the scanners' cross-chunk carry.
    */
   setTransientFactScanningSuppressed: (suppressed: boolean) => void
-  /** Enable consumer-only bell, PR-link, and mode-2031 scans without resetting title state. */
+  /** Enable consumer-only bell and PR-link scans without resetting title state. */
   setTransientSideEffectScanningEnabled: (enabled: boolean) => void
   /** Cancel the stale-title timer and clear accumulated tracker state. */
   dispose: () => void
@@ -248,7 +248,8 @@ export function createTerminalTitleTracker(
           onPrLink?.(link)
         }
       }
-      if (transientSideEffectScanningEnabled && (onMode2031Subscribe || onMode2031Unsubscribe)) {
+      // Scanned with no consumer too: a subscription must outlive every view of the PTY.
+      if (onMode2031Subscribe || onMode2031Unsubscribe) {
         const previousMode2031ReplyScanState = options.mode2031PendingSubscribe
           ? { ...mode2031ReplyScanState, pendingSubscribe: true }
           : mode2031ReplyScanState
@@ -333,7 +334,6 @@ export function createTerminalTitleTracker(
       bellDetector?.reset()
       bellDetector = enabled && onBell ? createBellDetector() : null
       prLinkDetector = enabled && onPrLink ? createTerminalGitHubPRLinkDetector() : null
-      mode2031ReplyScanState = INITIAL_MODE_2031_REPLY_SCAN_STATE
     },
     dispose(): void {
       clearStaleTitleTimer()

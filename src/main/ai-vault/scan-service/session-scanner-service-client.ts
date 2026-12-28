@@ -3,6 +3,7 @@ import type { ChildProcess } from 'node:child_process'
 import { createAiVaultScanCancelledError } from '../scan-lifecycle/ai-vault-scan-cancellation'
 import * as state from './session-scanner-service-client-state'
 import type { AiVaultServiceScanListener } from './session-scanner-service-request-deadline'
+import type { AiVaultServiceReadyWaiter } from './session-scanner-service-ready-waiter'
 import { AiVaultServiceRestartPolicy } from './session-scanner-service-restart-policy'
 import type {
   AiVaultSessionSearchInit,
@@ -16,10 +17,11 @@ import {
 } from './session-scanner-service-idle-policy'
 import * as lifecycle from './session-scanner-service-child-lifecycle'
 import { describeAiVaultServiceFault } from '../session-scanner-service-fault-description'
+import { errorMessage } from '../../../shared/errors/error-message'
 
 export class AiVaultScannerServiceClient {
   private child: ChildProcess | null = null
-  private readyWaiter: state.AiVaultServiceReadyWaiter | null = null
+  private readyWaiter: AiVaultServiceReadyWaiter | null = null
   private readonly active = new Map<
     state.AiVaultServicePendingCall['lane'],
     state.AiVaultServicePendingCall
@@ -174,9 +176,7 @@ export class AiVaultScannerServiceClient {
       return
     }
     void this.ensureChild().catch((error: unknown) => {
-      this.options.onStderr?.(
-        `session search child unavailable: ${state.aiVaultServiceErrorText(error)}`
-      )
+      this.options.onStderr?.(`session search child unavailable: ${errorMessage(error)}`)
     })
   }
 
@@ -315,7 +315,8 @@ export class AiVaultScannerServiceClient {
     if (!this.disposed) {
       this.sessionSearch.scheduleBackgroundReconcile(
         this.options.backgroundReconcileMs ?? state.AI_VAULT_SERVICE_BACKGROUND_RECONCILE_MS,
-        () => this.startSessionSearchChild()
+        () => this.startSessionSearchChild(),
+        this.options.canWakeInBackground
       )
     }
   }

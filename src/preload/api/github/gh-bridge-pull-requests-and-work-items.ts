@@ -120,6 +120,7 @@ export const ghPullRequestsAndWorkItemsApi = {
     number: number
     type: 'issue' | 'pr'
     preview?: boolean
+    omitMergeSettings?: boolean
     wakeWslDistro?: boolean
   }) => ipcRenderer.invoke('gh:workItemByOwnerRepo', args),
   workItemDetails: (args: {
@@ -265,5 +266,6 @@ export const ghPullRequestsAndWorkItemsApi = {
     bypassBranchProtection?: boolean
     prRepo?: GitHubOwnerRepo | null
     expectedHeadSha?: string | null
-  }): Promise<{ ok: true } | { ok: false; error: string }> => ipcRenderer.invoke('gh:mergePR', args)
+  }): Promise<{ ok: true; queued?: boolean } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('gh:mergePR', args)
 } satisfies Partial<PreloadApi['gh']>

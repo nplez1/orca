@@ -8,7 +8,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { WebhookEnvelope } from '../../../shared/connector-webhook-routes'
 import { writeSecureFileAsync } from '../../../shared/secure-storage/secure-file-async-write'
-import { isMissingFileError } from '../../runtime/rpc/server/pairing/device-registry-corruption'
+import { isFileMissing } from '../../../shared/errors/errno-code'
 import {
   emptyStore,
   StoredStore,
@@ -81,7 +81,7 @@ export class LocalWebhookStore {
         return
       }
     } catch (error) {
-      if (!isMissingFileError(error)) {
+      if (!isFileMissing(error)) {
         console.warn('[webhooks] this computer’s local webhooks were unreadable; starting empty')
       }
     }
@@ -149,7 +149,7 @@ export class LocalWebhookStore {
       )
       return parsed.success ? parsed.data : undefined
     } catch (error) {
-      if (!isMissingFileError(error)) {
+      if (!isFileMissing(error)) {
         console.warn('[webhooks] could not read a local call’s body', error)
       }
     }

@@ -6,7 +6,7 @@ import {
   type WorkspacePathSearchResponse,
   type WorkspacePathSearchScopeDescriptor
 } from '../../../shared/workspace-path-search-contract'
-import type { FileExplorerOperationOwner } from './right-sidebar/file-explorer/tree/file-explorer-types'
+import type { FileExplorerOperationOwner } from '@/lib/files/explorer/file-explorer-types'
 
 export const MAX_WORKSPACE_PATH_SEARCH_PAGE_BYTES = Math.max(
   ...Object.values(WORKSPACE_PATH_SEARCH_TRANSPORT_BYTE_CEILINGS)

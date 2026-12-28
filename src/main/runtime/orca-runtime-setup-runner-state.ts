@@ -1,6 +1,5 @@
 import { createOsc133CommandFinishedScanner } from '../../shared/terminal/output/terminal-osc133-command-finished'
 import { createSetupCompletionScanner } from './orchestration/workers/launch/setup-completion-signal'
-import { OrcaRuntimeWithStartTuiIdleVisibleReadProbe } from './terminal/wait/terminal-wait-visible-probe'
 import type { RuntimeClientEvent } from '../../shared/remote-runtime/session-graph/runtime-client-events'
 
 /**
@@ -138,78 +137,51 @@ export class SetupRunnerAnnouncements {
   }
 }
 
-/**
- * Announces "this worktree's repo setup script is still running" to clients.
- *
- * Why the runtime owns it: the setup runner is a shell script, so nothing in the
- * agent hooks can report it, and the setup terminal is spawned by main — the
- * renderer never sees the runner. The host that spawned it is the only party
- * that can observe the start.
- *
- * Every clear is host-observed and independent, because a stuck "Setting up"
- * dot is worse than a missing one:
- *  - the completion marker (shell-agnostic, so `cmd.exe` is covered);
- *  - OSC 133;D (an interrupted runner returns to its prompt without the wrapper
- *    ever printing its marker — Ctrl+C is the case this exists for);
- *  - PTY exit, via `reapWorktreeSetupRunnerState` from the PTY reaper;
- *  - the watchdog above, for a runner that never starts at all.
- * The state is in-memory only, so a main-process restart cannot carry it over.
- */
-export abstract class OrcaRuntimeWithSetupRunnerState extends OrcaRuntimeWithStartTuiIdleVisibleReadProbe {
-  private readonly setupRunnerAnnouncements = new SetupRunnerAnnouncements((worktreeId, running) =>
-    this.notifyWorktreeSetupRunnerState(worktreeId, running)
-  )
+export type WorktreeSetupRunnerStatePorts = {
+  getPtyIdForHandle: (handle: string) => string | undefined
+  subscribeToTerminalData: (ptyId: string, listener: (data: string) => void) => () => void
+  readRecentOutput: (ptyId: string) => string | undefined
+  emitClientEvent: (event: RuntimeClientEvent) => void
+}
 
-  /**
-   * Marks `worktreeId` as setting up until its setup runner ends.
-   *
-   * `completionToken` must match the token the setup command was wrapped with
-   * (`buildObservedSetupCommand`); without it there is no shell-agnostic end
-   * signal for a shell that emits no OSC 133 (cmd.exe), so callers on such paths
-   * must not arm at all rather than risk a dot stuck on "Setting up".
-   */
+/** Port-based owner of the fork's setup-runner announcements, for the parts runtime. */
+export class WorktreeSetupRunnerState {
+  private readonly setupRunnerAnnouncements: SetupRunnerAnnouncements
+
+  constructor(private readonly ports: WorktreeSetupRunnerStatePorts) {
+    this.setupRunnerAnnouncements = new SetupRunnerAnnouncements((worktreeId, running) =>
+      this.notifyWorktreeSetupRunnerState(worktreeId, running)
+    )
+  }
+
   armWorktreeSetupRunner(handle: string, worktreeId: string, completionToken: string): void {
-    const ptyId = this.getLivePtyForHandle(handle)?.pty.ptyId
-    // Why: a setup that already exited has nothing to observe, and announcing
-    // 'running' now would strand the dot.
+    const ptyId = this.ports.getPtyIdForHandle(handle)
     if (!ptyId || this.setupRunnerAnnouncements.isObserving(ptyId)) {
       return
     }
-    // Why the runtime records it: a caller that waits for structured setup later
-    // reads the token from here, and arming must not be the only owner of it.
-    this.setupCompletionTokenByPtyId.set(ptyId, completionToken)
     const watchdog = setTimeout(() => {
       console.warn(
         `[runtime] setup runner for ${worktreeId} never reported an end; clearing its setting-up state`
       )
       this.endWorktreeSetupRunner(ptyId)
     }, SETUP_RUNNER_WATCHDOG_MS)
-    // Why: a pending hour-long timer must not hold the process open.
     watchdog.unref?.()
     let unsubscribe: () => void = () => {}
-    // Why announce before observing: replayed output below can end the runner
-    // synchronously, and an end before the start would announce nothing.
     this.setupRunnerAnnouncements.start(ptyId, worktreeId, () => {
       unsubscribe()
       clearTimeout(watchdog)
     })
     unsubscribe = observeSetupRunnerEnd(ptyId, completionToken, {
-      subscribeToTerminalData: (id, listener) => this.subscribeToTerminalData(id, listener),
-      readRecentOutput: (id) => this.recentPtyOutputById.get(id)?.read(),
+      subscribeToTerminalData: (id, listener) => this.ports.subscribeToTerminalData(id, listener),
+      readRecentOutput: (id) => this.ports.readRecentOutput(id),
       onEnd: () => this.endWorktreeSetupRunner(ptyId)
     })
   }
 
   notifyWorktreeSetupRunnerState(worktreeId: string, running: boolean): void {
-    this.emitClientEvent({ type: 'worktreeSetupRunnerState', worktreeId, running })
+    this.ports.emitClientEvent({ type: 'worktreeSetupRunnerState', worktreeId, running })
   }
 
-  /**
-   * Replayed to a client on subscribe so a renderer reload, or a reconnect after
-   * a dropped completion, cannot leave a worktree stuck on "Setting up". The host
-   * clears its own set on completion regardless of who is listening, so this is
-   * always the current truth.
-   */
   getSetupRunnerClientEventSnapshot(): RuntimeClientEvent[] {
     return this.setupRunnerAnnouncements.runningWorktreeIdsSnapshot().map((worktreeId) => ({
       type: 'worktreeSetupRunnerState',
@@ -218,8 +190,7 @@ export abstract class OrcaRuntimeWithSetupRunnerState extends OrcaRuntimeWithSta
     }))
   }
 
-  /** Called by the PTY reaper: the PTY is gone, so nothing is setting up on it. */
-  protected reapWorktreeSetupRunnerState(ptyId: string): void {
+  reapWorktreeSetupRunnerState(ptyId: string): void {
     this.endWorktreeSetupRunner(ptyId)
   }
 

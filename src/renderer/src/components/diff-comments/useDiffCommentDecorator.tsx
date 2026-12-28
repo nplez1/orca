@@ -1,12 +1,11 @@
-/* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork s delta rides inside it (+106 code lines), and splitting costs a permanent sync hunk. */
 import { pathSpellingMatcher } from '../../../../shared/git/status/git-path-decoration'
 import { lazyWorktreeHostFoldsUnicodeSpellings } from '@/runtime/hosts/platform/worktree-host-folds-unicode-spellings'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { GitHubImageIntake } from '@/components/github/use-github-image-uploads'
 import {
   diffCommentOwnerKey,
   type DiffCommentOwner
 } from '@/store/slices/diff-comments/diff-comment-owner'
+import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import type { editor as monacoEditor } from 'monaco-editor'
 import { createRoot, type Root } from 'react-dom/client'
 import { getCommentBodyLayoutLineCount } from '@/lib/source-control/review/comments/comment-body-line-count'
@@ -21,6 +20,7 @@ import { useDiffCommentLineSets } from './use-diff-comment-line-sets'
 import { installDiffCommentZoneMouseDownStopper } from './diff-comment-zone-mouse-events'
 import { getRenderSignature, renderDiffCommentZoneCard } from './diff-comment-zone-card'
 import type { DecoratedDiffComment } from './decorated-diff-comment'
+import { NotesViewTabContext } from '../editor/review-note-delivery/notes-placement-workspace'
 import {
   resizeDiffCommentZone,
   ZONE_CHROME_PX,
@@ -29,13 +29,11 @@ import {
   type ZoneEntry
 } from './diff-comment-view-zone-entry'
 import type { DiffCommentLineRange, DiffCommentLineTarget } from './diff-comment-line-range'
-import { useDiffCommentDraftZone, type DiffCommentDraft } from './diff-comment-draft-zone'
+import { useDiffCommentDraftZone } from './diff-comment-draft-zone'
 import type { RightPanelCommentSubmitResult } from '../right-sidebar/checks-panel/comments/right-panel-comment-composer'
-import { appStoreActions } from '@/store/actions'
-
-export type { DiffCommentDraft }
 
 type DecoratorArgs = {
+  draftKey?: string
   captureCreateComment?: boolean
   commentOwner?: DiffCommentOwner | null
   editor: monacoEditor.ICodeEditor | null
@@ -86,6 +84,7 @@ type DecoratorArgs = {
 }
 
 export function useDiffCommentDecorator({
+  draftKey,
   captureCreateComment = false,
   commentOwner = null,
   editor,
@@ -119,7 +118,7 @@ export function useDiffCommentDecorator({
     addButtonLabel ??
     t('auto.components.diff.comments.DiffCommentPopover.f6c449191e', 'Add note for the AI')
   const ownerKey = commentOwner ? diffCommentOwnerKey(commentOwner) : null
-  const clearDeliveredDiffComments = appStoreActions.clearDeliveredDiffComments
+  const viewTabId = useContext(NotesViewTabContext)
   const activeGroupId = useAppStoreKey('activeGroupIdByWorktree', (activeGroupIdByWorktree) =>
     worktreeId ? (activeGroupIdByWorktree[worktreeId] ?? worktreeId) : worktreeId
   )
@@ -159,6 +158,7 @@ export function useDiffCommentDecorator({
   })
 
   const { onAddCommentClickRef, isDraftOpen } = useDiffCommentDraftZone({
+    draftKey,
     imageUploadAddress,
     captureCreateComment,
     editor,
@@ -333,14 +333,14 @@ export function useDiffCommentDecorator({
         worktreeId,
         filePath,
         activeGroupId,
+        viewTabId,
         formatCommentPrompt,
         resizeZone,
         onDeleteCommentRef,
         onUpdateCommentRef,
         onReplyToThreadRef,
         onSetThreadResolvedRef,
-        onCollapseThreadRef,
-        clearDeliveredDiffComments
+        onCollapseThreadRef
       })
     }
 
@@ -435,15 +435,15 @@ export function useDiffCommentDecorator({
   }, [
     activeGroupId,
     cancelScrollToZoneFrame,
-    clearDeliveredDiffComments,
     commentOwner,
     ownerKey,
     relevantComments,
     editor,
-    estimateZoneHeight,
     filePath,
     formatCommentPrompt,
     monacoModelIdentity,
+    estimateZoneHeight,
+    viewTabId,
     worktreeId
   ])
 

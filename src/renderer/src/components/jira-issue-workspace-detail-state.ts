@@ -172,8 +172,8 @@ export function useJiraIssueWorkspaceDetail({
     displayed,
     editedFieldsRef,
     setFullIssue,
-    setTitleDraft,
     setLabelsDraft,
+    setLabelsSource: setLabelsDraft,
     onStatusSettled,
     onCommentsChanged
   })

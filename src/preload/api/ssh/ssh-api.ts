@@ -26,6 +26,12 @@ export type SshApi = {
   setTargetHidden: (args: SshTargetVisibilityInput) => Promise<SshTarget | null>
   /** Rejects with the refusal removeTarget would give right now; changes nothing. */
   checkRemoveTarget: (args: { id: string }) => Promise<void>
+  removeTargetWithProjects: (args: {
+    id: string
+    projectIds: string[]
+    worktreeIds: string[]
+    workspaceDisplayNames?: Record<string, string>
+  }) => Promise<{ failedIds: string[]; removeError?: string; cleanupError?: string }>
   importConfig: (args?: { reAdopt?: boolean }) => Promise<SshConfigImportResult>
   listConfigHosts: (args?: SshConfigHostListArgs) => Promise<SshConfigHostListResult>
   resolveConfigHost: (args: { alias: string }) => Promise<SshConfigHostResolution | null>

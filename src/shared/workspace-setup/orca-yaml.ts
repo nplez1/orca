@@ -1,3 +1,4 @@
+import type { ORCA_YAML_TOP_LEVEL_KEYS } from './orca-yaml-top-level-keys'
 import { parseDocument } from 'yaml'
 import { isOrcaYamlConversionWithinLimit } from './orca-yaml-merge-expansion'
 import type { OrcaHooks } from './orca-yaml-hook-types'
@@ -8,11 +9,14 @@ import {
 } from './orca-yaml-project-fields'
 import { isOrcaYamlTextWithinLimit, MAX_ORCA_YAML_ALIAS_COUNT } from './orca-yaml-file-limit'
 // The fork's split modules live one level up until they move under workspace-setup with theirs.
-import { asRecord, asTrimmedString } from '../orca-yaml-fields'
+import { asTrimmedString } from '../orca-yaml-fields'
+import { asPlainRecord } from '../validation/plain-record'
 import { normalizeVmRecipes } from '../orca-yaml-vm-recipes'
 
 // Bound work requested by one repository file.
 const MAX_SHARED_DIRECTORIES = 100
+
+type OrcaYamlTopLevel = Partial<Record<(typeof ORCA_YAML_TOP_LEVEL_KEYS)[number], unknown>>
 
 /** Normalize safe repo-relative paths. Reject internal ./ rather than collapsing it: Git reports the collapsed path,
  * so stored comparisons would miss and symlinks would appear permanently untracked. */
@@ -46,8 +50,13 @@ function normalizeSharedDirectories(value: unknown): string[] {
 }
 
 export function parseOrcaYaml(content: string): OrcaHooks | null {
+  return parseOrcaYamlFile(content) ?? null
+}
+
+// A parse failure can be a partially written file. A valid file without hooks can stay cached.
+export function parseOrcaYamlFile(content: string): OrcaHooks | null | undefined {
   if (!isOrcaYamlTextWithinLimit(content)) {
-    return null
+    return undefined
   }
 
   let root: unknown
@@ -60,19 +69,19 @@ export function parseOrcaYaml(content: string): OrcaHooks | null {
       uniqueKeys: true
     })
     if (document.errors.length > 0 || !isOrcaYamlConversionWithinLimit(document)) {
-      return null
+      return undefined
     }
     root = document.toJS({ maxAliasCount: MAX_ORCA_YAML_ALIAS_COUNT })
   } catch {
-    return null
+    return undefined
   }
 
-  const record = asRecord(root)
+  const record: OrcaYamlTopLevel | null = asPlainRecord(root)
   if (!record) {
     return null
   }
 
-  const scriptsRecord = asRecord(record.scripts)
+  const scriptsRecord = asPlainRecord(record.scripts)
   const setup = scriptsRecord ? asTrimmedString(scriptsRecord.setup) : undefined
   const initialize = scriptsRecord ? asTrimmedString(scriptsRecord.initialize) : undefined
   const refresh = scriptsRecord ? asTrimmedString(scriptsRecord.refresh) : undefined
@@ -89,7 +98,7 @@ export function parseOrcaYaml(content: string): OrcaHooks | null {
   const environmentRecipeParse = normalizeVmRecipes(record.environmentRecipes)
   const environmentRecipes = environmentRecipeParse.recipes
   const environmentRecipeDiagnostics = environmentRecipeParse.diagnostics
-  const worktreeRecord = asRecord(record.worktree)
+  const worktreeRecord = asPlainRecord(record.worktree)
   const sharedDirectories = worktreeRecord
     ? normalizeSharedDirectories(worktreeRecord.sharedDirectories)
     : []

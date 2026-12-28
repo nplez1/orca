@@ -5,7 +5,7 @@ import type { RpcRequest } from '../core'
 import { RpcDispatcher } from '../dispatcher'
 import { WORKTREE_METHODS } from './workspaces/worktree'
 
-type RemovalTarget = { id: string; repoId: string; path: string; registered?: { hostId } }
+type RemovalTarget = { id: string; repoId: string; path: string; registered?: { hostId?: string } }
 
 /**
  * Stands in for the runtime resolution `worktree.rm` now performs before removing: the target's
@@ -18,17 +18,27 @@ function makeRuntime(
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the dispatcher only reaches the four worktree.rm members this double supplies.
   return {
     getRuntimeId: () => 'test-runtime',
-    listRepos: () =>
-      repoHostIds.map((executionHostId) => ({ id: 'repo-1', path: '/repo', executionHostId })),
-    resolveWorktreeRemovalTarget: vi.fn(
-      async (selector: string, requiredHostId?: string): Promise<RemovalTarget> => ({
-        id: selector.startsWith('id:') ? selector.slice(3) : selector,
-        repoId: 'repo-1',
-        path: '/repo/wt',
-        registered: { hostId: requiredHostId ?? targetHostId }
-      })
-    ),
-    removeManagedWorktree: vi.fn().mockResolvedValue({})
+    parts: {
+      catalog: {
+        listRepos: () =>
+          repoHostIds.map((executionHostId) => ({ id: 'repo-1', path: '/repo', executionHostId }))
+      },
+      queries: { listTerminals: vi.fn().mockResolvedValue([]) },
+      workspaces: {
+        workspaceLifecycle: null,
+        ownsRecipeWorkspaceRemoval: () => false,
+        resolveWorktreeRemovalTarget: vi.fn(
+          async (selector: string, requiredHostId?: string): Promise<RemovalTarget> => ({
+            id: selector.startsWith('id:') ? selector.slice(3) : selector,
+            repoId: 'repo-1',
+            path: '/repo/wt',
+            registered: { hostId: requiredHostId ?? targetHostId }
+          })
+        ),
+        removeManagedWorktree: vi.fn().mockResolvedValue({})
+      },
+      workspaceRemoval: { nestedWorktreeRemoval: { remove: vi.fn().mockResolvedValue({}) } }
+    }
   } as unknown as OrcaRuntimeService
 }
 
@@ -70,7 +80,10 @@ describe('worktree.rm host qualification', () => {
       makeRequest({ worktree: 'id:wt-1', hostId: 'local', force: true, runHooks: false })
     )
 
-    expect(runtime.removeManagedWorktree).toHaveBeenCalledWith('id:wt-1', forwarded('local'))
+    expect(runtime.parts.workspaces.removeManagedWorktree).toHaveBeenCalledWith(
+      'id:wt-1',
+      forwarded('local')
+    )
     expect(response).toMatchObject({ ok: true, result: { removed: true } })
   })
 
@@ -87,8 +100,11 @@ describe('worktree.rm host qualification', () => {
       })
     )
 
-    expect(runtime.resolveWorktreeRemovalTarget).toHaveBeenCalledWith(`id:${WORKTREE_ID}`, 'local')
-    expect(runtime.removeManagedWorktree).toHaveBeenCalledWith(
+    expect(runtime.parts.workspaces.resolveWorktreeRemovalTarget).toHaveBeenCalledWith(
+      `id:${WORKTREE_ID}`,
+      'local'
+    )
+    expect(runtime.parts.workspaces.removeManagedWorktree).toHaveBeenCalledWith(
       `id:${WORKTREE_ID}`,
       forwarded('local', target(WORKTREE_ID, 'local'))
     )
@@ -108,7 +124,7 @@ describe('worktree.rm host qualification', () => {
       })
     )
 
-    expect(runtime.removeManagedWorktree).toHaveBeenCalledWith(
+    expect(runtime.parts.workspaces.removeManagedWorktree).toHaveBeenCalledWith(
       `id:${WORKTREE_ID}`,
       forwarded('runtime:env-1', target(WORKTREE_ID, 'runtime:env-1'))
     )
@@ -131,7 +147,7 @@ describe('worktree.rm host qualification', () => {
       ok: false,
       error: { message: expect.stringContaining('ambiguous across hosts') }
     })
-    expect(runtime.removeManagedWorktree).not.toHaveBeenCalled()
+    expect(runtime.parts.workspaces.removeManagedWorktree).not.toHaveBeenCalled()
   })
 
   it('leaves an ssh qualifier alone, since we do proxy those onward', async () => {
@@ -147,7 +163,7 @@ describe('worktree.rm host qualification', () => {
       })
     )
 
-    expect(runtime.removeManagedWorktree).toHaveBeenCalledWith(
+    expect(runtime.parts.workspaces.removeManagedWorktree).toHaveBeenCalledWith(
       `id:${WORKTREE_ID}`,
       forwarded('ssh:target-a', target(WORKTREE_ID, 'ssh:target-a'))
     )
@@ -164,8 +180,8 @@ describe('worktree.rm host qualification', () => {
       )
 
       expect(response).toMatchObject({ ok: false })
-      expect(runtime.resolveWorktreeRemovalTarget).not.toHaveBeenCalled()
-      expect(runtime.removeManagedWorktree).not.toHaveBeenCalled()
+      expect(runtime.parts.workspaces.resolveWorktreeRemovalTarget).not.toHaveBeenCalled()
+      expect(runtime.parts.workspaces.removeManagedWorktree).not.toHaveBeenCalled()
     }
   )
 
@@ -180,14 +196,20 @@ describe('worktree.rm host qualification', () => {
       makeRequest({ worktree: 'id:wt-1', force: true, runHooks: false })
     )
 
-    expect(runtime.resolveWorktreeRemovalTarget).toHaveBeenCalledWith('id:wt-1', undefined)
-    expect(runtime.removeManagedWorktree).toHaveBeenCalledWith('id:wt-1', forwarded('local'))
+    expect(runtime.parts.workspaces.resolveWorktreeRemovalTarget).toHaveBeenCalledWith(
+      'id:wt-1',
+      undefined
+    )
+    expect(runtime.parts.workspaces.removeManagedWorktree).toHaveBeenCalledWith(
+      'id:wt-1',
+      forwarded('local')
+    )
     expect(response).toMatchObject({ ok: true, result: { removed: true } })
   })
 
   it('fails closed when an old-client selector is ambiguous', async () => {
     const runtime = makeRuntime()
-    vi.mocked(runtime.resolveWorktreeRemovalTarget).mockRejectedValue(
+    vi.mocked(runtime.parts.workspaces.resolveWorktreeRemovalTarget).mockRejectedValue(
       new Error('selector_ambiguous')
     )
     const dispatcher = new RpcDispatcher({ runtime, methods: WORKTREE_METHODS })
@@ -197,7 +219,7 @@ describe('worktree.rm host qualification', () => {
     )
 
     expect(response).toMatchObject({ ok: false, error: { message: 'selector_ambiguous' } })
-    expect(runtime.removeManagedWorktree).not.toHaveBeenCalled()
+    expect(runtime.parts.workspaces.removeManagedWorktree).not.toHaveBeenCalled()
   })
 
   // Why: the resolved checkout is what pins removal, so an old-client target that names no host
@@ -206,7 +228,9 @@ describe('worktree.rm host qualification', () => {
     const runtime = makeRuntime()
     const hostless = target('wt-1')
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the case is a resolved target with no host evidence, so it deliberately carries no registered row.
-    vi.mocked(runtime.resolveWorktreeRemovalTarget).mockResolvedValue(hostless as never)
+    vi.mocked(runtime.parts.workspaces.resolveWorktreeRemovalTarget).mockResolvedValue(
+      hostless as never
+    )
     const dispatcher = new RpcDispatcher({ runtime, methods: WORKTREE_METHODS })
 
     const response = await dispatcher.dispatch(
@@ -214,7 +238,7 @@ describe('worktree.rm host qualification', () => {
     )
 
     expect(response).toMatchObject({ ok: true, result: { removed: true } })
-    expect(runtime.removeManagedWorktree).toHaveBeenCalledWith(
+    expect(runtime.parts.workspaces.removeManagedWorktree).toHaveBeenCalledWith(
       'id:wt-1',
       forwarded(undefined, hostless)
     )
@@ -228,7 +252,9 @@ describe('worktree.rm host qualification', () => {
     const runtime = makeRuntime()
     const stale = target('wt-gone')
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a stale row resolves from its metadata, so the target carries no registered checkout.
-    vi.mocked(runtime.resolveWorktreeRemovalTarget).mockResolvedValue(stale as never)
+    vi.mocked(runtime.parts.workspaces.resolveWorktreeRemovalTarget).mockResolvedValue(
+      stale as never
+    )
     const dispatcher = new RpcDispatcher({ runtime, methods: WORKTREE_METHODS })
 
     const response = await dispatcher.dispatch(
@@ -238,7 +264,7 @@ describe('worktree.rm host qualification', () => {
     expect(response).toMatchObject({ ok: true, result: { removed: true } })
     // Unqualified on purpose: the target already names the stale row, and removal still refuses
     // on its own if the id turns out to have two owners.
-    expect(runtime.removeManagedWorktree).toHaveBeenCalledWith(
+    expect(runtime.parts.workspaces.removeManagedWorktree).toHaveBeenCalledWith(
       'id:wt-gone',
       forwarded(undefined, stale)
     )
@@ -246,7 +272,7 @@ describe('worktree.rm host qualification', () => {
 
   it('propagates a lookup failure instead of deleting unqualified', async () => {
     const runtime = makeRuntime()
-    vi.mocked(runtime.resolveWorktreeRemovalTarget).mockRejectedValue(
+    vi.mocked(runtime.parts.workspaces.resolveWorktreeRemovalTarget).mockRejectedValue(
       new Error('Project registration changed during worktree deletion. Retry deletion.')
     )
     const dispatcher = new RpcDispatcher({ runtime, methods: WORKTREE_METHODS })
@@ -256,6 +282,6 @@ describe('worktree.rm host qualification', () => {
     )
 
     expect(response).toMatchObject({ ok: false })
-    expect(runtime.removeManagedWorktree).not.toHaveBeenCalled()
+    expect(runtime.parts.workspaces.removeManagedWorktree).not.toHaveBeenCalled()
   })
 })

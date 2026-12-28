@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the 2026-12-20 upstream merge's additions pushed this upstream-owned file past its line budget. */
 import React, { useId, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
@@ -21,7 +20,14 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { ComposerCloneOptionsFields } from '../ComposerCloneOptionsFields'
 import { resolveImpliedTaskSource } from '../implied-task-source'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 import type { SparsePresetDraftState } from '@/components/sparse/SparseCheckoutPresetSelect'
+import { ComposerAdvancedBranchRow } from './ComposerAdvancedBranchRow'
+import {
+  PROPERTY_INPUT_CLASS,
+  PROPERTY_KEY_CLASS,
+  PROPERTY_ROW_CLASS
+} from './composer-property-row-classes'
 import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-card-props'
 
 const LazySparseCheckoutPresetSelect = lazyWithRetry(
@@ -36,12 +42,6 @@ const LazyComposerParentWorktreePicker = lazyWithRetry(
     })),
   { reloadKey: 'composer-parent-worktree-picker' }
 )
-
-const PROPERTY_ROW_CLASS =
-  'grid min-h-[38px] grid-cols-[76px_minmax(0,1fr)] items-center gap-2 border-b border-border py-1 @[380px]:grid-cols-[96px_minmax(0,1fr)] @[380px]:gap-2.5'
-const PROPERTY_KEY_CLASS = 'truncate text-xs font-medium text-muted-foreground'
-const PROPERTY_INPUT_CLASS =
-  '-ml-2 h-7 w-[calc(100%+0.5rem)] min-w-0 rounded-md border border-transparent bg-transparent px-2 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 hover:bg-foreground/[0.04] focus-visible:border-ring focus-visible:bg-transparent focus-visible:ring-2 focus-visible:ring-ring/35'
 
 type NewWorkspaceComposerAdvancedSectionProps = Pick<
   NewWorkspaceComposerCardProps,
@@ -194,17 +194,13 @@ export function NewWorkspaceComposerAdvancedSection({
   }
 
   const sparseEditorActive = sparseDraftState !== 'idle'
-  const showBranchRow =
-    selectedRepoIsGit &&
-    branchesEnabled &&
-    !canReuseSelectedBranch &&
-    (!smartNameSelection || smartNameSelection.kind === 'branch')
+  const branchEditable = selectedRepoIsGit && branchesEnabled && !canReuseSelectedBranch
   const showSetupRow = setupControlsEnabled && Boolean(setupConfig)
   const showNestUnderRow = selectedRepoIsGit && branchesEnabled && Boolean(onParentWorktreeIdChange)
   const showCheckoutRow = sparseControlsEnabled && selectedRepoIsGit
   // Folder and group targets only have Note below the fold, so a toggle would just add a click.
   const showMoreToggle =
-    (Boolean(smartNameSelection) || showBranchRow || showSetupRow) &&
+    (Boolean(smartNameSelection) || branchEditable || showSetupRow) &&
     (showNestUnderRow || showCheckoutRow)
   const moreExpanded = moreOpen || !showMoreToggle
   const hasOpenedMore = useLatchedOpen(advancedOpen && moreExpanded)
@@ -257,23 +253,13 @@ export function NewWorkspaceComposerAdvancedSection({
               </div>
             ) : null}
 
-            {showBranchRow ? (
-              <div className={PROPERTY_ROW_CLASS}>
-                <label htmlFor={branchNameInputId} className={PROPERTY_KEY_CLASS}>
-                  {t('auto.components.NewWorkspaceComposerCard.branch', 'Branch')}
-                </label>
-                <div className="flex min-w-0 items-center">
-                  <input
-                    id={branchNameInputId}
-                    type="text"
-                    value={branchNameOverride ?? ''}
-                    onChange={(event) => onBranchNameOverrideChange(event.target.value)}
-                    readOnly={identityLocked}
-                    placeholder={t('auto.components.NewWorkspaceComposerCard.branchAuto', 'Auto')}
-                    className={PROPERTY_INPUT_CLASS}
-                  />
-                </div>
-              </div>
+            {branchEditable ? (
+              <ComposerAdvancedBranchRow
+                inputId={branchNameInputId}
+                sourceKind={smartNameSelection?.kind}
+                value={branchNameOverride}
+                onValueChange={onBranchNameOverrideChange}
+              />
             ) : null}
 
             {showSetupRow && setupConfig ? (
@@ -378,6 +364,7 @@ export function NewWorkspaceComposerAdvancedSection({
                             <LazySparseCheckoutPresetSelect
                               key={`${repoId}:${selectedRepoExecutionHostId ?? ''}`}
                               repoId={repoId}
+                              hostId={selectedRepoExecutionHostId ?? LOCAL_EXECUTION_HOST_ID}
                               onDraftStateChange={onSparseDraftStateChange}
                               presets={sparsePresets}
                               selectedPresetId={sparseSelectedPresetId}

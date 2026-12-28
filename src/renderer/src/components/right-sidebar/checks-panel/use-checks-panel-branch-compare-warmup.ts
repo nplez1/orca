@@ -6,8 +6,8 @@ import { getWorktreeGitOwnerTarget } from '../source-control/sync/worktree-git-o
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { useSourceControlBaseRefDefault } from '../source-control/sync/use-base-ref-default'
 import {
-  resolveSourceControlBaseRef,
-  resolveSourceControlCompareBaseRef
+  resolveSourceControlBaseRefs,
+  type SourceControlReviewBase
 } from '../../../../../shared/source-control/decisions/source-control-base-ref-resolution'
 
 /**
@@ -29,7 +29,7 @@ export function useChecksPanelBranchCompareWarmup({
   repo,
   settings
 }: {
-  activeReview: { baseRefName?: string } | null
+  activeReview: SourceControlReviewBase | null
   activeWorktree: { baseRef?: string; head: string } | null
   activeWorktreeId: string | null
   activeWorktreePath: string | null
@@ -60,17 +60,13 @@ export function useChecksPanelBranchCompareWarmup({
   })
   // Why the same two steps as the Source Control tab: both writers share one compare slot, so a
   // different base here would have each tab replacing the other's result on every switch.
-  const baseRef = resolveSourceControlCompareBaseRef({
-    enabled: settings?.sourceControlCompareAgainstUpstream ?? false,
+  const { compareBaseRef: baseRef } = resolveSourceControlBaseRefs({
     worktreeBaseRef,
+    review: activeReview,
     repoBaseRef,
-    upstreamName: remoteStatus?.upstreamName ?? null,
-    fallbackBaseRef: resolveSourceControlBaseRef({
-      worktreeBaseRef,
-      reviewBaseRefName: activeReview?.baseRefName,
-      repoBaseRef,
-      defaultBaseRef
-    })
+    defaultBaseRef,
+    compareAgainstUpstream: settings?.sourceControlCompareAgainstUpstream ?? false,
+    upstreamName: remoteStatus?.upstreamName ?? null
   })
   const headOid = activeWorktree?.head ?? null
   // Why: a compare that answered is not re-asked, and neither is one that already failed for this

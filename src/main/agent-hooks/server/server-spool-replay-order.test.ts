@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SpoolRecord } from '../../../shared/agent-hook-listener/transport/agent-hook-spool'
-import { spoolReplayIsNewer } from './server-ingest-normalization'
+import { spoolReplayIsNewer } from './ingest/spool-hook-replay'
 
 /**
  * Why this rule exists: the startup spool replay runs before the listener binds, so every record it

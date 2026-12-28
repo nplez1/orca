@@ -7,7 +7,7 @@ import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
 import { useAppStore } from '../../store'
 import { AccountsPane } from './accounts/AccountsPane'
 import { TooltipProvider } from '../ui/tooltip'
-import { LOCAL_SETTINGS_HOST_SCOPE } from './host-scope/settings-host-scope'
+import { LOCAL_SETTINGS_HOST_SCOPE } from '@/runtime/hosts/selection/settings-host-scope'
 
 const mocks = vi.hoisted(() => ({
   copilotGetStatus: vi.fn(),

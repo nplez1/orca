@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { typedPathForHostOrRefuse } from '@/runtime/hosts/wsl/typed-wsl-host-path-refusal'
 import { useTranslate } from '@/i18n/use-translate'
 import { CreateProjectParentBrowser } from '@/components/sidebar/project-admission/create/CreateProjectLocationField'
 import {
@@ -141,12 +142,16 @@ function SetProjectLocationDialogBody({
     if (!setupPath.trim()) {
       return
     }
+    const path = typedPathForHostOrRefuse(setupPath.trim(), option.hostId)
+    if (path === null) {
+      return
+    }
     setIsSubmitting(true)
     try {
       const result = await setupProjectExistingFolder({
         projectId: option.projectId,
         hostId: option.hostId,
-        path: setupPath.trim(),
+        path,
         kind: setupKind,
         displayName: projectName
       })

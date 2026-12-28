@@ -1,5 +1,9 @@
 import { ipcMain } from 'electron'
 import { resolveNativeChatAppearanceSettings } from '../../shared/native-chat/settings/native-chat-appearance-settings'
+import {
+  APP_MENU_SELECTION_ACTION_METHODS,
+  isAppMenuSelectionAction
+} from '../../shared/ui-chrome/app-menu-selection-action'
 import { persistedUIValuesEqual } from '../../shared/collections/persisted-ui-equality'
 import { MAIN_WINDOW_KEY } from '../../shared/window-ownership/window-claims'
 import {
@@ -17,20 +21,18 @@ import type { WindowListUIStore } from '../window/window-list/window-list-metada
 import { scheduleRebuildAppMenu } from '../menu/app-menu-rebuild-scheduler'
 import type { Store } from '../persistence/loading-store/store'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
-import { isFeatureInteractionId } from '../../shared/feature-education/interactions/feature-interactions'
 import { isWslMoveWindowWriteHeld } from '../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
 import {
   isFullTrustRendererSender,
   type FullTrustRendererSender
 } from './renderer-requests/main-renderer-sender-trust'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
-import { activityMarkRegistryFor } from '../runtime/client/activity-marks/activity-mark-registry'
+import { applyMainWindowUIUpdate, registerSharedUiHandlers } from './shared-ui-handlers'
 import {
   onCommittedStoreTrustedOrcaHooks,
   updateStoreUIWithHookTrust,
   withCommittedStoreTrustedOrcaHooks
 } from '../runtime/client/mutate-trusted-orca-hooks'
-import type { ActivityMarkPatch } from '../../shared/agent-status/activity-marks/activity-mark-patch'
 
 const UI_JIRA_FILTER_IPC_CHANNELS = [
   'ui:getJiraQuickFilters',
@@ -127,7 +129,6 @@ export function registerUIHandlers(
   })
 
   ipcMain.handle('ui:set', async (event, args: Partial<PersistedUIState>) => {
-    // A window a WSL move rewrote under is stale until main reloads it.
     if (!isWslMoveWindowWriteHeld()) {
       const senderWindow = windowOfSender(event.sender)
       if (senderWindow && senderWindow.windowKey !== MAIN_WINDOW_KEY) {
@@ -160,35 +161,16 @@ export function registerUIHandlers(
         }
         return
       }
-      if (args.trustedOrcaHooks !== undefined) {
-        await updateStoreUIWithHookTrust(store, args)
-      } else {
-        store.updateUI(args)
-      }
-      if (args.appRailIntroSeen === true) {
-        await store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true })
-      }
-    } else if (args.appRailIntroSeen === true) {
-      throw new Error('Cannot record App rail intro while moving workspaces')
     }
+    await applyMainWindowUIUpdate(store, args)
   })
 
-  // The window's Activity marks go per key, so a paired device's change to another key is never overwritten.
-  ipcMain.handle('ui:patchActivityMarks', (_event, patch: ActivityMarkPatch, live?: unknown) => {
-    if (!isWslMoveWindowWriteHeld()) {
-      const liveKeys =
-        Array.isArray(live) && live.every((key) => typeof key === 'string') ? live : undefined
-      activityMarkRegistryFor(store).apply(patch, liveKeys)
-    }
-  })
+  registerSharedUiHandlers(store, ipcMain)
+  registerNativeUIHandlers()
+}
 
-  ipcMain.handle('ui:recordFeatureInteraction', (_event, id: unknown) => {
-    if (!isFeatureInteractionId(id)) {
-      throw new Error('invalid_feature_interaction_id')
-    }
-    return store.recordFeatureInteraction(id)
-  })
-
+/** Registers Store-free native paste and selection IPC handlers shared by main and backend modes. */
+export function registerNativeUIHandlers(): () => void {
   ipcMain.removeAllListeners('ui:performNativePaste')
   ipcMain.on('ui:performNativePaste', (event, payload?: { mode?: unknown }) => {
     if (!isFullTrustUIRenderer(event.sender)) {
@@ -207,7 +189,7 @@ export function registerUIHandlers(
   ipcMain.handle('ui:performNativeSelectionAction', (event, action: unknown): boolean => {
     try {
       if (
-        (action !== 'copy' && action !== 'select-all') ||
+        !isAppMenuSelectionAction(action) ||
         event.sender.isDestroyed() ||
         !isFullTrustUIRenderer(event.sender)
       ) {
@@ -217,16 +199,17 @@ export function registerUIHandlers(
       if (!window || window.isDestroyed() || window.webContents.isDestroyed()) {
         return false
       }
-      if (action === 'copy') {
-        window.webContents.copy()
-      } else {
-        window.webContents.selectAll()
-      }
+      window.webContents[APP_MENU_SELECTION_ACTION_METHODS[action]]()
       return true
     } catch {
       return false
     }
   })
+
+  return () => {
+    ipcMain.removeAllListeners?.('ui:performNativePaste')
+    ipcMain.removeHandler?.('ui:performNativeSelectionAction')
+  }
 }
 
 /** True for any full-trust app window renderer (main, workspace, project, tab). */

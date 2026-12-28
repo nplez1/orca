@@ -12,6 +12,8 @@ import type { RepoIcon } from '../../../../../shared/repository/appearance/repo-
 import { cn } from '@/lib/class-names'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { keyTokenFromInput } from '../../../../../shared/keybindings/input-key-identities'
+import { Badge } from '@/components/ui/badge'
+import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { AgentKanbanLaneCardList } from './AgentKanbanLaneCardList'
@@ -19,23 +21,10 @@ import { AgentDashboardToolbar } from './AgentDashboardToolbar'
 import { AgentTerminalDialog } from '../terminal-preview/AgentTerminalDialog'
 import { EMPTY_DASHBOARD_FILTERS, type DashboardFilters } from './agent-board-filtering'
 import './agent-board-transitions.css'
-import { translate } from '@/i18n/i18n'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { createDashboardBoardProjection, type DashboardLane } from './agent-board-projection'
 import { dashboardCardIndex } from '../snapshot/dashboard-card-changes'
-
-function bucketLabel(bucket: DashboardBucket, t: Translate = translate): string {
-  switch (bucket) {
-    case 'attention':
-      return t('dashboardPopout.bucket.attention', 'Needs You')
-    case 'working':
-      return t('dashboardPopout.bucket.working', 'Working')
-    case 'done':
-      return t('dashboardPopout.bucket.done', 'Done')
-    case 'idle':
-      return t('dashboardPopout.bucket.idle', 'Idle')
-  }
-}
+import { dashboardBucketLabel } from '@/components/dashboard/dashboard-bucket-label'
 
 function KanbanColumn({
   bucket,
@@ -55,7 +44,7 @@ function KanbanColumn({
   onOpenTerminal: (card: DashboardCard) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const label = bucketLabel(bucket, t)
+  const label = dashboardBucketLabel(bucket, t)
   // State, not a ref: the list's virtualizer must re-render once the parent scroller attaches.
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
 
@@ -106,6 +95,8 @@ type AgentKanbanBoardProps = {
   onAckAgent: (paneKey: string) => void
   /** Focuses the agent's pane. */
   onRevealAgent: (args: AgentRevealArgs) => void
+  /** Workspace of the agent open in the dialog; null once it closes or the board unmounts. */
+  onDialogWorktreeChange?: (worktreeId: string | null) => void
   /** When provided, renders a close control in the header. */
   onClose?: () => void
   onBrowserForeground?: () => void
@@ -119,6 +110,7 @@ export function AgentKanbanBoard({
   containerClassName = 'h-full w-full',
   onAckAgent,
   onRevealAgent,
+  onDialogWorktreeChange,
   onClose,
   onBrowserForeground,
   headerActions
@@ -192,6 +184,14 @@ export function AgentKanbanBoard({
       }
     )
   }, [snapshot.cards, openedCard])
+  const dialogWorktreeId = openedCard?.worktreeId ?? null
+  useEffect(() => {
+    if (dialogWorktreeId === null) {
+      return
+    }
+    onDialogWorktreeChange?.(dialogWorktreeId)
+    return () => onDialogWorktreeChange?.(null)
+  }, [dialogWorktreeId, onDialogWorktreeChange])
   const handleDialogOpenChange = useCallback((open: boolean) => {
     if (!open) {
       setOpenedCard(null)
@@ -225,15 +225,28 @@ export function AgentKanbanBoard({
       <div
         className={cn('relative flex flex-col bg-background text-foreground', containerClassName)}
       >
-        <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5 pr-[max(1rem,var(--window-controls-width,0px))]">
+        <div className="@container flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5 pr-[max(1rem,var(--window-controls-width,0px))]">
           <h1 className="text-[13px] font-semibold">{t('dashboardPopout.title', 'Agents')}</h1>
           <span className="text-[11px] text-muted-foreground">
             {t('dashboardPopout.total', '{{count}} total', {
               count: visibleCards.length
             })}
           </span>
+          {onClose ? (
+            <Badge variant="compactMuted" className="min-w-0 shrink @max-sm:hidden">
+              <span className="truncate">
+                {t('dashboardPopout.overWorkspace', 'Over your workspace')}
+              </span>
+            </Badge>
+          ) : null}
           {headerActions || onClose ? (
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {onClose ? (
+                <span className="mr-1 flex items-center gap-1 text-2xs text-muted-foreground @max-sm:hidden">
+                  <ShortcutKeyCombo keys={['Esc']} size="compact" />
+                  {t('dashboardPopout.escClose', 'Close')}
+                </span>
+              ) : null}
               {headerActions}
               {onClose ? (
                 <button

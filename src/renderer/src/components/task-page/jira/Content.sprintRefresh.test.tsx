@@ -11,7 +11,7 @@ import type { JiraBoardIssuePageRequest, JiraIssue } from '../../../../../shared
 import { buildJiraIssueWorkspaceAttachmentIndex } from '@/lib/work-items/jira/jira-issue-workspace-attachment'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { defaultJiraListColumnIds, visibleJiraListColumns } from './listing/jira-list-columns'
-import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
+import { jiraContentGroups } from '../../__mocks__/task-page-jira-content-groups'
 import { clearTaskPageJiraBoardCache } from '../../task-page-jira-board-cache'
 import { TaskPageJiraContent } from './Content'
 
@@ -75,12 +75,8 @@ const boardOverview = {
   sprints: [{ id: '88', name: 'October sprint', state: 'future' }]
 }
 
-function model(
-  setJiraRefreshNonce: () => void,
-  view: 'list' | 'board' = 'board'
-): TaskPageComposerActionsModel {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test supplies only the members this component reads.
-  return {
+function model(setJiraRefreshNonce: () => void, view: 'list' | 'board' = 'board') {
+  const flat = {
     settings: createGlobalSettingsFixture({
       defaultJiraBoard: { boardId: '42', siteId: 'site-1' }
     }),
@@ -132,7 +128,8 @@ function model(
     handleOpenOrUseJiraItem: vi.fn(),
     getJiraIssueWorkspaces: () => [],
     setJiraRefreshNonce
-  } as unknown as TaskPageComposerActionsModel
+  }
+  return jiraContentGroups(flat)
 }
 
 beforeEach(() => {
@@ -177,7 +174,7 @@ describe('TaskPageJiraContent sprint assignment refresh', () => {
     const setJiraRefreshNonce = vi.fn()
     render(
       <TooltipProvider>
-        <TaskPageJiraContent model={model(setJiraRefreshNonce)} />
+        <TaskPageJiraContent groups={model(setJiraRefreshNonce)} />
       </TooltipProvider>
     )
 
@@ -204,7 +201,7 @@ describe('TaskPageJiraContent sprint assignment refresh', () => {
     const setJiraRefreshNonce = vi.fn()
     render(
       <TooltipProvider>
-        <TaskPageJiraContent model={model(setJiraRefreshNonce, 'list')} />
+        <TaskPageJiraContent groups={model(setJiraRefreshNonce, 'list')} />
       </TooltipProvider>
     )
     expect(setJiraRefreshNonce).not.toHaveBeenCalled()

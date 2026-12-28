@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FileExplorerOperationGuard } from '../navigation/file-explorer-operation-owner'
+import type { FileExplorerOperationGuard } from '@/lib/files/explorer/file-explorer-operation-owner'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 
 type CopyHost = { existing: Set<string>; copyFailures: Error[]; copies: [string, string][] }

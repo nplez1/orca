@@ -35,19 +35,19 @@ import { registerFilesystemWatcherHandlers } from './filesystem-watcher-handlers
 import { stat } from 'node:fs/promises'
 import { subscribe as subscribeParcelWatcher } from '@parcel/watcher'
 import { createWslWatcher } from './filesystem-watcher-wsl'
-import { createDebouncedBatch } from './filesystem-watcher-batch-control'
+import { createDebouncedBatch } from '../../../filesystem/local-watchers/filesystem-watcher-batch-control'
 import {
   subscribeLocalPathIndexWatcher,
   unsubscribeLocalPathIndexWatcher
 } from './filesystem-watcher-local-subscription'
-import { getLocalWatcherRoot } from './filesystem-watcher-paths'
-import { watcherLifecycleState } from './filesystem-watcher-lifecycle-state'
+import { getLocalWatcherRoot } from '../../../filesystem/local-watchers/filesystem-watcher-paths'
+import { watcherLifecycleState } from '../../../filesystem/local-watchers/filesystem-watcher-lifecycle-state'
 import {
   MAX_PHYSICAL_WATCHER_CHILDREN,
   reserveWatcherChild,
   resetWatcherChildRegistryForTest,
   WatcherChildCapacityError
-} from '../watcher-process/child-lifecycle/parcel-watcher-child-registry'
+} from '../../../filesystem/watcher-process/child-lifecycle/parcel-watcher-child-registry'
 import { acquireWatcherRemovalGate } from '../../../workspaces/removal/watcher-removal-gate'
 
 type HandlerMap = Record<string, (_event: unknown, args: unknown) => unknown>

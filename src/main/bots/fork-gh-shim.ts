@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
-import { botsRootFolder } from './bot-home'
+import { botsRootFolder } from './workspaces/bot-home'
 
 /** The env key a bot's launch carries its shim folder in; `withBotLaunchToolsEnv` puts it on PATH. */
 export const BOT_GH_SHIM_DIR_ENV = 'ORCA_BOT_GH_SHIM_DIR'

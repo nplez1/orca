@@ -6,7 +6,7 @@ import {
   hostAcceptsIntegrationWrite,
   type HostOwnedIntegration
 } from '../../../../../shared/settings/host-owned-integrations'
-import type { SettingsHostScope } from '../../settings/host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import type { HostSettingsReply } from '../../settings/host-scope/use-host-setting'
 
 export const LOCAL_HOST_KEY = 'local'

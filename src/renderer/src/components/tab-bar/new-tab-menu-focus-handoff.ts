@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react'
-import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
+import { focusTerminalTabSurface } from '@/lib/pane-manager/pane-focus/focus-terminal-tab-surface'
 import { useAppStore } from '../../store'
 
 const NEW_TAB_MENU_TERMINAL_FOCUS_RETRY_MS = 50

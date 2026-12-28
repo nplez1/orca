@@ -10,7 +10,7 @@ import {
   toRuntimeExecutionHostId,
   toSshExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { WorkspaceDirectorySetting } from './WorkspaceDirectorySetting'
 
 vi.mock('@/components/sidebar/host-path-browser/RemoteFileBrowser', () => ({

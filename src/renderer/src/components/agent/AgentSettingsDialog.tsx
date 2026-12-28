@@ -23,7 +23,7 @@ import {
   isServerScope,
   resolveSettingsHostScope,
   settingsNavigationHostId
-} from '@/components/settings/host-scope/settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 import { getSettingsFocusedExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 

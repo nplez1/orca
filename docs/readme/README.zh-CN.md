@@ -18,7 +18,7 @@
   <sub>可与官方 Orca 并存安装 · <a href="https://github.com/nplez1/orca/releases/latest">下载最新的 Orca NP 构建</a> · <a href="#这个-fork-有何不同">查看有何不同 ↓</a></sub>
 </p>
 
-<h2 align="center">Bot，就在你的智能体 IDE 里。</h2>
+<h2 align="center">Bot，就在你的 ADE 里</h2>
 
 <p align="center">
   开源。一切都用你自己的：你的 Claude Code 或 Codex、你的本地或远程机器、你的工具。从 Slack 或手机发起请求。需要你时，只隔一个标签页。
@@ -278,6 +278,7 @@ VS Code 的编辑器，处处自动保存 — 把文件或图片直接拖入智�
   <a href="https://deepseek-harness.github.io/deepseek-harness/"><kbd><img src="../../src/shared/agent-icons/dsh.png" alt="DeepSeek Harness logo" width="16" valign="middle" /> DeepSeek Harness</kbd></a> &nbsp;
   <a href="https://zcode.z.ai/en/docs"><kbd><img src="../../src/shared/agent-icons/zcode.png" alt="ZCode logo" width="16" valign="middle" /> ZCode</kbd></a> &nbsp;
   <a href="https://opencode.ai/docs/cli/"><kbd><img src="https://www.google.com/s2/favicons?domain=opencode.ai&sz=64" alt="OpenCode logo" width="16" valign="middle" /> OpenCode</kbd></a> &nbsp;
+  <a href="https://agent.minimax.cn/download"><kbd><img src="../../src/shared/agent-icons/minimax-code.png" alt="MiniMax Code logo" width="16" valign="middle" /> MiniMax Code</kbd></a> &nbsp;
   <a href="https://ampcode.com/manual#install"><kbd><img src="https://www.google.com/s2/favicons?domain=ampcode.com&sz=64" alt="Amp logo" width="16" valign="middle" /> Amp</kbd></a> &nbsp;
   <a href="https://openclaude.gitlawb.com/"><kbd><img src="../../resources/openclaude-logo.png" alt="OpenClaude logo" width="16" valign="middle" /> OpenClaude</kbd></a> &nbsp;
   <a href="https://antigravity.google/docs/getting-started?tab=cli"><kbd><img src="https://www.google.com/s2/favicons?domain=antigravity.google&sz=64" alt="Antigravity logo" width="16" valign="middle" /> Antigravity</kbd></a> &nbsp;
@@ -298,6 +299,7 @@ VS Code 的编辑器，处处自动保存 — 把文件或图片直接拖入智�
   <a href="https://www.kimi.com/code/docs/en/kimi-code-cli/getting-started.html"><kbd><img src="https://www.google.com/s2/favicons?domain=moonshot.cn&sz=64" alt="Kimi logo" width="16" valign="middle" /> Kimi</kbd></a> &nbsp;
   <a href="https://kiro.dev/docs/cli/"><kbd><img src="https://www.google.com/s2/favicons?domain=kiro.dev&sz=64" alt="Kiro logo" width="16" valign="middle" /> Kiro</kbd></a> &nbsp;
   <a href="https://github.com/mistralai/mistral-vibe"><kbd><img src="https://www.google.com/s2/favicons?domain=mistral.ai&sz=64" alt="Mistral Vibe logo" width="16" valign="middle" /> Mistral Vibe</kbd></a> &nbsp;
+  <a href="https://docs.qoder.com/cli/overview"><kbd><img src="../../src/shared/agent-icons/qoder.png" alt="Qoder logo" width="16" valign="middle" /> Qoder</kbd></a> &nbsp;
   <a href="https://github.com/QwenLM/qwen-code"><kbd><img src="https://www.google.com/s2/favicons?domain=qwenlm.github.io&sz=64" alt="Qwen Code logo" width="16" valign="middle" /> Qwen Code</kbd></a> &nbsp;
   <a href="https://support.atlassian.com/rovo/docs/install-and-run-rovo-dev-cli-on-your-device/"><kbd><img src="https://www.google.com/s2/favicons?domain=atlassian.com&sz=64" alt="Rovo Dev logo" width="16" valign="middle" /> Rovo Dev</kbd></a> &nbsp;
   <kbd>+ 任何 CLI 智能体</kbd>
@@ -327,12 +329,7 @@ Orca NP 可与官方 Orca 并存安装，并通过本仓库的发布自动更新
 
 - **Orca NP 的 Issue 与想法：** 与本 fork 相关的问题请[提交 Issue](https://github.com/nplez1/orca/issues)。
 - **上游社区：** 本 fork 继承的部分由上游 Orca 的渠道覆盖 —— [Discord](https://discord.gg/fzjDKHxv8Q)、[X 上的 @orca_build](https://x.com/orca_build)，以及在官方 Orca 中同样可复现的 bug 请提交到[上游 Issue](https://github.com/stablyai/orca/issues)。
-- **上游微信群:** 扫码加入 Orca 社区微信群。
-
-  <img src="../assets/wechat-qr.png" alt="Orca 社区微信群二维码" width="160" />
-
-  如果群已满，请在 24 小时后再来看看。
-
+- **上游微信群:** [加入 Orca 社区微信群](https://orca.dev/wechat)。如果群已满，请在 24 小时后再来看看。
 - **文档：** [orca.dev/docs](https://orca.dev/docs) 是上游 Orca 的文档。
 - **支持我们：** 给本仓库点个 [Star](https://github.com/nplez1/orca) 以关注这个 fork，或给[上游](https://github.com/stablyai/orca)点 Star。
 

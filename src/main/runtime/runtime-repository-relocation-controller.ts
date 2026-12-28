@@ -15,7 +15,7 @@ import type { Repo } from '../../shared/repository/repo-types'
 import type { RuntimeWorktreePsSummary } from '../../shared/worktree/catalog/runtime-worktree-contracts'
 import type { RuntimeRepoRelocationResult } from '../../shared/repo-relocation-contracts'
 import { gitExecFileAsync } from '../git/command-runner/git-exec-file'
-import { invalidateAuthorizedRootsCache } from '../ipc/worktrees/removal/registered-worktree-roots-cache'
+import { invalidateAuthorizedRootsCache } from '../workspaces/authorized-roots/registered-worktree-roots-cache'
 import {
   isCheckoutOutsideProjectFolder,
   planPrimaryCheckoutRelocation,

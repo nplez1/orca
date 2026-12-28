@@ -1,7 +1,6 @@
 import { inCredentialFileOrder, credentialFileExists } from '../credentials/credential-file-io'
 import { mkdir, readFile, unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { adoptLegacyHomeStore } from '../home-directory-migration'
 import {
   CredentialDecryptionError,
   credentialFileHasContent,
@@ -9,9 +8,10 @@ import {
   writeCredentialFileAtomic,
   writeEncryptedCredential
 } from '../credentials/integration-credential-file'
-import type { BitbucketAuthMode } from '../../shared/bitbucket/bitbucket-credentials'
+import type { BitbucketAuthMode } from '#shared/bitbucket/bitbucket-credentials'
 import { readCredentialFileProtection } from '../credentials/credential-file-protection'
-import type { SecretAtRestProtection } from '../../shared/secure-storage/secret-at-rest-protection'
+import type { SecretAtRestProtection } from '#shared/secure-storage/secret-at-rest-protection'
+import { adoptLegacyHomeStore } from '../home-directory-migration'
 
 // Plaintext display metadata lets status reads avoid keychain prompts.
 export type BitbucketStoredMetadata = {
@@ -110,13 +110,6 @@ export async function hasStoredBitbucketCredential(): Promise<boolean> {
 
 export function getStoredBitbucketCredentialError(): string | null {
   return credentialError
-}
-
-// Without force, read memory only; forced decryption can throw CredentialDecryptionError.
-export async function loadStoredBitbucketSecret(
-  options: { force?: boolean } = {}
-): Promise<BitbucketStoredSecret | null> {
-  return inCredentialFileOrder(`${getSecretPath()}.mutation`, () => loadSecret(options))
 }
 
 export async function loadStoredBitbucketCredential(options: { force?: boolean } = {}): Promise<{
@@ -221,12 +214,4 @@ export async function clearStoredBitbucketCredential(): Promise<void> {
       credentialError = null
     }
   })
-}
-
-/** @internal - tests need a clean in-memory cache between cases. */
-export function _resetBitbucketCredentialCache(): void {
-  cachedMetadata = null
-  metadataLoadedFromDisk = false
-  cachedSecret = null
-  credentialError = null
 }

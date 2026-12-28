@@ -12,7 +12,10 @@ import {
   SettingsHostScopePicker,
   shouldShowSettingsHostScopePicker
 } from './SettingsHostScopePicker'
-import type { SettingsHostScope, SettingsHostScopeHost } from './settings-host-scope'
+import type {
+  SettingsHostScope,
+  SettingsHostScopeHost
+} from '@/runtime/hosts/selection/settings-host-scope'
 
 const SERVER_HOST_ID = toRuntimeExecutionHostId('server-a')
 const MERGED_SSH_HOST_ID = toSshExecutionHostId('builder')

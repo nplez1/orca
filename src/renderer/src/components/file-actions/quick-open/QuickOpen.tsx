@@ -17,8 +17,10 @@ import {
 } from '@/components/file-actions/file-path-cursor-tooltip'
 import {
   parseQuickOpenQueryTarget,
+  preferListedQuickOpenTarget,
   isQuickOpenAbsolutePath
 } from '../../../../../shared/quick-open/quick-open-query-target'
+import { errorMessage } from '../../../../../shared/errors/error-message'
 import { openQuickOpenFile } from './quick-open-file-navigation'
 import { rankQuickOpenFilesWithHistory } from './quick-open-history-ranking'
 import { useQuickOpenHistory } from '@/lib/files/search/quick-open-file-history'
@@ -92,11 +94,19 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
   const [selectedPath, setSelectedPath] = useState('')
   const worktreePath = workspaceFileRoot(activeWorktree)
   const history = useQuickOpenHistory(activeWorktreeId, worktreePath)
-  const { files, loading, searching, loadError, truncated } = useRuntimeFileListForWorktree({
+  const {
+    files,
+    loading: listing,
+    loadError,
+    truncated,
+    recentError,
+    hostSearch
+  } = useRuntimeFileListForWorktree({
     enabled: visible && !absoluteQuery && !isSymbolMode && !isDeferredSymbolMode,
     worktreeId: activeWorktreeId,
     query: parsedTarget.pathQuery,
-    recentPaths: history
+    recentPaths: history,
+    whenCapped: 'search-host'
   })
   const workspaceSymbols = useQuickOpenWorkspaceSymbols({
     enabled: visible && isSymbolMode,
@@ -106,7 +116,9 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
   })
 
   // Restore the opening surface because Radix trigger restoration is suppressed.
-  const { captureReturnFocus, skipReturnFocus } = useModalReturnFocus(visible)
+  const { captureReturnFocus, skipReturnFocus } = useModalReturnFocus(visible, {
+    preferCapturedElement: 'if-takes-typing'
+  })
 
   // Reset only on open; file-load/exclusion identity changes must not erase a typed query.
   const [previousVisible, setPreviousVisible] = useState(visible)
@@ -121,13 +133,10 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
     }
   }
 
-  const effectiveTarget = useMemo(() => {
-    const trimmed = deferredQuery.trim()
-    if (parsedTarget.pathQuery === trimmed) {
-      return parsedTarget
-    }
-    return files.includes(trimmed) ? { pathQuery: trimmed } : parsedTarget
-  }, [files, deferredQuery, parsedTarget])
+  const effectiveTarget = useMemo(
+    () => preferListedQuickOpenTarget(deferredQuery, parsedTarget, files),
+    [files, deferredQuery, parsedTarget]
+  )
   const filtered = useMemo(() => {
     if (isSymbolMode) {
       return []
@@ -135,8 +144,12 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
     if (absoluteQuery) {
       return [{ path: parsedTarget.pathQuery, score: 0 }]
     }
-    return rankQuickOpenFilesWithHistory(effectiveTarget.pathQuery, files, history, () =>
-      worktreeHostFoldsUnicodeSpellings(activeWorktreeId, worktreePath)
+    return rankQuickOpenFilesWithHistory(
+      effectiveTarget.pathQuery,
+      files,
+      history,
+      () => worktreeHostFoldsUnicodeSpellings(activeWorktreeId, worktreePath),
+      hostSearch?.matches
     )
   }, [
     isSymbolMode,
@@ -144,10 +157,17 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
     parsedTarget.pathQuery,
     effectiveTarget.pathQuery,
     files,
+    hostSearch?.matches,
     history,
     activeWorktreeId,
     worktreePath
   ])
+  const loading = listing || (hostSearch?.pending === true && filtered.length === 0)
+
+  const closeForOpenedFile = useCallback(() => {
+    skipReturnFocus()
+    closeModal()
+  }, [closeModal, skipReturnFocus])
 
   const handleSelect = useCallback(
     async (selectedPath: string) => {
@@ -163,14 +183,12 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
           worktreePath,
           effectiveTarget,
           deferredQuery,
-          interaction.assertCurrent
+          interaction.assertCurrent,
+          closeForOpenedFile
         )
-        interaction.assertCurrent()
-        skipReturnFocus()
-        closeModal()
       } catch (error) {
         if (interaction.isCurrent()) {
-          setOpenError(error instanceof Error ? error.message : String(error))
+          setOpenError(errorMessage(error))
         }
       } finally {
         interaction.finish()
@@ -183,8 +201,7 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
       deferredQuery,
       opening,
       begin,
-      closeModal,
-      skipReturnFocus
+      closeForOpenedFile
     ]
   )
 
@@ -194,10 +211,9 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
         return
       }
       openWorkspaceSymbolHit(hit, activeWorktreeId, workspaceSymbols.runtimeEnvironmentId)
-      skipReturnFocus()
-      closeModal()
+      closeForOpenedFile()
     },
-    [activeWorktreeId, closeModal, skipReturnFocus, workspaceSymbols.runtimeEnvironmentId]
+    [activeWorktreeId, closeForOpenedFile, workspaceSymbols.runtimeEnvironmentId]
   )
 
   const handleOpenChange = useCallback(
@@ -267,6 +283,11 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
         className="!h-9 !py-2"
       />
       <CommandList className="p-2">
+        {!isSymbolMode && recentError ? (
+          <div role="status" className="wrap-anywhere px-3 py-2 text-xs text-muted-foreground">
+            {recentError}
+          </div>
+        ) : null}
         {openError ? (
           <div role="alert" className="wrap-anywhere px-3 py-2 text-xs text-destructive">
             {openError}
@@ -300,7 +321,7 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
               </div>
             )
           })()
-        ) : searching ? null : filtered.length === 0 ? (
+        ) : filtered.length === 0 ? (
           <CommandEmpty>
             {t('auto.components.QuickOpen.74e2e1b3e4', 'No matching files.')}
           </CommandEmpty>
@@ -364,7 +385,7 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
           ? symbolQuery.trim().length >= 2 && !workspaceSymbols.loading
             ? `${workspaceSymbols.symbols.length}`
             : ''
-          : deferredQuery.trim() && !searching
+          : deferredQuery.trim()
             ? t('auto.components.QuickOpen.filesFound', '{{count}} files found', {
                 count: filtered.length,
                 defaultValue_one: '{{count}} file found'

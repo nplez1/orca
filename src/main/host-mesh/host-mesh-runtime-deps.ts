@@ -15,9 +15,9 @@ import {
   uniqueEnvironmentName
 } from '../../shared/remote-runtime/host-store/runtime-environment-store-operations'
 import { publishRuntimeEnvironmentCatalogChanged } from '../ipc/runtime-environments/catalog/runtime-environment-catalog-broadcast'
-import { invalidateRuntimeEnvironmentTransport } from '../ipc/runtime-environments/runtime-environments'
+import { invalidateRuntimeEnvironmentTransport } from '../runtime/environments/saved-runtime-environments'
 import { pairedRuntimeConnectionFromOffer } from '../../shared/remote-runtime/pairing/paired-runtime-connection'
-import { sendRemoteRuntimeRequestPreferringSharedControl } from '../ipc/runtime-environments/requests/runtime-environment-preferring-shared-control'
+import { sendRemoteRuntimeRequestPreferringSharedControl } from '../runtime/environments/requests/runtime-environment-preferring-shared-control'
 import { orcaHostKeyOf, selfLabel } from '../host-graph/host-graph-self-identity'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { isTailnetIPv4Address } from '../../shared/network/tailnet-address'

@@ -13,6 +13,7 @@ import {
   runtimeEnvironmentSupportsCapability
 } from '../rpc/compatibility/runtime-capability-proof'
 import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
+import { callRememberedRuntimeWrite } from '../rpc/calls/remembered-runtime-write'
 import { isRuntimeProviderSearchQueryWithinLimit } from '../issue-search/runtime-provider-search-bounds'
 import { getJiraRuntimeTarget, type RuntimeJiraSettings } from './runtime-jira-target'
 import { foldTextFieldsForTarget } from '../runtime-jira-text-fields'
@@ -36,7 +37,7 @@ export async function jiraCreateIssue(
     ? { ...args, customFields: folded.values, textFieldKeys: folded.textFieldKeys }
     : args
   return target.kind === 'environment'
-    ? callRuntimeRpc<JiraCreateIssueResult>(target, 'jira.createIssue', adjustedArgs, {
+    ? callRememberedRuntimeWrite<JiraCreateIssueResult>(target, 'jira.createIssue', adjustedArgs, {
         // Why above the host's own deadline: the host's verdict on a create it aborted
         // says the issue may exist, and the client's generic timeout would hide it.
         timeoutMs: JIRA_WRITE_RPC_TIMEOUT_MS
@@ -72,7 +73,7 @@ export async function jiraListAssignableUsersForTarget(
   }
   const args = { key, query, siteId: siteId ?? undefined, ...(strict ? { strict: true } : {}) }
   return target.kind === 'environment'
-    ? callRuntimeRpc<JiraUser[]>(target, 'jira.listAssignableUsers', args, { timeoutMs: 30_000 })
+    ? callRuntimeRpc(target, 'jira.listAssignableUsers', args, { timeoutMs: 30_000 })
     : window.api.jira.listAssignableUsers(args)
 }
 
@@ -118,6 +119,6 @@ export async function jiraSearchUsers(
   }
   const args = { query, siteId: siteId ?? undefined }
   return target.kind === 'environment'
-    ? callRuntimeRpc<JiraUser[]>(target, 'jira.searchUsers', args, { timeoutMs: 30_000 })
+    ? callRuntimeRpc(target, 'jira.searchUsers', args, { timeoutMs: 30_000 })
     : window.api.jira.searchUsers(args)
 }

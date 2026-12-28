@@ -1,9 +1,10 @@
-import type { TaskPageResumeRestorationModel } from './use-task-page-resume-restoration'
+import type { TaskPageGroups } from './task-page-groups'
+import { appStoreActions } from '@/store/actions'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { LinearTeam } from '../../../../shared/linear/workspace-types'
 import type { JiraProject } from '../../../../shared/jira/jira-types'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { jiraListProjects } from '@/runtime/jira/runtime-jira-client'
+import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { useAppStore } from '@/store'
 
 const EMPTY_JIRA_PROJECTS: JiraProject[] = []
@@ -15,21 +16,19 @@ type JiraProjectsSnapshot = {
   failed: boolean
 }
 
-export function useTaskPageProviderMetadata(model: TaskPageResumeRestorationModel) {
-  const {
-    providerRuntimeContextKey,
-    getCachedLinearTeams,
-    listLinearTeams,
-    linearConnected,
-    jiraConnected,
-    selectedLinearWorkspaceId,
-    selectedJiraSiteId,
-    taskSource,
-    linearTaskSourceContext,
-    jiraTaskSourceContext,
-    jiraTaskSourceScopeKey,
-    taskResumeApplied
-  } = model
+export function useTaskPageProviderMetadata(
+  groups: Pick<
+    TaskPageGroups,
+    'providerStatus' | 'accountScope' | 'sourceState' | 'sourceHosts' | 'resumeState'
+  >
+) {
+  const { providerRuntimeContextKey, linearConnected, jiraConnected } = groups.providerStatus
+  const { selectedLinearWorkspaceId, selectedJiraSiteId } = groups.accountScope
+  const { taskSource } = groups.sourceState
+  const { linearTaskSourceContext, jiraTaskSourceContext, jiraTaskSourceScopeKey } =
+    groups.sourceHosts
+  const { taskResumeApplied } = groups.resumeState
+  const { getCachedLinearTeams, listLinearTeams } = appStoreActions
   // Fetch all teams; the current issue window may contain only a subset.
   const [availableTeams, setAvailableTeams] = useState<LinearTeam[]>([])
   const [linearTeamsError, setLinearTeamsError] = useState(false)
@@ -162,28 +161,19 @@ export function useTaskPageProviderMetadata(model: TaskPageResumeRestorationMode
     jiraProjectsLoadingScopeKey === jiraProjectsScopeKey &&
     availableJiraProjects.length === 0
 
-  // Why: fetch GitLab Issues and MRs separately so errors stay isolated per tab (mirrors GitHub's split endpoints).
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every added field is assigned below before the model is returned.
-  const nextModel = model as typeof model & {
-    availableTeams: typeof availableTeams
-    linearTeamRefreshNonce: typeof linearTeamRefreshNonce
-    setLinearTeamRefreshNonce: typeof setLinearTeamRefreshNonce
-    linearTeamsError: typeof linearTeamsError
-    retryLinearTeams: typeof retryLinearTeams
-    availableJiraProjects: typeof availableJiraProjects
-    jiraProjectsLoading: typeof jiraProjectsLoading
-    jiraProjectsError: typeof jiraProjectsError
-    retryJiraProjects: typeof retryJiraProjects
+  return {
+    linearTeams: {
+      availableTeams,
+      setAvailableTeams,
+      setLinearTeamRefreshNonce,
+      linearTeamsError,
+      retryLinearTeams
+    },
+    jiraProjectList: {
+      availableJiraProjects,
+      jiraProjectsLoading,
+      jiraProjectsError,
+      retryJiraProjects
+    }
   }
-  nextModel.availableTeams = availableTeams
-  nextModel.linearTeamRefreshNonce = linearTeamRefreshNonce
-  nextModel.setLinearTeamRefreshNonce = setLinearTeamRefreshNonce
-  nextModel.linearTeamsError = linearTeamsError
-  nextModel.retryLinearTeams = retryLinearTeams
-  nextModel.availableJiraProjects = availableJiraProjects
-  nextModel.jiraProjectsLoading = jiraProjectsLoading
-  nextModel.jiraProjectsError = jiraProjectsError
-  nextModel.retryJiraProjects = retryJiraProjects
-  return nextModel
 }
-export type TaskPageProviderMetadataModel = ReturnType<typeof useTaskPageProviderMetadata>

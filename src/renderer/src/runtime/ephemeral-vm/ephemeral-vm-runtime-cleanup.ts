@@ -1,3 +1,8 @@
+import type {
+  EphemeralVmRuntimeRecord,
+  EphemeralVmWorkspaceDeletion
+} from '../../../../shared/remote-runtime/ephemeral-vm-store/ephemeral-vm-runtimes'
+import type { Worktree } from '../../../../shared/worktree/types'
 import {
   isRuntimeOwnedSshTargetId,
   toRuntimeExecutionHostId,
@@ -5,7 +10,6 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { composeWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
-import type { EphemeralVmRuntimeRecord } from '../../../../shared/remote-runtime/ephemeral-vm-store/ephemeral-vm-runtimes'
 import { refreshRuntimeEnvironmentCatalog } from '@/runtime/rpc/environment-revisions/runtime-environment-pairing-refresh'
 
 /** Destroy runtimes for removed workspaces and runtime-owned SSH targets. Share with project removal because SSH-mode main worktrees delete through that path; classify targets so callers purge only confirmed destruction. */
@@ -25,6 +29,11 @@ export type EphemeralVmCleanupSummary = {
   matchedRuntimeIds: string[]
 }
 
+type RuntimeMatchSubject = Pick<
+  EphemeralVmRuntimeRecord,
+  'workspaceId' | 'runtimeEnvironmentId' | 'sshTargetId'
+>
+
 /**
  * Which runtime records a deletion request names.
  *
@@ -36,7 +45,7 @@ function createRuntimeMatcher(args: {
   workspaceIds?: readonly string[]
   hostScopedWorkspaces?: readonly { workspaceId: string; executionHostId: ExecutionHostId }[]
   runtimeOwnedSshTargetIds?: readonly string[]
-}): (runtime: EphemeralVmRuntimeRecord) => boolean {
+}): (runtime: RuntimeMatchSubject) => boolean {
   const workspaceIdSet = new Set(args.workspaceIds ?? [])
   const sshTargetIdSet = new Set(
     (args.runtimeOwnedSshTargetIds ?? []).filter((id) => isRuntimeOwnedSshTargetId(id))
@@ -66,7 +75,61 @@ function createRuntimeMatcher(args: {
     (runtime.sshTargetId !== undefined && sshTargetIdSet.has(runtime.sshTargetId))
 }
 
+type VmOwner = Pick<
+  EphemeralVmRuntimeRecord,
+  'id' | 'workspaceId' | 'runtimeEnvironmentId' | 'sshTargetId' | 'cleanupStatus' | 'reclaimedAt'
+>
+
+// A re-pair can publish a new VM under the same host and workspace IDs before deletion returns.
+export async function captureWorkspaceVmOwners(workspaceId: string): Promise<VmOwner[]> {
+  const records = (await window.api.ephemeralVm?.listRuntimes?.(workspaceId)) ?? []
+  return records
+    .filter((record) => record.workspaceId === workspaceId)
+    .map(({ id, workspaceId, runtimeEnvironmentId, sshTargetId, cleanupStatus, reclaimedAt }) => ({
+      id,
+      workspaceId,
+      runtimeEnvironmentId,
+      sshTargetId,
+      cleanupStatus,
+      reclaimedAt
+    }))
+}
+
+export type PairedWorkspaceVmCleanup = {
+  owners: VmOwner[]
+  pendingHost: () => string | null
+  workspaceId: string
+  pairingRevision: () => number | null
+}
+
+type DeletedWorkspace = {
+  workspaceId: string
+  desktopWorktrees: () => readonly Pick<Worktree, 'id' | 'hostId' | 'isMainWorktree'>[]
+}
+
+function vmExecutionHostIds(vm: VmOwner): ExecutionHostId[] {
+  return [
+    ...(vm.runtimeEnvironmentId ? [toRuntimeExecutionHostId(vm.runtimeEnvironmentId)] : []),
+    ...(vm.sshTargetId ? [toSshExecutionHostId(vm.sshTargetId)] : [])
+  ]
+}
+
+function vmWorkspaceDeletion(
+  { workspaceId, desktopWorktrees }: DeletedWorkspace,
+  vm: VmOwner
+): EphemeralVmWorkspaceDeletion {
+  const vmHostIds = vmExecutionHostIds(vm)
+  const lastSeen = desktopWorktrees().find(
+    ({ id, hostId, isMainWorktree }) =>
+      !isMainWorktree && id !== workspaceId && vmHostIds.some((vmHostId) => vmHostId === hostId)
+  )
+  return { workspaceId, lastSeenWorkspaceId: lastSeen?.id }
+}
+
 export async function cleanupEphemeralVmRuntimesForDeleted(args: {
+  /** Workspace deletes only: keeps a VM not proven empty. Project removal destroys it. */
+  deletedWorkspace?: DeletedWorkspace
+  paired?: PairedWorkspaceVmCleanup
   workspaceIds?: readonly string[]
   /** Workspace owners whose same-id siblings on other hosts must survive. */
   hostScopedWorkspaces?: readonly {
@@ -84,7 +147,14 @@ export async function cleanupEphemeralVmRuntimesForDeleted(args: {
   const matchedRuntimeIds = new Set<string>()
   try {
     const matchesRequest = createRuntimeMatcher(args)
-    const runtimes = await window.api.ephemeralVm.listRuntimes()
+    let runtimes = args.paired?.owners ?? (await window.api.ephemeralVm.listRuntimes())
+    const pending = args.paired?.pendingHost()
+    if (pending && args.paired) {
+      const late = await captureWorkspaceVmOwners(args.paired.workspaceId).catch(() => [])
+      if (args.paired.pendingHost() === pending) {
+        runtimes = runtimes.concat(late.filter((row) => row.runtimeEnvironmentId === pending))
+      }
+    }
     const matchingRuntimes = runtimes.filter((runtime) => {
       if (!matchesRequest(runtime)) {
         return false
@@ -102,7 +172,16 @@ export async function cleanupEphemeralVmRuntimesForDeleted(args: {
     let releasedServer = false
     for (const runtime of matchingRuntimes) {
       try {
-        const cleaned = await window.api.ephemeralVm.cleanup({ runtimeId: runtime.id })
+        const cleaned = await window.api.ephemeralVm.cleanup({
+          runtimeId: runtime.id,
+          owner: args.paired
+            ? {
+                workspaceId: args.paired.workspaceId,
+                pairingRevision: args.paired.pairingRevision()
+              }
+            : undefined,
+          deletion: args.deletedWorkspace && vmWorkspaceDeletion(args.deletedWorkspace, runtime)
+        })
         // Why the returned record and not "it did not throw": the IPC answers a failed destroy
         // with the record itself, so only the status says whether the machine was released.
         if (cleaned.cleanupStatus === 'failed') {

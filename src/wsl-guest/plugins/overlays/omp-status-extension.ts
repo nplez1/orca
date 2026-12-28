@@ -4,6 +4,7 @@ import {
   isManagedPiExtensionInPlace,
   writeManagedPiExtension
 } from '../../../shared/managed-pi-extension-file'
+import { errorMessage } from '#shared/errors/error-message'
 
 export function writeRelayOmpStatusExtension(homeDir: string, source: string): string | null {
   const directory = join(homeDir, '.orca-relay', 'omp-managed-status-extension')
@@ -20,7 +21,7 @@ export function writeRelayOmpStatusExtension(homeDir: string, source: string): s
     return isManagedPiExtensionInPlace(written) ? path : null
   } catch (err) {
     process.stderr.write(
-      `[plugin-overlay] failed to write OMP managed status extension: ${err instanceof Error ? err.message : String(err)}\n`
+      `[plugin-overlay] failed to write OMP managed status extension: ${errorMessage(err)}\n`
     )
     return null
   }

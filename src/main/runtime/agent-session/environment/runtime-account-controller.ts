@@ -1,7 +1,6 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's disabled-provider filter threads through both snapshot paths, and splitting costs a permanent sync hunk. */
 import type { ClaudeAccountSwitchRunningSessions } from '../../../../shared/agent-accounts/claude/claude-account-switch-settings'
 import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
-import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
 import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
 import type {
   ClaudeAccountSelectedHandler,
@@ -185,41 +184,59 @@ export class RuntimeAccountController {
 
   dataAccountsSnapshot(
     provider?: ManagedDataAccountProvider
-  ): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
+  ): Pick<AccountsSnapshot, 'opencode' | 'devin' | 'muse'> {
     if (!hasAppEnvironment()) {
       return {}
     }
     const service = getManagedDataAccountService()
     const providers: readonly ManagedDataAccountProvider[] = provider
       ? [provider]
-      : ['opencode', 'devin']
-    const snapshot: Pick<AccountsSnapshot, 'opencode' | 'devin'> = {}
+      : ['opencode', 'devin', 'muse']
+    const snapshot: Pick<AccountsSnapshot, 'opencode' | 'devin' | 'muse'> = {}
     for (const each of providers) {
       snapshot[each] = service.list(each)
     }
     return snapshot
   }
 
-  addDataFromHome(
+  async addDataFromHome(
     provider: ManagedDataAccountProvider,
     sourceDataHome: string,
-    label: string
+    label: string,
+    sourceConfigHome?: string
   ): Promise<ManagedDataAccountsState> {
-    return getManagedDataAccountService().add(provider, sourceDataHome, label)
+    const state = await getManagedDataAccountService().add(
+      provider,
+      sourceDataHome,
+      label,
+      sourceConfigHome
+    )
+    if (provider === 'muse') {
+      this.services?.rateLimits.syncMuseAccountSelection(state.activeAccountId)
+    }
+    return state
   }
 
-  selectData(
+  async selectData(
     provider: ManagedDataAccountProvider,
     accountId: string | null
   ): Promise<ManagedDataAccountsState> {
-    return getManagedDataAccountService().select(provider, accountId)
+    const state = await getManagedDataAccountService().select(provider, accountId)
+    if (provider === 'muse') {
+      this.services?.rateLimits.syncMuseAccountSelection(state.activeAccountId)
+    }
+    return state
   }
 
-  removeData(
+  async removeData(
     provider: ManagedDataAccountProvider,
     accountId: string
   ): Promise<ManagedDataAccountsState> {
-    return getManagedDataAccountService().remove(provider, accountId)
+    const state = await getManagedDataAccountService().remove(provider, accountId)
+    if (provider === 'muse') {
+      this.services?.rateLimits.syncMuseAccountSelection(state.activeAccountId)
+    }
+    return state
   }
 
   async refreshForMobile(displayedAccounts?: readonly RuntimeTargetUsageProvider[]): Promise<void> {
@@ -227,8 +244,6 @@ export class RuntimeAccountController {
     const refresh = () =>
       Promise.allSettled([
         rateLimits.refresh(displayedAccounts),
-        // Keep the RPC within the mobile 30s timeout while the forced pass finishes and streams results.
-        withTimeout(rateLimits.fetchInactiveClaudeAccountsOnOpen(false, true), 10_000, undefined),
         rateLimits.fetchInactiveCodexAccountsOnOpen()
       ])
     // Only the phone's Refresh names its displayed accounts; the stream's fallback refresh does not.
@@ -240,7 +255,6 @@ export class RuntimeAccountController {
     const { rateLimits } = this.requireServices()
     await Promise.allSettled([
       rateLimits.refreshIfStale(),
-      rateLimits.fetchInactiveClaudeAccountsOnOpen(),
       rateLimits.fetchInactiveCodexAccountsOnOpen()
     ])
   }

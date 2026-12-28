@@ -102,6 +102,16 @@ function renderOpenReview({
       githubPR={githubPR}
       repo={repo}
       worktree={worktree}
+      actionState={{
+        merging: false,
+        setMerging: vi.fn(),
+        readying: false,
+        setReadying: vi.fn(),
+        stateUpdating: null,
+        setStateUpdating: vi.fn(),
+        actionError: null,
+        setActionError: vi.fn()
+      }}
       onRefreshReview={vi.fn().mockResolvedValue(undefined)}
     />
   )

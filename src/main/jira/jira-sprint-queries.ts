@@ -5,7 +5,12 @@ import { clearToken, getSingleClient, isAuthError } from './client'
 import { JIRA_AGILE_API, mapJiraSprint, mapJiraSprintField } from './jira-agile-api'
 import { JIRA_WHOLE_READ_DEADLINE_MS, withJiraQueuedDeadline } from './jira-read-failure'
 import { JiraRequestTimeoutError } from './jira-request-deadline'
-import { asRecord, fetchPagedRecords, type JiraRecord } from './jira-record-pages'
+import {
+  asRecord,
+  fetchPagedRecords,
+  type JiraPageRequest,
+  type JiraRecord
+} from './jira-record-pages'
 
 const SPRINT_PAGE_SIZE = 50
 // Only open sprints can receive issues: Jira rejects a move to a closed sprint.
@@ -36,6 +41,8 @@ export async function fetchBoardSprints(
   signal?: AbortSignal
 ): Promise<JiraSprint[]> {
   const encodedBoardId = encodeURIComponent(boardId)
+  const requestPage: JiraPageRequest = <T>(path: string): Promise<T> =>
+    jiraRequest<T>(entry, path, signal ? { signal } : {})
   const records = await fetchPagedRecords(
     entry,
     'values',
@@ -48,7 +55,7 @@ export async function fetchBoardSprints(
       return `${JIRA_AGILE_API}/board/${encodedBoardId}/sprint?${params.toString()}`
     },
     SPRINT_PAGE_SIZE,
-    signal ? { signal } : undefined
+    { requestPage }
   )
   return (
     records

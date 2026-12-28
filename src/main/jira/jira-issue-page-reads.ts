@@ -11,7 +11,12 @@ import { apiBasePath, jiraRequest, type JiraClientForSite } from './authenticate
 import { JiraApiError } from './jira-api-error'
 import { ISSUE_LIST_FIELDS, mapJiraIssue, type JiraAgileFieldIds } from './jira-issue-mapping'
 import { agileFieldIdList } from './jira-agile-fields'
-import { asFiniteNumber, resolveJiraPageIsLast, type JiraSearchResponse } from './jira-record-pages'
+import {
+  asFiniteNumber,
+  resolveJiraPageIsLast,
+  type JiraPageRequest,
+  type JiraSearchResponse
+} from './jira-record-pages'
 import { readFirstCloudProjectPage, readProjectsForClient } from './jira-project-queries'
 
 const PROJECTS_PER_QUERY = 100
@@ -59,7 +64,9 @@ async function resolveProjectChunkJql(
   if (!needsProjectChunkFanOut(entry, query)) {
     return null
   }
-  const projects = await readProjectsForClient(entry, signal, true)
+  const requestPage: JiraPageRequest = <T>(path: string): Promise<T> =>
+    jiraRequest<T>(entry, path, { signal })
+  const projects = await readProjectsForClient(entry, requestPage, true)
   const projectIds = uniqueProjectIds(projects)
   const presetJql = buildJiraPresetJql(query.filter, query.filters)
   const chunks: string[] = []

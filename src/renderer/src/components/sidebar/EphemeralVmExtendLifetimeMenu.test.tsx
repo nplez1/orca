@@ -9,7 +9,7 @@ import type { EphemeralVmRuntimeRecord } from '../../../../shared/remote-runtime
 import { EphemeralVmExtendLifetimeMenu } from './EphemeralVmExtendLifetimeMenu'
 import { formatEphemeralVmDeadline } from './ephemeral-vm-lease-presentation'
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 type CapturedTrigger = { children?: unknown; disabled?: boolean }
 type CapturedItem = { children?: unknown; disabled?: boolean; onSelect?: () => void }

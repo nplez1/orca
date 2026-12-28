@@ -1,3 +1,4 @@
+import { returnToLinkSourceOnClose } from '../navigation/browser-link-source-return'
 import { createBrowserLinkHostMatcher } from '../navigation/browser-link-owner'
 import {
   isExpectedRuntimeBrowserRoute,
@@ -130,7 +131,7 @@ export async function openWorkspaceBrowserTab(
   const availability = getClientCreationActionPolicy(state, request.workspaceId)['managed-browser']
   assertManagedBrowserEnabled(availability, presentation)
   const route =
-    getFixedWorkspaceOperationRoute(request.workspaceId) ??
+    getFixedWorkspaceOperationRoute(request.workspaceId, state) ??
     resolveWorktreeOperationRoute(state, request.workspaceId)
   if (!route) {
     throw hostUnavailableFailure(presentation.error, 'no active worktree route')
@@ -301,6 +302,10 @@ export async function openWorkspaceBrowserTabForLink(
       ...request,
       onLinkOutcome: (result) => {
         outcome = result
+        const sourceTabId = request.linkContext.linkIntent?.sourceTabId
+        if (result.status === 'opened' && sourceTabId) {
+          returnToLinkSourceOnClose(result.result, sourceTabId)
+        }
       }
     })
   } catch (error) {

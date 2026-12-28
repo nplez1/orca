@@ -3,7 +3,7 @@ import {
   HOST_SETTINGS_REPLICATION_RUNTIME_CAPABILITY,
   type HostSettingsReplicationApplyResult
 } from '../../shared/host-settings-replication'
-import { sendRemoteRuntimeRequestPreferringSharedControl } from '../ipc/runtime-environments/requests/runtime-environment-preferring-shared-control'
+import { sendRemoteRuntimeRequestPreferringSharedControl } from '../runtime/environments/requests/runtime-environment-preferring-shared-control'
 import { pairedRuntimeConnectionFromOffer } from '../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { resolveEnvironmentPairingOffer } from '../../shared/remote-runtime/host-store/runtime-environment-store'
 import { HOST_SETTINGS_CREDENTIAL_PORTS } from './host-settings-credential-ports'

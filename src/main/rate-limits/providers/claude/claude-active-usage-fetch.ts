@@ -1,5 +1,4 @@
 /* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 188 lines, budget 300); the fork's delta takes it to 314. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
-import { createHash } from 'node:crypto'
 import type {
   ProviderRateLimits,
   UsageRateLimitFailureKind,
@@ -15,8 +14,6 @@ import {
   resolveClaudeOAuthCredentialReadOptions
 } from './claude-oauth-credentials'
 import { fetchClaudeOAuthUsage } from './claude-oauth-usage-request'
-import { fetchClaudeResetGrants } from './claude-reset-grants'
-import { summarizeClaudeResetCredits } from '../../../../shared/agent-usage/rate-limits/claude-reset-grants'
 import { classifyClaudeOAuthUsageError } from './claude-usage-error-classification'
 import { OAuthUsageError } from './claude-oauth-usage-error'
 import type { ClaudeRateLimitFetchOptions } from './claude-usage-fetch-options'
@@ -33,9 +30,11 @@ import {
   openEndpointRetryAtMs,
   readActiveClaudeUsageFromProbe
 } from '../../fork/claude-active-usage-probe'
-import { resolveLoginShellEnvironment } from '../../../startup/shell-environment/login-shell-environment'
+import { resolveLoginShellEnvironment } from '../../../shell-environment/login-shell-environment'
 import { findCopiedSystemDefaultMismatch } from './claude-copied-system-default'
 import { claudeUsesNonSubscriptionAuth } from './claude-non-subscription-auth'
+import * as A from './claude-usage-admission'
+import * as H from './claude-usage-holds'
 
 const SIGN_IN_AGAIN = 'Sign in again to use this account.'
 
@@ -49,6 +48,14 @@ const PROBE_ANSWERS_FAILURE: ReadonlySet<UsageRateLimitFailureKind> = new Set([
   'rate-limited',
   'server'
 ])
+
+function emitAdmissionOutcome(
+  options: ClaudeRateLimitFetchOptions | undefined,
+  outcome: H.ClaudeUsageAdmissionOutcome,
+  retryAtMs?: number
+): void {
+  options?.onAdmissionOutcome?.(outcome, retryAtMs)
+}
 
 /**
  * Usage observes the account and never refreshes on a timer.
@@ -83,9 +90,19 @@ async function readActiveClaudeRateLimits(
   if (options?.signal?.aborted) {
     return abortedClaudeRateLimitResult()
   }
-  const credentials = await readClaudeOAuthCredentials(
-    resolveClaudeOAuthCredentialReadOptions(options?.authPreparation)
+  const [auth, prov] = [options?.authPreparation, options?.authPreparation?.provenance ?? 'system']
+  const [home, credOpts] = [
+    H.resolveClaudeUsageHomeKey(auth),
+    resolveClaudeOAuthCredentialReadOptions(auth)
+  ]
+  const credentials = await A.readClaudeCredentialsShared(
+    JSON.stringify(credOpts ?? null),
+    (s) => readClaudeOAuthCredentials(credOpts, s),
+    options?.signal
   )
+  if (!credentials || options?.signal?.aborted) {
+    return abortedClaudeRateLimitResult()
+  }
   const metadata = {
     credentialSource: credentials.source,
     authProvenance: options?.authPreparation?.provenance ?? 'system'
@@ -105,8 +122,15 @@ async function readActiveClaudeRateLimits(
       return abortedClaudeRateLimitResult()
     }
   }
-  if (options?.signal?.aborted) {
-    return abortedClaudeRateLimitResult()
+  const hold = H.checkClaudeRateLimitHold(home)
+  if (hold) {
+    emitAdmissionOutcome(options, 'cached-429-hold', hold.retryAtMs)
+    return makeClaudeUsageResult('error', hold.message, {
+      authProvenance: prov,
+      failureKind: 'rate-limited',
+      attemptedSources: ['oauth'],
+      retryAtMs: hold.retryAtMs
+    })
   }
   // System Default without login may be an API-key/non-Claude user, not a signed-out account.
   if (
@@ -204,67 +228,40 @@ async function readClaudeUsage(
       )
     }
   }
-  // An idle login's lapsed token stays rejected; re-sending it each pass draws an hour-long 429.
-  const hold =
-    options?.rejectedTokensByHome && options.authPreparation
+  const exp = options?.explicit === true
+  const sig = options?.signal
+  const home = H.resolveClaudeUsageHomeKey(options?.authPreparation)
+  const dig = H.hashClaudeUsageToken(token)
+  const proxy =
+    options?.authPreparation && options.authPreparation.runtime !== 'wsl'
       ? {
-          byHome: options.rejectedTokensByHome,
-          home: options.authPreparation.configDir,
-          fingerprint: createHash('sha256').update(token).digest('hex')
+          configDir: options.authPreparation.configDir,
+          networkProxySettings: options?.networkProxySettings
         }
-      : null
-  const rejection = hold?.byHome.get(hold.home)
-  if (
-    !options?.ignoreRejectedTokenHold &&
-    hold &&
-    rejection?.fingerprint === hold.fingerprint &&
-    Date.now() - rejection.rejectedAt < REJECTED_TOKEN_RETRY_MS
-  ) {
-    return usageErrorResult(rejection.error, credentials, metadata)
+      : undefined
+  const bRes = await A.admitClaudeRead({
+    k: home,
+    d: dig,
+    exp,
+    at: options?.requestedAt,
+    sig,
+    onFreshDenial: options?.onFreshDenial,
+    pace: options?.paceBeforeDispatch,
+    shouldCancelBeforeSend: options?.shouldCancelBeforeSend,
+    run: async (s, h) => {
+      const value = await fetchClaudeOAuthUsage(token, s, proxy, h, credentials.planType)
+      const ok = value.status === 'ok'
+      return s.aborted && !ok ? { kind: 'aborted' } : { kind: 'ok', value, cacheable: ok }
+    }
+  })
+  if (bRes.kind === 'aborted') {
+    return abortedClaudeRateLimitResult()
   }
-  try {
-    const authPreparation = options?.authPreparation
-    // A WSL guest's proxy address may not resolve from the Windows host.
-    const proxyAccount =
-      authPreparation && authPreparation.runtime !== 'wsl'
-        ? {
-            configDir: authPreparation.configDir,
-            networkProxySettings: options?.networkProxySettings
-          }
-        : undefined
-    const usage = await fetchClaudeOAuthUsage(token, options?.signal, proxyAccount)
-    if (usage.status !== 'ok') {
-      return usage
-    }
-    const claudeResetGrants =
-      options?.includeResetGrants !== false && authPreparation?.runtime !== 'wsl'
-        ? await fetchClaudeResetGrants(token, options?.signal, proxyAccount)
-        : null
+  if (bRes.kind !== 'ok') {
+    const error = bRes.error
+    emitAdmissionOutcome(options, bRes.outcome, bRes.retryAtMs)
     if (options?.signal?.aborted) {
       return abortedClaudeRateLimitResult()
-    }
-    return {
-      ...usage,
-      ...(credentials.planType ? { planType: credentials.planType } : {}),
-      ...(claudeResetGrants
-        ? {
-            claudeResetGrants,
-            rateLimitResetCredits: summarizeClaudeResetCredits(claudeResetGrants)
-          }
-        : {}),
-      usageMetadata: { ...usage.usageMetadata, ...metadata }
-    }
-  } catch (error) {
-    if (options?.signal?.aborted) {
-      return abortedClaudeRateLimitResult()
-    }
-    // Only a token past its stored expiry stays rejected; a valid token's 401 blip retries next pass.
-    if (
-      hold &&
-      (credentials.accessTokenExpiresAt ?? Infinity) <= Date.now() &&
-      classifyClaudeOAuthUsageError(error).failureKind === 'stale-token'
-    ) {
-      hold.byHome.set(hold.home, { fingerprint: hold.fingerprint, error, rejectedAt: Date.now() })
     }
     const classification = classifyClaudeOAuthUsageError(error)
     // fork-comment-ok: a refused token must not be handed to the probe; the refresh is what fixes the account.
@@ -291,7 +288,7 @@ async function readClaudeUsage(
           attemptedSources: ['oauth']
         })
       }
-      return usageErrorResult(error, credentials, metadata)
+      return usageErrorResult(error, credentials, metadata, bRes.retryAtMs)
     }
     // Why: a token this poll already spent is not spent again.
     if (refreshedAlready) {
@@ -305,6 +302,19 @@ async function readClaudeUsage(
       return refreshFailureResult(outcome, metadata)
     }
     return readClaudeUsage(outcome.accessToken, credentials, metadata, options, outcome.exchanged)
+  }
+  const usage = bRes.value
+  if (usage.status === 'ok' && options?.signal?.aborted) {
+    return abortedClaudeRateLimitResult()
+  }
+  emitAdmissionOutcome(options, bRes.outcome)
+  if (usage.status !== 'ok') {
+    return usage
+  }
+  return {
+    ...usage,
+    ...(credentials.planType ? { planType: credentials.planType } : {}),
+    usageMetadata: { ...usage.usageMetadata, ...metadata }
   }
 }
 
@@ -370,7 +380,8 @@ function refreshFailureResult(
 function usageErrorResult(
   error: unknown,
   credentials: ClaudeOAuthCredentialReadResult,
-  metadata: UsageRateLimitMetadata
+  metadata: UsageRateLimitMetadata,
+  explicitRetryAtMs?: number
 ): ProviderRateLimits {
   const { failureKind } = classifyClaudeOAuthUsageError(error)
   // fork-comment-ok: read as a lapsed login this branch would answer SIGN_IN_AGAIN; Claude renews
@@ -390,6 +401,7 @@ function usageErrorResult(
   }
   // Why: the 429 wait gates the poll, and both messages tell the user why usage is missing.
   const retryAfterMs = error instanceof OAuthUsageError ? error.retryAfterMs : null
+  const retryAtMs = explicitRetryAtMs ?? (retryAfterMs ? Date.now() + retryAfterMs : undefined)
   const message =
     (failureKind === 'rate-limited' || failureKind === 'missing-scope') &&
     error instanceof OAuthUsageError
@@ -399,7 +411,7 @@ function usageErrorResult(
     ...metadata,
     failureKind,
     attemptedSources: ['oauth'],
-    ...(retryAfterMs ? { retryAtMs: Date.now() + retryAfterMs } : {})
+    ...(retryAtMs !== undefined ? { retryAtMs } : {})
   })
 }
 
@@ -415,6 +427,3 @@ function canClaudeRenewLogin(
     !(error instanceof OAuthUsageError && /revoked/i.test(error.message))
   )
 }
-
-// Rare enough that a stale stored expiry still recovers without drawing a 429.
-const REJECTED_TOKEN_RETRY_MS = 60 * 60 * 1000

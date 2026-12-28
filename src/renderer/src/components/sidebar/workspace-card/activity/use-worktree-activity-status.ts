@@ -1,4 +1,6 @@
 import { useAppStore } from '@/store/index'
+import { SEAM_TAB_MAP_FIELDS } from '@/store/workspace-layout/seam-record-fields'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import { hasAwakeStructuredChat } from '@/store/slices/agent-status/structured-sessions/structured-chat-slept-at'
 import {
@@ -12,7 +14,7 @@ import {
   selectTerminalLayoutRootsForWorktree,
   selectRuntimePaneTitlesForWorktree
 } from './worktree-card-status-inputs'
-import { selectWorktreeAgentActivitySummary } from './worktree-agent-activity-summary'
+import { selectWorktreeAgentActivitySummary } from '@/store/slices/agent-status/projection/worktree-agent-activity-summary'
 import { selectStoppedWslDistro } from '@/runtime/hosts/wsl/wsl-host-stopped-status'
 import { selectWorkspaceRuntimeEnvironmentId } from '../../../../lib/workspace/ownership/workspace-runtime-environment'
 import { parseRemoteRuntimePtyId } from '../../../../../../shared/remote-runtime/remote-runtime-pty-id'
@@ -27,6 +29,7 @@ import {
   resolveQualifiedWorktreeExecutionOwner
 } from '@/lib/workspace/ownership/qualified-worktree-execution-owner'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { agentRowFields } from './worktree-agent-host-ownership'
 import { getSharedWorktreeAgentRowsSelector } from './worktree-agent-rows-projection'
 import {
   applyAgentPaneActivityFlags,
@@ -34,6 +37,23 @@ import {
   type AgentPaneActivityFlags
 } from '../../../../../../shared/worktree/row-display/worktree-status-rollup'
 import { isAgentStatusFresh } from '../../../../../../shared/agent-status/contracts/agent-status-freshness'
+
+const SEAM_BROWSER_TAB_FIELDS = ['browserTabsByWorktree'] as const
+export const worktreeActivityFields = [
+  ...agentRowFields,
+  SEAM_TAB_MAP_FIELDS[0],
+  ...SEAM_BROWSER_TAB_FIELDS,
+  'structuredChatSleptAtByPaneKey',
+  'paneForegroundAgentByPaneKey',
+  'runtimePaneTitlesByTabId',
+  'wslHostStatuses',
+  'setupRunningWorktreeIds'
+] as const
+export type WorktreeActivityInputs = Pick<AppState, (typeof worktreeActivityFields)[number]>
+
+// Keep the shared snapshot for all workspaces, including forced agent projection updates.
+export const subscribeWorktreeActivity = (listener: () => void): (() => void) =>
+  subscribeAppStoreKeys(worktreeActivityFields, listener)
 
 /** The Start card's rule: a pane with no server yet, or on the stopped one, ended with its distro. */
 function withoutStoppedHostPtys(
@@ -65,7 +85,10 @@ function hasStoppedWslHost(state: {
   return false
 }
 
-function selectStoppedWorktreeEnvironmentId(state: AppState, worktreeId: string): string | null {
+function selectStoppedWorktreeEnvironmentId(
+  state: WorktreeActivityInputs,
+  worktreeId: string
+): string | null {
   if (!hasStoppedWslHost(state)) {
     return null
   }
@@ -82,19 +105,19 @@ type StatusMemo = {
 
 // Carry only the workspaces read in the previous snapshot, regardless of how many were visible.
 let generation: {
-  state: AppState
+  state: WeakRef<WorktreeActivityInputs>
   byWorktreeId: Map<string, StatusMemo>
   carried: ReadonlyMap<string, StatusMemo> | undefined
 } | null = null
 
 export function selectWorktreeActivityStatus(
-  statusInputs: AppState,
+  statusInputs: WorktreeActivityInputs,
   worktreeId: string,
   hostId?: ExecutionHostId
 ): WorktreeStatus {
-  if (generation?.state !== statusInputs) {
+  if (generation?.state.deref() !== statusInputs) {
     generation = {
-      state: statusInputs,
+      state: new WeakRef(statusInputs),
       byWorktreeId: new Map(),
       carried: generation?.byWorktreeId
     }
@@ -112,7 +135,7 @@ export function selectWorktreeActivityStatus(
 /** What a workspace's terminal titles say before explicit agent rows rank over them: a failed hook on one
  *  pane outranks another tab's working title for the dot, but the work is still there. Same memo. */
 export function selectWorktreeTitleActivityStatus(
-  statusInputs: AppState,
+  statusInputs: WorktreeActivityInputs,
   worktreeId: string
 ): WorktreeStatus {
   selectWorktreeActivityStatus(statusInputs, worktreeId)
@@ -120,7 +143,7 @@ export function selectWorktreeTitleActivityStatus(
 }
 
 function resolveMemoizedStatus(
-  statusInputs: AppState,
+  statusInputs: WorktreeActivityInputs,
   worktreeId: string,
   memo: StatusMemo | undefined,
   hostId?: ExecutionHostId
@@ -213,7 +236,12 @@ function resolveMemoizedStatus(
     const ownedFlags = createAgentPaneActivityFlags()
     const now = Date.now()
     for (const { entry, state } of agents ?? []) {
-      if (state === entry.state && !entry.restoredUnconfirmed && isAgentStatusFresh(entry, now)) {
+      if (
+        state === entry.state &&
+        !entry.restoredUnconfirmed &&
+        !entry.paneSleep &&
+        isAgentStatusFresh(entry, now)
+      ) {
         applyAgentPaneActivityFlags(ownedFlags, entry)
       }
     }

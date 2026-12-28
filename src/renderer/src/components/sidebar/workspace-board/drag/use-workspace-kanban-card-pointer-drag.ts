@@ -1,5 +1,8 @@
+import { endWindowDrag } from '@/lib/workspace/ownership/window-drag-log'
 import { useCallback, useEffect, useRef } from 'react'
 import type React from 'react'
+import type { WindowDrop } from '@/lib/workspace/ownership/window-drop-answer'
+import { dropWorkspacesOutsideWindow } from '../../worktree-list/drag/sidebar-window-drop'
 import {
   CARD_SELECTOR,
   getCardDropTarget,
@@ -18,14 +21,17 @@ import {
   shouldIgnoreWorkspaceKanbanCardPointerDown,
   shouldStartWorkspaceKanbanCardPointerDrag
 } from './workspace-kanban-card-pointer-drag-start'
-
-const POINTER_DRAG_THRESHOLD = 5
-
+import type { WorkspaceKanbanCardDrag } from './workspace-kanban-card-drag-state'
+import {
+  useWorkspaceKanbanCardWindowDrop,
+  workspaceCopiesOfKeys
+} from './use-workspace-kanban-card-window-drop'
 import {
   resolveWorkspaceKanbanPointerDragSelection,
   type UseWorkspaceKanbanCardPointerDragParams
 } from './workspace-kanban-pointer-drag-selection'
-import type { WorkspaceKanbanCardPointerDragState } from './workspace-kanban-card-pointer-drag-state'
+
+const POINTER_DRAG_THRESHOLD = 5
 
 export function useWorkspaceKanbanCardPointerDrag({
   open,
@@ -42,8 +48,9 @@ export function useWorkspaceKanbanCardPointerDrag({
   isPointerDragActiveRef: React.MutableRefObject<boolean>
   onCardPointerDownCapture: (event: React.PointerEvent<HTMLElement>) => void
 } {
-  const dragRef = useRef<WorkspaceKanbanCardPointerDragState | null>(null)
+  const dragRef = useRef<WorkspaceKanbanCardDrag | null>(null)
   const isPointerDragActiveRef = useRef(false)
+  const windowDrop = useWorkspaceKanbanCardWindowDrop()
   const suppressClickUntilRef = useRef(0)
   const selectedWorktreeIdsRef = useRef(selectedWorktreeIds)
   const selectedWorktreesRef = useRef(selectedWorktrees)
@@ -70,11 +77,12 @@ export function useWorkspaceKanbanCardPointerDrag({
   }, [])
 
   const stopPointerDrag = useCallback(
-    (commit: boolean) => {
+    (commit: boolean, leaving?: WindowDrop) => {
       const state = dragRef.current
       if (!state) {
         return
       }
+      windowDrop.clear(leaving)
       const commitTarget =
         commit && state.started && boardRef.current
           ? resolveWorkspaceKanbanCardDropCommitTarget({
@@ -94,7 +102,7 @@ export function useWorkspaceKanbanCardPointerDrag({
         enabled: false
       })
       removeCardDropIndicator()
-      state.preview?.remove()
+      state.lifted?.preview.remove()
       setDragDocumentStyles(false)
       clearDragTarget()
 
@@ -118,11 +126,11 @@ export function useWorkspaceKanbanCardPointerDrag({
         })
       }
     },
-    [boardRef, clearDragTarget]
+    [boardRef, clearDragTarget, windowDrop]
   )
 
   const startPointerDrag = useCallback(
-    (state: WorkspaceKanbanCardPointerDragState) => {
+    (state: WorkspaceKanbanCardDrag) => {
       state.started = true
       isPointerDragActiveRef.current = true
       setDraggedCardsDragging({
@@ -130,14 +138,14 @@ export function useWorkspaceKanbanCardPointerDrag({
         worktreeIdentities: state.worktreeIdentities,
         enabled: true
       })
-      state.preview = createDragPreview(state)
+      state.lifted = createDragPreview(state)
       setDragDocumentStyles(true)
     },
     [boardRef]
   )
 
   const updatePointerDragTarget = useCallback(
-    (state: WorkspaceKanbanCardPointerDragState) => {
+    (state: WorkspaceKanbanCardDrag) => {
       const board = boardRef.current
       if (!board) {
         clearDragTarget()
@@ -185,7 +193,7 @@ export function useWorkspaceKanbanCardPointerDrag({
   }, [updatePointerDragTarget])
 
   const schedulePointerDragFrame = useCallback(
-    (state: WorkspaceKanbanCardPointerDragState) => {
+    (state: WorkspaceKanbanCardDrag) => {
       if (state.frameId !== null) {
         return
       }
@@ -215,6 +223,7 @@ export function useWorkspaceKanbanCardPointerDrag({
         return
       }
       event.preventDefault()
+      windowDrop.follow(event, state.copies, state.lifted)
       schedulePointerDragFrame(state)
     }
 
@@ -228,7 +237,16 @@ export function useWorkspaceKanbanCardPointerDrag({
       if (state.started) {
         event.preventDefault()
       }
-      stopPointerDrag(true)
+      const leaving =
+        (state.started && dropWorkspacesOutsideWindow(event, state.copies)) || undefined
+      stopPointerDrag(!leaving, leaving)
+    }
+
+    const handlePointerCancel = (event: PointerEvent): void => {
+      if (event.pointerId === dragRef.current?.pointerId) {
+        endWindowDrag('pointercancel')
+        stopPointerDrag(false)
+      }
     }
 
     const handleClick = (event: MouseEvent): void => {
@@ -240,22 +258,25 @@ export function useWorkspaceKanbanCardPointerDrag({
       event.stopImmediatePropagation()
     }
 
-    const handleBlur = (): void => stopPointerDrag(false)
+    const handleBlur = (): void => {
+      endWindowDrag('blur')
+      stopPointerDrag(false)
+    }
 
     document.addEventListener('pointermove', handlePointerMove, true)
     document.addEventListener('pointerup', handlePointerUp, true)
-    document.addEventListener('pointercancel', handlePointerUp, true)
+    document.addEventListener('pointercancel', handlePointerCancel, true)
     document.addEventListener('click', handleClick, true)
     window.addEventListener('blur', handleBlur)
     return () => {
       document.removeEventListener('pointermove', handlePointerMove, true)
       document.removeEventListener('pointerup', handlePointerUp, true)
-      document.removeEventListener('pointercancel', handlePointerUp, true)
+      document.removeEventListener('pointercancel', handlePointerCancel, true)
       document.removeEventListener('click', handleClick, true)
       window.removeEventListener('blur', handleBlur)
       stopPointerDrag(false)
     }
-  }, [open, schedulePointerDragFrame, startPointerDrag, stopPointerDrag])
+  }, [open, schedulePointerDragFrame, startPointerDrag, stopPointerDrag, windowDrop])
 
   const onCardPointerDownCapture = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
@@ -297,10 +318,9 @@ export function useWorkspaceKanbanCardPointerDrag({
         worktreeIds,
         worktreeIdentities,
         worktreeKeys,
+        copies: workspaceCopiesOfKeys(worktreeKeys),
         sourceCard: card,
-        preview: null,
-        previewOffsetX: 0,
-        previewOffsetY: 0,
+        lifted: undefined,
         started: false,
         frameId: null,
         latestDropTarget: null

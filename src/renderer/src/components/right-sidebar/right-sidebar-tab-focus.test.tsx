@@ -98,7 +98,9 @@ function PanelTabs(): React.JSX.Element {
   const [request] = useState(1)
   const { selectActivityTab } = useRightSidebarTabRouting({
     visibleItems,
-    isBotPage: false,
+    showsHomeTab: false,
+    isGroupHome: false,
+    groupMembers: [],
     activeFolderWorkspaceKey: null,
     pluginSystemEnabled: false,
     pluginFetchStatus: 'idle',

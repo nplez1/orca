@@ -1,17 +1,46 @@
 /* eslint-disable max-lines -- Why: the 2026-12-20 upstream merge's additions pushed this upstream-owned file past 300 lines. */
+import { getPluginHookPostSource } from '../../../agent-hooks/installation/scripts/plugin-hook-post-source'
 import { getPiAgentStatusPostQueueSourceLines } from './agent-status-post-queue-source'
 import { getPiAgentStatusToolInputCacheSourceLines } from './agent-status-tool-handlers-source'
 // Pi has no settings hook surface; install a self-contained extension that posts through the pane's Orca endpoint.
 import type { PiAgentKind } from '../../../../shared/agent-launch/catalog/pi-agent-kind'
 import { getPiAgentStatusHandlerSourceLines } from './agent-status-handler-source'
 import { getPiAgentStatusRuntimeDetectionSourceLines } from './agent-status-runtime-detection-source'
-import { getPiAgentStatusAsyncSubagentSessionModuleLines } from '../../agent-status-async-subagent-session-source'
 import { getPiAgentStatusWslCurlSourceLines } from './agent-status-wsl-curl-source'
 import { getPiSubagentSnapshotSourceLines } from './agent-status-subagent-roster-source'
 import { getPiAgentStatusScheduledWorkModuleLines } from '../../agent-status-scheduled-work-source'
 import { getPiAgentStatusScheduledWorkRosterLines } from '../../agent-status-scheduled-work-roster-source'
+import {
+  getPiAgentStatusComposerDraftPostLines,
+  getPiAgentStatusComposerDraftSourceLines
+} from './agent-status-composer-draft-source'
 
 export const ORCA_PI_AGENT_STATUS_EXTENSION_FILE = 'orca-agent-status.ts'
+
+const piSessionMetadata = [
+  'let sessionMetadata: Record<string, unknown> = {}',
+  'let runtimeOmpSessionMetadata: Record<string, unknown> = {}',
+  '',
+  'function updateSessionMetadata(ctx: unknown): void {',
+  '  const sessionManager = (ctx as { sessionManager?: { getSessionId?: () => unknown; getSessionFile?: () => unknown } } | null)?.sessionManager',
+  '  const sessionId = sessionManager?.getSessionId?.()',
+  '  const sessionFile = sessionManager?.getSessionFile?.()',
+  "  sessionMetadata = typeof sessionId === 'string' && sessionId ? {",
+  '    session_id: sessionId,',
+  "    ...(typeof sessionFile === 'string' && sessionFile ? { session_file: sessionFile } : {}),",
+  '  } : {}',
+  '}',
+  ''
+]
+
+export function getPiChatRosterExtensionSource(): string {
+  return [
+    'function isOmpRuntime(): boolean { return false }',
+    ...getPiSubagentSnapshotSourceLines(),
+    ...piSessionMetadata,
+    ...getPiAgentStatusHandlerSourceLines('pi', false)
+  ].join('\n')
+}
 
 /** Self-contained source runs inside Pi-family agents without Orca module imports. */
 export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): string {
@@ -19,19 +48,7 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
   const sessionMetadataSourceLines =
     kind !== 'omp'
       ? [
-          'let sessionMetadata: Record<string, unknown> = {}',
-          'let runtimeOmpSessionMetadata: Record<string, unknown> = {}',
-          '',
-          'function updateSessionMetadata(ctx: unknown): void {',
-          '  const sessionManager = (ctx as { sessionManager?: { getSessionId?: () => unknown; getSessionFile?: () => unknown } } | null)?.sessionManager',
-          '  const sessionId = sessionManager?.getSessionId?.()',
-          '  const sessionFile = sessionManager?.getSessionFile?.()',
-          "  sessionMetadata = typeof sessionId === 'string' && sessionId ? {",
-          '    session_id: sessionId,',
-          "    ...(typeof sessionFile === 'string' && sessionFile ? { session_file: sessionFile } : {}),",
-          '  } : {}',
-          '}',
-          '',
+          ...piSessionMetadata,
           'function updateRuntimeOmpSessionMetadata(ctx: unknown): void {',
           '  if (!isOmpRuntime()) return',
           '  const sessionManager = (ctx as { sessionManager?: { getSessionId?: () => unknown; getSessionFile?: () => unknown } } | null)?.sessionManager',
@@ -109,9 +126,11 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
   ]
 
   // Pi resumes by transcript; OMP resumes by session ID (#8962).
+  // Pi reads its input box when the body is built, so a queued post carries the latest reading.
+  const composerDraftPost = getPiAgentStatusComposerDraftPostLines(kind)
   const payloadLine =
     kind !== 'omp'
-      ? `    payload: { hook_event_name: hookEventName, ...(ompRuntime ? metadata : getPersistedSessionMetadata(metadata)), ...subagents, ...extra${kind === 'pi' ? ', ...scheduledWorkField' : ''} },`
+      ? `    payload: { hook_event_name: hookEventName, ...(ompRuntime ? metadata : getPersistedSessionMetadata(metadata)), ...subagents,${composerDraftPost.payloadField} ...extra${kind === 'pi' ? ', ...scheduledWorkField' : ''} },`
       : '    payload: { hook_event_name: hookEventName, ...metadata, ...subagents, ...extra },'
 
   // Read endpoint files after Orca restarts because PTY-spawn environment stays frozen.
@@ -124,10 +143,10 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     ...getPiAgentStatusToolInputCacheSourceLines(),
     ...getPiAgentStatusPostQueueSourceLines(kind),
     ...(kind === 'pi' ? ['let piUiPromptDepth = 0', 'let piTurnInFlight = false'] : []),
-    ...getPiAgentStatusAsyncSubagentSessionModuleLines(kind),
+    ...getPiAgentStatusComposerDraftSourceLines(kind),
     ...modelMetadataSourceLines,
     '',
-    ...getPiSubagentSnapshotSourceLines(),
+    ...getPiSubagentSnapshotSourceLines(kind),
     ...getPiAgentStatusScheduledWorkModuleLines(kind),
     ...getPiAgentStatusScheduledWorkRosterLines(kind),
     ...sessionMetadataSourceLines,
@@ -184,7 +203,7 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     '',
     ...getPiAgentStatusRuntimeDetectionSourceLines(kind),
     '',
-    'function post(hookEventName: string, extra: Record<string, unknown> = {}, final = false): void {',
+    'function enqueueStatusPost(hookEventName: string, extra: Record<string, unknown> = {}, final = false): void {',
     '  const ompRuntime = isOmpRuntime()',
     // Pin identity at event time because payload construction waits until delivery.
     '  const metadata = getPostSessionMetadata(ompRuntime)',
@@ -225,11 +244,13 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     '      fromOrdered: true,',
     '    }',
     '    enqueueOrderedPost(entry)',
-    '    postQueue.latestPost = entry',
+    "    if (hookEventName !== 'composer_draft') postQueue.latestPost = entry",
     '    drainPosts()',
     '    return',
     '  }',
     '  cancelPostRetry()',
+    '  // Only this post carries the prompt; send it ahead of the post that takes its slot.',
+    "  if (postQueue.pendingPost?.hookEventName === 'before_agent_start') enqueueOrderedPost({ ...postQueue.pendingPost, fromOrdered: true })",
     '  postQueue.pendingPost = {',
     '    revision: ++postQueue.postRevision,',
     '    attempts: 0,',
@@ -240,10 +261,12 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     '    metadata,',
     '    ompRuntime,',
     '  }',
-    '  postQueue.latestPost = postQueue.pendingPost',
+    '  // Typing must not erase a completion that Orca has not received.',
+    "  if (hookEventName !== 'composer_draft') postQueue.latestPost = postQueue.pendingPost",
     '  drainPosts()',
     '}',
     '',
+    ...getPluginHookPostSource(),
     'async function postOnce(',
     '  hookEventName: string,',
     '  extra: Record<string, unknown>,',
@@ -252,15 +275,17 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     '  final: boolean,',
     '  latest: boolean',
     '): Promise<void> {',
-    '  const coords = resolveHookCoords()',
     '  const paneKey = process.env.ORCA_PANE_KEY',
-    '  if (!coords.port || !coords.token || !paneKey) return',
+    '  if (!paneKey) return',
+    '  const coords = resolveHookCoords()',
+    '  if (!coords.port || !coords.token) return',
     // Why here and not at enqueue: a coalesced or retried post carries the inventory that is true now.
     ...(kind === 'pi' ? ['  const scheduledWorkField = piScheduledWorkField()'] : []),
     // Why: the endpoint watch republishes this snapshot, and reads it as the pane's own statement of
     // what it is doing — recorded on the attempt, because a failed delivery is what it has to answer.
     '  noteEndpointWatchAttempt(hookEventName, extra, metadata, ompRuntime, endpointKeyOf(coords), latest)',
     '  const url = `http://127.0.0.1:${coords.port}${resolveHookPath(ompRuntime)}`',
+    ...composerDraftPost.begin,
     '  const bodyWith = (subagents: Record<string, unknown>): string => JSON.stringify({',
     '    paneKey,',
     "    launchToken: process.env.ORCA_AGENT_LAUNCH_TOKEN || '',",
@@ -283,8 +308,7 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     '  })',
     '  try {',
     '    const response = await Promise.race([',
-    '      fetch(url, {',
-    "        method: 'POST',",
+    '      postToOrca(url, {',
     '        headers: {',
     "          'Content-Type': 'application/json',",
     "          'X-Orca-Agent-Hook-Token': coords.token,",
@@ -295,6 +319,7 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     '      timeoutPromise,',
     '    ])',
     "    if (!response.ok) throw new Error('Orca hook HTTP ' + response.status)",
+    ...composerDraftPost.delivered,
     "    const wantedHeader = response.headers?.get?.('x-orca-tool-hooks')",
     "    if (wantedHeader === '1') postQueue.pluginToolHooksWanted = true",
     "    else if (wantedHeader === '0') disablePluginToolHooks()",
@@ -310,8 +335,10 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     // Why again on the fallback: this path delivers too, and a promotion only on the loopback success
     // would leave the next re-check believing an already-published inventory is still owed.
     ...(kind === 'pi' ? ['    piScheduledWorkDelivered()'] : []),
+    ...composerDraftPost.delivered,
     '  } finally {',
     '    if (timeout) clearTimeout(timeout)',
+    ...composerDraftPost.end,
     '  }',
     '}',
     '',

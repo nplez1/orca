@@ -1,5 +1,5 @@
 import type { Event as WatcherEvent } from '@parcel/watcher'
-import { normalizeWatcherEventPath } from './filesystem-watcher-paths'
+import { normalizeWatcherEventPath } from '../../../filesystem/local-watchers/filesystem-watcher-paths'
 
 // Why: keep the last event per path in a flush window; delete→create emits both (delete cleans the subtree, create refreshes the parent), create→delete is dropped (§4.4)
 // unless a delete preceded that create, so the path existed before it (#59267).

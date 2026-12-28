@@ -8,7 +8,7 @@ import {
 import { browseRuntimeServerDirectory } from '@/runtime/files/reads/runtime-server-directory-browser'
 import { getCloneParentForHost } from '../../sidebar/project-admission/create/clone-defaults'
 import { HostFolderSettingRow } from './HostFolderSettingRow'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { useTranslate } from '@/i18n/use-translate'
 
 type RepoRootSettingProps = {

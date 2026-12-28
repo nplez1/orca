@@ -18,8 +18,8 @@ import {
   getWorkspaceReferenceRequest,
   getWorkspaceReferenceRuntimeVersion,
   type WorkspaceReferenceRequest
-} from '../sidebar/workspace-card/review/workspace-reference-details'
-import { canReadWorkspaceReferenceReview } from '../sidebar/workspace-card/review/workspace-reference-review-source'
+} from '@/lib/workspace/references/workspace-reference-details'
+import { canReadWorkspaceReferenceReview } from '@/lib/workspace/references/workspace-reference-review-source'
 
 /** The linked-review hint that names this entry's review to the host lookup.
  *

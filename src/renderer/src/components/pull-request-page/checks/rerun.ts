@@ -50,7 +50,7 @@ export async function rerunPullRequestChecks(args: {
       failedOnly: args.failedOnly,
       rerunGitHub: () =>
         args.runtimeHost
-          ? callRuntimeRpc<Awaited<ReturnType<typeof window.api.gh.rerunPRChecks>>>(
+          ? callRuntimeRpc(
               { kind: 'environment', environmentId: args.runtimeHost.environmentId },
               'github.rerunPRChecks',
               {

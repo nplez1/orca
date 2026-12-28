@@ -8,9 +8,10 @@ import type {
 } from '../../../../../../shared/sidebar-list/row-types'
 import type React from 'react'
 
+import type { BotWorkspaceTask } from '../../../../../../shared/bots/chat-tree/bot-chat-tree'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { WorkspaceStatus, Worktree } from '../../../../../../shared/worktree/types'
-import type { WorktreeCardPrDisplay } from '../review/worktree-card-pr-display'
+import type { WorktreeCardPrDisplay } from '@/lib/workspace/references/worktree-card-pr-display'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 
@@ -33,6 +34,8 @@ export type WorktreeCardProps = {
   revealHighlightTone?: 'default' | 'ai'
   selectedWorktrees?: readonly Worktree[]
   hideRepoBadge?: boolean
+  /** The project header above shows its offline WSL mark, so the card leaves it out. */
+  offlineMarkInHeader?: boolean
   hostContextLabel?: string
   pinnedFolderGroupName?: string
   /** Reuse the normal project badge for a nested child owned by another repo. */
@@ -45,6 +48,8 @@ export type WorktreeCardProps = {
   lineOwnerHostId?: ExecutionHostId
   /** A line under a bot's chat: a muted note after its name, such as "handed over". */
   lineNote?: string
+  /** A line under a bot's chat: its worker's task, which names it unless a person did. */
+  lineTask?: BotWorkspaceTask
   inPinnedSection?: boolean
   activationRowKey?: string
   renameRowKey?: string
@@ -67,7 +72,7 @@ export type WorktreeCardProps = {
     event: React.MouseEvent<HTMLElement>,
     worktree: Worktree
   ) => readonly Worktree[]
-  onAssignWorkspaceStatus?: (worktreeIds: readonly string[], status: WorkspaceStatus) => void
+  onAssignWorkspaceStatus?: (worktreeKeys: readonly string[], status: WorkspaceStatus) => void
   onCardDragStart?: (
     event: React.DragEvent<HTMLDivElement>,
     worktreeId: string,

@@ -6,7 +6,7 @@ import { getWorkspaceAttachmentKey } from '../../../../../../shared/workspace-at
 import { getProviderChecksOutcome } from '../../../../../../shared/source-control/checks/provider-check-summary'
 import type { WorkspaceAttachment } from '../../../../../../shared/worktree/types'
 import { ReviewIconWithMergeMarker } from './worktree-review-presentation'
-import { workspaceAttachmentLabel } from '../metadata/worktree-attachment-editing'
+import { workspaceAttachmentLabel } from '@/lib/workspace/references/worktree-attachment-editing'
 import {
   getHostedReviewMergeReadiness,
   hostedReviewMergeVerdictLabel
@@ -14,10 +14,9 @@ import {
 import {
   workspaceReferenceReview,
   type WorkspaceReferenceDetailsMap
-} from './workspace-reference-details'
+} from '@/lib/workspace/references/workspace-reference-details'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import '../activity/worktree-card-empty-inputs'
 import { checksLabel } from './workspace-review-check-label'
 const EMPTY_DETAILS: WorkspaceReferenceDetailsMap = {}
 

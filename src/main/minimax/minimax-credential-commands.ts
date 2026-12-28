@@ -20,10 +20,10 @@ import {
 } from '../credentials/saved-credential-readability'
 import { noteReplicatedCredentialChanged } from '../host-sync/host-settings-replication-service'
 import { clearMiniMaxSessionCookieJar } from '../rate-limits/providers/minimax/minimax-request-context'
-import { refreshAfterCredentialChange } from '../ipc/accounts/credential-change-rate-limit-refresh'
+import { refreshAfterCredentialChange } from '../rate-limits/service/credential-change-rate-limit-refresh'
 import { getMainHttpClient } from '../network/http-client'
 import type { RateLimitService } from '../rate-limits/service/rate-limit-service'
-import type { MiniMaxCredentialsStatus } from '../../shared/agent-accounts/usage-credentials/minimax-credentials-status'
+import type { MiniMaxCredentialsStatus } from '#shared/agent-accounts/usage-credentials/minimax-credentials-status'
 
 type UsageRefresher = Pick<RateLimitService, 'refresh' | 'invalidateMiniMaxCredentialState'>
 

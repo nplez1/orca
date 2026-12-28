@@ -4,7 +4,15 @@ import type {
   RuntimeRepoSearchRefs
 } from '../../shared/worktree/catalog/runtime-worktree-contracts'
 
-export function formatRepoList(result: RuntimeRepoList): string {
+type RepoListRow = Pick<
+  RuntimeRepoList['repos'][number],
+  'id' | 'displayName' | 'path' | 'hiddenAt'
+>
+
+export function formatRepoList(result: {
+  repos: RepoListRow[]
+  relocationRequiredRepoIds?: string[]
+}): string {
   if (result.repos.length === 0) {
     return 'No repos found.'
   }

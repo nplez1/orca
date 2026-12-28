@@ -26,6 +26,7 @@ import { AutomationBotAgentField } from './AutomationBotAgentField'
 import { AutomationBotEventsField } from './AutomationBotEventsField'
 import { openBotHomeTab, useBotThreadReplies } from '@/lib/bot-catalog'
 import { isSameBot, type BotRef } from '@/lib/bot-hosts'
+import { hostAnswersThreads } from '#shared/automation-event-triggers'
 import { botEventsHaveThreads } from '../../../../../shared/automations/bot-automation-target-edit'
 import { AutomationRunsField } from './AutomationRunsField'
 import { isCommandDraft } from './automation-draft-action'
@@ -233,7 +234,7 @@ export function AutomationEditorSettingsSidebar({
               />
             ) : null
           }
-          threadReplies={threadReplies}
+          threadReplies={threadReplies || hostAnswersThreads(saved?.on)}
           hasEventThread={botEventsHaveThreads(draft.eventsOnly === true, saved?.on ?? [])}
           onChange={(bot) => onDraftChange((current) => ({ ...current, bot }))}
         />

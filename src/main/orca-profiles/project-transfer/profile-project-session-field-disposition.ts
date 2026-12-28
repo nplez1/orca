@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 276 lines, budget 300); the fork's delta takes it to 392. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
-import type { WorkspaceSessionState } from '../../../shared/workspace-session/workspace-session-state-types'
+import type { WorkspaceSessionState } from '#shared/workspace-session/workspace-session-state-types'
 
 export type SessionFieldRepoRemovalDisposition =
   /** Delete map keys belonging to the repo. */
@@ -206,16 +206,6 @@ export const WORKSPACE_SESSION_FIELD_DISPOSITION = {
     onTransfer: 'notTransferred',
     onWorkspaceRemoval: 'ownerTabKey'
   },
-  desktopRelayOwnerByTabId: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'ownerTabKey'
-  },
-  desktopRelayAdoptionVersion: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'kept'
-  },
   lastVisitedAtByWorktreeId: {
     onRepoRemoval: 'prunedByOwnerKey',
     onTransfer: 'copiedByOwnerKey',
@@ -344,10 +334,6 @@ export const WORKSPACE_SESSION_HOST_SYNC_DISPOSITION = {
   activeGroupIdByWorktree: 'hostLocal',
   activeConnectionIdsAtShutdown: 'hostLocal',
   remoteSessionIdsByTabId: 'hostLocal',
-  // Why hostLocal, like `remoteSessionIdsByTabId`: main-owned bookkeeping about this desktop window's
-  // relay writes, which says nothing about the host it replicates to.
-  desktopRelayOwnerByTabId: 'hostLocal',
-  desktopRelayAdoptionVersion: 'hostLocal',
   lastVisitedAtByWorktreeId: 'hostLocal',
   tabListChangedAtByWorktree: 'hostLocal',
   defaultTerminalTabsAppliedByWorktreeId: 'hostLocal',

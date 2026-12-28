@@ -13,7 +13,7 @@ import {
   useGhForwarding,
   type GhForwardingView
 } from '@/lib/gh-event-forwarding'
-import { BotHowToAsk, HOW_TO_ASK_ESCAPED } from '../BotHowToAsk'
+import { BotHowToAsk, HOW_TO_ASK_ESCAPED } from '@/components/bots/connectors/BotHowToAsk'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import type { Bot } from '../../../../../shared/bot-types'
 import type {

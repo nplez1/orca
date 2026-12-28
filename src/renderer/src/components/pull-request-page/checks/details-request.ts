@@ -73,7 +73,7 @@ export function requestPullRequestCheckDetails(args: {
   const detailsRequest = loadCheckDetailsWithProviderFallback(args.check, () =>
     withGitHubCheckDetailsTimeout((signal) =>
       args.runtimeHost
-        ? callRuntimeRpc<Awaited<ReturnType<typeof window.api.gh.prCheckDetails>>>(
+        ? callRuntimeRpc(
             { kind: 'environment', environmentId: args.runtimeHost.environmentId },
             'github.prCheckDetails',
             {

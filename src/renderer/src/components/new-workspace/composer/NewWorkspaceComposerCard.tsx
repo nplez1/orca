@@ -34,12 +34,11 @@ import {
 } from './new-workspace-composer-card-props'
 import { toastHostConnectFailure } from './new-workspace-composer-host-connect-failure'
 import { getSshStatusLabel } from './new-workspace-composer-ssh-status'
-import { useNewWorkspaceComposerFileDrop } from './use-new-workspace-composer-file-drop'
-import { useComposerFileDragOver } from './use-composer-file-drag-over'
 import type { ProjectHostSetupProvisioning } from '../use-workspace-copy-target'
 import { getRunTargetCloneAvailability } from '../run-target-clone-availability'
 import { resolveRunTargetCloneUrl } from '../run-target-clone-url'
 import { resolveComposerProjectName } from '../composer-project-name'
+import { useOsFileDropOwner } from '@/lib/files/drop/use-os-file-drop-owner'
 import { appStoreActions } from '@/store/actions'
 
 // Lazy-load the project-location browser outside boot; warming shares this module entry with the click.
@@ -63,7 +62,6 @@ export default function NewWorkspaceComposerCard(
     containerClassName,
     contentClassName,
     composerRef,
-    onComposerNodeChange,
     nameInputRef,
     eligibleRepos,
     repoId,
@@ -86,12 +84,12 @@ export default function NewWorkspaceComposerCard(
   const projectOptions = props.projectOptions ?? EMPTY_PROJECT_OPTIONS
   const projectHostSetupOptions = props.projectHostSetupOptions ?? EMPTY_PROJECT_HOST_SETUP_OPTIONS
   const ephemeralVmRecipes = props.ephemeralVmRecipes ?? EMPTY_EPHEMERAL_VM_RECIPES
-  const { isFileDragOver, dragHandlers } = useComposerFileDragOver()
-  const attachDropOwner = useNewWorkspaceComposerFileDrop({
-    projectPath: props.selectedRepoPath,
-    hostId: selectedRepoExecutionHostId,
-    connectionId: props.selectedRepoConnectionId,
-    applyDrop: props.onNativeFileDrop
+  // Quick create has nowhere to show or send files, so it refuses them.
+  const dropOwnerRef = React.useRef<HTMLElement | null>(null)
+  const attachDropOwner = useOsFileDropOwner(dropOwnerRef, {
+    kind: 'files',
+    canAccept: false,
+    onFiles: () => {}
   })
   const openModal = appStoreActions.openModal
   const activeModal = useAppStoreKey('activeModal')
@@ -190,9 +188,8 @@ export default function NewWorkspaceComposerCard(
       if (composerRef) {
         composerRef.current = node
       }
-      onComposerNodeChange?.(node)
     },
-    [attachDropOwner, cancelNameInputFocusFrame, composerRef, onComposerNodeChange]
+    [attachDropOwner, cancelNameInputFocusFrame, composerRef]
   )
   const focusNameInput = React.useCallback((): void => {
     cancelNameInputFocusFrame()
@@ -300,15 +297,8 @@ export default function NewWorkspaceComposerCard(
       data-workspace-composer-root="true"
       data-workspace-composer-kind={workspaceComposerKind}
       data-sparse-preset-editing={sparseHasUnsavedChanges ? 'true' : undefined}
-      onDragEnter={dragHandlers.onDragEnter}
-      onDragLeave={dragHandlers.onDragLeave}
       className={cn(
         'flex min-h-0 min-w-0 flex-1 flex-col gap-1 rounded-md transition',
-        isFileDragOver &&
-          props.selectedRepoPath &&
-          selectedRepoExecutionHostId &&
-          props.onNativeFileDrop &&
-          'ring-2 ring-ring/30',
         containerClassName
       )}
     >

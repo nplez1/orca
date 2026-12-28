@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { actsForOwner } from '../../shared/bots/bot-acts-for'
-import type { BotActingTurn } from './bot-request-asker'
+import { actsForOwner } from '../../shared/bots/access/bot-acts-for'
+import type { BotActingTurn } from './access/bot-request-asker'
 import {
   botMailCallerOf,
   localOwnerAsker,

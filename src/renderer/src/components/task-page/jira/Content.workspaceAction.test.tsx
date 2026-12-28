@@ -11,7 +11,7 @@ import type { Worktree } from '../../../../../shared/worktree/types'
 import { buildJiraIssueWorkspaceAttachmentIndex } from '@/lib/work-items/jira/jira-issue-workspace-attachment'
 import { openJiraIssueWorkspace } from '@/lib/jira-issue-workspace-open'
 import { defaultJiraListColumnIds, visibleJiraListColumns } from './listing/jira-list-columns'
-import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
+import { jiraContentGroups } from '../../__mocks__/task-page-jira-content-groups'
 
 // Why: this pins the seam the helper tests cannot see — which handler Content wires
 // the list and the sheet to. A revert to the composer-opening handler would keep every
@@ -123,15 +123,14 @@ function model(
   handleOpenOrUseJiraItem: (issue: JiraIssue) => void
   getJiraIssueWorkspaces: (issue: JiraIssue) => readonly Worktree[]
   composerHandler: (issue: JiraIssue) => void
-  rendered: TaskPageComposerActionsModel
+  rendered: Parameters<typeof TaskPageJiraContent>[0]['groups']
 } {
   const handleUseJiraItem = vi.fn()
   const handleOpenOrUseJiraItem = vi.fn()
   const getJiraIssueWorkspaces = vi.fn(() => [])
   const composerHandler = vi.fn()
   const selectedIssue = issue()
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: TaskPage accumulates one model object across hooks; the test supplies only the members this component reads.
-  const rendered = {
+  const flat = {
     settings: view === 'board' ? createGlobalSettingsFixture() : null,
     jiraSelectedBoard: view === 'board' ? { siteId: 'site-1', boardId: '42' } : null,
     jiraStatus: { credentialError: null },
@@ -175,7 +174,8 @@ function model(
     handleOpenOrUseJiraItem,
     // Why supplied at all: it must not be the handler either surface is wired to.
     composerHandler
-  } as unknown as TaskPageComposerActionsModel
+  }
+  const rendered = jiraContentGroups(flat)
   return {
     handleUseJiraItem,
     handleOpenOrUseJiraItem,
@@ -203,22 +203,22 @@ describe('TaskPageJiraContent workspace action wiring', () => {
 
     render(
       <TooltipProvider>
-        <TaskPageJiraContent model={rendered} />
+        <TaskPageJiraContent groups={rendered} />
       </TooltipProvider>
     )
 
     expect(spies.list).toHaveBeenCalledWith(
       handleOpenOrUseJiraItem,
-      rendered.jiraIssueAttachmentIndex,
-      rendered.jiraTaskSourceContext,
-      rendered.jiraColumns,
+      rendered.composerActions.jiraIssueAttachmentIndex,
+      rendered.sourceHosts.jiraTaskSourceContext,
+      rendered.jiraView.jiraColumns,
       getJiraIssueWorkspaces,
       openJiraIssueWorkspace,
       handleUseJiraItem
     )
     expect(spies.sheet).toHaveBeenCalledWith(
       handleOpenOrUseJiraItem,
-      rendered.jiraIssueAttachmentIndex
+      rendered.composerActions.jiraIssueAttachmentIndex
     )
     expect(spies.list).not.toHaveBeenCalledWith(
       composerHandler,
@@ -239,7 +239,7 @@ describe('TaskPageJiraContent workspace action wiring', () => {
 
     render(
       <TooltipProvider>
-        <TaskPageJiraContent model={rendered} />
+        <TaskPageJiraContent groups={rendered} />
       </TooltipProvider>
     )
 
@@ -247,7 +247,7 @@ describe('TaskPageJiraContent workspace action wiring', () => {
     expect(spies.list).not.toHaveBeenCalled()
     expect(spies.sheet).toHaveBeenCalledWith(
       handleOpenOrUseJiraItem,
-      rendered.jiraIssueAttachmentIndex
+      rendered.composerActions.jiraIssueAttachmentIndex
     )
     expect(spies.sheet).not.toHaveBeenCalledWith(composerHandler, expect.anything())
   })

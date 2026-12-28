@@ -5,7 +5,7 @@
 import { randomBytes } from 'node:crypto'
 import { automationWebhookTrigger } from '../../../shared/automation-event-triggers'
 import type { Automation } from '../../../shared/automations/automation-definition'
-import type { LocalSignIns } from '../../../shared/bots/bot-connectors-view'
+import type { LocalSignIns } from '../../../shared/bots/connectors/bot-connectors-view'
 import { hookIdOfRule } from '../../../shared/connector-webhook-contract'
 import type { GhForwardHostState } from '../../../shared/rpc-contract/webhooks-params'
 import { webhookCallView } from '../webhook-call-file'

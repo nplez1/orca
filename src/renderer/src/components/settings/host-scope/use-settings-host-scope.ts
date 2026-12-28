@@ -11,7 +11,7 @@ import {
   resolveSettingsHostScope,
   type SettingsHostScope,
   type SettingsHostScopeHost
-} from './settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 
 /** The host Settings is showing. A web client is served by one host and cannot choose another. */
 export function useSettingsHostScope(args: {

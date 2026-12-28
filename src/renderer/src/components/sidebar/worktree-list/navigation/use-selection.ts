@@ -19,8 +19,9 @@ import {
   setVisibleWorktreeShortcutTargets
 } from '../listing/visible-worktrees'
 import { indexLineageFoldKeys } from '../grouping/same-branch-row-merge'
+import { useLatestHandler } from '@/lib/use-latest-handler'
 import { useListMultiSelection } from '@/lib/list-interaction/use-list-multi-selection'
-import { useReusedArrayIdentity } from '../listing/use-reused-array-identity'
+import { useReusedArrayIdentity } from '@/lib/list-interaction/use-reused-array-identity'
 import { useAppStore } from '@/store'
 import { focusActiveWorkspaceSurfaceFromSidebar } from './focus-workspace-surface'
 import { markSidebarListPointerFocus } from './list-pointer-focus'
@@ -81,7 +82,7 @@ export function useSidebarWorktreeSelection(args: {
     },
     [updateSelection]
   )
-  const updateSelectionForGesture = useCallback(
+  const updateSelectionForGesture = useLatestHandler(
     (event: React.MouseEvent<HTMLElement>, worktree: Worktree): boolean => {
       setFocusedKey(getWorktreeHostIdentity(worktree))
       const selectionOnly = updateSelection(event, worktree)
@@ -103,8 +104,7 @@ export function useSidebarWorktreeSelection(args: {
         }
       }
       return selectionOnly
-    },
-    [repoByWorktree, updateSelection]
+    }
   )
   const { selectedItems, setAllSelected } = selection
   const previousActiveRef = useRef(active)

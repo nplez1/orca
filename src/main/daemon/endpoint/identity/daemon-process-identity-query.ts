@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process'
-import { parseUtcLstart, psUtcEnvironment } from '../../../../shared/ps-lstart-time'
+import { parseUtcLstart, psUtcEnvironment } from '#shared/ps-lstart-time'
 
 const PS_IDENTITY_TIMEOUT_MS = 2_000
 

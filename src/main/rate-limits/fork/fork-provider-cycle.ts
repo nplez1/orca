@@ -9,7 +9,7 @@ import {
   trackSettledProviderResult,
   type SettledProviderResult
 } from '../service/service-sibling-provider-result'
-import { disabledUsageProviderSnapshot } from '../service/service-state'
+import { disabledUsageProviderSnapshot } from '../service/disabled-usage-snapshot'
 import { usageCredentialFingerprint } from './usage-credential-fingerprint'
 import type { DisableableUsageProviderId } from '../../../shared/usage-provider-enablement'
 import type {

@@ -28,6 +28,7 @@ export type LegacySendParams = {
 export type LegacyCheckParams = {
   terminal?: string
   run?: string
+  dispatch?: string
   unread?: boolean
   peek?: boolean
   all?: boolean

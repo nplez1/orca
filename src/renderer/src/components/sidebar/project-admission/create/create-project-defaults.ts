@@ -25,32 +25,6 @@ function isHomeOrcaRoot(pathValue: string, leaf: string): boolean {
 // setting derives from the same rule, so both live in one place.
 export { getDefaultRepoRootConvention as getDefaultCreateProjectParent } from '../../../../../../shared/host-repo-root'
 
-export function getCreateProjectDefaultParentAutoFill({
-  step,
-  createParent,
-  activeRuntimeEnvironmentId,
-  defaultParent,
-  createStepAutoFilled
-}: {
-  step: string
-  createParent: string
-  activeRuntimeEnvironmentId: string | null | undefined
-  defaultParent?: string
-  createStepAutoFilled: boolean
-}): { parent: string } | null {
-  if (step !== 'create' || createStepAutoFilled || createParent) {
-    return null
-  }
-  if (activeRuntimeEnvironmentId?.trim()) {
-    return null
-  }
-  const parent = defaultParent ?? ''
-  if (!parent) {
-    return null
-  }
-  return { parent }
-}
-
 export function formatCreateProjectParentSummary({
   parent,
   defaultParent,

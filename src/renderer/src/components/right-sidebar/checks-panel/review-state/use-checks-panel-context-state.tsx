@@ -10,6 +10,7 @@ import { selectReviewCacheEntry } from '../../source-control/review/review-cache
 import { selectWorkspaceReviewState, type ChecksPanelReview } from './checks-panel-review'
 import { useWorkspaceReviewSelection } from '../../use-workspace-review-selection'
 import { resolveChecksPanelShownReview } from '../shown-review'
+import { useHostedReviewActionState } from '../../hosted-review/provider-actions/use-hosted-review-action-state'
 import { clearPendingPRCommentAiAck } from '../comments/pr-comments-ai-launch-ack'
 import {
   buildGitHubPRRefreshStateClearToken,
@@ -21,93 +22,54 @@ import { isChecksPanelHardRefreshErrorType } from '../review-actions/checks-pane
 import type { PRInfo } from '../../../../../../shared/github/pull-requests/pull-request-types'
 import type { PRRefreshErrorType } from '../../../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
 
-type ChecksPanelContextStateInput = Pick<
-  ChecksPanelControllerState,
-  | 'activeWorktree'
-  | 'activeWorktreeId'
-  | 'branch'
-  | 'claimedCommentResolutionRef'
-  | 'commentResolutionLaunchAcceptedRef'
-  | 'conflictSummaryRefreshKeyRef'
-  | 'createPrInFlightRef'
-  | 'isPanelVisible'
-  | 'panelContextKey'
-  | 'panelContextKeyRef'
-  | 'pendingCommentResolutionRef'
-  | 'pollIntervalRef'
-  | 'prevChecksRef'
-  | 'refreshContextKeyRef'
-  | 'refreshInFlightRef'
-  | 'refreshRequestKeyRef'
-  | 'repo'
-  | 'settings'
-  | 'setAgentComposerState'
-  | 'setChecks'
-  | 'setChecksLoading'
-  | 'setCommentResolutionAckBusyNow'
-  | 'setComments'
-  | 'setCommentsLoading'
-  | 'setConflictDetailsRefreshing'
-  | 'setCreatePrError'
-  | 'setEditingTitle'
-  | 'setEmptyRefreshing'
-  | 'setGitStatusProbeErrorContextKey'
-  | 'setGitStatusRefreshNonce'
-  | 'setGitStatusSnapshot'
-  | 'setHardRefreshError'
-  | 'setHostedReviewCreationSnapshot'
-  | 'setIsCreatingPr'
-  | 'setIsPublishingBranch'
-  | 'setIsRefreshing'
-  | 'setTitleDraft'
-  | 'setTitleSaving'
-  | 'titleInputFocusTimerRef'
-  | 'gitStatusSnapshotRetryTimerRef'
->
-
-export function useChecksPanelContextState(model: ChecksPanelContextStateInput) {
+export function useChecksPanelContextState({
+  workspace,
+  panel,
+  checksRead,
+  commentsRead,
+  refreshState,
+  readTracking,
+  creation,
+  gitStatus,
+  agentLaunch,
+  title
+}: ChecksPanelControllerState) {
+  const { activeWorktree, activeWorktreeId, branch, ownerCopyHostId, repo, settings } = workspace
+  const { isPanelVisible, panelContextKey, panelContextKeyRef } = panel
+  const { setChecks, setChecksLoading } = checksRead
+  const { setComments, setCommentsLoading } = commentsRead
   const {
-    activeWorktree,
-    activeWorktreeId,
-    branch,
-    claimedCommentResolutionRef,
-    commentResolutionLaunchAcceptedRef,
     conflictSummaryRefreshKeyRef,
-    createPrInFlightRef,
-    isPanelVisible,
-    panelContextKey,
-    panelContextKeyRef,
-    pendingCommentResolutionRef,
-    pollIntervalRef,
-    prevChecksRef,
     refreshContextKeyRef,
     refreshInFlightRef,
     refreshRequestKeyRef,
-    repo,
-    settings,
-    setAgentComposerState,
-    setChecks,
-    setChecksLoading,
-    setCommentResolutionAckBusyNow,
-    setComments,
-    setCommentsLoading,
     setConflictDetailsRefreshing,
-    setCreatePrError,
-    setEditingTitle,
     setEmptyRefreshing,
+    setIsRefreshing
+  } = refreshState
+  const { pollIntervalRef, prevChecksRef } = readTracking
+  const {
+    createPrInFlightRef,
+    setCreatePrError,
+    setHardRefreshError,
+    setHostedReviewCreationSnapshot,
+    setIsCreatingPr
+  } = creation
+  const {
     setGitStatusProbeErrorContextKey,
     setGitStatusRefreshNonce,
     setGitStatusSnapshot,
-    setHardRefreshError,
-    setHostedReviewCreationSnapshot,
-    setIsCreatingPr,
     setIsPublishingBranch,
-    setIsRefreshing,
-    setTitleDraft,
-    setTitleSaving,
-    titleInputFocusTimerRef,
     gitStatusSnapshotRetryTimerRef
-  } = model
+  } = gitStatus
+  const {
+    claimedCommentResolutionRef,
+    commentResolutionLaunchAcceptedRef,
+    pendingCommentResolutionRef,
+    setAgentComposerState,
+    setCommentResolutionAckBusyNow
+  } = agentLaunch
+  const { setEditingTitle, setTitleDraft, setTitleSaving, titleInputFocusTimerRef } = title
   const clearTitleInputFocusTimer = useCallback((): void => {
     if (titleInputFocusTimerRef.current !== null) {
       clearTimeout(titleInputFocusTimerRef.current)
@@ -254,6 +216,10 @@ export function useChecksPanelContextState(model: ChecksPanelContextStateInput) 
       selection: reviewSelection,
       workspaceReview
     })
+  // Not panelContextKey: a background link or push-target write would drop an action still in flight.
+  const worktreeActionKey = `${ownerCopyHostId ?? ''}::${activeWorktreeId ?? ''}`
+  const reviewActionKey = `${worktreeActionKey}::${activeReview?.provider ?? ''}::${activeReview?.number ?? ''}`
+  const hostedReviewActionState = useHostedReviewActionState(reviewActionKey)
   const activeConflictReview = activeReview?.mergeable === 'CONFLICTING' ? activeReview : null
   const prRefreshState = useAppStore((s) =>
     prCacheKey
@@ -360,13 +326,10 @@ export function useChecksPanelContextState(model: ChecksPanelContextStateInput) 
   return {
     clearTitleInputFocusTimer,
     setChecksPanelContentRef,
-    prevPanelContextKey,
     prRefreshStateNow: Math.max(prRefreshStateNow, panelClockNow),
     isFolder,
     prCacheKey,
     hostedReviewCacheKey,
-    refreshContextKey,
-    prCacheEntry,
     pr,
     prCachedHasPR,
     hostedReview,
@@ -379,11 +342,13 @@ export function useChecksPanelContextState(model: ChecksPanelContextStateInput) 
     linkedAzureDevOpsPR,
     linkedGiteaPR,
     activeReview,
+    worktreeActionKey,
+    reviewActionKey,
+    hostedReviewActionState,
     activeGitLabReview,
     isGitLabReviewContext,
     activeConflictReview,
     prRefreshState,
-    rawPRRefreshState,
     prNumber,
     reviewSelection,
     showsPickedReview

@@ -27,7 +27,10 @@ export async function readLocalAdjacency(): Promise<HostGraphAdjacency> {
   const [environments, sshTargets, trustedHostKeys] = await Promise.all([
     readSafely<HostGraphOwnEdgeSources['environments']>(() => listEnvironments(root), []),
     readSafely<HostGraphOwnEdgeSources['sshTargets']>(() => listRegisteredSshTargets(), []),
-    readSafely<HostGraphOwnEdgeSources['trustedHostKeys']>(() => loadTrustedHostKeys(), [])
+    readSafely<HostGraphOwnEdgeSources['trustedHostKeys']>(
+      async () => (await loadTrustedHostKeys()).records,
+      []
+    )
   ])
   const connectedSshTargetIds = [
     ...sshTargets

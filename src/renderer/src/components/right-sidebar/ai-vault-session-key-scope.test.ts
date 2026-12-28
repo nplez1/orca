@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest'
 import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
-import { aiVaultSessionKeyScopePaths } from './ai-vault/session-list/ai-vault-session-limit'
+import { aiVaultSessionKeyScopePaths } from '@/lib/agent-session/history/ai-vault-session-limit'
 import {
   cacheAiVaultSessionList,
   readCachedAiVaultSessionList
-} from './ai-vault/scanning/ai-vault-session-list-request'
-import { aiVaultSessionResultCacheKey } from './ai-vault/scanning/ai-vault-session-result-cache'
+} from '@/lib/agent-session/history/ai-vault-session-list-request'
+import { aiVaultSessionResultCacheKey } from '@/lib/agent-session/history/ai-vault-session-result-cache'
 
 function session(sessionId: string): AiVaultSession {
   return {

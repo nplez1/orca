@@ -1,11 +1,11 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its budget; the fork's stalled-deadline kill rides upstream's capture path, and splitting costs a permanent sync hunk. */
 import { execFile, type ChildProcess } from 'node:child_process'
 import { recordSubprocessSpawn } from '../../../diagnostics/main-thread-churn-probe'
-import { endSubprocessStdin } from '../../../../shared/process-streams/subprocess-stdin-write'
+import { endSubprocessStdin } from '#shared/process-streams/subprocess-stdin-write'
 import { createPosixGroupTermination } from '@orca/process-host/posix-group-termination'
 import { nativeExecutableResolver } from '@orca/process-host/native-executable-resolution'
 import { spawnNativeProcess } from '@orca/process-host/native-process-spawn'
-import { resolveSelectedLocalCommand } from '../../../ipc/command-path/command-path-resolver'
+import { resolveSelectedLocalCommand } from '../../../command-path/command-path-resolver'
 import { createAbortError } from './abort-error'
 import { endAbandonedWorkerChild, killSpawnedCommandTree } from './spawned-command-tree-kill'
 import { DEFAULT_GIT_MAX_BUFFER } from '../git-exec-options'
@@ -217,7 +217,7 @@ export function execFileCapture(
           if (settled) {
             return
           }
-          if (options.canStart?.() === false) {
+          if (options.canStart?.() === false || options.canDispatch?.() === false) {
             reportChildTerminated()
             finish(createAbortError())
             return
@@ -232,7 +232,7 @@ export function execFileCapture(
             )
           )
         } else {
-          if (options.canStart?.() === false) {
+          if (options.canStart?.() === false || options.canDispatch?.() === false) {
             reportChildTerminated()
             finish(createAbortError())
             return

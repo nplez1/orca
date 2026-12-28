@@ -8,7 +8,7 @@ import {
   type GhAccountBinding
 } from '../../../shared/github/accounts/account-binding'
 import { createGhBoundAccountUnavailableError } from '../accounts/gh-bound-account-errors'
-import { botsRootFolder } from '../../bots/bot-home'
+import { botsRootFolder } from '../../bots/workspaces/bot-home'
 import { hasAppEnvironment, getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { resolvePathEnvKey } from '../../pty/environment/windows-path-segment-merge'
 import { readGithubAppCredentials } from './github-app-credentials'

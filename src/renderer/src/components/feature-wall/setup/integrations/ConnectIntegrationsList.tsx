@@ -28,7 +28,7 @@ import {
   IntegrationCardGroup,
   IntegrationCardPresentationProvider
 } from '@/components/integrations/presentation/integration-card-presentation'
-import type { SettingsHostScope } from '@/components/settings/host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { useSettingsHostScope } from '@/components/settings/host-scope/use-settings-host-scope'
 import {
   SettingsHostScopePicker,

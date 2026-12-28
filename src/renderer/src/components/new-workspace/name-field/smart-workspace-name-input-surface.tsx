@@ -39,7 +39,7 @@ export function renderSmartWorkspaceNameInput(
     setEmojiCursor,
     applyEmojiReplacement,
     completeEmojiShortcode,
-    onValueChange,
+    handleInputValueChange,
     jiraSource,
     placeholder,
     jiraStatusId,
@@ -189,7 +189,7 @@ export function renderSmartWorkspaceNameInput(
           }
           // A pending emoji caret frame would otherwise yank the caret back mid-typing.
           cancelLocalInputFocusFrame()
-          onValueChange(nextValue)
+          handleInputValueChange(nextValue)
           setEmojiCursor(nextCursor)
           openSourcePopover()
         }}
@@ -203,7 +203,7 @@ export function renderSmartWorkspaceNameInput(
             return
           }
           event.preventDefault()
-          onValueChange(pasted)
+          handleInputValueChange(pasted, true)
           openSourcePopover()
         }}
         onFocus={(event) => {

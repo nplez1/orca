@@ -1,17 +1,21 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { fileExplorerOwnerReadOnly } from '../tree/file-explorer-types'
+import { fileExplorerOwnerReadOnly } from '@/lib/files/explorer/file-explorer-types'
 import { basename, dirname, joinPath } from '@/lib/path'
 import {
   EditorPathMoveRetargetError,
   executeOpenEditorPathMove
 } from '@/lib/editor/file-operations/execute-open-editor-path-move'
 import { runtimePathExists } from '@/runtime/files/metadata/runtime-file-metadata-client'
-import { commitFileExplorerOp, getFileExplorerHistoryMark } from './fileExplorerUndoRedo'
-import type { FileExplorerOperationOwner } from '../tree/file-explorer-types'
-import { captureFileExplorerOperationGuard } from '../navigation/file-explorer-operation-owner'
+import {
+  commitFileExplorerOp,
+  startFileExplorerOp
+} from '@/lib/files/explorer/fileExplorerUndoRedo'
+import type { FileExplorerOperationOwner } from '@/lib/files/explorer/file-explorer-types'
+import { captureFileExplorerOperationGuard } from '@/lib/files/explorer/file-explorer-operation-owner'
 import { classifyMoveDestination } from './file-explorer-move-copy-paths'
 import { fileExplorerGuardContext } from './file-explorer-copy-into-dir'
+import { awaitUndoAfterFileOperation } from './undo-after-file-operation'
 import { translate } from '@/i18n/i18n'
 
 export function extractIpcErrorMessage(err: unknown, fallback: string): string {
@@ -86,11 +90,13 @@ export async function moveFileExplorerPath(
     return { status: 'skipped' }
   }
 
+  const started = startFileExplorerOp()
+  awaitUndoAfterFileOperation()
   try {
-    const historyMark = getFileExplorerHistoryMark()
     const operationGuard = captureFileExplorerOperationGuard(activeWorktreeId, operationOwner)
     const context = fileExplorerGuardContext(operationGuard, activeWorktreeId, worktreePath)
     if (await runtimePathExists(context, newPath)) {
+      started.end()
       return { status: 'failed', message: pathCollisionMessage(fileName) }
     }
     operationGuard.assertCurrent()
@@ -101,7 +107,7 @@ export async function moveFileExplorerPath(
       worktreeId: activeWorktreeId,
       worktreePath
     })
-    commitFileExplorerOp(historyMark, {
+    commitFileExplorerOp(started, {
       undo: async () => {
         operationGuard.assertCurrent()
         await executeOpenEditorPathMove({
@@ -125,7 +131,9 @@ export async function moveFileExplorerPath(
         await Promise.all([refreshDir(sourceDir), refreshDir(destDir)])
       }
     })
+    started.end()
   } catch (err) {
+    started.end()
     return { status: 'failed', message: describeMoveFailure(err, fileName) }
   }
   await Promise.all([refreshDir(sourceDir), refreshDir(destDir)]).catch(() => {})

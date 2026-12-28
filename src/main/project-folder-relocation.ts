@@ -21,7 +21,7 @@ import type { Repo } from '../shared/repository/repo-types'
 import { areWorktreePathsEqual } from '../shared/worktree-path-comparison'
 import { getRepoMainWorktreeId } from '../shared/worktree/id'
 import { getRuntimePathOps, sanitizeWorktreeName } from './ipc/project-folder-placement'
-import { computeWorkspaceRoot, getWorktreePathSettings } from './ipc/worktrees/paths/worktree-logic'
+import { computeWorkspaceRoot, getWorktreePathSettings } from './workspaces/paths/worktree-logic'
 
 export type RelocationSkipReason =
   | 'not-project-folder-layout'

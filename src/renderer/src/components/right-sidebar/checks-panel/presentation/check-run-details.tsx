@@ -1,7 +1,6 @@
 import React from 'react'
 import { LoaderCircle, PanelRight, RefreshCw, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import { cn } from '@/lib/class-names'
 import { JENKINS_INTEGRATION_SETTINGS_TARGET_ID } from '@/components/settings/navigation/settings-navigation-types'
 import type { GitLabProjectRef } from '../../../../../../shared/gitlab/gitlab-types'
@@ -12,16 +11,16 @@ import { CheckJobLogTail } from '../logs/check-job-log-tail'
 import { CheckStepOutcomeIcon } from '@/components/check-step-outcome-icon'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useDelayedFlag } from '@/hooks/use-delayed-flag'
-import { checkJobIdentities } from '@/components/editor/check-details/reading/check-details-reading-cache'
+import { checkJobIdentities } from '@/lib/editor/view-state/check-details-reading-cache'
 import { resolveStepOutcome } from '../../../../../../shared/source-control/checks/pr-check-step-status'
 import {
   getCheckStatusLabel,
+  formatCheckTimestamp,
   isGitLabAllowedFailureJob
 } from '@/components/github/pr-check-presentation'
 import {
   type CheckDetailsLoadState,
   type CheckDetailsStickySurface,
-  formatCheckTimestamp,
   getCheckDetailsStickySurfaceClass,
   getCheckDurationMs
 } from './check-details-model'
@@ -29,6 +28,8 @@ import { CheckBuildMetadata, formatBuildDuration } from '@/components/check-buil
 import { JenkinsRebuildButton } from '@/components/jenkins-rebuild-button'
 import { getCheckConclusion } from '../../../../../../shared/source-control/checks/pr-check-status-label'
 import { appStoreActions } from '@/store/actions'
+import { CheckRunAnnotationsSection } from './check-run-annotations-section'
+import { CheckRunOutputSection } from './check-run-output-section'
 
 function ViewFullCheckDetailsButton({
   onClick,
@@ -120,8 +121,55 @@ export function CheckRunDetails({
   const jobs = failedEntries.length > 0 ? failedEntries : entries
   const hasOutput = Boolean(details?.title || details?.summary || details?.text)
   const hasAnnotations = (details?.annotations.length ?? 0) > 0
-  const hasJobs = jobs.length > 0
+  const hasJobs = (details?.jobs.length ?? 0) > 0
   const refreshing = useDelayedFlag(Boolean(state?.loading && details))
+  const jobsSection =
+    details && hasJobs ? (
+      <div key="jobs" className="min-w-0 border-t border-border/60 pt-2">
+        <div className="mb-1.5 text-3xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {failedEntries.length > 0
+            ? t('auto.components.right.sidebar.checks.panel.content.066fedd446', 'Failed jobs')
+            : t('auto.components.right.sidebar.checks.panel.content.49731703ea', 'Jobs')}
+        </div>
+        <div className="flex flex-col gap-2">
+          {jobs.map(({ job, identity }) => (
+            <div key={identity} className="min-w-0">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+                  {job.name}
+                </span>
+                <span className="shrink-0 text-2xs text-muted-foreground">
+                  {isGitLabAllowedFailureJob(check, job)
+                    ? getCheckStatusLabel(check, t)
+                    : (job.conclusion ??
+                      job.status ??
+                      t(
+                        'auto.components.right.sidebar.checks.panel.content.ee07b33924',
+                        'unknown'
+                      ))}
+                </span>
+              </div>
+              <CheckJobSteps job={job} />
+              <CheckJobLogTail job={job} surface="sidebar" jobIdentity={identity} />
+            </div>
+          ))}
+        </div>
+        {details.jobs.length >= 100 && (
+          <div className="mt-1.5 text-3xs text-muted-foreground">
+            {t(
+              'auto.components.right.sidebar.checks.panel.content.a2fb3f4408',
+              'Showing first 100 jobs'
+            )}
+          </div>
+        )}
+      </div>
+    ) : null
+  const annotationsSection =
+    details && hasAnnotations ? (
+      <CheckRunAnnotationsSection key="annotations" annotations={details.annotations} />
+    ) : null
+  const outputSection =
+    details && hasOutput ? <CheckRunOutputSection key="output" details={details} /> : null
   const fullDetailsLabel = t(
     'auto.components.right.sidebar.checks.panel.content.e4e3af15ee',
     'View full details'
@@ -261,131 +309,9 @@ export function CheckRunDetails({
             </div>
           )}
 
-          {(resolveStepOutcome(details ?? check) === 'failure'
-            ? ['jobs', 'output', 'annotations']
-            : ['output', 'annotations', 'jobs']
-          ).map((section) => {
-            if (section === 'jobs') {
-              return hasJobs ? (
-                <div key="jobs" className="min-w-0 border-t border-border/60 pt-2">
-                  <div className="mb-1.5 text-3xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {failedEntries.length > 0
-                      ? t(
-                          'auto.components.right.sidebar.checks.panel.content.066fedd446',
-                          'Failed jobs'
-                        )
-                      : t('auto.components.right.sidebar.checks.panel.content.49731703ea', 'Jobs')}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {jobs.map(({ job, identity }) => (
-                      <div key={identity} className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-                            {job.name}
-                          </span>
-                          <span className="shrink-0 text-2xs text-muted-foreground">
-                            {isGitLabAllowedFailureJob(check, job)
-                              ? getCheckStatusLabel(check, t)
-                              : (job.conclusion ??
-                                job.status ??
-                                t(
-                                  'auto.components.right.sidebar.checks.panel.content.ee07b33924',
-                                  'unknown'
-                                ))}
-                          </span>
-                        </div>
-                        <CheckJobSteps job={job} />
-                        <CheckJobLogTail job={job} surface="sidebar" jobIdentity={identity} />
-                      </div>
-                    ))}
-                  </div>
-                  {(details?.jobs.length ?? 0) >= 100 && (
-                    <div className="mt-1.5 text-3xs text-muted-foreground">
-                      {t(
-                        'auto.components.right.sidebar.checks.panel.content.a2fb3f4408',
-                        'Showing first 100 jobs'
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : null
-            }
-            if (section === 'annotations') {
-              return hasAnnotations ? (
-                <div key="annotations" className="min-w-0 border-t border-border/60 pt-2">
-                  <div className="mb-1.5 text-3xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {t(
-                      'auto.components.right.sidebar.checks.panel.content.f2fe8a4e8f',
-                      'Annotations'
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {details!.annotations.map((annotation, index) => (
-                      <div key={`${annotation.path ?? 'annotation'}-${index}`} className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="min-w-0 truncate font-mono text-2xs text-muted-foreground">
-                            {annotation.path ??
-                              t(
-                                'auto.components.right.sidebar.checks.panel.content.cdbfda4dec',
-                                'Annotation'
-                              )}
-                            {annotation.startLine ? `:${annotation.startLine}` : ''}
-                          </span>
-                          {annotation.annotationLevel && (
-                            <span className="shrink-0 text-2xs text-muted-foreground">
-                              {annotation.annotationLevel}
-                            </span>
-                          )}
-                        </div>
-                        {annotation.title && (
-                          <div className="mt-0.5 text-xs font-medium text-foreground">
-                            {annotation.title}
-                          </div>
-                        )}
-                        <div className="mt-0.5 break-words text-xs text-foreground">
-                          {annotation.message}
-                        </div>
-                        {annotation.rawDetails && (
-                          <pre className="mt-1 whitespace-pre-wrap rounded bg-muted/40 p-2 font-mono text-2xs text-muted-foreground">
-                            {annotation.rawDetails}
-                          </pre>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  {details!.annotations.length >= 20 && (
-                    <div className="mt-1.5 text-3xs text-muted-foreground">
-                      {t(
-                        'auto.components.right.sidebar.checks.panel.content.df137989b3',
-                        'Showing first 20 annotations'
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : null
-            }
-            return hasOutput ? (
-              <div key="output" className="min-w-0">
-                {details?.title && (
-                  <div className="mb-1 text-xs font-medium text-foreground">{details.title}</div>
-                )}
-                {details?.summary && (
-                  <CommentMarkdown
-                    content={details.summary}
-                    variant="document"
-                    className="min-w-0 max-w-full overflow-hidden break-words text-xs leading-relaxed [&_a]:break-all [&_code]:break-words [&_pre]:max-w-full"
-                  />
-                )}
-                {details?.text && (
-                  <CommentMarkdown
-                    content={details.text}
-                    variant="document"
-                    className="mt-2 min-w-0 max-w-full overflow-hidden break-words text-xs leading-relaxed [&_a]:break-all [&_code]:break-words [&_pre]:max-w-full"
-                  />
-                )}
-              </div>
-            ) : null
-          })}
+          {resolveStepOutcome(details ?? check) === 'failure'
+            ? [jobsSection, outputSection, annotationsSection]
+            : [outputSection, annotationsSection, jobsSection]}
 
           <CheckBuildMetadata build={details?.build} className="border-t border-border/60 pt-2" />
 

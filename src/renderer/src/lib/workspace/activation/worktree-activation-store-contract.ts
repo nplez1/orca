@@ -72,6 +72,8 @@ export type InitialTerminalOptions = {
   /** Lets an explicitly requested seed past the emptied-workspace tombstone. */
   reseedEmptiedWorkspace?: boolean
   initialCwd?: string
+  /** Names the Setup tab this seeding opens. */
+  onSetupTabCreated?: (tabId: string) => void
   /** The host a create targeted: a same-path twin on another host cannot make the owner ambiguous. */
   executionHostId?: ExecutionHostId
 }

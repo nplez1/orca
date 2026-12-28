@@ -5,8 +5,8 @@
 
 import { lstat, readdir, realpath, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
-import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
-import { NATIVE_CHAT_PASTE_FOLDER } from '../../../shared/native-chat/input/composer/native-chat-paste-folder'
+import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
+import { NATIVE_CHAT_PASTE_FOLDER } from '#shared/native-chat/input/composer/native-chat-paste-folder'
 
 const MAX_RESTORED_PASTES = 256
 

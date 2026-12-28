@@ -7,6 +7,7 @@ import { ChevronDown, CircleAlert, ExternalLink, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import type { RuntimeJiraSettings } from '@/runtime/jira/runtime-jira-target'
 import {
   classifyTransitionRequirements,
@@ -93,9 +94,8 @@ export function JiraIssueTransitionControl({
       return {
         ok: false,
         error:
-          error instanceof Error
-            ? taskProviderErrorText(error.message)
-            : t('auto.components.JiraIssueWorkspace.ea21952aa3', 'Failed to update Jira issue.')
+          taskProviderErrorText(readIpcErrorDetail(error)) ||
+          t('auto.components.JiraIssueWorkspace.ea21952aa3', 'Failed to update Jira issue.')
       }
     }
   }

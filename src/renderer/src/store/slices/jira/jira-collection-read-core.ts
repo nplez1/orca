@@ -7,7 +7,8 @@ import type {
   JiraSiteSelection
 } from '../../../../../shared/jira/jira-types'
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
-import type { JiraSearchCacheEntry, JiraSliceGet, JiraSliceSet } from './jira-slice-contract'
+import type { AppStoreGet, AppStoreSet } from '../../types'
+import type { JiraSearchCacheEntry } from './jira-slice-contract'
 import {
   createJiraAbortError,
   currentJiraMutationGeneration,
@@ -79,8 +80,8 @@ export type CollectionRead<T> = {
 /** The cache, dedupe, failure and status-refresh path every collection read shares. */
 export async function readCollection<T>(
   args: CollectionRead<T>,
-  set: JiraSliceSet,
-  get: JiraSliceGet
+  set: AppStoreSet,
+  get: AppStoreGet
 ): Promise<T> {
   const { cacheKey, inflight, gate, siteId, options, read } = args
   const abortable = options.signal !== undefined

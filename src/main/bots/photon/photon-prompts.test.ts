@@ -82,6 +82,7 @@ function harness(
     deps: { store: { getConversation: () => ({ currentFence: 1 }) } },
     publishedWork: () => ({ actionablePrompts: published }),
     currentWork: async () => ({ actionablePrompts: () => live }),
+    mutations: { respondToPrompt, cancel: vi.fn() },
     respondToPrompt,
     subscribeTurnCompletions: (subscriber: (typeof subscribers)[number]) => {
       subscribers.push(subscriber)

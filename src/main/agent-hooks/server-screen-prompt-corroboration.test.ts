@@ -12,7 +12,7 @@ import {
   screenPromptRow
 } from './server/server-screen-prompt-corroboration'
 import { buildBody, PANE, postHookEvent } from './server/testing/server.test-fixtures'
-import type { EnrichedAgentHookEventPayload } from './server/server-types'
+import type { EnrichedAgentHookEventPayload } from './server/rows/status-row-types'
 
 const { getCohortAtEmitMock, trackMock } = vi.hoisted(() => ({
   getCohortAtEmitMock: vi.fn(),

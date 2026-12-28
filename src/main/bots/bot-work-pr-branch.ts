@@ -9,10 +9,10 @@ import {
 } from '../../shared/workspace/identity/workspace-scope'
 import type { WorkspaceLineage } from '../../shared/worktree/lineage-types'
 import type { Bot } from '../../shared/bot-types'
-import type { BotWorkRow } from './bot-work-store'
-import type { BotWorkRuntime } from './bot-work-runtime'
-import type { BotWorkWorker } from './bot-work-types'
-import { worktreesUnderHomes } from './bot-handed-workspaces'
+import type { BotWorkRow } from './work/bot-work-store'
+import type { BotWorkRuntime } from './work/bot-work-runtime'
+import type { BotWorkWorker } from './work/bot-work-types'
+import { worktreesUnderHomes } from './work/bot-handed-workspaces'
 
 /** A GitHub pull request's repository, as its webhook names it. */
 export type BotPrRepo = {

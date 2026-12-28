@@ -17,7 +17,6 @@ const rowContext: Omit<WorktreeItemRowContext, 'settings' | 'getLineageToggleHan
   groupBy: 'repo',
   multipleProjects: false,
   groupKeyByRowKey: new Map(),
-  groupIndexByRowKey: new Map(),
   agentSendTargetWorktreeId: null,
   worktreeDragState: {
     draggingWorktreeId: null,
@@ -42,9 +41,7 @@ const rowContext: Omit<WorktreeItemRowContext, 'settings' | 'getLineageToggleHan
   onContextMenuSelect: () => [],
   onImmediateActivate: noop,
   onRowClickCapture: noop,
-  onRowPointerDown: noop,
-  onCardDragStart: noop,
-  onCardDragEnd: noop
+  onRowPointerDown: noop
 }
 
 export function LineageGuidesFixturePreview({

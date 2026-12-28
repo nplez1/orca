@@ -23,9 +23,14 @@ import { botHostTarget } from './bot-hosts'
 export function photonCalls(hostId: ExecutionHostId) {
   const target = botHostTarget(hostId)
   return {
-    status: (): Promise<PhotonChannelStatus> => callRuntimeRpc(target, 'bots.photon.status', {}),
+    status: (): Promise<PhotonChannelStatus> =>
+      callRuntimeRpc<PhotonChannelStatus, 'bots.photon.status'>(target, 'bots.photon.status', {}),
     connect: (params: PhotonConnectInput): Promise<PhotonChannelStatus> =>
-      callRuntimeRpc(target, 'bots.photon.connect', params),
+      callRuntimeRpc<PhotonChannelStatus, 'bots.photon.connect'>(
+        target,
+        'bots.photon.connect',
+        params
+      ),
     createBot: (params: PhotonCreateBotInput): Promise<unknown> =>
       callRuntimeRpc(target, 'bots.photon.create', params),
     /** Points this bot at a Spectrum project the owner already runs. Creates nothing upstream, so there is
@@ -41,7 +46,11 @@ export function photonCalls(hostId: ExecutionHostId) {
     deleteProject: (params: PhotonDeleteProjectInput): Promise<unknown> =>
       callRuntimeRpc(target, 'bots.photon.project.delete', params),
     reconcile: (botId: string): Promise<{ repaired: boolean; notes: string[] }> =>
-      callRuntimeRpc(target, 'bots.photon.reconcile', { botId })
+      callRuntimeRpc<{ repaired: boolean; notes: string[] }, 'bots.photon.reconcile'>(
+        target,
+        'bots.photon.reconcile',
+        { botId }
+      )
   }
 }
 

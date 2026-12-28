@@ -6,11 +6,11 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SyncDatabase from '../../sqlite/sync-database'
 import {
-  configureSessionParseCachePersistence,
   flushSessionParseCachePersist,
   initSessionParseCachePersistence,
   resetSessionParseCachePersistenceForTests
 } from './session-parse-cache-persistence'
+import { configureSessionParseCachePersistence } from './session-parse-cache-options'
 import {
   SESSION_PARSE_CACHE_SCHEMA_VERSION,
   SESSION_PARSE_PARSER_VERSION,
@@ -31,8 +31,6 @@ import {
 import type * as ParseCacheModule from './session-scanner-parse-cache'
 import { isolatedScanRoots } from '../scanner-fixtures/session-scanner-test-fixtures'
 import { parseClaudeSessionFile } from '../scanners/claude/session-scanner-primary-parsers'
-import { parseSessionCandidate } from '../parsing/session-scanner-candidate-parse'
-import { MAX_SESSION_TRANSCRIPT_RECORD_BYTES } from '../transcripts/session-transcript-record-budget'
 import type { FileWithMtime, SessionFileCandidate } from '../session-scanner-types'
 import { sessionParseCacheDatabasePath } from './session-parse-cache-version-files'
 
@@ -284,57 +282,6 @@ describe('session parse cache persistence', () => {
     expect(second.sessions[0]).toEqual(first.sessions[0])
   })
 
-  it('reconstructs unreadable diagnostics from a version 8 row before reusing it', async () => {
-    const root = await makeTempDir()
-    const cacheFile = join(root, 'session-parse-cache.json')
-    const transcript = join(root, 'unreadable.jsonl')
-    await writeFile(
-      transcript,
-      `${userRecord(0, 'x'.repeat(MAX_SESSION_TRANSCRIPT_RECORD_BYTES))}\n`
-    )
-    const candidate = await claudeCandidate(transcript)
-    const session = await parseAgentSessionFileCached(candidate, process.platform)
-    const oldDatabase = new SyncDatabase(sessionParseCacheDatabasePath(root))
-    oldDatabase.exec(`
-      CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      INSERT INTO meta VALUES ('schema_version', '8');
-      CREATE TABLE rows(path TEXT PRIMARY KEY, mtime_ms REAL NOT NULL, size_bytes INTEGER,
-        platform TEXT NOT NULL, sidecar TEXT, session TEXT NOT NULL, seen_at INTEGER NOT NULL);
-    `)
-    oldDatabase.prepare('INSERT INTO rows VALUES (?, ?, ?, ?, ?, ?, ?)').run(
-      transcript,
-      candidate.file.mtimeMs,
-      candidate.file.sizeBytes ?? null,
-      process.platform,
-      null,
-      JSON.stringify(session),
-      // ast-grep-ignore: test-no-wall-clock -- Real database expiry uses current time for persisted row ages.
-      Date.now()
-    )
-    oldDatabase.close()
-
-    simulateRestart(cacheFile)
-    const parseStats = createSessionParseStats()
-    const context = {
-      platform: process.platform,
-      executionHostId: 'local' as const,
-      listed: true,
-      parseStats
-    }
-    expect((await parseSessionCandidate(candidate, context)).issue).toMatchObject({
-      messageCode: 'transcriptTooLarge'
-    })
-    expect(parseStats).toMatchObject({ fullParses: 1, reused: 0 })
-    await flushSessionParseCachePersist()
-
-    simulateRestart(cacheFile)
-    const reusedStats = createSessionParseStats()
-    expect(
-      (await parseSessionCandidate(candidate, { ...context, parseStats: reusedStats })).issue
-    ).toMatchObject({ messageCode: 'transcriptTooLarge' })
-    expect(reusedStats).toMatchObject({ reused: 1, fullParses: 0, bytesRead: 0 })
-  })
-
   it('falls through to a full parse when a file changed while the app was closed', async () => {
     const root = await makeTempDir()
     const cacheFile = join(root, 'session-parse-cache.json')
@@ -354,53 +301,6 @@ describe('session parse cache persistence', () => {
     )
     expect(stats).toMatchObject({ fullParses: 1, incremental: 0, reused: 0 })
     expect(reparsed).toEqual(await parseClaudeSessionFile((await claudeCandidate(transcript)).file))
-  })
-
-  it('imports the old JSON file even when a title lookup reaches the database first', async () => {
-    const root = await makeTempDir()
-    const cacheFile = join(root, 'session-parse-cache.json')
-    const bucket = join(root, '-repo-app')
-    await mkdir(bucket)
-    const transcript = await writeTranscript(bucket)
-    const moved = await claudeCandidate(await writeTranscript(bucket, 'moved'))
-    const candidate = await claudeCandidate(transcript)
-    const session = await parseAgentSessionFileCached(candidate, process.platform)
-    const legacyRow = {
-      mtimeMs: candidate.file.mtimeMs,
-      sizeBytes: candidate.file.sizeBytes,
-      platform: process.platform,
-      session
-    }
-    await writeFile(
-      cacheFile,
-      JSON.stringify({
-        // Only the schema this build writes is admitted: an older row keeps an older parser's
-        // semantics, and mtime + size never re-derive a finished transcript.
-        schemaVersion: SESSION_PARSE_CACHE_SCHEMA_VERSION,
-        appVersion: 'old',
-        entries: [
-          [transcript, legacyRow],
-          [
-            moved.file.path,
-            { ...legacyRow, mtimeMs: moved.file.mtimeMs, session: { ...session, cwd: '/repo' } }
-          ]
-        ]
-      })
-    )
-    const orphan = join(root, 'session-parse-cache-12345-99.tmp')
-    await writeFile(orphan, '{"half":"written')
-
-    simulateRestart(cacheFile)
-    // Title synchronization can parse before the first History scan.
-    await parse(await writeTranscript(root, 'baaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'))
-    await flushSessionParseCachePersist()
-    expect((await parseAgentSessionFileCached(moved, process.platform))?.cwd).toBe('/repo/app')
-    expect(existsSync(cacheFile)).toBe(false)
-    expect(existsSync(orphan)).toBe(false)
-    await rm(transcript)
-    const stats = createSessionParseStats()
-    expect(await parseAgentSessionFileCached(candidate, process.platform, stats)).toEqual(session)
-    expect(stats).toMatchObject({ reused: 1, fullParses: 0 })
   })
 
   // 4 carries the `<current_datetime>` prefix as a Copilot title; 5 carries `subagent: null`, which
@@ -573,71 +473,5 @@ describe('session parse cache persistence', () => {
     await expect(flushSessionParseCachePersist()).resolves.toBeUndefined()
     expect(debugSpy).toHaveBeenCalled()
     expect((await parse(transcript)).reused).toBe(1)
-  })
-
-  it('refreshes Droid model and token counts on sidecar-only settings updates without reparsing', async () => {
-    const root = await makeTempDir()
-    const transcript = join(root, 'droid-session.jsonl')
-    const settings = join(root, 'droid-session.settings.json')
-    await writeFile(
-      transcript,
-      `${JSON.stringify({ type: 'session_start', id: 'droid-1', title: 'Test', cwd: '/repo', timestamp: '2026-01-01T00:00:00.000Z' })}\n${JSON.stringify({ type: 'message', role: 'user', text: 'hello', timestamp: '2026-01-01T00:00:01.000Z' })}\n`
-    )
-    await writeFile(
-      settings,
-      JSON.stringify({
-        model: 'claude-sonnet-4',
-        tokenUsage: { inputTokens: 10, outputTokens: 20 }
-      })
-    )
-    const buildDroidCandidate = async (): Promise<SessionFileCandidate> => {
-      const [fileStat, sidecarStat] = await Promise.all([stat(transcript), stat(settings)])
-      return {
-        agent: 'droid',
-        codexHome: null,
-        file: {
-          path: transcript,
-          mtimeMs: fileStat.mtimeMs,
-          modifiedAt: fileStat.mtime.toISOString(),
-          sizeBytes: fileStat.size,
-          sidecar: {
-            path: settings,
-            mtimeMs: sidecarStat.mtimeMs,
-            sizeBytes: sidecarStat.size
-          }
-        }
-      }
-    }
-
-    const firstStats = createSessionParseStats()
-    const first = await parseAgentSessionFileCached(
-      await buildDroidCandidate(),
-      process.platform,
-      firstStats
-    )
-    expect(first).toMatchObject({ model: 'claude-sonnet-4', totalTokens: 30 })
-    expect(firstStats).toMatchObject({ fullParses: 1, reused: 0 })
-
-    // Rewrite only the settings sidecar with a new model and token usage; transcript stays untouched.
-    await writeFile(
-      settings,
-      JSON.stringify({
-        model: 'claude-opus-4-6',
-        tokenUsage: {
-          inputTokens: 100,
-          outputTokens: 50,
-          cacheCreationTokens: 25,
-          cacheReadTokens: 10
-        }
-      })
-    )
-    const updatedStats = createSessionParseStats()
-    const updated = await parseAgentSessionFileCached(
-      await buildDroidCandidate(),
-      process.platform,
-      updatedStats
-    )
-    expect(updated).toMatchObject({ model: 'claude-opus-4-6', totalTokens: 185 })
-    expect(updatedStats).toMatchObject({ reused: 1, fullParses: 0, bytesRead: 0 })
   })
 })

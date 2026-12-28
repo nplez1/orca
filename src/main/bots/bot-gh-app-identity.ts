@@ -1,7 +1,7 @@
 // A bot's `gh` acting as the connected GitHub App, so a bot's comments, reviews and pull requests are
 // authored by `slug[bot]` and never by the person who happens to be signed in.
 import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
-import type { BotGithubIdentity } from '../../shared/bots/bot-record-schemas'
+import type { BotGithubIdentity } from '../../shared/bots/core/bot-record-schemas'
 import type { GhAccountBinding } from '../../shared/github/accounts/account-binding'
 import {
   githubAppBotLogin,

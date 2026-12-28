@@ -2,9 +2,11 @@ import { ipcMain } from 'electron'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { isUsageProviderDisabled } from '../../../shared/usage-provider-enablement'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
-import { disabledCursorAccountStatus, getCursorAccountStatus } from '../../cursor-accounts/status'
+import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
+import { disabledCursorAccountStatus } from '../../cursor-accounts/status'
 
 export function registerCursorAccountHandlers(
+  rateLimits: Pick<RateLimitService, 'getCursorAccountStatus'>,
   getSettings: () => Pick<GlobalSettings, 'disabledUsageProviders'>,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
@@ -13,6 +15,6 @@ export function registerCursorAccountHandlers(
     // so a disabled Cursor must be answered without any local credential read.
     isUsageProviderDisabled(getSettings().disabledUsageProviders, 'cursor')
       ? disabledCursorAccountStatus()
-      : getCursorAccountStatus()
+      : rateLimits.getCursorAccountStatus()
   )
 }

@@ -16,7 +16,7 @@ import {
 import { SettingsBadge, SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { SettingsTitleWithBadge } from '../../form-controls/SettingsTitleWithBadge'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
-import type { SettingsServerScope } from '../../host-scope/settings-host-scope'
+import type { SettingsServerScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { useHostSetting, useSettingsHostLabel } from '../../host-scope/use-host-setting'
 import { formatBytes } from '../../../../../../shared/text/format-bytes'
 import {

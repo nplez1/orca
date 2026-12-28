@@ -44,6 +44,8 @@ type Props = {
   pending: boolean
   providerSettings?: RuntimeJiraSettings
   onClose: () => void
+  /** Back to the transition list when there is more than one to choose from. */
+  onBack: () => void
   onChoose: (transition: JiraTransition) => void
   onSubmit: (updates: JiraIssueUpdate) => Promise<JiraTransitionSubmitOutcome>
   onRetry: () => void
@@ -54,6 +56,7 @@ export function JiraBoardMoveDialog({
   pending,
   providerSettings,
   onClose,
+  onBack,
   onChoose,
   onSubmit,
   onRetry
@@ -126,7 +129,7 @@ export function JiraBoardMoveDialog({
             rejectedErrorMessages={prompt.errorMessages}
             errorReason={prompt.error}
             issueUrl={prompt.issue.url}
-            onBack={onClose}
+            onBack={prompt.transitions.length > 1 ? onBack : onClose}
             onSubmit={onSubmit}
           />
         ) : null}

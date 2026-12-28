@@ -1,6 +1,6 @@
 // A switch with no list of its own subscribes to the repos the bot works in: the worktrees under its
 // home, each resolved through the project that owns it to the GitHub `owner/name` Orca already knows.
-import { worktreesUnderHomes } from '../../bots/bot-handed-workspaces'
+import { worktreesUnderHomes } from '../../bots/work/bot-handed-workspaces'
 import { normalizeGitHubRemoteHost } from '../../../shared/git/remotes/git-remote-host-alias'
 import { gitRemoteIdentityKeys } from '../../../shared/git/remotes/git-remote-identity'
 import type { Bot } from '../../../shared/bot-types'

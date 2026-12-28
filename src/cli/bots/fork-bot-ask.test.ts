@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { BotChatRow } from '../../shared/bots/bot-chat-row'
+import type { BotChatRow } from '../../shared/bots/chats/bot-chat-row'
 import type { RuntimeClient } from '../runtime/client'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { askSubject, BOT_ASK_HANDLERS, botAskChat, botOfSelector } from './fork-bot-ask'
@@ -128,7 +128,7 @@ describe('bot ask', () => {
       ['body', 'hello']
     ])
 
-    expect(resolveActive).toHaveBeenCalledWith(expect.anything(), '/', expect.anything(), 'from', {
+    expect(resolveActive).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'from', {
       validateEnvHandle: true
     })
     expect(sent(calls)[0]!.params).toMatchObject({ from: 'term_inferred' })

@@ -1,4 +1,0 @@
-# Grandfathered code React Compiler would run differently (<file>#<function>:<hazard>).
-# Generated; never hand-edit. Lower after a fix: pnpm check:react-compiler-compat-ratchet --prune
-5 src/renderer/src/components/jira-issue-workspace-detail-state.ts#useJiraIssueWorkspaceDetail:live-read-in-memo-block
-1 src/renderer/src/components/task-page/jira/issue-workspace/JiraIssueWorkspace.tsx#JiraIssueWorkspace:live-read-in-memo-block

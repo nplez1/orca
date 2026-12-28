@@ -14,7 +14,7 @@ import {
   resolveIssuePaneIssues,
   type SupportedWorkspaceLinkedIssue
 } from '@/components/right-sidebar/workspace-linked-issue'
-import { getWorkspaceAttachmentSourceContext } from '@/components/sidebar/workspace-card/review/workspace-attachment-source-result'
+import { getWorkspaceAttachmentSourceContext } from '@/lib/workspace/references/workspace-attachment-source-result'
 import { classifyTransitionRequirements } from '../../../../../../shared/jira/jira-transition-fields'
 import type {
   JiraBoardColumn,

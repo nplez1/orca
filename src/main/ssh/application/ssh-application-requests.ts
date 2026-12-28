@@ -7,6 +7,7 @@ export const SSH_APPLICATION_REQUESTS = [
   'ssh:removeTarget',
   'ssh:setTargetHidden',
   'ssh:checkRemoveTarget',
+  'ssh:removeTargetWithProjects',
   'ssh:importConfig',
   'ssh:listConfigHosts',
   'ssh:resolveConfigHost',

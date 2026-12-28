@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: the 2026-12-20 upstream merge's additions pushed this upstream-owned file past 300 lines. */
+import { recoverClaudeJournalTurns } from '../scanners/orca-journal/session-scanner-orca-journal-sources'
 import { isTranscriptSourceFailure } from './session-scanner-jsonl-reader'
 import {
   physicalSessionCandidates,
@@ -224,6 +225,21 @@ export async function parseSessionCandidate(
       context.listed
     )
     let session = cached
+    let journalIssue: AiVaultScanIssue | undefined
+    if (session?.agent === 'claude' && !isAiVaultSessionResumableContent(session)) {
+      try {
+        session = await recoverClaudeJournalTurns(session, platform)
+      } catch (error) {
+        throwIfAiVaultScanCancelled(signal)
+        // A failed journal read must not discard the native title or subagent transcripts.
+        journalIssue = {
+          executionHostId,
+          agent: session.agent,
+          path: session.filePath,
+          ...scanIssueTextFromError(error)
+        }
+      }
+    }
     if (session && candidate.antigravityHistoryPath && antigravityWorkspaceResolver) {
       session = await antigravityWorkspaceResolver.enrich(session, candidate.antigravityHistoryPath)
       const admitted =
@@ -256,7 +272,7 @@ export async function parseSessionCandidate(
     }
     return {
       session: listed,
-      issue: unreadableTranscriptIssue(candidate, session, executionHostId)
+      issue: journalIssue ?? unreadableTranscriptIssue(candidate, session, executionHostId)
     }
   } catch (err) {
     return {

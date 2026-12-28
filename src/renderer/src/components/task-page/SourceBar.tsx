@@ -1,4 +1,5 @@
-import type { TaskPageComposerActionsModel } from './use-task-page-composer-actions'
+import type { TaskPageGroups } from './task-page-groups'
+import { appStoreActions } from '@/store/actions'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -18,42 +19,46 @@ import {
 } from '@/components/ui/select'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 export function TaskPageSourceBar({
-  model
+  groups
 }: {
-  model: TaskPageComposerActionsModel
+  groups: Pick<
+    TaskPageGroups,
+    | 'providerStatus'
+    | 'accountScope'
+    | 'listOptions'
+    | 'sourceState'
+    | 'sourceHosts'
+    | 'availabilityNotices'
+    | 'resumeState'
+    | 'jiraDetail'
+    | 'jiraLoad'
+    | 'jiraView'
+    | 'linearTeamPicker'
+    | 'linearPresentation'
+    | 'connectDialogs'
+    | 'sourceDisplay'
+    | 'composerActions'
+  >
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const {
-    jiraBoardViewMode,
-    jiraSelectedBoard,
-    openTaskPage,
-    updateSettings,
-    selectJiraSite,
-    linearConnected,
-    jiraConnected,
-    linearWorkspaces,
-    selectedLinearWorkspaceId,
-    jiraSites,
-    selectedJiraSiteId,
-    visibleSourceOptions,
-    taskSource,
-    taskSourceContextSummary,
-    taskSourceAvailabilityNoticeByProvider,
-    taskSourceManuallyChangedRef,
-    setSelectedJiraIssueKey,
-    setSelectedJiraIssueFallback,
-    setJiraIssues,
-    setJiraLoading,
-    setJiraError,
-    defaultLinearTeamSelection,
-    linearTeamSelection,
-    linearTeamOptions,
-    selectedLinearTeamForExternalLink,
-    setLinearConnectOpen,
-    handleLinearWorkspaceChange,
-    handleLinearTeamSelectionChange,
-    handleLinearScopeOpen
-  } = model
+  const { linearConnected, jiraConnected } = groups.providerStatus
+  const { linearWorkspaces, selectedLinearWorkspaceId, jiraSites, selectedJiraSiteId } =
+    groups.accountScope
+  const { visibleSourceOptions } = groups.listOptions
+  const { taskSource } = groups.sourceState
+  const { taskSourceAvailabilityNoticeByProvider } = groups.availabilityNotices
+  const { taskSourceManuallyChangedRef } = groups.resumeState
+  const { setSelectedJiraIssueKey, setSelectedJiraIssueFallback } = groups.jiraDetail
+  const { setJiraIssues, setJiraLoading, setJiraError } = groups.jiraLoad
+  const { jiraBoardViewMode, jiraSelectedBoard } = groups.jiraView
+  const { defaultLinearTeamSelection, linearTeamSelection, linearTeamOptions } =
+    groups.linearTeamPicker
+  const { selectedLinearTeamForExternalLink } = groups.linearPresentation
+  const { setLinearConnectOpen } = groups.connectDialogs
+  const { taskSourceContextSummary } = groups.sourceDisplay
+  const { handleLinearWorkspaceChange, handleLinearTeamSelectionChange, handleLinearScopeOpen } =
+    groups.composerActions
+  const { openTaskPage, updateSettings, selectJiraSite } = appStoreActions
   // Why: the Jira board is configured globally, so its settings stay reachable from every source.
   const jiraSettingsVisible =
     taskSource === 'jira' ||
@@ -173,7 +178,7 @@ export function TaskPageSourceBar({
       ) : null}
       {jiraSettingsVisible ? (
         <div className="flex min-w-0 items-center gap-1.5" title={taskSourceContextSummary.title}>
-          <TaskPageJiraBoardSwitcher model={model} />
+          <TaskPageJiraBoardSwitcher groups={groups} />
           {taskSource === 'jira' &&
           shouldShowJiraSiteSelector(
             jiraConnected,

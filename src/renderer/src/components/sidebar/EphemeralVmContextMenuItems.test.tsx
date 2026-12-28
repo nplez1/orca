@@ -8,7 +8,7 @@ import { refreshEphemeralVmRuntimes } from '@/hooks/useEphemeralVmRuntimes'
 import type { EphemeralVmRuntimeRecord } from '../../../../shared/remote-runtime/ephemeral-vm-store/ephemeral-vm-runtimes'
 import { EphemeralVmContextMenuItems } from './EphemeralVmContextMenuItems'
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 type CapturedItem = { children?: unknown; disabled?: boolean; onSelect?: () => void }
 

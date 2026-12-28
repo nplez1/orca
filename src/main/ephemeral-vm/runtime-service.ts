@@ -36,6 +36,7 @@ export type CleanupEphemeralVmRuntimeArgs = {
   repoPath: string
   recipe: OrcaVmRecipe
   runtimeId: string
+  expectedWorkspaceId?: string
   now?: number
   signal?: AbortSignal
   onStdout?: (chunk: string) => void
@@ -150,6 +151,9 @@ async function cleanupEphemeralVmRuntimeOnce(
   )
   if (!existing) {
     throw new Error(`Unknown ephemeral VM runtime: ${args.runtimeId}`)
+  }
+  if (args.expectedWorkspaceId !== undefined && existing.workspaceId !== args.expectedWorkspaceId) {
+    throw new Error('VM workspace ownership changed before cleanup.')
   }
   if (existing.status === 'provisioning' && isEphemeralVmProvisionLive(existing.id)) {
     throw new Error(`Ephemeral VM runtime is still provisioning: ${existing.id}`)

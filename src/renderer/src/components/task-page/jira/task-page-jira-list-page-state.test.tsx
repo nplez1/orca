@@ -22,16 +22,16 @@ it('carries the page a list read reported into the model', async () => {
   const { result } = renderHook(() => useFavouriteTaskPage())
 
   await waitFor(() =>
-    expect(result.current.jiraListPage).toMatchObject({ hasMore: true, total: 312 })
+    expect(result.current.jiraLoad.jiraListPage).toMatchObject({ hasMore: true, total: 312 })
   )
 })
 
 it('reports no page at all for a view that is never truncated', async () => {
   const { result } = renderHook(() => useFavouriteTaskPage())
 
-  await waitFor(() => expect(result.current.jiraListPage).not.toBeNull())
-  act(() => result.current.setJiraHasWorkspace(true))
+  await waitFor(() => expect(result.current.jiraLoad.jiraListPage).not.toBeNull())
+  act(() => result.current.jiraSearch.setJiraHasWorkspace(true))
 
   // The linked-workspace view is never truncated, so it must not inherit a page either.
-  await waitFor(() => expect(result.current.jiraListPage).toBeNull())
+  await waitFor(() => expect(result.current.jiraLoad.jiraListPage).toBeNull())
 })

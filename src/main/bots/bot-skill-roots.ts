@@ -3,10 +3,10 @@
 import { lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, parse, resolve } from 'node:path'
-import { BOT_OWN_SKILLS_FOLDER } from '../../shared/bots/bot-package'
+import { BOT_OWN_SKILLS_FOLDER } from '../../shared/bots/sharing/bot-package'
 import type { Bot } from '../../shared/bot-types'
 import { BoundedMap } from '../../shared/collections/bounded-map'
-import { botsRootFolder } from './bot-home'
+import { botsRootFolder } from './workspaces/bot-home'
 import { SKILL_FOLDERS, scanSkillsFolder, type ScannedSkill } from './bot-skill-folder-scan'
 
 /** A bot's linked-skill keys: its projects and this computer's folders, so a folder change relinks. */

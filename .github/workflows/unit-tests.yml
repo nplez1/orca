@@ -15,13 +15,9 @@ on:
         type: string
 
       shards:
-        description: JSON array of shard assignments, produced by unit-plan.yml.
+        description: JSON array of shard assignments, produced by ci-unit-matrix.mjs.
         required: true
         type: string
-      download_selection_plan:
-        description: Download an applied selection plan; full runs discover and shard the entire inventory.
-        default: true
-        type: boolean
 
       module_cache:
         description: Transform cache policy (off, job only, shared, cold producer, or warm restore).
@@ -107,7 +103,7 @@ jobs:
 
       - name: Restore common Vitest transforms
         id: shared-transforms
-        if: inputs.module_cache == 'shared' && !inputs.download_selection_plan
+        if: inputs.module_cache == 'shared'
         background: true
         continue-on-error: true
         uses: ./.github/actions/prepare-unit-transforms
@@ -155,23 +151,13 @@ jobs:
           ORCA_UNIT_CACHE_MODE: ${{ inputs.module_cache }}
         run: node config/scripts/ci/unit-cache/ci-unit-module-cache.mjs prepare
 
-      - uses: actions/download-artifact@v8
-        if: inputs.download_selection_plan
-        continue-on-error: true
-        with:
-          name: unit-selection-attempt-${{ github.run_attempt }}
-          path: ci-shards/
-
       # Prime the existing checkout-local SQLite scan while Electron extracts.
-      - name: Record full unit discovery and prepare worker routing
+      - name: Prepare worker routing
         if: inputs.phase_diagnostics
         continue-on-error: true
         run: >-
           node --input-type=module -e '
-          import { discoverUnitFiles } from "./config/scripts/ci/unit-selection/dependency-graph/ci-unit-files.mjs";
-          import { writeAssignment } from "./config/scripts/ci/sharding/ci-shard-assignment.mjs";
           import { findSqliteRuntimeTests } from "./config/scripts/test-runtime/sqlite-admission/vitest-sqlite-runtime-scan.mjs";
-          writeAssignment("ci-shards/unit-discovery.json", { files: discoverUnitFiles() });
           findSqliteRuntimeTests();'
 
       - wait: [electron-install, shared-transforms]
@@ -181,7 +167,7 @@ jobs:
       # (vitest-dev/vitest#11153) — a coin flip at shard 8 for every branch. Upstream keeps the
       # exit code, so the guard and the report arguments are both fork-only.
       - name: Test shard
-        id: run-unit-shard
+        id: test-shard
         continue-on-error: ${{ github.repository != 'stablyai/orca' }}
         env:
           VERIFIED_TRANSFORMS: ${{ steps.shared-transforms.outputs.path }}
@@ -214,8 +200,13 @@ jobs:
       # Why the assignment as well: the report only proves what ran, and a worker that died takes its
       # file out of it, so the sequencer's own manifest is what says which files this shard owed.
       - name: Verdict on the unit shard
-        if: ${{ github.repository != 'stablyai/orca' && steps.run-unit-shard.outcome != 'skipped' }}
-        run: node local/check-unit-shard-verdict.mjs ci-shards/unit-report.json ci-shards/unit-shard.log "${{ steps.run-unit-shard.outcome }}" --assignment ci-shards/unit-assignment.json
+        if: ${{ github.repository != 'stablyai/orca' && steps.test-shard.outcome != 'skipped' }}
+        run: node local/check-unit-shard-verdict.mjs ci-shards/unit-report.json ci-shards/unit-shard.log "${{ steps.test-shard.outcome }}" --assignment ci-shards/unit-assignment.json
+
+      - name: Show how to rerun failed test files
+        if: failure() && steps.test-shard.outcome == 'failure'
+        continue-on-error: true
+        run: node config/scripts/ci/sharding/ci-unit-failure-summary.mjs
 
       - name: Seal unit module cache
         id: module-cache-seal

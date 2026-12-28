@@ -1,7 +1,7 @@
 import * as path from 'node:path'
 import { isWindowsAbsolutePathLike } from '../../../../shared/file-access/cross-platform-path'
 import { beginLocalWorkspacePathIndexReconciliation } from '../../../workspace-path-index/workspace-path-index-runtime'
-import type { WatchedRoot } from './filesystem-watcher-wsl'
+import type { WatchedRoot } from '../../../filesystem/local-watchers/watched-root'
 import { reconcileLocalWorkspacePathIndexEvents } from './filesystem-watcher-path-index-reconciliation'
 
 const INDEX_EXCLUDED_SCOPE_PATHS = ['dist', 'build', 'target', '.venv', '__pycache__'] as const

@@ -1,6 +1,7 @@
+import type { TaskPageGroups } from './task-page-groups'
+import { appStoreActions } from '@/store/actions'
 import { useCallback, useMemo } from 'react'
 import type { TaskSourceContext } from '../../../../shared/work-items/task-source-context'
-import type { TaskPageJiraListEffectsModel } from './jira/listing/use-task-page-jira-list-effects'
 import type { LinearIssue } from '../../../../shared/linear/issue-types'
 import type { LinearWorkspaceSelection } from '../../../../shared/linear/workspace-types'
 import type { JiraIssue } from '../../../../shared/jira/jira-types'
@@ -20,37 +21,48 @@ import { shouldHideTaskPageListChrome } from './task-page-list-chrome-visibility
 import { getJiraIssueWorkspaceSeed } from './task-page-source-context'
 import { findJiraIssueDefaultRepo } from '../../../../shared/jira/jira-project-reference'
 import { getRepoWorkspaceCreationTargetHint } from '@/lib/workspace/creation/project-host-workspace-target'
-export function useTaskPageComposerActions(model: TaskPageJiraListEffectsModel) {
+export function useTaskPageComposerActions(
+  groups: Pick<
+    TaskPageGroups,
+    | 'repoCatalog'
+    | 'accountScope'
+    | 'sourceState'
+    | 'sourceHosts'
+    | 'gitlabPage'
+    | 'codeHostDetail'
+    | 'jiraDetail'
+    | 'linearDetail'
+    | 'linearIssueList'
+    | 'linearProjectList'
+    | 'linearView'
+    | 'linearProject'
+    | 'linearRequests'
+    | 'linearCustomViews'
+    | 'linearTeams'
+    | 'linearTeamPicker'
+  >
+) {
+  const { jiraSites } = groups.accountScope
+  const { allWorktrees, folderWorkspaces } = groups.repoCatalog
+  const { taskSource } = groups.sourceState
+  const { linearTaskSourceContext, jiraTaskSourceContext } = groups.sourceHosts
+  const { gitlabDialogItem } = groups.gitlabPage
+  const { dialogWorkItem } = groups.codeHostDetail
+  const { selectedJiraIssue } = groups.jiraDetail
+  const { selectedLinearIssue, clearSelectedLinearIssue } = groups.linearDetail
+  const { setLinearIssues, setLinearLoading, setLinearError } = groups.linearIssueList
+  const { setLinearProjectsResult, setLinearProjectsError } = groups.linearProjectList
+  const { linearMode, setLinearRefreshNonce } = groups.linearView
   const {
-    setTaskResumeState,
-    allWorktrees,
-    folderWorkspaces,
-    openModal,
-    updateSettings,
-    selectLinearWorkspace,
-    checkLinearConnection,
-    jiraSites,
-    taskSource,
-    linearTaskSourceContext,
-    jiraTaskSourceContext,
-    gitlabDialogItem,
-    dialogWorkItem,
-    selectedLinearIssue,
-    clearSelectedLinearIssue,
-    selectedJiraIssue,
-    linearMode,
-    setLinearIssues,
-    setLinearLoading,
-    setLinearError,
-    setLinearRefreshNonce,
-    setLinearProjectsResult,
-    setLinearProjectsError,
     selectedLinearProject,
     setSelectedLinearProject,
     setSelectedLinearProjectDetail,
     setLinearProjectDetailError,
     setLinearProjectTab,
-    setLinearProjectIssuesResult,
+    setLinearProjectIssuesResult
+  } = groups.linearProject
+  const { linearContextResumeAttemptedRef } = groups.linearRequests
+  const {
     setLinearCustomViewsResult,
     setLinearCustomViewsError,
     selectedLinearCustomView,
@@ -58,11 +70,17 @@ export function useTaskPageComposerActions(model: TaskPageJiraListEffectsModel) 
     setLinearProjectParentView,
     setLinearCustomViewIssuesResult,
     setLinearCustomViewProjectsResult,
-    setLinearCustomViewContentsError,
-    linearContextResumeAttemptedRef,
-    setLinearTeamRefreshNonce,
-    setLinearTeamSelection
-  } = model
+    setLinearCustomViewContentsError
+  } = groups.linearCustomViews
+  const { setLinearTeamRefreshNonce } = groups.linearTeams
+  const { setLinearTeamSelection } = groups.linearTeamPicker
+  const {
+    setTaskResumeState,
+    openModal,
+    updateSettings,
+    selectLinearWorkspace,
+    checkLinearConnection
+  } = appStoreActions
   // Linear string IDs need the provider-generic numeric placeholder 0.
   const openComposerForLinearItem = useCallback(
     (issue: LinearIssue): void => {
@@ -212,7 +230,11 @@ export function useTaskPageComposerActions(model: TaskPageJiraListEffectsModel) 
         url: issue.url,
         jiraIdentifier: issue.key
       }
-      const mappedRepo = findJiraIssueDefaultRepo(model.repos, issue, taskSourceContext.hostId)
+      const mappedRepo = findJiraIssueDefaultRepo(
+        groups.repoCatalog.repos,
+        issue,
+        taskSourceContext.hostId
+      )
       openModal('new-workspace-composer', {
         linkedWorkItem,
         taskSourceContext,
@@ -224,7 +246,7 @@ export function useTaskPageComposerActions(model: TaskPageJiraListEffectsModel) 
         telemetrySource: 'sidebar'
       })
     },
-    [jiraSites, jiraTaskSourceContext, model.repos, openModal]
+    [jiraSites, jiraTaskSourceContext, groups.repoCatalog.repos, openModal]
   )
   const handleUseJiraItem = useCallback(
     (issue: JiraIssue): void => {
@@ -265,19 +287,17 @@ export function useTaskPageComposerActions(model: TaskPageJiraListEffectsModel) 
     hasLinearViewContext: Boolean(selectedLinearCustomView)
   })
   return {
-    ...model,
-    openComposerForLinearItem,
-    handleUseLinearItem,
-    handleOpenOrUseLinearItem,
-    handleLinearWorkspaceChange,
-    handleLinearTeamSelectionChange,
-    handleLinearScopeOpen,
-    handleLinearAccessConnected,
-    openComposerForJiraItem,
-    handleUseJiraItem,
-    handleOpenOrUseJiraItem,
-    jiraIssueAttachmentIndex,
-    taskPageListChromeHidden
+    listChrome: { taskPageListChromeHidden },
+    composerActions: {
+      handleUseLinearItem,
+      handleOpenOrUseLinearItem,
+      handleLinearWorkspaceChange,
+      handleLinearTeamSelectionChange,
+      handleLinearScopeOpen,
+      handleLinearAccessConnected,
+      handleUseJiraItem,
+      handleOpenOrUseJiraItem,
+      jiraIssueAttachmentIndex
+    }
   }
 }
-export type TaskPageComposerActionsModel = ReturnType<typeof useTaskPageComposerActions>

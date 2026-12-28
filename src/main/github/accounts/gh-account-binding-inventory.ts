@@ -9,13 +9,13 @@ import { invalidateGhAccountTokenCache, resolveGhAccountToken } from './gh-accou
 import {
   isAppGhAccountBinding,
   normalizeGhAccountBinding
-} from '../../../shared/github/accounts/account-binding'
+} from '#shared/github/accounts/account-binding'
 import type {
   GhAccountBindingInventory,
   GhAccountBindingValidationResult
-} from '../../../shared/github/accounts/auth-types'
+} from '#shared/github/accounts/auth-types'
 import type { LocalGitExecOptions } from '../repositories/github-repository-identity'
-import { githubAppBotLogin, githubRepoOwner } from '../../../shared/github/app/github-app-identity'
+import { githubAppBotLogin, githubRepoOwner } from '#shared/github/app/github-app-identity'
 import { readGithubAppCredentials } from '../app/github-app-credentials'
 import { appInstallationForOwner, GITHUB_APP_HOST } from '../app/github-app-bound-token'
 
@@ -45,9 +45,20 @@ export async function listGhAccountBindingInventory(
       wslDistro: target.wslDistro
     })
   ])
-  const accounts = requiredHost
+  const hostAccounts = requiredHost
     ? diagnostic.accounts.filter((entry) => entry.host.trim().toLowerCase() === requiredHost)
     : diagnostic.accounts
+  // gh lists an env-token login beside the same user's keyring login; only the keyring one binds.
+  const accounts = hostAccounts.filter(
+    (entry) =>
+      entry.source === 'keyring' ||
+      !hostAccounts.some(
+        (other) =>
+          other.source === 'keyring' &&
+          other.host.trim().toLowerCase() === entry.host.trim().toLowerCase() &&
+          other.user.toLowerCase() === entry.user.toLowerCase()
+      )
+  )
   return {
     capability,
     accounts,

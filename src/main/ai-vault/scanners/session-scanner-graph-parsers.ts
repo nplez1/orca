@@ -1,18 +1,13 @@
+import { readTranscriptLines } from '../../native-chat/transcript-streaming/transcript-stream-lines'
 import { waitForAiVaultScan } from '../scan-lifecycle/ai-vault-scan-cancellation'
 import { rovoSessionCwd, rovoRoleFromKind } from './session-scanner-rovo-metadata'
-export { rovoSessionCwd, rovoRoleFromKind } from './session-scanner-rovo-metadata'
 import { foldOmpTranscriptTitle, type OmpTranscriptTitle } from './omp/session-scanner-omp-title'
 import { isOmpWrittenRecord } from './omp/session-scanner-omp-written-record'
-import {
-  remoteSessionContentLines,
-  type RemoteSessionContent
-} from '../transcripts/remote-session-content-lines'
 import {
   openTranscriptReadStream,
   wslGatedReadFile
 } from '../../native-chat/transcript-filesystem/wsl-transcript-fs-access'
 import { basename, dirname } from 'node:path'
-import { createInterface } from 'node:readline'
 import { consumeSubagentDeclarationRecord } from '../session-scanner-subagent-declaration'
 import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { rovoTranscriptPathForMetadata } from '../../../shared/ai-vault/session-display/ai-vault-session-log-resource'
@@ -94,7 +89,7 @@ export async function parseRovoSessionFile(
   return finalizeSession(accumulator, platform)
 }
 
-export function consumeRovoSessionContext(
+function consumeRovoSessionContext(
   accumulator: SessionAccumulator,
   context: Record<string, unknown>
 ): void {
@@ -116,7 +111,7 @@ export function consumeRovoSessionContext(
   }
 }
 
-export function consumeRovoHistoryEntry(
+function consumeRovoHistoryEntry(
   accumulator: SessionAccumulator,
   record: Record<string, unknown> | null
 ): void {
@@ -166,7 +161,7 @@ function rovoTextParts(parts: unknown[], role: 'user' | 'assistant'): string[] {
   return textParts
 }
 
-export type MessageGraphAgent = 'openclaw' | 'pi' | 'omp' | 'prime-agent'
+type MessageGraphAgent = 'openclaw' | 'pi' | 'omp' | 'prime-agent'
 
 export async function parseMessageGraphSessionFile(
   agent: MessageGraphAgent,
@@ -176,31 +171,13 @@ export async function parseMessageGraphSessionFile(
   signal?: AbortSignal
 ): Promise<AiVaultSession | null> {
   const input = openTranscriptReadStream(file.path, { encoding: 'utf-8' }, 'scan', signal)
-  const lines = createInterface({ input, crlfDelay: Infinity })
+  const lines = readTranscriptLines(input)
   try {
     return await parseMessageGraphSessionLines({ agent, file, lines, platform, messages })
   } finally {
-    // readline.close() leaves its input open; destroy the gated stream after parse failures too.
-    lines.close()
+    // Destroy the gated stream after parse failures too.
     input.destroy()
   }
-}
-
-export async function parseMessageGraphSessionContent(
-  agent: MessageGraphAgent,
-  file: FileWithMtime,
-  content: RemoteSessionContent,
-  platform: NodeJS.Platform = process.platform,
-  options: ParserSessionOptions = {},
-  signal?: AbortSignal
-): Promise<AiVaultSession | null> {
-  return parseMessageGraphSessionLines({
-    agent,
-    file,
-    lines: remoteSessionContentLines(content, signal),
-    platform,
-    options
-  })
 }
 
 type MessageGraphParseState = {

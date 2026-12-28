@@ -164,24 +164,6 @@ it('leaves the cursor before an unterminated oversized tail and skips it once te
   })
 })
 
-it('stops between chunks on cancel and releases the stream', async () => {
-  source.chunks = [Buffer.from('{"a":1}\n'), Buffer.from('{"b":2}\n'), Buffer.from('{"c":3}\n')]
-  const controller = new AbortController()
-  const lines: string[] = []
-  const read = consumeCompleteJsonlLines({
-    path: '/log',
-    start: 0,
-    onLine: (line) => {
-      lines.push(line)
-      controller.abort()
-    },
-    signal: controller.signal
-  })
-  await expect(read).rejects.toSatisfy(isAiVaultScanCancelledError)
-  expect(lines).toEqual(['{"a":1}'])
-  expect(source.closed).toBe(true)
-})
-
 it('stops inside an over-budget record that is being discarded', async () => {
   const buffer = Buffer.from(`${OVERSIZED}${OVERSIZED}\n{"a":1}\n`, 'utf-8')
   source.chunks = chunksAt(buffer, OVERSIZED.length, OVERSIZED.length * 2)

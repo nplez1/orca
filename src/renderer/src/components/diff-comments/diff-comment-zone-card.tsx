@@ -1,5 +1,8 @@
 import type { GitHubImageIntake } from '@/components/github/use-github-image-uploads'
-import type { DiffCommentOwner } from '@/store/slices/diff-comments/diff-comment-owner'
+import {
+  diffCommentOwnerKey,
+  type DiffCommentOwner
+} from '@/store/slices/diff-comments/diff-comment-owner'
 import type { RefObject } from 'react'
 import type { Root } from 'react-dom/client'
 import { toast } from 'sonner'
@@ -7,7 +10,7 @@ import { formatDiffComments } from '../../../../shared/file-review/diff-comments
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { PRCommentThreadCard } from '../pr-comment-inline/PRCommentThreadCard'
 import type { RightPanelCommentSubmitResult } from '../right-sidebar/checks-panel/comments/right-panel-comment-composer'
-import type { DiffCommentDeliverySnapshot } from '@/store/slices/diff-comments/create-diff-comments-slice'
+import { appStoreActions } from '@/store/actions'
 import { DiffCommentCard } from './DiffCommentCard'
 import { DiffCommentDraftCard } from './DiffCommentDraftCard'
 import type { DecoratedDiffComment } from './decorated-diff-comment'
@@ -15,6 +18,7 @@ import {
   NotesSendMenu,
   type NotesSendMenuScope
 } from '../editor/review-note-delivery/NotesSendMenu'
+import { NotesViewTabContext } from '../editor/review-note-delivery/notes-placement-workspace'
 import { translate } from '@/i18n/i18n'
 import { TranslationScopeProvider } from '@/i18n/translation-scope-provider'
 
@@ -62,8 +66,10 @@ function getSingleCommentSendScopes(
         'This note'
       ),
       notes: comment.sentAt ? [] : [comment],
-      formatPrompt: () =>
-        formatCommentPrompt ? formatCommentPrompt(comment) : formatDiffComments([comment])
+      formatPrompt: (notes) =>
+        formatCommentPrompt
+          ? notes.map((note) => formatCommentPrompt(note)).join('\n\n')
+          : formatDiffComments(notes)
     }
   ]
 }
@@ -74,6 +80,7 @@ export type DiffCommentZoneCardContext = {
   worktreeId: string
   filePath: string
   activeGroupId: string
+  viewTabId: string | null | undefined
   formatCommentPrompt?: (comment: DecoratedDiffComment) => string
   resizeZone: (commentId: string) => void
   onDeleteCommentRef: RefObject<(commentId: string) => void>
@@ -89,10 +96,6 @@ export type DiffCommentZoneCardContext = {
   >
   /** Collapses an expanded thread back to its gutter marker. Absent where nothing draws markers. */
   onCollapseThreadRef?: RefObject<((commentId: string) => void) | undefined>
-  clearDeliveredDiffComments: (
-    owner: DiffCommentOwner,
-    comments: readonly DiffCommentDeliverySnapshot[]
-  ) => Promise<boolean>
 }
 
 /** fork-comment-ok: callbacks are read at click time; a card re-renders only when its signature
@@ -177,7 +180,7 @@ export function renderDiffCommentZoneCard(
     resizeZone,
     onDeleteCommentRef,
     onUpdateCommentRef,
-    clearDeliveredDiffComments
+    viewTabId
   } = context
   if (comment.thread) {
     renderPRCommentThreadCard(root, comment, context)
@@ -188,6 +191,7 @@ export function renderDiffCommentZoneCard(
     <TranslationScopeProvider>
       <TooltipProvider>
         <DiffCommentCard
+          editKey={`${owner ? diffCommentOwnerKey(owner) : ''}:${comment.id}`}
           lineNumber={comment.lineNumber}
           startLine={comment.startLine}
           body={comment.body}
@@ -213,23 +217,27 @@ export function renderDiffCommentZoneCard(
           observeRenderedSize
           headerActions={
             worktreeId && comment.author === undefined ? (
-              <NotesSendMenu
-                owner={owner}
-                worktreeId={worktreeId}
-                groupId={activeGroupId}
-                modeIdParts={['diff-comment-note', worktreeId, filePath, comment.id]}
-                scopes={getSingleCommentSendScopes(comment, formatCommentPrompt)}
-                targetModeLabel={translate(
-                  'auto.components.diff.comments.useDiffCommentDecorator.995fa28b50',
-                  'This note'
-                )}
-                triggerClassName="orca-diff-comment-edit"
-                disabledTooltip={translate(
-                  'auto.components.diff.comments.diffCommentZoneCard.noteAlreadySent',
-                  'Note already sent'
-                )}
-                onDelivered={(notes) => void (owner && clearDeliveredDiffComments(owner, notes))}
-              />
+              <NotesViewTabContext value={viewTabId}>
+                <NotesSendMenu
+                  owner={owner}
+                  worktreeId={worktreeId}
+                  groupId={activeGroupId}
+                  modeIdParts={['diff-comment-note', worktreeId, filePath, comment.id]}
+                  scopes={getSingleCommentSendScopes(comment, formatCommentPrompt)}
+                  targetModeLabel={translate(
+                    'auto.components.diff.comments.useDiffCommentDecorator.995fa28b50',
+                    'This note'
+                  )}
+                  triggerClassName="orca-diff-comment-edit"
+                  disabledTooltip={translate(
+                    'auto.components.diff.comments.diffCommentZoneCard.noteAlreadySent',
+                    'Note already sent'
+                  )}
+                  onDelivered={(notes) =>
+                    void (owner && appStoreActions.clearDeliveredDiffComments(owner, notes))
+                  }
+                />
+              </NotesViewTabContext>
             ) : null
           }
         />

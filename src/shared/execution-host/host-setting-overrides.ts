@@ -3,8 +3,8 @@ import type { GlobalSettings } from '../settings/global-settings-types'
 import type { PredictiveEchoMode } from '../terminal/predictive-echo/contracts'
 import { parsePredictiveEchoMode } from '../terminal/predictive-echo/settings'
 
-/** Limit per-host preferences to host-specific values: client-side display labels, filesystem worktree roots,
- * and remote-terminal input prediction overrides. */
+/** Per-host preferences this client reads itself: display labels and remote-terminal input prediction.
+ * A setting the host reads for its own work (like workspaceDir) belongs in HostOwnedSettings instead. */
 export type HostSettingOverrides = {
   displayLabel?: string
   /** Where this host's worktrees live. */

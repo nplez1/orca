@@ -3,13 +3,14 @@ import { getJiraRuntimeTarget } from '@/runtime/jira/runtime-jira-target'
 import type { JiraSiteSelection } from '../../../../../shared/jira/jira-types'
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
 import { isIntegrationCredentialDecryptionError } from '../../../../../shared/secure-storage/integration-credential-errors'
-import type { JiraSlice, JiraSliceGet, JiraSliceSet } from './jira-slice-contract'
+import type { JiraSlice } from './jira-slice-contract'
 import {
   cachedIssues,
   collectionKey,
   issuesEntry,
   listFilters,
   readCollection,
+  type JiraCollectionReadGate,
   type JiraCollectionReadGateFactory
 } from './jira-collection-read-core'
 import { createJiraCollectionPageReadActions } from './jira-collection-page-read-actions'
@@ -25,6 +26,7 @@ import {
   shouldRefreshJiraStatusAfterRead,
   type JiraReadScope
 } from './jira-read-coordination'
+import type { AppStoreGet, AppStoreSet } from '../../types'
 
 type JiraCollectionReadActions = Pick<
   JiraSlice,
@@ -37,13 +39,13 @@ type JiraCollectionReadActions = Pick<
 
 /** One hop each, so this file's routing stays in one place however many reads it grows. */
 function scopeFor(
-  get: JiraSliceGet,
+  get: AppStoreGet,
   sourceContext: TaskSourceContext | null | undefined
 ): JiraReadScope {
   return getJiraReadScope(get().settings, sourceContext)
 }
 
-function canWrite(scope: JiraReadScope, mutationGeneration: number, get: JiraSliceGet): boolean {
+function canWrite(scope: JiraReadScope, mutationGeneration: number, get: AppStoreGet): boolean {
   return canWriteJiraReadResult(
     scope.contextKey,
     mutationGeneration,
@@ -57,8 +59,8 @@ function recordReadFailure(
   scope: JiraReadScope,
   siteId: JiraSiteSelection | null | undefined,
   mutationGeneration: number,
-  set: JiraSliceSet,
-  get: JiraSliceGet,
+  set: AppStoreSet,
+  get: AppStoreGet,
   options: { abortable?: boolean; currentRequest: boolean }
 ): void {
   const writable = options.currentRequest && canWrite(scope, mutationGeneration, get)
@@ -75,9 +77,22 @@ function recordReadFailure(
   throw error
 }
 
+/** A caller that surfaces the credential failure itself gets the error, not an empty list. */
+function rejectingCredentialErrors(gate: JiraCollectionReadGate): JiraCollectionReadGate {
+  return {
+    ...gate,
+    recordFailure: (error, siteId, options) => {
+      if (isIntegrationCredentialDecryptionError(error) || looksLikeJiraAuthError(error)) {
+        throw error
+      }
+      gate.recordFailure(error, siteId, options)
+    }
+  }
+}
+
 export function createJiraCollectionReadActions(
-  set: JiraSliceSet,
-  get: JiraSliceGet
+  set: AppStoreSet,
+  get: AppStoreGet
 ): JiraCollectionReadActions {
   const gateFor: JiraCollectionReadGateFactory = (sourceContext) => {
     const scope = scopeFor(get, sourceContext)
@@ -94,7 +109,8 @@ export function createJiraCollectionReadActions(
     ...createJiraCollectionPageReadActions(set, get, gateFor),
 
     searchJiraIssues: async (jql, limit = 30, options = {}) => {
-      const gate = gateFor(options.sourceContext)
+      const baseGate = gateFor(options.sourceContext)
+      const gate = options.rejectCredentialError ? rejectingCredentialErrors(baseGate) : baseGate
       const siteId = 'siteId' in options ? options.siteId : getSelectedJiraSiteId(get().jiraStatus)
       return readCollection(
         {

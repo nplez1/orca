@@ -1,9 +1,9 @@
 import {
   ORCA_SCRUB_SAFE_LAUNCH_ENV,
   ORCA_SCRUB_SAFE_PANE_ENV
-} from '../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
-import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import { toLinuxPath } from '../../shared/file-access/wsl-paths'
+} from '#shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
+import { getAppEnvironment, hasAppEnvironment } from '#shared/app-lifecycle/app-environment'
+import { toLinuxPath } from '#shared/file-access/wsl-paths'
 import { prependOrcaCliDirToChildPath } from '../cli/launchers/orca-cli-child-path'
 import { getManagedWslCliDir } from '../cli/wsl/wsl-managed-cli'
 import { getOrcaCliCommandNameForPlatform } from '../../shared/cli/orca-cli-command-name'

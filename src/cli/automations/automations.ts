@@ -1,34 +1,35 @@
 /* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 314 lines, budget 300); the fork's delta takes it to 314. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
 import type {
   Automation,
-  AutomationCreateInput,
   AutomationUpdateInput
 } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { WorkspaceRunContext } from '../../shared/work-items/task-source-context'
-import type { AutomationDestination } from '../../shared/automations/ownership/automation-owner-precondition'
 import type { CommandHandler } from '../dispatch/dispatch'
 import {
   formatAutomationList,
   formatAutomationRemoved,
   formatAutomationRun,
-  formatAutomationRuns,
-  formatAutomationRunsPage,
   formatAutomationShow,
   printAutomationResult,
   type AutomationListPayload,
   type AutomationShowPayload
 } from './automation-format'
+import { formatAutomationRuns, formatAutomationRunsPage } from './automation-runs-format'
 import { printResult } from '../output/command-result-output'
 import {
-  getOptionalPositiveIntegerFlag,
+  getOptionalNonNegativeIntegerFlag,
   getOptionalPromptFlag,
   getOptionalStringFlag,
   getPresentStringFlag,
   getRequiredStringFlag
 } from '../arguments/flags'
 import { getOptionalPositiveIntegerValueFlag } from '../orchestration/numeric-flags'
-import { resolveAutomationDestination, routeAutomationCreate } from './automation-destination'
+import {
+  createRepoAutomation,
+  resolveAutomationDestination,
+  type AutomationCreateParams
+} from './automation-destination'
 import {
   AUTOMATION_RUNS_PAGE_SIZE,
   automationRunsRpc,
@@ -79,13 +80,6 @@ import {
   AUTOMATION_ENABLED_HANDLERS,
   resolveAutomationMutationState
 } from './automation-enabled-handlers'
-
-type AutomationCreateParams = Omit<AutomationCreateInput, 'projectId' | 'timezone'> & {
-  destination?: AutomationDestination
-  repo?: string
-  timezone?: string
-  workspace?: string
-}
 
 type AutomationUpdateParams = AutomationUpdateInput & {
   repo?: string
@@ -162,19 +156,10 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       reuseSession: getReuseSessionFlag(flags),
       ...getTimezoneFlags(flags),
       enabled: getEnabledFlag(flags),
-      missedRunGraceMinutes: getOptionalPositiveIntegerFlag(flags, 'missed-run-grace-minutes'),
+      missedRunGraceMinutes: getOptionalNonNegativeIntegerFlag(flags, 'missed-run-grace-minutes'),
       ...schedule
     } satisfies AutomationCreateParams
-    await assertAutomationFieldsSupported(client, create)
-    const { writer, params } = await routeAutomationCreate(client, target, create)
-    if (writer !== client) {
-      await assertAutomationFieldsSupported(writer, create)
-    }
-    // The caller's chat lives on this client's host, so only a local write names it.
-    const result = await writer.call<{ automation: Automation }>('automation.create', {
-      ...params,
-      ...(writer === client ? callerChat() : {})
-    })
+    const result = await createRepoAutomation(client, target, create)
     printAutomationResult(result, json, formatAutomationShow)
   },
   // The same create, with the rules and deadline a pull request watch stands for.
@@ -217,7 +202,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       reuseSession: getReuseSessionFlag(flags),
       ...getTimezoneFlags(flags),
       enabled: getEnabledFlag(flags),
-      missedRunGraceMinutes: getOptionalPositiveIntegerFlag(flags, 'missed-run-grace-minutes'),
+      missedRunGraceMinutes: getOptionalNonNegativeIntegerFlag(flags, 'missed-run-grace-minutes'),
       ...(on ? { on } : {}),
       ...(once ? { once } : {}),
       ...schedule
@@ -310,7 +295,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     printResult(
       { ...page, result: { runs: page.result.runs, nextCursor: page.result.nextCursor ?? null } },
       json,
-      formatAutomationRunsPage
+      (value) => formatAutomationRunsPage(value, { automationId, limit })
     )
   }
 }

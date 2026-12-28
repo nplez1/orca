@@ -1,8 +1,5 @@
 import type { AppState } from '@/store/types'
-import {
-  getWorktreeExecutionHostId,
-  type ExecutionHostId
-} from '../../../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { WorktreeLineage } from '../../../../../../shared/worktree/lineage-types'
@@ -16,6 +13,7 @@ import type {
   PinnedWorktreeDisplayPolicy,
   WorktreeGroupBy
 } from '../../../../../../shared/sidebar-list/row-types'
+import type { SidebarOccurrencePlan } from '../../../../../../shared/sidebar-list/hosts/sidebar-row-host'
 import { planSidebarRows } from '../../../../../../shared/sidebar-list/sidebar-row-plan'
 import { buildProjectGroupingIndex } from '../../../../../../shared/sidebar-list/sections/project-section-grouping'
 import { buildHostOrderedMembers, getBranchGroupKeyForWorktree } from '../grouping/branch-groups'
@@ -75,7 +73,7 @@ function foldKeysByAncestor(args: {
 }
 
 export function getWorktreeRevealCollapsedGroupKeys(args: {
-  occurrencePlan?: WorktreeOccurrencePlan<Worktree>
+  occurrencePlan?: SidebarOccurrencePlan
   worktree: Worktree
   worktrees: readonly Worktree[]
   visibleWorktrees?: readonly Worktree[]
@@ -95,11 +93,6 @@ export function getWorktreeRevealCollapsedGroupKeys(args: {
   projectGrouping?: ProjectGroupingModel
   mergeSameBranchCards?: boolean
 }): string[] {
-  const hostId = getWorktreeExecutionHostId(
-    args.worktree,
-    args.repoMap.get(args.worktree.repoId),
-    args.defaultHostId
-  )
   const plan =
     args.occurrencePlan ??
     planSidebarRows({
@@ -131,18 +124,15 @@ export function getWorktreeRevealCollapsedGroupKeys(args: {
   if (!occurrence) {
     return []
   }
-  const keys = [`host:${hostId}`]
+  const keys: string[] = []
   const occurrenceByKey = new Map(
     [...plan.preferredByIdentity.values()].map((candidate) => [candidate.key, candidate])
   )
   const ancestors: Worktree[] = []
-  let ancestor = occurrence.parent
-  while (ancestor) {
-    const resolved = occurrenceByKey.get(ancestor.key) ?? ancestor
-    if (resolved.row) {
-      ancestors.unshift(resolved.row)
-    }
-    ancestor = resolved.parent
+  let root = occurrence
+  while (root.parent) {
+    root = occurrenceByKey.get(root.parent.key) ?? root.parent
+    ancestors.unshift(root.row)
   }
   const keysByLevel = args.mergeSameBranchCards
     ? foldKeysByAncestor({
@@ -156,6 +146,8 @@ export function getWorktreeRevealCollapsedGroupKeys(args: {
   for (const levelKeys of keysByLevel) {
     keys.push(...levelKeys)
   }
+  const hostId = plan.hostIdOf(root.row)
+  keys.push(`host:${hostId}`)
   let path: typeof occurrence.sectionPath | undefined = occurrence.sectionPath
   while (path) {
     keys.push(args.hostScopedGroups ? getHostSectionCollapseKey(path.key, hostId) : path.key)

@@ -4,10 +4,6 @@ import {
   normalizeRuntimePathForComparison,
   normalizeRuntimePathSeparators
 } from '../../file-access/cross-platform-path'
-import {
-  hasAiVaultSearchQueryOperators,
-  splitAiVaultSearchQuery
-} from '../search/ai-vault-search-query-operators'
 import { isClipboardTextByteLengthOverLimit } from '../../clipboard/clipboard-text'
 import {
   type ComposedSearchQuery,
@@ -15,12 +11,17 @@ import {
   toComposedSearchQuery
 } from '../../quick-open/quick-open-path-search'
 import {
+  hasAiVaultSearchQueryOperators,
+  splitAiVaultSearchQuery
+} from '../search/ai-vault-search-query-operators'
+import {
   aiVaultSessionInScope,
   createAiVaultScopeCwdMatcher
 } from '../scanning/ai-vault-scope-cwd-match'
 
 import {
   type AiVaultAgent,
+  type AiVaultSessionKind,
   type AiVaultGroup,
   type AiVaultScope,
   type AiVaultSession,
@@ -56,6 +57,7 @@ export type AiVaultSessionFilterState = {
   activeProjectKey?: string | null
   sessionProjectById?: ReadonlyMap<string, AiVaultSessionProject>
   projectLabelByKey?: ReadonlyMap<string, string>
+  sessionKind?: AiVaultSessionKind
   hideEmptySessions: boolean
 }
 
@@ -116,6 +118,15 @@ export function aiVaultSessionsMatchingQuery(
   return sessions.filter((session) => termsMatch(session, parsed.terms, false))
 }
 
+export function matchesAiVaultSessionKind(
+  session: AiVaultSession,
+  kind: AiVaultSessionKind = 'all'
+): boolean {
+  return (
+    kind === 'all' || (kind === 'subagents') === Boolean(session.subagentSource || session.subagent)
+  )
+}
+
 export function filterAiVaultSessions(
   sessions: readonly AiVaultSession[],
   filters: AiVaultSessionFilterState
@@ -131,16 +142,14 @@ export function filterAiVaultSessions(
   )
 
   const filtered = sessions.filter((session) => {
-    if (!agentSet.has(session.agent)) {
+    if (!agentSet.has(session.agent) || !matchesAiVaultSessionKind(session, filters.sessionKind)) {
       return false
     }
     if (filters.hideEmptySessions && isAiVaultSessionEmpty(session)) {
       return false
     }
-    if (filters.scope === 'workspace') {
-      if (!aiVaultSessionInScope(inWorkspace, session)) {
-        return false
-      }
+    if (filters.scope === 'workspace' && !aiVaultSessionInScope(inWorkspace, session)) {
+      return false
     }
     if (filters.scope === 'project') {
       if (!filters.activeProjectKey) {

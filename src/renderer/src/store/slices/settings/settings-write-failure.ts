@@ -3,8 +3,7 @@ import { translate } from '@/i18n/i18n'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import type { AppState } from '../../types'
-import type { SettingsStateSetter } from './settings-owner-hydration-publication'
+import type { AppState, AppStoreSet } from '../../types'
 import { observeSettingsPublicationGeneration } from './settings-owner-hydration-publication'
 
 // Why: a second failure must replace the first, not stack a duplicate over it.
@@ -76,7 +75,7 @@ function isStoredSettingsKey(settings: GlobalSettings, key: string): key is keyo
  * write's fence can drop an earlier successful one, so reconcile every key main reports.
  */
 async function restoreSettingsAfterFailedWrite(args: {
-  set: SettingsStateSetter
+  set: AppStoreSet
   shouldPublish: () => boolean
 }): Promise<void> {
   let stored: GlobalSettings | null
@@ -114,7 +113,7 @@ export function handleSettingsWriteFailure(args: {
   error: unknown
   /** Captured before the write, because the host picker can move while a slow write is in flight. */
   hostName: string | null
-  set: SettingsStateSetter
+  set: AppStoreSet
 }): void {
   console.error('Failed to update settings:', args.error)
   const shouldPublish = observeSettingsPublicationGeneration()

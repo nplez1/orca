@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { isDotfileRelativePath } from './file-explorer/tree/file-explorer-entries'
-import type { DirCache, TreeNode } from './file-explorer/tree/file-explorer-types'
+import type { DirCache, TreeNode } from '@/lib/files/explorer/file-explorer-types'
 import {
   createFileExplorerRowProjectionFromParts,
   type VisibleExplorerRow,

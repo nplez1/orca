@@ -34,7 +34,8 @@ vi.mock('../navigation/file-explorer-operation-owner', () => ({
 const { moveFileExplorerPath } = await import('./useFileExplorerMoveDrop')
 const { EditorPathMoveRetargetError } =
   await import('@/lib/editor/file-operations/execute-open-editor-path-move')
-const { clearFileExplorerUndoHistory, undoFileExplorer } = await import('./fileExplorerUndoRedo')
+const { clearFileExplorerUndoHistory, undoFileExplorer } =
+  await import('@/lib/files/explorer/fileExplorerUndoRedo')
 
 const refreshDir = vi.fn(async () => {})
 const move = (sourcePath: string, destDir: string) =>

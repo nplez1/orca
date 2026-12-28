@@ -49,7 +49,7 @@ export async function answerPhotonPrompt(input: {
       }
     }
     try {
-      const result = await chat.respondToPrompt(caller, {
+      const result = await chat.mutations.respondToPrompt(caller, {
         ...fields,
         kind: 'approval',
         envelope: mutation
@@ -83,7 +83,7 @@ export async function answerPhotonPrompt(input: {
     }
   }
   try {
-    const result = await chat.respondToPrompt(caller, {
+    const result = await chat.mutations.respondToPrompt(caller, {
       ...fields,
       kind: 'question',
       envelope: mutation

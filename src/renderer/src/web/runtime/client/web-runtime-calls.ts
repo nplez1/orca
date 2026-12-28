@@ -23,30 +23,40 @@ import {
   runtimeCallQueuePool,
   updateEnvironmentFromResponse
 } from './web-runtime-session'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
+import type { RpcSendParams } from '#shared/rpc-contract/rpc-send-params'
+import type {
+  ParamsThen,
+  TypedReplyMethod,
+  UntypedReplyMethod
+} from '#shared/rpc-contract/rpc-typed-call'
 import { RUNTIME_CONNECTION_CHANGED_MESSAGE } from './web-runtime-request-registry'
 
 export type WebRuntimeResultCaller = <TResult>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  signal?: AbortSignal,
-  responseTimeoutMs?: number
+  responseTimeoutMs?: number,
+  beforeSend?: () => void,
+  signal?: AbortSignal
 ) => Promise<TResult>
 
 export type WebRuntimeEnvelopeCaller = <TResult>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  signal?: AbortSignal,
-  responseTimeoutMs?: number
+  responseTimeoutMs?: number,
+  beforeSend?: () => void,
+  signal?: AbortSignal
 ) => Promise<RuntimeRpcResponse<TResult>>
 
 export async function callRuntimeEnvelope<TResult = unknown>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  signal?: AbortSignal,
-  responseTimeoutMs?: number
+  responseTimeoutMs?: number,
+  beforeSend?: () => void,
+  signal?: AbortSignal
 ): Promise<RuntimeRpcResponse<TResult>> {
   const environment = requireActiveEnvironment()
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
@@ -59,7 +69,9 @@ export async function callRuntimeEnvelope<TResult = unknown>(
       if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
         return Promise.resolve(manuallyDisconnectedResponse(environment))
       }
+      beforeSend?.()
       return getClientForEnvironment(environment).call(method, params, {
+        beforeSend,
         timeoutMs,
         signal,
         ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {})
@@ -211,23 +223,57 @@ export async function callEnvironmentEnvelope<TResult = unknown>(
   return response as RuntimeRpcResponse<TResult>
 }
 
+export async function callRuntimeResult<Method extends TypedReplyMethod>(
+  method: Method,
+  ...rest: ParamsThen<
+    RpcSendParams<Method>,
+    [timeoutMs?: number, responseTimeoutMs?: number, beforeSend?: () => void, signal?: AbortSignal]
+  >
+): Promise<RpcResultByMethod[Method]>
+export async function callRuntimeResult<TResult, Method extends string = string>(
+  method: UntypedReplyMethod<Method, string>,
+  params?: unknown,
+  timeoutMs?: number,
+  responseTimeoutMs?: number,
+  beforeSend?: () => void,
+  signal?: AbortSignal
+): Promise<TResult>
 export async function callRuntimeResult<TResult>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  signal?: AbortSignal,
-  responseTimeoutMs?: number
+  responseTimeoutMs?: number,
+  beforeSend?: () => void,
+  signal?: AbortSignal
 ): Promise<TResult> {
   return unwrapRuntimeRpcResult(
-    await callRuntimeEnvelope<TResult>(method, params, timeoutMs, signal, responseTimeoutMs)
+    await callRuntimeEnvelope<TResult>(
+      method,
+      params,
+      timeoutMs,
+      responseTimeoutMs,
+      beforeSend,
+      signal
+    )
   )
 }
 
+type OwnedResult<TResult> = { result: TResult; hostId: ExecutionHostId; environmentId: string }
+
+export async function callRuntimeResultWithOwner<Method extends TypedReplyMethod>(
+  method: Method,
+  ...rest: ParamsThen<RpcSendParams<Method>, [timeoutMs?: number]>
+): Promise<OwnedResult<RpcResultByMethod[Method]>>
+export async function callRuntimeResultWithOwner<TResult, Method extends string = string>(
+  method: UntypedReplyMethod<Method, string>,
+  params?: unknown,
+  timeoutMs?: number
+): Promise<OwnedResult<TResult>>
 export async function callRuntimeResultWithOwner<TResult>(
   method: string,
   params?: unknown,
   timeoutMs?: number
-): Promise<{ result: TResult; hostId: ExecutionHostId; environmentId: string }> {
+): Promise<OwnedResult<TResult>> {
   const environmentId = requireActiveEnvironment().id
   const result = await callRuntimeResult<TResult>(method, params, timeoutMs)
   return { result, hostId: toRuntimeExecutionHostId(environmentId), environmentId }

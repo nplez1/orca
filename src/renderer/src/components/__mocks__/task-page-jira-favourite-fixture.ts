@@ -3,8 +3,6 @@ import { vi, type Mock } from 'vitest'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { JiraIssue, JiraIssueSearchPage } from '../../../../shared/jira/jira-types'
 import type { JiraSavedFilterState } from '../../../../shared/jira/jira-saved-filters'
-import type { TaskPageLinearViewStateModel } from '../task-page/linear/use-task-page-linear-view-state'
-import type { TaskPageLinearCollectionEffectsModel } from '../task-page/linear/projects/use-task-page-linear-collection-effects'
 import { useTaskPageJiraListState } from '../task-page/jira/use-task-page-jira-list-state'
 import { useTaskPageJiraListEffects } from '../task-page/jira/listing/use-task-page-jira-list-effects'
 
@@ -65,12 +63,6 @@ export const favouritePageMeta: { hasMore: boolean; total: number | null } = {
   hasMore: false,
   total: null
 }
-/** The list reads a page; the fixture's transports answer with rows, so wrap them. */
-const asPage = (issues: JiraIssue[]): JiraIssueSearchPage => ({
-  ...emptyPage,
-  ...favouritePageMeta,
-  issues
-})
 const noop = () => {}
 
 export function resetFavouriteTransport() {
@@ -109,37 +101,39 @@ export function useFavouriteTaskPage({
     }),
     [hostId, siteId]
   )
-  const model = {
-    accountBackedTaskSourceHostId: hostId,
-    jiraTaskSourceContext: sourceContext,
-    jiraTaskSourceScopeKey: JSON.stringify([hostId, siteId]),
-    taskSource: enabled ? 'jira' : 'github',
-    taskResumeApplied: true,
-    jiraConnected: true,
-    selectedJiraSiteId: siteId,
-    repos: [],
-    selectedRepos: [],
-    pageData: {},
-    settings: { activeRuntimeEnvironmentId: 'different-focused-server' },
-    jiraSearchPersistReadyRef: useRef(true),
-    selectedJiraIssueKey: null,
-    selectedJiraIssueFallback: null,
-    setSelectedJiraIssueKey: noop,
-    setSelectedJiraIssueFallback: noop,
-    setTaskResumeState: favouriteTransport.resume,
-    linkedJiraIssueRefs: [],
-    linkedJiraIssueRefsSignature: '[]',
-    listJiraIssues: favouriteTransport.list,
-    searchJiraIssues: favouriteTransport.search,
-    listJiraIssuePage: async (...args: unknown[]) => asPage(await favouriteTransport.list(...args)),
-    searchJiraIssuePage: async (...args: unknown[]) =>
-      asPage(await favouriteTransport.search(...args)),
-    loadMoreJiraIssues: favouriteTransport.loadMore
-  }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The actual Jira hooks only read the supplied fields from the preceding provider pipeline.
-  const state = useTaskPageJiraListState(model as unknown as TaskPageLinearViewStateModel)
-  const effects = { ...state, displayedJiraIssues: state.jiraIssues }
+  const sourceGroups = {
+    taskPage: { settings: { activeRuntimeEnvironmentId: 'different-focused-server' } },
+    providerStatus: {
+      jiraStatus: {
+        connected: true,
+        sites: [],
+        activeSiteId: siteId,
+        viewer: null,
+        credentialError: null
+      },
+      jiraStatusReady: true,
+      jiraConnected: true
+    },
+    accountScope: { selectedJiraSiteId: siteId },
+    sourceState: { taskSource: enabled ? 'jira' : 'github' },
+    sourceHosts: {
+      jiraTaskSourceContext: sourceContext,
+      accountBackedTaskSourceHostId: hostId,
+      jiraTaskSourceScopeKey: JSON.stringify([hostId, siteId])
+    }
+  } as unknown as Parameters<typeof useTaskPageJiraListState>[0]
+  const state = useTaskPageJiraListState(sourceGroups)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: All fields read by the actual Jira list effect are supplied; unrelated provider stages are omitted.
-  useTaskPageJiraListEffects(effects as unknown as TaskPageLinearCollectionEffectsModel)
+  const effectsGroups = {
+    ...sourceGroups,
+    ...state,
+    resumeState: { jiraSearchPersistReadyRef: useRef(true), taskResumeApplied: true },
+    jiraDetail: { selectedJiraIssueKey: null, setSelectedJiraIssue: noop },
+    jiraProjectList: { availableJiraProjects: [], jiraProjectsLoading: false },
+    jiraProjectPick: { jiraProjectFilter: null },
+    jiraListing: { linkedJiraIssueRefs: [], linkedJiraIssueRefsSignature: '[]' }
+  } as unknown as Parameters<typeof useTaskPageJiraListEffects>[0]
+  useTaskPageJiraListEffects(effectsGroups)
   return state
 }

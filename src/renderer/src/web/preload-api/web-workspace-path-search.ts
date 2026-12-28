@@ -72,10 +72,12 @@ export async function searchWebWorkspaceNameFilter(args: {
         })
       )
     }
-    const listed = await callRuntimeResult<RuntimeFileListResult>(
+    const listed = await callRuntimeResult<RuntimeFileListResult, 'files.list'>(
       'files.list',
       { worktree: toRuntimeWorktreeSelector(args.worktree.id) },
       15_000,
+      undefined,
+      undefined,
       args.signal
     )
     const excludePrefixes = buildExcludePathPrefixes(args.worktree.path, args.excludePaths)
@@ -112,6 +114,8 @@ export async function searchWebWorkspaceNameFilter(args: {
       correlationId
     },
     30_000,
+    undefined,
+    undefined,
     args.signal
   )
   return toFilePathSearchResult(parseWorkspacePathSearchWireResponse(response, request.identity))

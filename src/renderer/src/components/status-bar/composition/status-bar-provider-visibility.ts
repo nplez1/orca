@@ -76,7 +76,9 @@ export function hasUsageData(provider: ProviderRateLimits): boolean {
     forkUsageHasData(provider)
   )
 }
-function isProviderSnapshotPending(provider: ProviderRateLimits | null | undefined): boolean {
+export function isProviderSnapshotPending(
+  provider: ProviderRateLimits | null | undefined
+): boolean {
   return provider == null || (provider.status === 'fetching' && !hasUsageData(provider))
 }
 

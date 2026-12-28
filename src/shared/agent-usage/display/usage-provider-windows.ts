@@ -3,6 +3,7 @@ import {
   CURSOR_OTHER_MODELS_BUCKET_NAME
 } from '../rate-limits/cursor-usage-buckets'
 import type {
+  ExtraUsageBalance,
   PrepaidAccountBalance,
   ProviderRateLimits,
   RateLimitBucket,
@@ -19,6 +20,8 @@ type ProviderUsageWindows = {
   fableWeekly?: RateLimitWindow | null
   monthly?: RateLimitWindow | null
   buckets?: readonly (RateLimitWindow & { name: string; group?: string })[]
+  credits?: ProviderRateLimits['credits']
+  allowance?: ProviderRateLimits['allowance']
   prepaidBalance?: PrepaidAccountBalance | null
 }
 
@@ -56,13 +59,37 @@ export function getProviderDisplayName(provider: string): string {
     : provider
 }
 
-export function hasUsageData(provider: ProviderUsageWindows): boolean {
+type SpendWithoutLimit = Extract<ExtraUsageBalance, { unit: 'currency' }> & { spent: number }
+
+/** Spend reported with no limit or balance beside it, which does not prove the account is unlimited. */
+export function isSpendWithoutLimit(
+  extra: ExtraUsageBalance | null | undefined
+): extra is SpendWithoutLimit {
+  return (
+    extra?.unit === 'currency' &&
+    extra.enabled &&
+    extra.spent !== null &&
+    extra.spendLimit === null &&
+    extra.balance === null
+  )
+}
+
+/** Everything the desktop shows; mobile has no spend label, so it asks hasWindowsOrPrepaidBalance. */
+export function hasUsageData(provider: ProviderRateLimits): boolean {
+  return hasWindowsOrPrepaidBalance(provider) || isSpendWithoutLimit(provider.extraUsage)
+}
+
+export function hasWindowsOrPrepaidBalance(provider: ProviderUsageWindows): boolean {
   return Boolean(
     provider.session ||
     provider.weekly ||
     provider.fableWeekly ||
     provider.monthly ||
     (provider.buckets && provider.buckets.length > 0) ||
+    // Why: a balance/spend provider has no window to test, so omitting this drops its snapshot on the first transient failure.
+    provider.credits ||
+    // Why: same for an allowance-only plan held through a transient failure.
+    provider.allowance ||
     provider.prepaidBalance
   )
 }

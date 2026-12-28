@@ -1,6 +1,6 @@
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { Worktree } from '../../../shared/worktree/types'
-import { revealRepoInProjectFilter } from '../components/sidebar/worktree-list/controls/project-filter-reveal'
+import { revealRepoInProjectFilter } from '@/lib/workspace/sidebar-visibility/project-filter-reveal'
 import { isDetachedHeadWorkspace } from '../../../shared/worktree/visibility/workspace-kinds'
 import type { useAppStore } from '@/store'
 import type { PendingSidebarWorktreeReveal } from '../store/slices/ui/ui-slice-contract-core'

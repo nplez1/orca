@@ -12,40 +12,31 @@ import {
   rollupReportsUnseenRun,
   type ChecksDetailPollingPolicy
 } from '../../../../../../shared/github/checks/checks-detail-polling-policy'
-import type { ChecksPanelPollingInput, ChecksPanelPollingState } from './use-checks-panel-polling'
+import type { ChecksPanelPollingGroups, ChecksPanelPollingState } from './use-checks-panel-polling'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { isBridgeReviewRepo } from '@/store/slices/hosted-review/refresh/bridge-review-blur-pause'
 
 export function useChecksDetailTimer({
-  model,
-  modelRef,
+  groups,
+  groupsRef,
   policyRef,
   requestIdentity,
   fetchChecks,
   fetchGitLabDetails
 }: {
-  model: ChecksPanelPollingInput
-  modelRef: RefObject<ChecksPanelPollingInput>
+  groups: ChecksPanelPollingGroups
+  groupsRef: RefObject<ChecksPanelPollingGroups>
   policyRef: RefObject<ChecksDetailPollingPolicy>
   requestIdentity: string
   fetchChecks: ChecksPanelPollingState['fetchChecks']
   fetchGitLabDetails: ChecksPanelPollingState['fetchGitLabDetails']
 }): void {
-  const {
-    activeGitLabReview,
-    checks,
-    pr,
-    prNumber,
-    prCacheKey,
-    isPanelVisible,
-    setChecks,
-    setChecksLoading,
-    setComments,
-    setCommentsLoading,
-    pollIntervalRef,
-    prevChecksRef,
-    repo
-  } = model
+  const { isPanelVisible } = groups.panel
+  const { setChecks, setChecksLoading, checks } = groups.checksRead
+  const { setComments, setCommentsLoading } = groups.commentsRead
+  const { pollIntervalRef, prevChecksRef } = groups.readTracking
+  const { activeGitLabReview, pr, prNumber, prCacheKey } = groups.review
+  const { repo } = groups.workspace
   const isGitLabReview = activeGitLabReview !== null
   // A new identity always schedules this timer's wake read, which settles what it resets. GitHub
   // comments have their own read (review data), so only a GitLab read owns comments here.
@@ -95,23 +86,23 @@ export function useChecksDetailTimer({
       return
     }
     const ownerCadence = (): PRAutoRefreshCadence => {
-      const current = modelRef.current
+      const current = groupsRef.current
       // The host that reads these checks owns the cadence: a paired host's setting, else this app's.
       return hostPRAutoRefreshCadence(
         getPRRefreshOwnerRuntimeEnvironmentId({
-          cacheKey: current.prCacheKey ?? '',
-          executionHostId: current.repo?.executionHostId ?? null
+          cacheKey: current.review.prCacheKey ?? '',
+          executionHostId: current.workspace.repo?.executionHostId ?? null
         })
       )
     }
     // The one rule the scheduler and the attempt guard both read. Returning it from one place is what
     // keeps a skipped attempt from being re-armed at 0ms forever.
     const policyDelay = (cadence: PRAutoRefreshCadence = ownerCadence()): number | null => {
-      const current = modelRef.current
+      const current = groupsRef.current
       return policyRef.current.delayMs(
-        current.activeGitLabReview?.state ?? current.pr?.state,
-        current.activeGitLabReview?.status ?? current.pr?.checksStatus,
-        current.pollIntervalRef.current,
+        current.review.activeGitLabReview?.state ?? current.review.pr?.state,
+        current.review.activeGitLabReview?.status ?? current.review.pr?.checksStatus,
+        current.readTracking.pollIntervalRef.current,
         cadence
       )
     }
@@ -131,7 +122,7 @@ export function useChecksDetailTimer({
     // cooldown; `reset()` on a pending flip clears the flag so the next attempt is a real one.
     const forceWanted = (): boolean => forceNextFetchRef.current && !policyRef.current.failed
     const cleanup = installWindowVisibilityTimeoutPoller({
-      pauseWhileBlurred: () => isBridgeReviewRepo(modelRef.current.repo),
+      pauseWhileBlurred: () => isBridgeReviewRepo(groupsRef.current.workspace.repo),
       run: async ({ trigger }) => {
         if (inFlightRef.current?.identity === requestIdentity) {
           return
@@ -171,7 +162,7 @@ export function useChecksDetailTimer({
         inFlightRef.current = { identity: requestIdentity, token, background }
         await runWithFinally(
           () =>
-            // No read of this timer is a user act, so none may start a stopped WSL distro (E9).
+            // No read of this timer is a user act, so none may start a stopped WSL distro.
             isGitLabReview
               ? // Why two flags on the GitLab path: `background` is the host's WSL refusal (upstream E9 —
                 // a wake is a foreground read), while `suppressLoading` is the fork's "rows already shown":
@@ -188,7 +179,7 @@ export function useChecksDetailTimer({
             if (inFlightRef.current?.token === token) {
               inFlightRef.current = null
               if (lastIdentityRef.current === requestIdentity) {
-                if (!background && modelRef.current.isPanelVisible) {
+                if (!background && groupsRef.current.panel.isPanelVisible) {
                   firstReadRef.current = false
                 }
                 const delay = policyDelay()
@@ -249,7 +240,7 @@ export function useChecksDetailTimer({
     requestIdentity,
     reviewKey,
     reviewHeadSha,
-    modelRef,
+    groupsRef,
     policyRef,
     fetchChecks,
     fetchGitLabDetails,

@@ -288,6 +288,7 @@ export function PRCommentThreadCard({
         {replying && onReply ? (
           <div className="orca-pr-comment-composer">
             <RightPanelCommentComposer
+              draftKey={`pr-thread-reply:${comment.id}`}
               placeholder={t(
                 'auto.components.pr.comment.inline.PRCommentThreadCard.90e6e6fd21',
                 'Reply to this thread'

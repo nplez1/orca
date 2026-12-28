@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { getDetachedWorkspaceReviewRequest } from '../review/workspace-detached-review-request'
-import { getWorkspaceAttachmentSourceContext } from '../review/workspace-attachment-source-result'
-import { getWorkspaceReferenceLinearWorkspaceId } from '../review/workspace-reference-details'
+import { getDetachedWorkspaceReviewRequest } from '@/lib/workspace/references/workspace-detached-review-request'
+import { getWorkspaceAttachmentSourceContext } from '@/lib/workspace/references/workspace-attachment-source-result'
+import { getWorkspaceReferenceLinearWorkspaceId } from '@/lib/workspace/references/workspace-reference-details'
 import { getWorktreeGitIdentityDisplay } from '../../../../../../shared/worktree/row-display/git-identity-display'
 import { useAppStoreKey, useAppStoreKeyWhen } from '@/store/use-app-store-keys'
 import { findLinkedIssueRepo, linkedIssueRepoIsOffDevice } from '@/lib/linked-issue-repo'
@@ -20,7 +20,11 @@ import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/w
 import {
   getWorktreeCardPrDisplay,
   isCachedMergedBranchPRCurrentForWorktree
-} from '../review/worktree-card-pr-display'
+} from '@/lib/workspace/references/worktree-card-pr-display'
+import {
+  getCardReviewReferenceRequest,
+  pickCurrentCardReview
+} from '../review/worktree-card-current-review'
 import type { WorktreeCardProps } from '../controller/worktree-card-model'
 import type { useWorktreeCardFoundation } from '../controller/use-worktree-card-foundation'
 import { useTranslate } from '@/i18n/use-translate'
@@ -30,12 +34,11 @@ type Foundation = ReturnType<typeof useWorktreeCardFoundation>
 export function useWorktreeCardReviewDetails({
   worktree,
   repo,
-  settings,
   hasProjectGroups,
   cardProps,
   newCardStyle
 }: Pick<WorktreeCardProps, 'worktree' | 'repo'> &
-  Pick<Foundation, 'settings' | 'hasProjectGroups' | 'cardProps' | 'newCardStyle'>) {
+  Pick<Foundation, 'hasProjectGroups' | 'cardProps' | 'newCardStyle'>) {
   const t = useTranslate()
   const gitIdentityDisplay = getWorktreeGitIdentityDisplay(worktree)
   const detachedHeadDisplay = gitIdentityDisplay?.kind === 'detached' ? gitIdentityDisplay : null
@@ -80,7 +83,7 @@ export function useWorktreeCardReviewDetails({
       ? getHostedReviewCacheKey(
           repo.path,
           branch,
-          settings,
+          null,
           repo.id,
           repo.connectionId,
           repo.executionHostId,
@@ -93,7 +96,7 @@ export function useWorktreeCardReviewDetails({
           repo.path,
           repo.id,
           branch,
-          settings,
+          null,
           repo.connectionId,
           repo.executionHostId,
           true
@@ -105,7 +108,7 @@ export function useWorktreeCardReviewDetails({
           issueRepo.path,
           issueRepo.id,
           worktree.linkedIssue,
-          settings,
+          null,
           issueRepo.connectionId,
           issueRepo.executionHostId,
           true,
@@ -231,7 +234,7 @@ export function useWorktreeCardReviewDetails({
   const branchLookupGitHubPRNumber = reviewStateIsBranchGitHubPR
     ? reviewState.number
     : hostedReviewEntry?.branchLookupGitHubPRNumber
-  const prDisplay = getWorktreeCardPrDisplay(
+  const branchPrDisplay = getWorktreeCardPrDisplay(
     reviewState,
     linkedGitHubPR,
     linkedGitLabMR,
@@ -247,6 +250,20 @@ export function useWorktreeCardReviewDetails({
       suppressedGitHubPR: worktree.suppressedGitHubPR ?? null
     },
     t
+  )
+  const linkedReviewRequest = getCardReviewReferenceRequest(worktree, repo, branchPrDisplay)
+  const linkedReviewKey = linkedReviewRequest?.key ?? ''
+  const linkedReviewEntry = useAppStoreKeyWhen(
+    Boolean(linkedReviewKey),
+    'hostedReviewCache',
+    (cache) => cache[linkedReviewKey],
+    undefined
+  )
+  const prDisplay = pickCurrentCardReview(
+    branchPrDisplay,
+    hostedReviewEntry?.fetchedAt,
+    linkedReviewRequest,
+    linkedReviewEntry
   )
 
   return {

@@ -14,21 +14,13 @@ import {
   getWorktreeStatusLabel,
   type WorktreeStatus
 } from '@/lib/workspace/activity/worktree-status'
-import '../activity/worktree-card-empty-inputs'
 import { FilledBellIcon } from '../identity/worktree-card-glyphs'
 import StatusIndicator from './StatusIndicator'
-import { useWorktreeActivityStatus } from '../activity/use-worktree-activity-status'
+import { useWorktreeCardSlotState } from './use-worktree-card-slot-state'
 import { laneStatusWithLineage } from './worktree-card-lineage-lane-status'
-import { useShallow } from '@/store/shallow'
-import { useAppStore } from '@/store/index'
-import {
-  selectEphemeralVmWorkspaceRuntime,
-  selectEphemeralVmWorkspaceWaking
-} from '@/store/slices/ephemeral-vm/ephemeral-vm-lifecycle'
-import { selectIsSleepingWorktree } from '../../workspace-actions/sleep/use-worktree-sleep-state'
 import { getEphemeralVmHostState } from '../../../../../../shared/execution-host/execution-host-health'
 import { getVmStateLabel, VmStateIcon, WorktreeCardVmStateBadge } from './WorktreeCardVmStateBadge'
-import type { WorktreeCardPrDisplay } from '../review/worktree-card-pr-display'
+import type { WorktreeCardPrDisplay } from '@/lib/workspace/references/worktree-card-pr-display'
 import {
   getReviewStatusLabel,
   ReviewIconWithMergeMarker,
@@ -149,16 +141,8 @@ export function WorktreeCardStatusSlot({
   const t = useTranslate()
   const collectionChecks = reviewChecks && reviewChecks.total > 1 ? reviewChecks : undefined
   const isReviewStale = reviewStale || Boolean(collectionChecks?.stale)
-  const liveStatus = laneStatusWithLineage(useWorktreeActivityStatus(worktreeId), lineageStatus)
-  const status = statusOverride ?? liveStatus
-  // One subscription per card: rows mount by the hundreds, and every listener runs on each store write.
-  const { isSleeping, vmRuntime, vmWaking } = useAppStore(
-    useShallow((state) => ({
-      isSleeping: selectIsSleepingWorktree(state, worktreeId),
-      vmRuntime: selectEphemeralVmWorkspaceRuntime(state, worktreeId),
-      vmWaking: selectEphemeralVmWorkspaceWaking(state, worktreeId)
-    }))
-  )
+  const { activity, isSleeping, vmRuntime, vmWaking } = useWorktreeCardSlotState(worktreeId)
+  const status = statusOverride ?? laneStatusWithLineage(activity, lineageStatus)
   const vmState = vmRuntime ? getEphemeralVmHostState(vmRuntime.status, vmWaking) : null
   const vmFailure = vmRuntime?.failure ?? null
   const statusLabel = getWorktreeStatusLabel(status) || status
@@ -378,10 +362,7 @@ export function WorktreeCardStatusSlot({
               )
             ) : showsUnreadBell ? (
               <>
-                <FilledBellIcon
-                  className="size-[13px] text-unread-bell drop-shadow-sm"
-                  data-status-glyph-ink="bell"
-                />
+                <FilledBellIcon className="size-[13px] text-unread-bell drop-shadow-sm" />
                 {hasHeldBrowserPrompt ? classicAlertDot : null}
               </>
             ) : showStatus ? (

@@ -27,7 +27,7 @@ export function buildPreservedBranchCleanup(args: {
 }
 
 export function buildWorktreeRemovalSuccessResult(args: {
-  preservedBranch: RemoveWorktreeResult['preservedBranch'] | null
+  preservedBranch: RendererRemoveWorktreeResult['preservedBranch'] | null
   remoteBranchCleanup: RemoveWorktreeResult['remoteBranchCleanup']
   warning: RemoveWorktreeResult['warning']
 }): { ok: true } & RendererRemoveWorktreeResult {

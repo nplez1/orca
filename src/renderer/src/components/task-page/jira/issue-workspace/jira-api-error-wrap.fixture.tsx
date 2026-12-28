@@ -70,6 +70,7 @@ export const commentsPanel = defineFixture({
       retryComments={() => {}}
       attachedWorkspaceLabel={null}
       onOpenOrStartWorkspace={() => {}}
+      hasReachableBot={false}
       actionItems={[]}
     />
   ),
@@ -91,6 +92,7 @@ export const boardMoveDialog = defineFixture({
       }}
       pending={false}
       onClose={() => {}}
+      onBack={() => {}}
       onChoose={() => {}}
       onSubmit={async () => ({ ok: true })}
       onRetry={() => {}}

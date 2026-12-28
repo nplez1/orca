@@ -1,11 +1,13 @@
 import React from 'react'
 import { AlertTriangle, ChevronRight } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { DropdownMenuLateItemsFocus } from '@/components/ui/dropdown-menu-late-items-focus'
 import { cn } from '@/lib/class-names'
 import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCountdownClock'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
+import { formatCompactExtraUsage } from './format-compact-extra-usage'
 import { ProviderIcon } from './provider-usage-labels'
 import { describeCredits } from '../provider-credits-format'
 import { UsageRefreshButton } from './UsageRefreshButton'
@@ -13,10 +15,12 @@ import { UsageProviderRefreshContext } from './ProviderDetailsMenu'
 import { needsUsageRefresh } from './usage-row-actions'
 import {
   getUsageWindowSections,
+  isSpendWithoutLimit,
   hasUsageData
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import { usageAfterReset } from '../../../../../shared/agent-usage/display/usage-after-reset'
 import { createPoolGroupLabelIndex } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
-import { formatPlanLabel } from './usage-roster-formatting'
+import { formatPlanLabel } from '@/lib/provider-accounts/usage-roster-formatting'
 import { getUsageRowProviderName } from './usage-chip-title'
 import { getUsageRosterRowState, type UsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
@@ -32,8 +36,11 @@ import { getBlockedUsageWindows } from '../../../../../shared/agent-usage/rate-l
 import { PrepaidBalanceRosterSummary } from './PrepaidBalanceDetails'
 import { UsageRosterRowSummary } from './UsageRosterRowSummary'
 import { UsageNoteInfo } from './UsageNoteInfo'
+import { UsageRosterRest } from './UsageRosterSkeleton'
+import { useUsageRosterSwitch, type UsageRosterLoading } from './use-usage-roster-switch'
 
 type ProviderId = ProviderRateLimits['provider']
+const NOT_LOADING: UsageRosterLoading = { isLoading: false, waiting: [] }
 
 export function UsageRow({
   p,
@@ -61,7 +68,8 @@ export function UsageRow({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const sections = usedSections(p, t)
-  const hasUsage = sections.length > 0 || Boolean(p.prepaidBalance)
+  const showSpend = isSpendWithoutLimit(p.extraUsage)
+  const hasUsage = sections.length > 0 || Boolean(p.prepaidBalance) || showSpend
   // Why: credits providers carry no window, so the amount is the row's only reading.
   const credits = p.credits ?? null
   const name = getUsageRowProviderName(p)
@@ -178,10 +186,16 @@ export function UsageRow({
                 {soonestReset}
               </span>
             ) : null}
+            {showSpend ? (
+              <span className="ml-auto shrink-0 text-[12px] font-medium tabular-nums">
+                {formatCompactExtraUsage(p.extraUsage, t)}
+              </span>
+            ) : null}
             {action ? <span className="ml-auto shrink-0">{action}</span> : null}
           </>
         ) : (
-          <span className="ml-auto flex shrink-0 items-center gap-2">
+          // Why the huge shrink: the window name gives way before the provider name truncates.
+          <span className="ml-auto flex shrink-9999 items-center gap-2 whitespace-nowrap">
             {action}
             <span className={pulseClass}>
               <UsageRosterRowSummary p={p} display={display} now={now} />
@@ -238,11 +252,13 @@ export function UsageRosterPanel({
   onUsageDetails,
   actionsAvailable = true,
   machine,
+  loading = NOT_LOADING,
   renderRow
 }: {
   providers: ProviderRateLimits[]
   display: UsagePercentageDisplay
   machine?: UsageMachineView
+  loading?: UsageRosterLoading
   statusBarUsageMode: StatusBarUsageMode
   isRefreshing: boolean
   onRefresh: () => void
@@ -273,10 +289,14 @@ export function UsageRosterPanel({
       return typeof retryAtMs === 'number' && Number.isFinite(retryAtMs)
         ? [...resets, retryAtMs]
         : resets
-    })
+    }),
+    true,
+    true // Submenus also show ages, such as "Last read 5m ago".
   )
   // Why primary-only: a spent Fable/MCP window must not push a healthy provider to the top.
-  const sorted = sortUsageRosterProviders(providers)
+  const sorted = sortUsageRosterProviders(
+    providers.map((provider) => usageAfterReset(provider, now))
+  )
 
   const refreshContext = React.useMemo(
     () =>
@@ -289,6 +309,13 @@ export function UsageRosterPanel({
     [actionsAvailable, onRefreshProvider, isProviderRefreshing]
   )
 
+  const { bodyRef, beforeChange, waitingRows } = useUsageRosterSwitch({
+    loading,
+    order: sorted.map((p) => p.provider),
+    mode: statusBarUsageMode,
+    machineKey: `${machine?.pickedHostId}|${machine?.shownHostId}`
+  })
+
   const showMachineSwitcher =
     machine !== undefined && (machine.hasOtherMachines || machine.pickedHostId !== null)
 
@@ -300,7 +327,7 @@ export function UsageRosterPanel({
             {t('auto.components.status.bar.UsageRosterPanel.title', 'Usage')}
           </span>
           {showMachineSwitcher && machine ? (
-            <UsageMachineSwitcher machine={machine} />
+            <UsageMachineSwitcher machine={machine} onBeforeChange={beforeChange} />
           ) : (
             <span className="truncate text-[11px]">
               · {t('auto.components.status.bar.UsageRosterPanel.allAgents', 'all agents')}
@@ -317,64 +344,85 @@ export function UsageRosterPanel({
         </div>
       </div>
       <div className="border-t border-border/70" />
-      {sorted.map((p) => {
-        const hasAnyWindow = hasUsageData(p)
-        const state = getUsageRosterRowState(p, hasAnyWindow, t, statusBarUsageMode)
-        const showSignInAction =
-          actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
-        const noteId = state.note ? `${panelId}-note-${p.provider}` : undefined
-        const providerRefreshing = isProviderRefreshing?.(p.provider) ?? false
-        const showRowRefresh =
-          actionsAvailable &&
-          !showSignInAction &&
-          Boolean(onRefreshProvider) &&
-          needsUsageRefresh(p, now)
-        const buildRow = (action?: React.ReactNode): React.ReactNode => (
-          <UsageRow
-            noteId={noteId}
-            p={p}
-            display={display}
-            state={state}
-            showSignInAction={showSignInAction}
-            now={now}
-            mode={statusBarUsageMode}
-            onRefresh={showRowRefresh ? () => onRefreshProvider?.(p.provider) : undefined}
-            isRefreshing={providerRefreshing}
-            action={action}
-          />
-        )
-        const rowNode = buildRow()
-        if (showSignInAction) {
+      {/* Outside the busy body, which may hold back what it contains. */}
+      <span role="status" className="sr-only">
+        {loading.isLoading
+          ? t('auto.components.status.bar.UsageRosterPanel.loadingUsage', 'Loading usage…')
+          : null}
+      </span>
+      <div
+        ref={bodyRef}
+        data-usage-roster-body=""
+        aria-busy={loading.isLoading}
+        className="overflow-hidden [interpolate-size:allow-keywords]"
+      >
+        {sorted.map((p) => {
+          // Why: actions follow the raw reading; a passed reset changes only the numbers drawn.
+          const reading = providers.find(({ provider }) => provider === p.provider) ?? p
+          const hasAnyWindow = hasUsageData(p)
+          const state = getUsageRosterRowState(p, hasAnyWindow, t, statusBarUsageMode)
+          const showSignInAction =
+            actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
+          const noteId = state.note ? `${panelId}-note-${p.provider}` : undefined
+          const providerRefreshing = isProviderRefreshing?.(p.provider) ?? false
+          const showRowRefresh =
+            actionsAvailable &&
+            !showSignInAction &&
+            Boolean(onRefreshProvider) &&
+            needsUsageRefresh(reading, now)
+          const buildRow = (action?: React.ReactNode): React.ReactNode => (
+            <UsageRow
+              noteId={noteId}
+              p={p}
+              display={display}
+              state={state}
+              showSignInAction={showSignInAction}
+              now={now}
+              mode={statusBarUsageMode}
+              onRefresh={showRowRefresh ? () => onRefreshProvider?.(p.provider) : undefined}
+              isRefreshing={providerRefreshing}
+              action={action}
+            />
+          )
+          const rowNode = buildRow()
+          if (showSignInAction) {
+            return (
+              <DropdownMenuItem
+                key={p.provider}
+                onSelect={() => onSignIn(p.provider)}
+                className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
+              >
+                {rowNode}
+              </DropdownMenuItem>
+            )
+          }
+          const custom = actionsAvailable ? renderRow?.(reading, rowNode, buildRow) : null
+          if (custom) {
+            return (
+              <UsageProviderRefreshContext.Provider key={p.provider} value={refreshContext}>
+                {custom}
+              </UsageProviderRefreshContext.Provider>
+            )
+          }
           return (
             <DropdownMenuItem
               key={p.provider}
-              onSelect={() => onSignIn(p.provider)}
+              aria-describedby={noteId}
+              disabled={!actionsAvailable}
+              onSelect={() => onOpenProvider(p.provider)}
               className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
             >
               {rowNode}
             </DropdownMenuItem>
           )
-        }
-        const custom = actionsAvailable ? renderRow?.(p, rowNode, buildRow) : null
-        if (custom) {
-          return (
-            <UsageProviderRefreshContext.Provider key={p.provider} value={refreshContext}>
-              {custom}
-            </UsageProviderRefreshContext.Provider>
-          )
-        }
-        return (
-          <DropdownMenuItem
-            key={p.provider}
-            aria-describedby={noteId}
-            disabled={!actionsAvailable}
-            onSelect={() => onOpenProvider(p.provider)}
-            className="w-full cursor-pointer rounded-none px-3.5 py-2.5"
-          >
-            {rowNode}
-          </DropdownMenuItem>
-        )
-      })}
+        })}
+        <UsageRosterRest
+          isLoading={loading.isLoading}
+          isEmpty={sorted.length === 0}
+          rows={waitingRows}
+          mode={statusBarUsageMode}
+        />
+      </div>
       <div className="border-t border-border/70" />
       <DropdownMenuItem
         disabled={!actionsAvailable}
@@ -392,6 +440,7 @@ export function UsageRosterPanel({
         {t('auto.components.status.bar.StatusBar.75ded02687', 'Manage Accounts…')}
         <ChevronRight size={14} className="text-muted-foreground" />
       </DropdownMenuItem>
+      <DropdownMenuLateItemsFocus />
     </div>
   )
 }

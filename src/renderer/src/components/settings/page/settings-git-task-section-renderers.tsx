@@ -4,7 +4,7 @@ import { GitProviderApiBudgetPane } from '../source-control/GitProviderApiBudget
 import { TasksPane } from '../tasks/TasksPane'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { SettingsHostScopeMachineOnlyNotice } from '../host-scope/SettingsHostScopePicker'
-import { isServerScope } from '../host-scope/settings-host-scope'
+import { isServerScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsRenderContext } from './settings-render-context'
@@ -45,6 +45,7 @@ export function renderGitSettingsSection(
             onCustomPromptDirtyChange={model.setHasUnsavedCommitPromptChanges}
             customPromptDiscardSignal={model.sourceControlAiPromptDiscardSignal}
             settingsSearchQuery={model.settingsSearchQuery}
+            hostScope={model.settingsHostScope}
           />
           {isServerScope(model.settingsHostScope) ? (
             <GitProviderApiBudgetPane

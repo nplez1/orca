@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events'
+import { ipcMain } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { handlers, resetFilesystemIpcMocks, store } from './testing/filesystem-test-harness'
-import type * as FilesystemAuth from './access/filesystem-auth'
+import type * as FilesystemAuth from '../../filesystem/access/filesystem-auth'
 import type * as WorkspacePathIndexRuntime from '../../workspace-path-index/workspace-path-index-runtime'
 import { createCompleteWorkspacePathSearchResponse } from '../../../shared/workspace-path-search-response'
 import type { WorkspacePathIndexEnsureArgs } from '../../workspace-path-index/workspace-path-index-ensure'
@@ -74,7 +75,8 @@ function registerSearchHandlers(): void {
       undefined,
       createSenderScopedRequestCancellations(),
       createSenderScopedRequestCancellations()
-    )
+    ),
+    ipcMain
   )
 }
 

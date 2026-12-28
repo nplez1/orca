@@ -5,8 +5,6 @@ import {
   normalizeAiVaultSearchHistoryDays
 } from './ai-vault-search-history-days'
 
-export { normalizeAiVaultSearchHistoryDays }
-
 /**
  * Consent and retention for the agent-session transcript index.
  *
@@ -72,10 +70,7 @@ export function resolveAiVaultSearchSettings(
   }
 }
 
-export function sameAiVaultSearchSettings(
-  a: AiVaultSearchSettings,
-  b: AiVaultSearchSettings
-): boolean {
+function sameAiVaultSearchSettings(a: AiVaultSearchSettings, b: AiVaultSearchSettings): boolean {
   return a.contentEnabled === b.contentEnabled && a.historyDays === b.historyDays
 }
 

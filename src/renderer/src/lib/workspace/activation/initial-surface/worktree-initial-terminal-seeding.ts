@@ -98,6 +98,7 @@ export function ensureWorktreeHasInitialTerminal(
     const sequenced = createSequencedSetupAgentCommands({
       runnerScriptPath: setup.runnerScriptPath,
       startupCommand: startup.command,
+      launchAgent: startup.launchAgent,
       platform,
       shell: setup.shell
     })

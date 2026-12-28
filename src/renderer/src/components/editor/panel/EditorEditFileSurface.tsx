@@ -5,6 +5,7 @@ import type { MarkdownViewMode, OpenFile } from '@/store/slices/editor/types/ope
 import type { PendingEditorReveal } from '@/store/slices/editor/types/pending-editor-reveal'
 import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-compare-types'
 import type { GitStatusEntry } from '../../../../../shared/git/status/git-status-types'
+import { UnreadFileSurface } from './UnreadFileSurface'
 import { ChangesModeView } from './ChangesModeView'
 import { ConflictBanner, ConflictPlaceholderView } from '../conflict-review/ConflictComponents'
 import {
@@ -17,6 +18,7 @@ import {
   MediaViewer
 } from '../editor-lazy-views'
 import type { useEditorConflictNavigation } from '../conflict-review/useEditorConflictNavigation'
+import { EditorLoadingFallback } from '../loading/EditorLoadingFallback'
 import { EditorFileLoadErrorView } from '../loading/EditorFileLoadErrorView'
 import { RecoverableRenderErrorBoundary } from '../../error-boundaries/RecoverableRenderErrorBoundary'
 import {
@@ -39,6 +41,7 @@ import PluginCustomEditorFrame from '../plugin-editors/PluginCustomEditorFrame'
 import PluginBytesCustomEditorSurface from '../plugin-editors/PluginBytesCustomEditorSurface'
 import { ExternalFileChangeBanner } from '../external-changes/ExternalFileChangeBanner'
 import { isEditorWritableView } from '../save/queue/editor-save-writer-view'
+import { matchesPendingEditorReveal } from './pending-editor-reveal-match'
 
 // Retry is a user act: it may start a stopped WSL distro.
 
@@ -129,11 +132,7 @@ export function EditorEditFileSurface({
     return <ConflictPlaceholderView file={activeFile} />
   }
   if (!fileContent) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-        {t('auto.components.editor.EditorContent.b2735221f5', 'Loading...')}
-      </div>
-    )
+    return <UnreadFileSurface unsavedText={editBuffer} />
   }
   if (fileContent.csvPreview) {
     return (
@@ -148,24 +147,28 @@ export function EditorEditFileSurface({
   }
   if (fileContent.loadError) {
     return (
-      <EditorFileLoadErrorView
-        message={fileContent.loadError}
-        code={fileContent.loadErrorCode}
-        worktreeId={activeFile.worktreeId}
-        onRetry={() => reloadContent(activeFile, USER_RETRY)}
-        onHostStarted={() => reloadContent(activeFile, HOST_STARTED)}
-      />
+      <UnreadFileSurface unsavedText={editBuffer}>
+        <EditorFileLoadErrorView
+          message={fileContent.loadError}
+          code={fileContent.loadErrorCode}
+          worktreeId={activeFile.worktreeId}
+          onRetry={() => reloadContent(activeFile, USER_RETRY)}
+          onHostStarted={() => reloadContent(activeFile, HOST_STARTED)}
+        />
+      </UnreadFileSurface>
     )
   }
   if (customEditor?.contentKind === 'bytes') {
     return (
       <PluginBytesCustomEditorSurface
-        key={`${activeFile.id}\u0000${customEditor.key}`}
+        key={`${viewStateScopeId}\u0000${activeFile.id}\u0000${customEditor.key}`}
         editor={customEditor}
         file={activeFile}
         fileContent={fileContent}
         onSave={handleSave}
         reloadContent={reloadContent}
+        viewStateKey={`${editorViewStateKey}:plugin-editor:${customEditor.key}`}
+        viewStateOwner={viewStateOwner}
       />
     )
   }
@@ -281,6 +284,7 @@ export function EditorEditFileSurface({
       resetKey={monacoRemountKey}
     >
       <MonacoEditor
+        fallback={<EditorLoadingFallback />}
         key={monacoRemountKey}
         fileId={activeFile.id}
         filePath={activeFile.filePath}
@@ -314,9 +318,11 @@ export function EditorEditFileSurface({
 
   const editorSurface = customEditor ? (
     <PluginCustomEditorFrame
-      key={`${activeFile.id}\u0000${customEditor.key}`}
+      key={`${viewStateScopeId}\u0000${activeFile.id}\u0000${customEditor.key}`}
       editor={customEditor}
       fileId={activeFile.id}
+      viewStateKey={`${editorViewStateKey}:plugin-editor:${customEditor.key}`}
+      viewStateOwner={viewStateOwner}
       content={currentContent}
       readOnly={activeFile.readOnly === true}
       onContentChange={handleContentChange}
@@ -373,7 +379,7 @@ export function EditorEditFileSurface({
     />
   ) : isNotebook && mdViewMode === 'rich' ? (
     <IpynbViewer
-      key={activeFile.id}
+      key={`${viewStateScopeId}\u0000${activeFile.id}`}
       content={currentContent}
       fileId={activeFile.id}
       filePath={activeFile.filePath}
@@ -409,13 +415,4 @@ export function EditorEditFileSurface({
       <div className="min-h-0 flex-1 relative">{editorSurface}</div>
     </div>
   )
-}
-
-function matchesPendingEditorReveal(
-  reveal: PendingEditorReveal | null,
-  file: Pick<OpenFile, 'id' | 'filePath'>,
-  viewStateId: string
-): reveal is PendingEditorReveal {
-  const sameView = reveal !== null && (!reveal.viewStateId || reveal.viewStateId === viewStateId)
-  return sameView && (reveal.fileId ? reveal.fileId === file.id : reveal.filePath === file.filePath)
 }

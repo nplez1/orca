@@ -5,7 +5,7 @@ import { MobileEmulatorSettingsPane } from '../mobile/emulator/MobileEmulatorSet
 import { QuickCommandsPane } from '../quick-commands/QuickCommandsPane'
 import { TerminalPane } from '../terminal/TerminalPane'
 import { SettingsSection } from '../section-layout/SettingsSection'
-import { isServerScope } from '../host-scope/settings-host-scope'
+import { isServerScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsRenderContext } from './settings-render-context'
@@ -38,6 +38,12 @@ export function renderTerminalSettingsSection(
           setScrollbackMode={model.setScrollbackMode}
           pwshAvailable={terminal.terminalWindowsShellCapabilities.pwshAvailable}
           gitBashAvailable={terminal.terminalWindowsShellCapabilities.gitBashAvailable}
+          wslAvailable={terminal.terminalWindowsShellCapabilities.wslAvailable}
+          offersWslDefaultShell={terminal.offersWslDefaultShell}
+          hasLocalWslDistro={
+            terminal.localWslSupportedPlatform &&
+            terminal.localWindowsRuntimeCapabilities.wslDistros.length > 0
+          }
           isLocalWindowsHost={terminal.localWslSupportedPlatform}
           isWindowsTerminalHost={terminal.runtimeWslSupportedPlatform}
         />

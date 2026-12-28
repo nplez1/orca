@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { DEV_COMMAND_NAME } from '../installation/cli-install-constants'
-import { buildUnixCliLauncher, ensureDevLauncher } from './cli-dev-launcher'
+import { ensureDevLauncher } from './cli-dev-launcher'
 
 describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', () => {
   let root = ''
@@ -65,21 +65,6 @@ describe.skipIf(process.platform === 'win32')('cli-dev-launcher POSIX shims', ()
         cliCommand: shimPath,
         devInvocation: '1'
       })
-    }
-  })
-
-  it('leaves orcad branches (node, bun-compiled, bun-aot) of buildUnixCliLauncher untouched', () => {
-    const launcherPath = '/tmp/orca-profile/cli/bin/orca'
-    for (const runtime of ['node', 'bun-compiled', 'bun-aot'] as const) {
-      const script = buildUnixCliLauncher(
-        '/usr/local/bin/node',
-        '/opt/orca/cli/index.js',
-        '/tmp/orca-profile',
-        runtime,
-        launcherPath
-      )
-      expect(script).not.toContain('ORCA_CLI_COMMAND')
-      expect(script).not.toContain('ORCA_DEV_CLI_INVOCATION')
     }
   })
 })

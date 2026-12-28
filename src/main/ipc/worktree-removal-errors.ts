@@ -1,3 +1,5 @@
+import { PARTIAL_WORKTREE_REMOVAL_WARNING } from '../../shared/worktree/removal/removal'
+
 /**
  * Check whether a git error indicates the worktree is no longer tracked by git.
  * This happens when a worktree's internal git tracking is removed (e.g. via
@@ -61,6 +63,10 @@ export function formatWorktreeRemovalError(
 
   if (!(error instanceof Error)) {
     return fallback
+  }
+
+  if (error.message.startsWith(PARTIAL_WORKTREE_REMOVAL_WARNING)) {
+    return `${PARTIAL_WORKTREE_REMOVAL_WARNING} ${fallback}${error.message.slice(PARTIAL_WORKTREE_REMOVAL_WARNING.length)}`
   }
 
   const errorWithStreams = error as Error & { stderr?: string; stdout?: string }

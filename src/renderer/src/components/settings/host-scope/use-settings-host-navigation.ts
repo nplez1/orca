@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { settingsNavigationHostId } from './settings-host-scope'
+import { settingsNavigationHostId } from '@/runtime/hosts/selection/settings-host-scope'
 import type { SettingsNavigationTarget } from '@/components/settings/navigation/settings-navigation-types'
 
 /** A chat-scoped account view lasts only for this Settings visit. */

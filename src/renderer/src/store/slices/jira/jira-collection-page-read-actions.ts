@@ -5,7 +5,8 @@ import {
 import { getJiraRuntimeTarget } from '@/runtime/jira/runtime-jira-target'
 import type { JiraIssueListFilters, JiraSiteSelection } from '../../../../../shared/jira/jira-types'
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
-import type { JiraSlice, JiraSliceGet, JiraSliceSet } from './jira-slice-contract'
+import type { AppStoreGet, AppStoreSet } from '../../types'
+import type { JiraSlice } from './jira-slice-contract'
 import {
   EMPTY_ISSUE_PAGE,
   cachedPage,
@@ -41,8 +42,8 @@ type PageReadOptions = {
 /** The list's paged reads. The gate comes from the module that owns the routing, so a read
  *  never resolves a host itself. */
 export function createJiraCollectionPageReadActions(
-  set: JiraSliceSet,
-  get: JiraSliceGet,
+  set: AppStoreSet,
+  get: AppStoreGet,
   gateFor: JiraCollectionReadGateFactory
 ): JiraCollectionPageReadActions {
   const target = (

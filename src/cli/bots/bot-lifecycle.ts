@@ -4,13 +4,15 @@ import {
   AGENT_CHAT_PERMISSION_MODES,
   isAgentChatPermissionMode
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { BOT_GITHUB_IDENTITIES } from '../../shared/bots/bot-record-schemas'
+import { BOT_GITHUB_IDENTITIES } from '../../shared/bots/core/bot-record-schemas'
 import type { Bot } from '../../shared/bot-types'
-import { applyBotAgentSetupEdit, getBotAgentSetupEdit } from '../automations/automation-bot-create'
+import type { BotUpdateParams } from '../../shared/rpc-contract/bots-params'
+import { getBotAgentSetupEdit } from '../automations/automation-bot-create'
 import { getOptionalStringFlag, getPresentStringFlag } from '../arguments/flags'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { applyBotAgentSetupEdit } from './bot-agent-setup-edit'
 import { callBots, findBot } from './bot'
 
 /** A paused bot's chats keep their mail, but an ask it never read is dropped (the host's own write). */
@@ -37,6 +39,12 @@ async function namedBot(flags: Flags, client: HandlerContext['client']) {
   return findBot(client, selector)
 }
 
+type BotGithubIdentity = (typeof BOT_GITHUB_IDENTITIES)[number]
+
+function isBotGithubIdentity(value: string): value is BotGithubIdentity {
+  return BOT_GITHUB_IDENTITIES.some((entry) => entry === value)
+}
+
 function requireYes(flags: Flags, message: string): void {
   if (flags.get('yes') !== true) {
     throw new RuntimeClientError('confirmation_required', message)
@@ -46,7 +54,7 @@ function requireYes(flags: Flags, message: string): void {
 export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
   'bot pause': async ({ flags, client, json }) => {
     const bot = await namedBot(flags, client)
-    const result = await callBots<{ bot: Bot }>(client, 'bots.update', {
+    const result = await callBots(client, 'bots.update', {
       botId: bot.id,
       updates: { paused: true }
     })
@@ -55,7 +63,7 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
   'bot resume': async ({ flags, client, json }) => {
     const bot = await namedBot(flags, client)
     // Sent on every resume, not only a seen pause: one still being saved reads as unpaused here.
-    const result = await callBots<{ bot: Bot }>(client, 'bots.update', {
+    const result = await callBots(client, 'bots.update', {
       botId: bot.id,
       updates: { paused: false }
     })
@@ -71,7 +79,8 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
       flags,
       `Deleting ${bot.name} removes the bot, its automations and its linked accounts here, and takes its home out of Orca's workspace list. ${folderLabel(bot)} stays on disk, with its soul and memory. Re-run with --yes to confirm.`
     )
-    const result = await callBots<{ deleted: boolean }>(client, 'bots.delete', {
+    // Why: `bots.delete` is missing from RpcResultByMethod, so name its reply shape here.
+    const result = await client.call<{ deleted: boolean }>('bots.delete', {
       botId: bot.id,
       // As Delete bot… in Orca: the folder, its soul and its memory stay on disk.
       deleteFolder: false
@@ -84,7 +93,7 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
   },
   'bot update': async ({ flags, client, json }) => {
     const bot = await namedBot(flags, client)
-    const updates: Record<string, unknown> = {}
+    const updates: BotUpdateParams['updates'] = {}
     const changes: string[] = []
 
     // Empty is refused rather than read as absent, which would drop the rename silently.
@@ -136,7 +145,7 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
     // Which GitHub identity its gh and its git act as; `default` puts back the host's answer.
     const identity = getPresentStringFlag(flags, 'github-identity')
     if (identity !== undefined) {
-      if (identity !== 'default' && !BOT_GITHUB_IDENTITIES.some((entry) => entry === identity)) {
+      if (identity !== 'default' && !isBotGithubIdentity(identity)) {
         throw new RuntimeClientError(
           'invalid_argument',
           `--github-identity is one of: ${BOT_GITHUB_IDENTITIES.join(', ')}, or default.`
@@ -154,7 +163,7 @@ export const BOT_LIFECYCLE_HANDLERS: Record<string, CommandHandler> = {
         'Nothing to change: pass --name, --agent, --model, --effort, --permission-mode or --github-identity.'
       )
     }
-    const result = await callBots<{ bot: Bot }>(client, 'bots.update', { botId: bot.id, updates })
+    const result = await callBots(client, 'bots.update', { botId: bot.id, updates })
     printResult(result, json, (value) => `Updated ${value.bot.name}: ${changes.join(', ')}.`)
   }
 }

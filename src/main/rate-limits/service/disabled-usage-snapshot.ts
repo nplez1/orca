@@ -1,4 +1,6 @@
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { usageProviderPendingReadout } from '../../../shared/usage-providers/usage-provider-readouts'
+import type { ActiveRateLimitProvider } from './service-types'
 // A null slot means loading to readers; a disabled meter must settle instead.
 export function disabledUsageSnapshot(
   provider: ProviderRateLimits['provider'],
@@ -11,6 +13,21 @@ export function disabledUsageSnapshot(
     updatedAt: now,
     error: null,
     status: 'idle'
+  }
+}
+
+/** Hidden placeholder a disabled provider resolves to, so a cycle can settle its slot without a network call. */
+export function disabledUsageProviderSnapshot(
+  provider: ActiveRateLimitProvider
+): ProviderRateLimits {
+  return {
+    provider,
+    session: null,
+    weekly: null,
+    ...usageProviderPendingReadout(provider),
+    updatedAt: Date.now(),
+    error: null,
+    status: 'unavailable'
   }
 }
 

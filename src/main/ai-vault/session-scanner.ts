@@ -3,6 +3,7 @@ import type {
   AiVaultScanIssue,
   AiVaultSession
 } from '../../shared/ai-vault/contracts/ai-vault-types'
+import { withClaudeJournalScan } from './scanners/orca-journal/session-scanner-orca-journal-sources'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { withSpan } from '../observability/tracer'
 import { dedupeScannedSessions } from './parsing/session-root-dedup'
@@ -78,6 +79,13 @@ async function scanAiVaultSessionStores(
   options: AiVaultScanOptions,
   paged: boolean
 ): Promise<AiVaultPagedScan> {
+  return withClaudeJournalScan(options, () => scanSessionStores(options, paged))
+}
+
+async function scanSessionStores(
+  options: AiVaultScanOptions,
+  paged: boolean
+): Promise<AiVaultPagedScan> {
   // Keep Cursor metadata scoped across discovery and parsing to read the chats tree only once.
   return withSpan('aiVault.scan', (span) =>
     withDevinSessionsDbScan(() =>
@@ -143,7 +151,8 @@ async function scanAiVaultSessionStores(
             options,
             limitPerAgent,
             issues,
-            unlimitedIndex
+            unlimitedIndex,
+            excludeArchivedClaude: options.includeArchived !== true
           }).catch(disposeIndexOnFailure)
           if (options.signal?.aborted) {
             disposeIndexOnFailure(createAiVaultScanCancelledError())

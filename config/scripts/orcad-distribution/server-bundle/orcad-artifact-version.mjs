@@ -10,7 +10,7 @@ import { orcadStandaloneArtifactFilenames } from '../../../../src/shared/remote-
 import { readOrcadMobileWebAssetFilenames } from './orcad-mobile-web-bundle.mjs'
 import { readOrcadSpectrumClosureFilenames } from './spectrum-closure-manifest.cjs'
 
-/** The runtime enters through `.runtime-node`'s executableSha256 string, never its bytes (design D2). */
+/** The runtime enters through `.runtime-node`'s executableSha256 string, never its bytes. */
 export function computeOrcadFullVersion(
   artifactDir,
   { target, agentBrowserFilename, standalone = false }

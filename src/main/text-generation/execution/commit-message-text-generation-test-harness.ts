@@ -1,6 +1,6 @@
 import { ChildProcess } from 'node:child_process'
 import { PassThrough } from 'node:stream'
-import { isProviderRecord } from '../../provider-process/provider-json-record'
+import { isPlainRecord } from '../../../shared/validation/plain-record'
 import { expect, vi } from 'vitest'
 
 export type MockDiscoveryChild = ChildProcess & {
@@ -36,9 +36,9 @@ export function answerCodexAppServer(
   child.stdin.on('data', (chunk: Buffer) => {
     for (const line of chunk.toString('utf8').split('\n').filter(Boolean)) {
       const message: unknown = JSON.parse(line)
-      if (isProviderRecord(message) && typeof message.id === 'number') {
+      if (isPlainRecord(message) && typeof message.id === 'number') {
         const answer = message.method === 'model/list' ? pages[page++] : {}
-        const error = isProviderRecord(answer) ? answer.rpcError : undefined
+        const error = isPlainRecord(answer) ? answer.rpcError : undefined
         const reply = Buffer.from(
           `${JSON.stringify(error ? { id: message.id, error } : { id: message.id, result: answer })}\n`
         )

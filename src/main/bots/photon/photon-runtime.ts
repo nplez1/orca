@@ -5,13 +5,13 @@
 import { randomUUID } from 'node:crypto'
 import { io } from 'socket.io-client'
 import type { Bot } from '../../../shared/bot-types'
-import type { BotRequestPerson } from '../../../shared/bots/bot-acts-for'
+import type { BotRequestPerson } from '../../../shared/bots/access/bot-acts-for'
 import type {
   PhotonChannelStatus,
   PhotonSpectrumSecretRejection
 } from '../../../shared/rpc-contract/bots-photon-params'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
-import { runtimeBotChats, startBotSession } from '../bot-chat-session'
+import { runtimeBotChats, startBotSession } from '../chats/bot-chat-session'
 import { runtimeChatHost } from '../../external-conversations/external-conversation-chat'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -110,7 +110,7 @@ export function photonChannel(runtime: OrcaRuntimeService): PhotonService {
       })
       // The prompt is already in: a failed rename must not disown the conversation.
       await getStructuredAgentSessionHost()
-        ?.setUserConversationName(sessionId, title, 'rename')
+        ?.mutations.setUserConversationName(sessionId, title, 'rename')
         .catch((error: unknown) => console.warn('[photon] could not name a conversation', error))
       return { chatId: sessionId }
     },
@@ -118,7 +118,9 @@ export function photonChannel(runtime: OrcaRuntimeService): PhotonService {
       // Who the conversation acts for is recorded per conversation, so a follow-up from someone other
       // than the person who opened it says *they* are asking rather than inheriting the opener's
       // authority.
-      runtime.getOrchestrationDb().recordBotConversationActsFor(chatId, { actsFor: [person] })
+      runtime
+        .getOrchestrationDb()
+        .botConversationActsFor.recordBotConversationActsFor(chatId, { actsFor: [person] })
       const delivered = await runtimeBotChats(runtime).sendToSession(botId, chatId, text)
       // A refused or rejected delivery is not a delivery. Marking it handled and advancing the cursor
       // would lose the owner's message silently, which is the opposite of what this channel promises.
@@ -140,7 +142,9 @@ export function photonChannel(runtime: OrcaRuntimeService): PhotonService {
         return null
       }
       if (outcome.kind === 'answered') {
-        runtime.getOrchestrationDb().recordBotConversationActsFor(chatId, { actsFor: [person] })
+        runtime
+          .getOrchestrationDb()
+          .botConversationActsFor.recordBotConversationActsFor(chatId, { actsFor: [person] })
       }
       const service = built
       if (service) {

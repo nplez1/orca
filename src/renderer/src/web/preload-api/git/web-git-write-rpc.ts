@@ -9,10 +9,9 @@ export async function callGitWriteRpc<TResult>(
   params: Record<string, unknown> = {}
 ): Promise<TResult> {
   const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-  return callRuntimeResult<TResult>(
+  return callRuntimeResult<TResult, string>(
     method,
     { worktree: toRuntimeWorktreeSelector(worktree.id), ...params },
-    undefined,
     undefined,
     GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS
   )

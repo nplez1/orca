@@ -4,7 +4,10 @@ import {
   toRuntimeExecutionHostId,
   toSshExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { resolveSettingsHostScope, type SettingsHostScopeHost } from './settings-host-scope'
+import {
+  resolveSettingsHostScope,
+  type SettingsHostScopeHost
+} from '@/runtime/hosts/selection/settings-host-scope'
 
 const LOCAL_HOST: SettingsHostScopeHost = { id: LOCAL_EXECUTION_HOST_ID, label: 'Local Mac' }
 const SERVER_HOST: SettingsHostScopeHost = {

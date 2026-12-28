@@ -13,6 +13,7 @@ import type { Repo } from '../../../shared/repository/repo-types'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { getGitCloneFailureMessage } from '../../../shared/git/remotes/git-clone-failure-message'
 import {
+  cloneUrlFromForgePage,
   deriveValidatedClonePath,
   resolveCloneDestination
 } from '../../git/repositories/cloning/repo-clone-path'
@@ -20,14 +21,17 @@ import type {
   CloneTargetArgs,
   CloneTargetCheck
 } from '../../../shared/git/clone/clone-target-check'
-import { invalidateAuthorizedRootsCache } from '../../ipc/worktrees/removal/registered-worktree-roots-cache'
+import { admitClonePath } from '../../wsl/host-lifecycle/wsl-offline-project-admission'
+import { errorMessage } from '../../../shared/errors/error-message'
+import { invalidateAuthorizedRootsCache } from '../../workspaces/authorized-roots/registered-worktree-roots-cache'
+import { ensureDirectory } from '../../filesystem/ensure-directory'
 import { getRepoName } from '../../git/repositories/repository-name'
 import { prepareLocalWorktreeRootForRepo } from '../../workspaces/creation/worktree-root-preparation'
 import type { RuntimeStore } from '../construction/runtime-store-contract'
 import { runtimeRepoIsRegistrationCandidate } from '../workspaces/catalog/runtime-worktree-selection'
 import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-workspace-meta-presence'
 import { resolveCloneTargetPlacement } from '../../ipc/repos/clone-target-placement'
-import { withoutWin32Namespace } from './win32-namespaced-project-path'
+import { withoutWin32Namespace } from '../../filesystem/win32-namespaced-project-path'
 
 import {
   RepositoryCloneOperations,
@@ -72,7 +76,7 @@ export class RuntimeRepositoryCloneController {
     folderName?: string
   ): Promise<Repo> {
     return this.cloneOperations.run(deviceId, operationId, (cancellation) =>
-      this.clone(url, destination, undefined, folderName, cancellation)
+      this.clone(url, destination, undefined, folderName, undefined, cancellation)
     )
   }
 
@@ -116,17 +120,18 @@ export class RuntimeRepositoryCloneController {
     destination: string,
     executionHostId?: ExecutionHostId | null,
     folderName?: string,
+    displayName?: string,
     cancellation?: CloneCancellation
   ): Promise<Repo> {
     const store = this.deps.getStore()
     if (!store) {
       throw new Error('runtime_unavailable')
     }
-    const trimmedUrl = url.trim()
     const trimmedDestination = withoutWin32Namespace(destination.trim())
     if (!trimmedDestination) {
       throw new Error('Clone destination is required')
     }
+    const trimmedUrl = cloneUrlFromForgePage(url.trim())
     // fork-comment-ok: `~` is this server's home; the branch probe below creates and enters the path.
     const resolvedDestination = resolveCloneDestination(trimmedDestination, homedir())
     // fork-comment-ok: a nested layout has to nest a server-hosted clone the way the local one does.
@@ -137,7 +142,7 @@ export class RuntimeRepositoryCloneController {
     })
     const { runWithResolvedClonePathLock } =
       await import('../../git/repositories/cloning/clone-path-lock')
-    const clonePath = deriveValidatedClonePath({
+    const requestedClonePath = deriveValidatedClonePath({
       url: trimmedUrl,
       destination: resolvedDestination,
       folderName,
@@ -145,6 +150,11 @@ export class RuntimeRepositoryCloneController {
     })
     // fork-comment-ok: the branch probe below creates and enters this path, so refuse it first.
     await refuseWslHostWindowsDrivePath(resolvedDestination)
+    const { clonePath, saved } = await admitClonePath(store, requestedClonePath, trimmedUrl)
+    if (saved) {
+      cancellation?.seal()
+      return saved
+    }
     return runWithResolvedClonePathLock(
       clonePath,
       async ({ resolvedClonePath }) => {
@@ -155,7 +165,7 @@ export class RuntimeRepositoryCloneController {
           resolvedClonePath,
           clonePath,
           executionHostId,
-          placement.projectName,
+          displayName ?? placement.projectName,
           cancellation
         )
       },
@@ -168,8 +178,8 @@ export class RuntimeRepositoryCloneController {
     destination: string,
     clonePath: string,
     typedClonePath: string,
-    executionHostId: ExecutionHostId | null | undefined,
-    projectName: string | undefined,
+    executionHostId?: ExecutionHostId | null,
+    displayName?: string,
     cancellation?: CloneCancellation
   ): Promise<Repo> {
     const store = this.deps.getStore()
@@ -177,7 +187,7 @@ export class RuntimeRepositoryCloneController {
       throw new Error('runtime_unavailable')
     }
     const [
-      { ensureCloneDestination, getClonePathComparisonKey, getSavedProjectPathKeys },
+      { getClonePathComparisonKey, getSavedProjectPathKeys },
       {
         CLONE_TARGET_ALREADY_EXISTS_ERROR,
         claimStagedCloneTarget,
@@ -211,7 +221,7 @@ export class RuntimeRepositoryCloneController {
       return reused
     }
 
-    await ensureCloneDestination(destination)
+    await ensureDirectory(destination)
     cancellation?.signal.throwIfAborted()
     // fork-comment-ok: the claim below is non-recursive, so a nested project folder must exist first.
     await mkdir(dirname(clonePath), { recursive: true })
@@ -267,7 +277,7 @@ export class RuntimeRepositoryCloneController {
         onDelayedCleaned: () => cancellation?.markCleanedUpAfterUnconfirmed()
       })
       cancellation?.signal.throwIfAborted()
-      const stderr = error instanceof Error ? error.message : String(error)
+      const stderr = errorMessage(error)
       throw new Error(`Clone failed: ${getGitCloneFailureMessage(stderr, { clonePath })}`)
     }
     cancellation?.seal()
@@ -309,7 +319,7 @@ export class RuntimeRepositoryCloneController {
     const repo: Repo = {
       id: randomUUID(),
       path: repoPath,
-      displayName: projectName ?? getRepoName(typedClonePath),
+      displayName: displayName?.trim() || getRepoName(typedClonePath),
       badgeColor: DEFAULT_REPO_BADGE_COLOR,
       ...(executionHostId != null ? { executionHostId } : {}),
       ...detected,

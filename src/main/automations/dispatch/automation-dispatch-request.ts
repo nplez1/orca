@@ -1,3 +1,4 @@
+import type { BotPrecheckHomeOf } from './bot-automation-precheck-env'
 import { failedPrecheckResult, runAutomationPrecheck } from './precheck-runner'
 import { isDeepStrictEqual } from 'node:util'
 import type { Automation } from '../../../shared/automations/automation-definition'
@@ -6,6 +7,7 @@ import type {
   AutomationPrecheckResult
 } from '../../../shared/automations/history/automation-run'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { Store } from '../../persistence/loading-store/store'
 import type { CancellableRunWriter } from '../run-history/run-writer'
 import type {
@@ -20,9 +22,11 @@ import type {
   AutomationRunTargetResult
 } from '../ownership/run-target-resolution'
 import type { AutomationBotRunTarget } from '../bot-run-target'
+import { withAutomationRerunContext } from '../automation-rerun'
 import {
   canDispatchTo,
   describeCommandOverlap,
+  describeOfflineWslRefusal,
   describeScheduledRefusal,
   describeStoppedWslDistroRefusal
 } from './dispatch-refusal'
@@ -38,13 +42,11 @@ import { AutomationDispatchCancelledError } from './automation-dispatch-cancelle
 import { isCommandAutomation } from '../../../shared/automations/launch/automation-command'
 import { startAutomationCommandRun } from './automation-command-run'
 
-export { AutomationDispatchCancelledError }
-
 type RunTarget = Extract<AutomationRunTargetResult, { ok: true }>
 
 type DispatchContext = Pick<
   AutomationLaunchContext,
-  'runPrecheck' | 'markDispatchResult' | 'watchRun' | 'onLaunchTimedOut'
+  'runPrecheck' | 'finishPrecheck' | 'markDispatchResult' | 'watchRun' | 'onLaunchTimedOut'
 > & {
   store: Store
   runs: CancellableRunWriter
@@ -154,7 +156,9 @@ export async function requestAutomationDispatch(
   }
   // The distro may have stopped since the tick decided; a manual run may start it.
   const stopped =
-    run.trigger === 'scheduled' ? await describeStoppedWslDistroRefusal(ctx.store, target) : null
+    run.trigger === 'scheduled'
+      ? await describeStoppedWslDistroRefusal(ctx.store, target)
+      : describeOfflineWslRefusal(target)
   if (stopped) {
     return refuse(stopped)
   }
@@ -247,7 +251,13 @@ export async function requestAutomationDispatch(
             'The automation destination changed before this run could launch.'
           )
         }
-        return dispatcher({ ...request, target: latestTarget })
+        const prompt = withAutomationRerunContext(automation.prompt, run)
+        return dispatcher({
+          ...request,
+          // A bot's launcher adds this itself, after the run's event.
+          ...('bot' in launchTarget ? {} : { automation: { ...automation, prompt } }),
+          target: latestTarget
+        })
       }
     })
   // A command automation launches nothing: its command records its own outcome when it ends.
@@ -288,7 +298,8 @@ export async function runAutomationRequestPrecheck(
   automationId: string,
   runId: string,
   resolveTarget: (automation: Automation) => AutomationRunTargetResult,
-  signal: AbortSignal
+  signal: AbortSignal,
+  _botPrecheckHomeOf?: BotPrecheckHomeOf
 ): Promise<AutomationPrecheckResult | null> {
   const automation = store.listAutomations().find((entry) => entry.id === automationId)
   if (!automation) {
@@ -305,12 +316,17 @@ export async function runAutomationRequestPrecheck(
   if (!target.ok) {
     return failedPrecheckResult(automation.precheck, Date.now(), target.error)
   }
+  // cmd.exe cannot start in a UNC folder and silently runs in C:\Windows instead.
+  const localCwd =
+    'repo' in target && isWslUncPath(target.cwd) && !isWslUncPath(target.repo.path)
+      ? target.repo.path
+      : target.cwd
   return await runAutomationPrecheck({
     precheck: automation.precheck,
     signal,
     target:
       automation.executionTargetType === 'ssh'
         ? { type: 'ssh', cwd: target.cwd, connectionId: automation.executionTargetId }
-        : { type: 'local', cwd: target.cwd }
+        : { type: 'local', cwd: localCwd }
   })
 }

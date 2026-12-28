@@ -9,6 +9,7 @@ import { useMountedRef } from '@/hooks/useMountedRef'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { ephemeralVmCleanupErrorText } from '@/runtime/ephemeral-vm/ephemeral-vm-error-copy'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { cn } from '@/lib/class-names'
 import { Button } from '../../../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
@@ -51,12 +52,11 @@ export function EphemeralVmRuntimesSection(): React.JSX.Element | null {
         async (error) => {
           if (mountedRef.current && reportError) {
             toast.error(
-              error instanceof Error
-                ? error.message
-                : translate(
-                    'auto.components.settings.EphemeralVmRuntimesSection.cloudVmLoadFailed',
-                    'Couldn’t load Cloud VM runtimes.'
-                  )
+              readIpcErrorDetail(error) ??
+                translate(
+                  'auto.components.settings.EphemeralVmRuntimesSection.cloudVmLoadFailed',
+                  'Couldn’t load Cloud VM runtimes.'
+                )
             )
           }
         },
@@ -134,12 +134,11 @@ export function EphemeralVmRuntimesSection(): React.JSX.Element | null {
       async (error) => {
         if (mountedRef.current) {
           toast.error(
-            error instanceof Error
-              ? error.message
-              : t(
-                  'auto.components.settings.EphemeralVmRuntimesSection.cloudVmCleanupFailedToast',
-                  'Couldn’t clean up Cloud VM runtime.'
-                )
+            readIpcErrorDetail(error) ??
+              t(
+                'auto.components.settings.EphemeralVmRuntimesSection.cloudVmCleanupFailedToast',
+                'Couldn’t clean up Cloud VM runtime.'
+              )
           )
           await refresh()
         }
@@ -225,12 +224,11 @@ export function EphemeralVmRuntimesSection(): React.JSX.Element | null {
     } catch (error) {
       if (mountedRef.current) {
         toast.error(
-          error instanceof Error
-            ? error.message
-            : t(
-                'auto.components.settings.EphemeralVmRuntimesSection.copyCleanupFailed',
-                'Couldn’t copy cleanup command.'
-              )
+          readIpcErrorDetail(error) ??
+            t(
+              'auto.components.settings.EphemeralVmRuntimesSection.copyCleanupFailed',
+              'Couldn’t copy cleanup command.'
+            )
         )
       }
     }
@@ -242,12 +240,11 @@ export function EphemeralVmRuntimesSection(): React.JSX.Element | null {
     } catch (error) {
       if (mountedRef.current) {
         toast.error(
-          error instanceof Error
-            ? error.message
-            : t(
-                'auto.components.settings.EphemeralVmRuntimesSection.removeFromListFailed',
-                'Couldn’t remove Cloud VM runtime from the list.'
-              )
+          readIpcErrorDetail(error) ??
+            t(
+              'auto.components.settings.EphemeralVmRuntimesSection.removeFromListFailed',
+              'Couldn’t remove Cloud VM runtime from the list.'
+            )
         )
       }
     }
@@ -267,12 +264,11 @@ export function EphemeralVmRuntimesSection(): React.JSX.Element | null {
       async (error) => {
         if (mountedRef.current) {
           toast.error(
-            error instanceof Error
-              ? error.message
-              : t(
-                  'auto.components.settings.EphemeralVmRuntimesSection.stopCleanupFailed',
-                  'Couldn’t stop Cloud VM cleanup.'
-                )
+            readIpcErrorDetail(error) ??
+              t(
+                'auto.components.settings.EphemeralVmRuntimesSection.stopCleanupFailed',
+                'Couldn’t stop Cloud VM cleanup.'
+              )
           )
           await refresh(false)
         }

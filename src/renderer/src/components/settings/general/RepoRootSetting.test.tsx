@@ -9,7 +9,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { RepoRootSetting } from './RepoRootSetting'
 
 const browseRuntimeServerDirectory = vi.hoisted(() => vi.fn())

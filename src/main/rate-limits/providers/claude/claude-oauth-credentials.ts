@@ -20,7 +20,13 @@ export type ClaudeOAuthCredentialSource =
   | 'settings-env'
   | 'none'
 /** Non-secret identity of an MCP server Claude Code holds OAuth tokens for. */
-export type ClaudeMcpOAuthEntry = { readonly name: string; readonly url: string }
+export type ClaudeMcpOAuthEntry = {
+  readonly name: string
+  readonly url: string
+  readonly hasRefreshToken?: boolean
+  /** Epoch ms Claude Code stored for the server's access token. */
+  readonly expiresAt?: number
+}
 export type ClaudeOAuthCredentialReadResult = {
   token: string | null
   hasRefreshableCredentials: boolean
@@ -70,7 +76,8 @@ const schema = lazyZodSchema(() =>
             serverName: z.string(),
             serverUrl: z.string(),
             accessToken: z.string().optional(),
-            refreshToken: z.string().optional()
+            refreshToken: z.string().optional(),
+            expiresAt: z.unknown().optional()
           })
           .nullable()
           .catch(null)
@@ -85,7 +92,14 @@ function readMcpOAuthServers(
 ): readonly ClaudeMcpOAuthEntry[] | undefined {
   const servers = Object.values(mcpOAuth ?? {}).flatMap((entry) =>
     entry && (entry.accessToken || entry.refreshToken)
-      ? [{ name: entry.serverName, url: entry.serverUrl }]
+      ? [
+          {
+            name: entry.serverName,
+            url: entry.serverUrl,
+            ...(entry.refreshToken ? { hasRefreshToken: true } : {}),
+            ...(typeof entry.expiresAt === 'number' ? { expiresAt: entry.expiresAt } : {})
+          }
+        ]
       : []
   )
   return servers.length > 0 ? servers : undefined
@@ -236,7 +250,8 @@ async function readClaudeKeychainCredentials(
   )
 }
 export async function readClaudeOAuthCredentials(
-  options?: ClaudeOAuthCredentialReadOptions
+  options?: ClaudeOAuthCredentialReadOptions,
+  signal?: AbortSignal
 ): Promise<ClaudeOAuthCredentialReadResult> {
   const keychain =
     process.platform === 'darwin'
@@ -254,7 +269,7 @@ export async function readClaudeOAuthCredentials(
   let fileUnreadable = false
   try {
     file = parseClaudeOAuthCredentialsJson(
-      await readFile(credentialsPath, 'utf8'),
+      await readFile(credentialsPath, { encoding: 'utf8', signal }),
       'credentials-file',
       {
         kind: 'file',

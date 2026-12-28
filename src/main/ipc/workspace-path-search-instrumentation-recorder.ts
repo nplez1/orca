@@ -3,8 +3,8 @@ import type {
   WorkspacePathSearchCorrelationId,
   WorkspacePathSearchInstrumentationEvent
 } from '../../shared/workspace-path-search-instrumentation'
-import type { QuickOpenFilePathSearchResult } from './filesystem/search/filesystem-search-file-paths'
-import { getLocalWatcherRoot } from './filesystem/watchers/filesystem-watcher-paths'
+import type { QuickOpenFilePathSearchResult } from '../filesystem/search/filesystem-search-file-paths'
+import { getLocalWatcherRoot } from '../filesystem/local-watchers/filesystem-watcher-paths'
 export type QuickOpenPathSearchInstrumentationRecord = {
   correlationId: WorkspacePathSearchCorrelationId
   workspaceIdentityHash: string

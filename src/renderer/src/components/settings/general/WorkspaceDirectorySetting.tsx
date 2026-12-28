@@ -5,7 +5,7 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { clearHostSettingOverrideForIds } from '../../../../../shared/execution-host/host-setting-overrides'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { HostFolderSettingRow } from './HostFolderSettingRow'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { useTranslate } from '@/i18n/use-translate'
 
 type WorkspaceDirectorySettingProps = {

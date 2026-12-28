@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { APP_DATA_DIRECTORY_NAME } from '../../app-directory-names'
 import { LOCAL_BUILD_COMPATIBILITY_CONTRACT } from '../orcad-distribution/local-build-compatibility-contract'
 import { dirname, join, win32 } from 'node:path'
+import { isPositiveSafeInteger } from '../../validation/positive-safe-integer'
 
 /**
  * launchd label prefix `orca serve service install` writes; only those supervisors register.
@@ -80,9 +81,6 @@ export function isServeSupervisorLabel(label: string | undefined): label is stri
   )
 }
 
-const isPid = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-
 export function parseServeSupervisorRegistration(
   value: unknown
 ): ServeSupervisorRegistration | null {
@@ -93,9 +91,9 @@ export function parseServeSupervisorRegistration(
     !('protocol' in value) ||
     value.protocol !== SERVE_COORDINATION_PROTOCOL ||
     !('pid' in value) ||
-    !isPid(value.pid) ||
+    !isPositiveSafeInteger(value.pid) ||
     !('childPid' in value) ||
-    (value.childPid !== null && !isPid(value.childPid)) ||
+    (value.childPid !== null && !isPositiveSafeInteger(value.childPid)) ||
     !('heartbeatAt' in value) ||
     typeof value.heartbeatAt !== 'number' ||
     !('label' in value) ||
@@ -123,7 +121,7 @@ export function parseServeParkRecord(value: unknown): ServeParkRecord | null {
     typeof value.attemptId !== 'string' ||
     value.attemptId.length === 0 ||
     !('installerPid' in value) ||
-    !isPid(value.installerPid) ||
+    !isPositiveSafeInteger(value.installerPid) ||
     !('phase' in value) ||
     (value.phase !== 'park' && value.phase !== 'commit' && value.phase !== 'unpark') ||
     !('createdAt' in value) ||
@@ -148,7 +146,7 @@ export function parseServeParkRecord(value: unknown): ServeParkRecord | null {
     parkDeadlineAt: value.parkDeadlineAt,
     commitDeadlineAt: value.commitDeadlineAt,
     bundleBefore: value.bundleBefore,
-    supervisorPids: value.supervisorPids.filter(isPid)
+    supervisorPids: value.supervisorPids.filter(isPositiveSafeInteger)
   }
 }
 
@@ -218,7 +216,7 @@ export function parseWindowsInstallLockPid(raw: string): number | null {
     return null
   }
   const pid = Number(firstLine)
-  return isPid(pid) ? pid : null
+  return isPositiveSafeInteger(pid) ? pid : null
 }
 
 /** Hold while the NSIS installer that wrote the lock is alive and within the commit deadline. */

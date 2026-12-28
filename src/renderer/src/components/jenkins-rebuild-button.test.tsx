@@ -8,7 +8,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import type { PRCheckDetail } from '../../../shared/github/checks/check-types'
 import { JenkinsRebuildButton } from './jenkins-rebuild-button'
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 const rerunJenkinsCheck = vi.hoisted(() =>
   vi.fn(async () => ({ ok: true as const, message: 'Jenkins is rerunning build #12' }))

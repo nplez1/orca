@@ -10,7 +10,7 @@ import {
   worktree
 } from './worktree-list/grouping/worktree-list-groups-test-fixtures'
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 // Why: the sibling test mocks the menu primitives to assert option wiring. This
 // one keeps the real Radix tree so a broken `asChild`/portal path fails here.

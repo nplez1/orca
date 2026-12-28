@@ -2,7 +2,7 @@ import { defineFixture } from '../../component-fixtures/component-fixture'
 import type { DisableableProviderId } from '../../../../shared/usage-provider-enablement'
 import { useAppStoreKey } from '../../store/use-app-store-keys'
 import { AccountsPane } from './accounts/AccountsPane'
-import { LOCAL_SETTINGS_HOST_SCOPE } from './host-scope/settings-host-scope'
+import { LOCAL_SETTINGS_HOST_SCOPE } from '@/runtime/hosts/selection/settings-host-scope'
 
 // Why: every provider's header, switch and off state in one frame — the thing that
 // goes wrong when a new provider is added to the pane.

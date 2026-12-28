@@ -1,7 +1,7 @@
 import type { RemoteRuntimeSharedConnectionDiagnostics } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-types'
 import { getHostSettingsReplicationSync } from '../../host-sync/host-settings-replication-driver'
 import { notifyHostGraphOfConnectionChange } from '../../host-graph/host-graph-connection-observation'
-import { publishRuntimeEnvironmentDiagnostics } from './status/runtime-environment-diagnostics-broadcast'
+import { publishRuntimeEnvironmentDiagnostics } from '../../runtime/environments/status/runtime-environment-diagnostics-broadcast'
 
 /**
  * Everything the main does when a paired host's connection diagnostics change.

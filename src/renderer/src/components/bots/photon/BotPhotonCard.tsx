@@ -17,9 +17,9 @@ import { photonCalls, photonErrorMessage, usePhotonChannel } from '@/lib/photon-
 import type { Bot } from '../../../../../shared/bot-types'
 import { isPhotonHandle } from '../../../../../shared/rpc-contract/bots-photon-params'
 import type { PhotonChannelStatus } from '../../../../../shared/rpc-contract/bots-photon-params'
-import { BotConnectorRowFrame } from '../BotConnectorRow'
-import { BotConnectorCaption } from '../bot-connector-people'
-import type { BotConnectorTitle } from '../bot-connector-titles'
+import { BotConnectorRowFrame } from '@/components/bots/connectors/BotConnectorRow'
+import { BotConnectorCaption } from '@/components/bots/connectors/bot-connector-people'
+import type { BotConnectorTitle } from '@/components/bots/connectors/bot-connector-titles'
 import { PhotonSpectrumConnectForm } from './PhotonSpectrumConnectForm'
 import { PhotonSpectrumLine } from './PhotonSpectrumLine'
 

@@ -23,7 +23,7 @@ import { photonChannel, photonChannelStatus } from '../../../bots/photon/photon-
 import { PhotonStore } from '../../../bots/photon/photon-store'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { ownerOnly } from './bots/access/caller-gates'
 
 /** Either a bot Orca still has, or a channel whose bot is gone but whose record still names a project.
  *  The second case matters: after `bots.delete` a released channel's project deletion is the only thing
@@ -47,6 +47,7 @@ export const BOT_PHOTON_STATUS_METHOD = defineMethod({
   name: 'bots.photon.status',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'execution-host', teammate: { class: 'filtered', hostWindow: 'none' } },
   params: PhotonStatusParams,
   handler: async ({ botId }, context): Promise<PhotonChannelStatus> => {
     context.runtime.bots.assertEnabled()
@@ -62,6 +63,7 @@ export const BOT_PHOTON_CONNECT_METHOD = defineMethod({
   name: 'bots.photon.connect',
   permission: 'accounts-admin',
   share: 'not-shared',
+  callers: { phone: 'execution-host', teammate: 'accountWide' },
   params: PhotonConnectParams,
   handler: async (input, context) => {
     ownerOnly(context, 'Only the owner can connect a Photon account.')
@@ -83,6 +85,7 @@ export const BOT_PHOTON_SPECTRUM_CONNECT_METHOD = defineMethod({
   name: 'bots.photon.spectrum.connect',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'execution-host', teammate: 'accountWide' },
   params: PhotonSpectrumConnectParams,
   handler: async ({ botId, projectId, projectSecret, storesSecret }, context) => {
     ownerOnly(context, 'Only the owner can connect a bot to a Spectrum project.')
@@ -100,6 +103,7 @@ export const BOT_PHOTON_CREATE_METHOD = defineMethod({
   name: 'bots.photon.create',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'execution-host', teammate: 'accountWide' },
   params: PhotonCreateBotParams,
   handler: async ({ botId, handle, accountKey }, context) => {
     ownerOnly(context, 'Only the owner can give a bot an iMessage number.')
@@ -124,6 +128,7 @@ export const BOT_PHOTON_ADD_MEMBER_METHOD = defineMethod({
   name: 'bots.photon.member.add',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'execution-host', teammate: 'accountWide' },
   params: PhotonAddMemberParams,
   handler: async ({ botId, handle }, context) => {
     ownerOnly(context, 'Only your owner changes who may text a bot, in Orca.')
@@ -136,6 +141,7 @@ export const BOT_PHOTON_RELEASE_MEMBER_METHOD = defineMethod({
   name: 'bots.photon.member.release',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'execution-host', teammate: 'accountWide' },
   params: PhotonReleaseMemberParams,
   handler: async ({ botId, handle }, context) => {
     ownerOnly(context, 'Only your owner changes who may text a bot, in Orca.')
@@ -148,6 +154,7 @@ export const BOT_PHOTON_DELETE_METHOD = defineMethod({
   name: 'bots.photon.bot.release',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'execution-host', teammate: 'accountWide' },
   params: PhotonReleaseBotParams,
   handler: async ({ botId }, context) => {
     ownerOnly(context, 'Only the owner can release a bot’s iMessage channel.')
@@ -160,6 +167,7 @@ export const BOT_PHOTON_DELETE_PROJECT_METHOD = defineMethod({
   name: 'bots.photon.project.delete',
   permission: 'accounts-admin',
   share: 'not-shared',
+  callers: { phone: 'execution-host', teammate: 'accountWide' },
   params: PhotonDeleteProjectParams,
   handler: async ({ botId, confirmSlug }, context) => {
     ownerOnly(context, 'Only the owner can delete a Photon project; its slug can never be reused.')
@@ -174,6 +182,7 @@ export const BOT_PHOTON_RECONCILE_METHOD = defineMethod({
   name: 'bots.photon.reconcile',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'execution-host', teammate: 'accountWide' },
   params: PhotonReconcileParams,
   handler: async ({ botId }, context) => {
     ownerOnly(context, 'Only the owner can repair a bot’s iMessage channel.')

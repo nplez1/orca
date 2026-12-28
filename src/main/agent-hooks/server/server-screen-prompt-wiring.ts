@@ -1,6 +1,7 @@
+import type { AgentHookEventPayload } from '#shared/agent-hook-listener/listener-event'
+import type { HookListenerState } from '#shared/agent-hook-listener/listener-state'
 import type { ScreenPromptObservation } from '../../../shared/agent-screen-prompt'
-import { AgentHookServerHeldRowRetraction } from './server-held-row-retraction'
-import type { EnrichedAgentHookEventPayload } from './server-types'
+import type { EnrichedAgentHookEventPayload } from './rows/status-row-types'
 import { ScreenPromptCorroboration } from './server-screen-prompt-corroboration'
 
 type ScreenPromptReader = (
@@ -16,7 +17,7 @@ type ScreenPromptDialogClaim = (paneKey: string, agentType: string | undefined) 
  *  dialog some agents' hooks cannot report, and only the host can read a pane's terminal. */
 export function wireScreenPromptReader(
   server: Pick<
-    AgentHookServerScreenPromptWiring,
+    ScreenPromptWiring,
     'setScreenPromptReader' | 'setScreenPromptForgetter' | 'setScreenPromptDialogClaim'
   >,
   runtime: {
@@ -44,26 +45,35 @@ export function wireScreenPromptReader(
  * and pi's own dialog events are only as durable as its silence between them.
  * Split out of the status-update chain to keep that file inside its line budget.
  */
-export abstract class AgentHookServerScreenPromptWiring extends AgentHookServerHeldRowRetraction {
+export class ScreenPromptWiring {
   /** Bound by the host that owns panes (main, or the runtime behind `orca serve`); absent in the
    *  relay's parser, which has no screen to read. */
   private screenPromptReader: ScreenPromptReader | null = null
   private screenPromptForgetter: ScreenPromptForgetter | null = null
   private screenPromptDialogClaim: ScreenPromptDialogClaim | null = null
 
-  private readonly screenPromptCorroboration = new ScreenPromptCorroboration({
-    readsScreen: () => this.screenPromptReader !== null,
-    readScreenPrompt: (paneKey, agentType) => this.screenPromptReader?.(paneKey, agentType),
-    forgetScreenPrompt: (paneKey) => this.screenPromptForgetter?.(paneKey),
-    claimsDialog: (paneKey, agentType) =>
-      this.screenPromptDialogClaim?.(paneKey, agentType) === true,
-    currentRow: (paneKey) =>
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: main stores enriched rows; this shared view only declares their base event type.
-      this.state.lastStatusByPaneKey.get(paneKey) as EnrichedAgentHookEventPayload | undefined,
-    // Why osc: a screen read repaints what the pane already showed, and the observation states that
-    // ('snapshot'), while any later OSC or OSC 7501 row is free to overwrite it.
-    publishScreenPromptRow: (row) => this.applyNormalizedStatus(row, undefined, 'osc')?.receivedAt
-  })
+  private readonly screenPromptCorroboration: ScreenPromptCorroboration
+
+  constructor(
+    private readonly parts: {
+      state: Pick<HookListenerState, 'lastStatusByPaneKey'>
+      serverOpen: () => boolean
+      currentRow: (paneKey: string) => EnrichedAgentHookEventPayload | undefined
+      publishRow: (row: AgentHookEventPayload) => number | undefined
+    }
+  ) {
+    this.screenPromptCorroboration = new ScreenPromptCorroboration({
+      readsScreen: () => this.screenPromptReader !== null,
+      readScreenPrompt: (paneKey, agentType) => this.screenPromptReader?.(paneKey, agentType),
+      forgetScreenPrompt: (paneKey) => this.screenPromptForgetter?.(paneKey),
+      claimsDialog: (paneKey, agentType) =>
+        this.screenPromptDialogClaim?.(paneKey, agentType) === true,
+      currentRow: (paneKey) => this.parts.currentRow(paneKey),
+      // Why osc: a screen read repaints what the pane already showed, and the observation states that
+      // ('snapshot'), while any later OSC or OSC 7501 row is free to overwrite it.
+      publishScreenPromptRow: (row) => this.parts.publishRow(row)
+    })
+  }
 
   /** Binds the pane-side screen reader; null leaves every screen claim unread. */
   setScreenPromptReader(reader: ScreenPromptReader | null): void {
@@ -85,36 +95,31 @@ export abstract class AgentHookServerScreenPromptWiring extends AgentHookServerH
 
   /** The pane's screen gained a dialog: earlier and surer evidence than any deferred read. */
   noteScreenPromptGained(paneKey: string): void {
-    if (!this.server) {
+    if (!this.parts.serverOpen()) {
       return
     }
     this.screenPromptCorroboration.noteDialogGained(paneKey)
   }
 
-  protected override commitStatusRowMutation(
-    before: EnrichedAgentHookEventPayload | null | undefined,
-    after: EnrichedAgentHookEventPayload | null | undefined,
-    emit = true
-  ): boolean {
-    // Why here: every stored row passes through, including the hook that precedes a dialog.
-    if (after && this.server) {
+  /** Every stored row passes through, including the hook that precedes a dialog. */
+  arm(after: EnrichedAgentHookEventPayload): void {
+    if (this.parts.serverOpen()) {
       this.screenPromptCorroboration.arm(after)
     }
-    return super.commitStatusRowMutation(before, after, emit)
   }
 
   /** Stops every pending read; a stopped server must not publish into the next one's store. */
-  protected clearScreenPromptReads(): void {
+  clearScreenPromptReads(): void {
     this.screenPromptCorroboration.clearAll()
   }
 
   /** Arms the wait rows the store hydrated before any listener existed: they come back with no
    *  loop behind them, and no hook is coming to end a wait whose dialog closed while Orca was away. */
-  protected adoptHydratedScreenPromptRows(): void {
-    if (!this.server || !this.screenPromptReader) {
+  adoptHydratedScreenPromptRows(): void {
+    if (!this.parts.serverOpen() || !this.screenPromptReader) {
       return
     }
-    for (const stored of this.state.lastStatusByPaneKey.values()) {
+    for (const stored of this.parts.state.lastStatusByPaneKey.values()) {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: main stores enriched rows; this shared view only declares their base event type.
       const row = stored as EnrichedAgentHookEventPayload
       if (row.hookEventName === 'screen_prompt' && row.connectionId === null) {

@@ -1,3 +1,4 @@
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises'
 import { requireStrictJiraSite } from './jira-read-failure'
 import type { JiraComment, JiraSite } from '../../shared/jira/jira-types'
 import {
@@ -42,7 +43,22 @@ async function mapComment(
   }
 }
 
-/** Keep metadata JSON under the semaphore; Server/DC wiki !filename! media remains unsupported. */
+async function mapComments(
+  comments: JiraRecord[],
+  site: JiraSite,
+  adfOptions?: AdfToMarkdownOptions,
+  renderedOptions?: RenderedJiraHtmlOptions
+): Promise<JiraComment[]> {
+  const mapped: JiraComment[] = []
+  for (const comment of comments) {
+    // Keeps an issue with many comments from rendering them all in one turn.
+    await yieldToEventLoop()
+    mapped.push(await mapComment(comment, site, adfOptions, renderedOptions))
+  }
+  return mapped
+}
+
+/** Keep metadata JSON under the semaphore. */
 async function collectCommentMediaRequest(
   client: JiraClientForSite,
   key: string,
@@ -161,17 +177,13 @@ export async function getIssueComments(
     const prepared = mediaRequest
       ? await prepareMediaResolver(entry, mediaRequest, mediaFormat)
       : undefined
-    const mapped = await Promise.all(
-      comments.map((comment) =>
-        mapComment(comment, entry.site, prepared?.options, prepared?.htmlOptions)
-      )
-    )
+    const mapped = await mapComments(comments, entry.site, prepared?.options, prepared?.htmlOptions)
     if (prepared) {
       flushMediaResolutionWarn(entry, prepared)
     }
     return mapped
   } catch (error) {
     console.warn('[jira] getIssueComments media load failed:', error)
-    return await Promise.all(comments.map((comment) => mapComment(comment, entry.site)))
+    return mapComments(comments, entry.site)
   }
 }

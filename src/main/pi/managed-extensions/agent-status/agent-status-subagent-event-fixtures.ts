@@ -1,5 +1,3 @@
-import { vi } from 'vitest'
-
 import {
   AGENT_STATUS_EXTENSION_SELF_PID,
   type AgentStatusExtensionHarness
@@ -27,17 +25,20 @@ export function posts(harness: AgentStatusExtensionHarness): PostedPayload[] {
   })
 }
 
-export function postedHookNames(harness: AgentStatusExtensionHarness): string[] {
-  return posts(harness).map((post) => post.hook_event_name)
-}
-
-export function agentEndCount(harness: AgentStatusExtensionHarness): number {
-  return postedHookNames(harness).filter((name) => name === 'agent_end').length
-}
-
 /** The fork's live child set, as each post carried it; a pi pane rides this rather than roster rows. */
 export function postedSubagentRunIds(harness: AgentStatusExtensionHarness): string[][] {
   return posts(harness).map((post) => (post.subagent_runs ?? []).map((run) => run.id))
+}
+
+export function startAsync(harness: AgentStatusExtensionHarness, id: string, agent: string): void {
+  harness.emitPiEvent('subagent:async-started', {
+    id,
+    mode: 'single',
+    agent,
+    task: '[REDACTED]',
+    goal: '[REDACTED]',
+    pid: 4000
+  })
 }
 
 export function startWorkflow(harness: AgentStatusExtensionHarness): void {
@@ -62,31 +63,6 @@ export function startChild(
   })
 }
 
-export function exitRunner(harness: AgentStatusExtensionHarness, runId: string): void {
-  harness.emitPiEvent('subagent:process-terminal', { runId, state: 'observed' })
-}
-
 export function complete(harness: AgentStatusExtensionHarness, id: string): void {
   harness.emitPiEvent('subagent:async-complete', { id, runId: id, state: 'complete' })
-}
-
-export function childIds(payload: PostedPayload | undefined): string[] | undefined {
-  return payload?.subagents?.map((child) => child.id)
-}
-
-export function startAsync(harness: AgentStatusExtensionHarness, id: string, agent: string): void {
-  harness.emitPiEvent('subagent:async-started', {
-    id,
-    mode: 'single',
-    agent,
-    task: '[REDACTED]',
-    goal: '[REDACTED]',
-    pid: 4000
-  })
-}
-
-export async function endTurn(harness: AgentStatusExtensionHarness): Promise<void> {
-  await harness.callHook('agent_end', {}, idle)
-  await harness.callHook('agent_settled', undefined, idle)
-  await vi.advanceTimersByTimeAsync(0)
 }

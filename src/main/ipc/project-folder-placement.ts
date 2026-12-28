@@ -19,7 +19,7 @@ import {
 } from '../../shared/worktree/paths/orca-workspace-layout'
 import type { Repo } from '../../shared/repository/repo-types'
 import { areWorktreePathsEqual } from '../../shared/worktree-path-comparison'
-import { requireEmojiShortcodeDataset } from './worktrees/paths/deferred-emoji-shortcode-dataset'
+import { requireEmojiShortcodeDataset } from '../workspaces/paths/deferred-emoji-shortcode-dataset'
 
 setEmojiShortcodeDatasetLoader(requireEmojiShortcodeDataset)
 

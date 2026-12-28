@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: upstream-owned and at its 400-line budget; the fork's provider-section registry keeps its seam here. */
-import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { withManagedAccountDisplayNames } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import { useObservedAccountUsage } from './use-observed-account-usage'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -20,7 +20,7 @@ import type {
 } from './accounts-pane-types'
 import { EMPTY_WSL_DISTROS, getSelectedAccountRuntime } from './scope/accounts-pane-runtime'
 import { getRuntimeSentenceLabel } from '../../../lib/provider-accounts/account-runtime-label'
-import { createAccountsPaneRunners } from './accounts-pane-account-actions'
+import { createAccountsPaneRunners, createRetryTarget } from './accounts-pane-account-actions'
 import { renderAccountsLocationSection } from './scope/accounts-pane-location-section'
 import { isSystemDefaultActive } from './scope/system-default-lanes'
 import { useUsageHostSettings } from './usage/use-usage-host-settings'
@@ -86,9 +86,6 @@ export function AccountsPane({
   // Late select/remove results belong to their original owner, not the newly shown host.
   const accountOwnerKey = getProviderAccountsOwnerKey(accountOwner)
   const currentAccountOwnerKeyRef = useRef(accountOwnerKey)
-  useEffect(() => {
-    currentAccountOwnerKeyRef.current = accountOwnerKey
-  }, [accountOwnerKey])
   const isCurrentAccountOwner = (): boolean => currentAccountOwnerKeyRef.current === accountOwnerKey
   // Keep real names separate so scope labels cannot interpolate prose fallbacks.
   const remoteServerName = isRemoteAccountScope
@@ -226,6 +223,11 @@ export function AccountsPane({
       fetchSettings: appStoreActions.fetchSettings,
       recordFeatureInteraction
     })
+  const [register] = useState(() => createRetryTarget(accountOwnerKey))
+  useLayoutEffect(() => {
+    currentAccountOwnerKeyRef.current = accountOwnerKey
+    return register({ codex: runCodexAccountAction, claude: runClaudeAccountAction }, roster)
+  })
   const baseModel: AccountsPaneSectionModel = {
     settings,
     accountOrder: accountOrder && {

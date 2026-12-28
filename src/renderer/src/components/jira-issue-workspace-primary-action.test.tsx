@@ -46,6 +46,7 @@ function contentProps(
     commentsLoading: false,
     retryComments: vi.fn(),
     attachedWorkspaceLabel,
+    hasReachableBot: false,
     onOpenOrStartWorkspace: vi.fn(),
     actionItems: []
   }
@@ -63,6 +64,7 @@ describe('Jira issue workspace primary action', () => {
           attachedWorkspaceLabel={null}
           displayed={issue()}
           issueLoading={false}
+          hasReachableBot={false}
           onOpenOrStartWorkspace={onOpenOrStartWorkspace}
           onClose={vi.fn()}
         />
@@ -82,6 +84,7 @@ describe('Jira issue workspace primary action', () => {
           attachedWorkspaceLabel="alp-1-fix-payments"
           displayed={issue()}
           issueLoading={false}
+          hasReachableBot={false}
           onOpenOrStartWorkspace={onOpenOrStartWorkspace}
           onClose={vi.fn()}
         />

@@ -9,6 +9,15 @@ import type { KimiHomeResolution } from '../../kimi/kimi-runtime-home'
 import type { CodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { CodexRateLimitHomeResolution } from '../../codex-accounts/runtime-home/runtime-home-service-types'
 import { claudeConfigFolderKey } from '../../../shared/agent-accounts/claude/claude-pane-account-folder'
+import type { UsageConfigGeneration } from './sibling-providers/usage-config-generation'
+import {
+  MIN_REFETCH_MS,
+  isClaudeHeldAuthError,
+  isFreshRefetchDue,
+  type FullFetchOptions
+} from './service-claude-freshness'
+
+export { MIN_REFETCH_MS, type FullFetchOptions }
 
 export type {
   CodexRateLimitResetResult,
@@ -130,7 +139,37 @@ export type CopilotResolvedConfig = {
 }
 export { USAGE_PROVIDER_STATE_KEYS } from '../../../shared/usage-providers/usage-provider-readouts'
 
+export type OpenCodeGoConfigResolver = () => OpenCodeGoRateLimitConfig
+export type OpenCodeGoApiKeyResolver = () => string | null | Promise<string | null>
+export type MiniMaxConfigResolver = () => MiniMaxRateLimitConfig | Promise<MiniMaxRateLimitConfig>
+export type ZcodePlanConfigResolver = () =>
+  | ZcodePlanRateLimitConfig
+  | Promise<ZcodePlanRateLimitConfig>
+export type DeepSeekConfigResolver = () =>
+  | DeepSeekRateLimitConfig
+  | Promise<DeepSeekRateLimitConfig>
+export type FireworksConfigResolver = () =>
+  | FireworksRateLimitConfig
+  | Promise<FireworksRateLimitConfig>
+export type DeepInfraConfigResolver = () =>
+  | DeepInfraRateLimitConfig
+  | Promise<DeepInfraRateLimitConfig>
+export type CopilotConfigResolver = () => CopilotRateLimitConfig | Promise<CopilotRateLimitConfig>
 export type GeminiCliOAuthEnabledResolver = () => boolean
+export type ForkProviderStores = {
+  fireworks: {
+    configResolver: FireworksConfigResolver | null
+    generation: UsageConfigGeneration
+  }
+  deepInfra: {
+    configResolver: DeepInfraConfigResolver | null
+    generation: UsageConfigGeneration
+  }
+  copilot: {
+    configResolver: CopilotConfigResolver | null
+    generation: UsageConfigGeneration
+  }
+}
 export type ClaudeOAuthUsageEnabledResolver = () => boolean
 export type MuseUsageEnabledResolver = () => boolean
 export type GatedUsageProvider = ProviderRateLimits['provider']
@@ -157,7 +196,6 @@ export type ActiveWindowRefreshPlan =
 export const DEFAULT_POLL_MS = 15 * 60 * 1000
 export const MIN_POLL_MS = 30 * 1000 // Bound renderer input to avoid tight polling loops.
 export const MAX_POLL_MS = 2_147_483_647 // Max safe setInterval delay before Node clamps back to 1ms.
-export const MIN_REFETCH_MS = 5 * 60 * 1000
 export const ACTIVE_FAILURE_REFETCH_MS = MIN_POLL_MS
 // Back off persistent failures up to poll cadence instead of repeatedly hitting the 30s floor.
 export const MAX_ACTIVE_FAILURE_REFETCH_MS = DEFAULT_POLL_MS
@@ -181,7 +219,7 @@ export const INACTIVE_FETCH_DEBOUNCE_MS = 60 * 1000
 export const INACTIVE_CODEX_PROBE_STAGGER_MS = 2_000
 export const DEFERRED_STARTUP_ACTIVE_REFRESH_MS = 1000
 
-// Why: inactive account arrays are derived from provider caches on demand in getState()/pushToRenderer().
+// Derive inactive-account arrays from provider caches on demand.
 export type InternalRateLimitState = {
   claude: ProviderRateLimits | null
   codex: ProviderRateLimits | null
@@ -194,10 +232,10 @@ export type InternalRateLimitState = {
   cursor: ProviderRateLimits | null
   copilot: ProviderRateLimits | null
   zcode: ProviderRateLimits | null
+  muse: ProviderRateLimits | null
   deepseek: ProviderRateLimits | null
   fireworks: ProviderRateLimits | null
   deepinfra: ProviderRateLimits | null
-  muse: ProviderRateLimits | null
   mistralVibe: ProviderRateLimits | null
 }
 
@@ -217,10 +255,6 @@ export function isSystemDefaultClaudeAuth(
   }
   const provenance = authPreparation?.provenance
   return provenance === 'system' || Boolean(provenance?.endsWith(':system'))
-}
-
-export function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export function normalizeClaudeConfigDir(dir: string | null | undefined): string | null {
@@ -249,9 +283,13 @@ export function resolveProviderRefreshScope(args: {
     if (args.skipAutomated) {
       return 'none'
     }
-    return args.checkedAt === null || now < args.checkedAt || now - args.checkedAt >= MIN_REFETCH_MS
-      ? scope
-      : 'none'
+    return isFreshRefetchDue(now, args.checkedAt, MIN_REFETCH_MS) ? scope : 'none'
+  }
+  if (provider === 'claude' && isClaudeHeldAuthError(limits)) {
+    if (args.skipAutomated || args.retryAfterActive) {
+      return 'none'
+    }
+    return isFreshRefetchDue(now, args.checkedAt, MIN_REFETCH_MS) ? 'provider' : 'none'
   }
   if (limits.status === 'error' && !args.retryAfterActive && args.failureRetryDue) {
     return INDIVIDUALLY_REFRESHABLE_PROVIDERS.has(provider) ? 'provider' : 'full'

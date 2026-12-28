@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

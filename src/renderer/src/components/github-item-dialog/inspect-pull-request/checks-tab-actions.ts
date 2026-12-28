@@ -20,6 +20,7 @@ import type { PRCheckDetail } from '../../../../../shared/github/checks/check-ty
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../../shared/github/repositories/repository-identity'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
+import { errorMessage } from '../../../../../shared/errors/error-message'
 import { translate } from '@/i18n/i18n'
 
 type RuntimeHost = GitHubRuntimeHost | null
@@ -88,7 +89,7 @@ export async function refreshGitHubChecksTab(
       ctx.onOwnerUpdated?.(observation.owner)
     }
     const nextChecks = await (ctx.runtimeHost
-      ? callRuntimeRpc<PRCheckDetail[]>(
+      ? callRuntimeRpc(
           { kind: 'environment', environmentId: ctx.runtimeHost.environmentId },
           'github.prChecks',
           {
@@ -170,7 +171,7 @@ export async function rerunGitHubChecksTab(
       failedOnly,
       rerunGitHub: () =>
         ctx.runtimeHost
-          ? callRuntimeRpc<Awaited<ReturnType<typeof window.api.gh.rerunPRChecks>>>(
+          ? callRuntimeRpc(
               { kind: 'environment', environmentId: ctx.runtimeHost.environmentId },
               'github.rerunPRChecks',
               {
@@ -284,7 +285,7 @@ export async function fixBrokenGitHubChecks({
       )
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
+    const message = errorMessage(err)
     console.error('Failed to start fix checks agent', err)
     toast.error(
       translate(

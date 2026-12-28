@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
+import { writeCanonicalOpenCodePluginAtomically } from '../../../shared/agent-launch/plugins/opencode/opencode-plugin-atomic-write'
 import { grantCodexProjectTrustOffMain } from '../../codex/trust/project-trust/codex-project-trust-worker-client'
 import { runExclusivelyForCodexTrustConfig } from '../../codex/trust/toml/codex-trust-config-mutation-queue'
 import { recordOrcaCreatedAntigravityTrust } from './antigravity-workspace-trust-ownership'
@@ -197,11 +198,7 @@ async function appendTrustedConfigEntry(args: TrustedEntryConfig): Promise<void>
     if (!existsSync(args.configDir)) {
       mkdirSync(args.configDir, { recursive: true, mode: 0o700 })
     }
-    writeFileAtomically(
-      args.configPath,
-      nextText,
-      args.mode === undefined ? undefined : { mode: args.mode }
-    )
+    writeCanonicalOpenCodePluginAtomically(args.configPath, nextText, undefined, args.mode)
     // Why gated: the ownership ledger is Antigravity's; a Copilot trustedFolders write must not land in it.
     if (args.key === 'trustedWorkspaces') {
       recordOrcaCreatedAntigravityTrust(args.configPath, args.workspacePath, absPath)
@@ -244,12 +241,13 @@ function kimiWorkspaceTrustKey(root: string): string {
 /** Lock configs in hook-installer order: managed runtime home before system home. */
 export function markCodexProjectTrusted(
   workspacePath: string,
-  configFiles: readonly string[]
+  configFiles: readonly string[],
+  directoryId?: string
 ): Promise<void> {
   // Serialize with hook installs so their capture/restore cannot overwrite the trust grant (#16441).
   const write = configFiles.reduceRight<() => Promise<void>>(
     (inner, configFile) => () => runExclusivelyForCodexTrustConfig(configFile, inner),
-    () => grantCodexProjectTrustOffMain(configFiles, workspacePath)
+    () => grantCodexProjectTrustOffMain(configFiles, workspacePath, directoryId)
   )
   return write()
 }

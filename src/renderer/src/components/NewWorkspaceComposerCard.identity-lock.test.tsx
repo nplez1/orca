@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import NewWorkspaceComposerCard from './new-workspace/composer/NewWorkspaceComposerCard'
 import type { NewWorkspaceComposerCardProps } from './new-workspace/composer/new-workspace-composer-card-props'
+import { PendingWorkspaceEmojiShortcodes } from '@/lib/workspace/display/pending-workspace-emoji-shortcodes'
 import type { NewWorkspaceProjectOption } from '@/lib/workspace/creation/new-workspace-project-options'
 import type { ProjectHostSetupOption } from '@/lib/workspace/creation/project-host-setup-options'
 
@@ -79,6 +80,7 @@ async function renderCard(
         primaryActionLabel="Create workspace"
         name=""
         onNameValueChange={() => {}}
+        pendingEmojiShortcodes={new PendingWorkspaceEmojiShortcodes()}
         onSmartGitHubItemSelect={() => {}}
         onSmartGitLabItemSelect={() => {}}
         onSmartBranchSelect={() => {}}

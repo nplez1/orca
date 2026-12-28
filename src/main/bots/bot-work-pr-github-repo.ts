@@ -12,8 +12,8 @@ import type { GitHubRepositoryIdentity } from '../../shared/github/repositories/
 import { githubHostExecOptions } from '../github/repositories/github-repository-host'
 import type { Worktree } from '../../shared/worktree/types'
 import { resolvePinnedFederatedServer } from '../runtime/orchestration/legacy-remote-home/pinned-federated-server'
-import type { BotWorkRemoteRuntime } from './bot-work-remote-workspace'
-import type { BotWorkWorker } from './bot-work-types'
+import type { BotWorkRemoteRuntime } from './work/bot-work-remote-workspace'
+import type { BotWorkWorker } from './work/bot-work-types'
 
 /** A repository by its id, which survives a rename or transfer, and its name, for when the id can't
  *  be read. The same shape as bot-work-pr-branch.ts's BotGitHubRepo, restated here so this module
@@ -99,7 +99,7 @@ async function pinnedServerCall(
   worker: BotWorkWorker
 ): Promise<{ call: RemoteCall; worktreeId: string } | null> {
   const federated = worker.worktreeId
-    ? runtime.getOrchestrationDb().getFederatedDispatch(worker.dispatchId)
+    ? runtime.getOrchestrationDb().federatedDispatches.getFederatedDispatch(worker.dispatchId)
     : undefined
   if (!federated || !worker.worktreeId) {
     return null

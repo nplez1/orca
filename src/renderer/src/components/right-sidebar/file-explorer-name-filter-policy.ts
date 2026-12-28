@@ -7,7 +7,7 @@ import {
 } from '../../../../shared/file-listing/file-name-filter-tokens'
 import type { WorkspacePathSearchResponse } from '../../../../shared/workspace-path-search-contract'
 import type { WorkspacePathSearchCorrelationId } from '../../../../shared/workspace-path-search-instrumentation'
-import type { FileExplorerOperationOwner } from './file-explorer/tree/file-explorer-types'
+import type { FileExplorerOperationOwner } from '@/lib/files/explorer/file-explorer-types'
 import { isDotfileRelativePath } from './file-explorer/tree/file-explorer-entries'
 
 export type FileExplorerNameFilterProjectionSource = {

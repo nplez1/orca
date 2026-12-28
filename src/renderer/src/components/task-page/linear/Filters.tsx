@@ -1,10 +1,11 @@
-import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
+import type { TaskPageGroups } from '../task-page-groups'
+import { appStoreActions } from '@/store/actions'
 import { useTranslate } from '@/i18n/use-translate'
 import { useRef } from 'react'
 import { RailPagePrimaryButton, RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
 import { RailPageSearch } from '@/components/rail-page/RailPageSearch'
 import { RailPageViews } from '@/components/rail-page/RailPageToolbar'
-import { TaskPageListBands } from '../ListBands'
+import { TaskPageListBands, type TaskPageListBandsGroups } from '../ListBands'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store/index'
 import { Plus, Search, X } from 'lucide-react'
@@ -13,41 +14,47 @@ import { Input } from '@/components/ui/input'
 import { shouldSuppressEnterSubmit } from '@/lib/workspace/creation/new-workspace-enter-guard'
 import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 export function TaskPageLinearFilters({
-  model
+  groups
 }: {
-  model: TaskPageComposerActionsModel
+  groups: Pick<
+    TaskPageGroups,
+    | 'taskPage'
+    | 'linearIssueList'
+    | 'linearFilterState'
+    | 'linearProjectList'
+    | 'linearView'
+    | 'linearProject'
+    | 'linearCustomViews'
+    | 'linearNavigation'
+    | 'linearTeams'
+    | 'linearFilters'
+    | 'newLinearProject'
+    | 'newLinearIssue'
+  > &
+    TaskPageListBandsGroups
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const { settings } = groups.taskPage
+  const { linearModeOptions } = groups.listOptions
+  const { linearTaskSourceContext } = groups.sourceHosts
+  const { linearLoading, linearSearchInput, setLinearSearchInput, setAppliedLinearSearch } =
+    groups.linearIssueList
+  const { linearAttributeFilterWorkspaceId, linearAttributeFilter } = groups.linearFilterState
   const {
-    settings,
-    setTaskResumeState,
-    linearModeOptions,
-    linearTaskSourceContext,
-    linearMode,
-    linearLoading,
-    linearSearchInput,
-    setLinearSearchInput,
-    setAppliedLinearSearch,
-    linearAttributeFilterWorkspaceId,
-    linearAttributeFilter,
-    setLinearRefreshNonce,
-    linearTeamsError,
-    retryLinearTeams,
     linearProjectSearchInput,
     setLinearProjectSearchInput,
     setAppliedLinearProjectSearch,
-    linearProjectsLoading,
-    selectedLinearProject,
-    linearProjectDetailLoading,
-    linearCustomViewsLoading,
-    linearCustomViewContentsLoading,
-    selectLinearMode,
-    availableTeams,
-    linearTeamSelection,
-    linearTeamOptions,
-    linearAttributePrimaryTeam,
-    applyLinearAttributeFilter,
-    showLinearAttributeFilters,
+    linearProjectsLoading
+  } = groups.linearProjectList
+  const { linearMode, setLinearRefreshNonce } = groups.linearView
+  const { selectedLinearProject, linearProjectDetailLoading } = groups.linearProject
+  const { linearCustomViewsLoading, linearCustomViewContentsLoading } = groups.linearCustomViews
+  const { selectLinearMode } = groups.linearNavigation
+  const { availableTeams, linearTeamsError, retryLinearTeams } = groups.linearTeams
+  const { linearTeamSelection, linearTeamOptions } = groups.linearTeamPicker
+  const { linearAttributePrimaryTeam, applyLinearAttributeFilter, showLinearAttributeFilters } =
+    groups.linearFilters
+  const {
     setNewLinearProjectOpen,
     setNewLinearProjectName,
     setNewLinearProjectDescription,
@@ -58,13 +65,16 @@ export function TaskPageLinearFilters({
     setNewLinearProjectLabelIds,
     setNewLinearProjectPriority,
     setNewLinearProjectStartDate,
-    setNewLinearProjectTargetDate,
+    setNewLinearProjectTargetDate
+  } = groups.newLinearProject
+  const {
     setNewLinearIssueOpen,
     setNewLinearIssueTitle,
     setNewLinearIssueBody,
     setNewLinearIssueTeamId,
     setNewLinearIssueProjectId
-  } = model
+  } = groups.newLinearIssue
+  const { setTaskResumeState } = appStoreActions
   const inputRef = useRef<HTMLInputElement>(null)
   const issueMode = linearMode === 'issues' || linearMode === 'in-orca'
   const busy = issueMode
@@ -282,7 +292,7 @@ export function TaskPageLinearFilters({
       settings={linearTaskSourceContext ?? defaultScopeHost(settings)}
       render={(filter, pills) => (
         <TaskPageListBands
-          model={model}
+          groups={groups}
           views={views}
           actions={actions}
           controls={

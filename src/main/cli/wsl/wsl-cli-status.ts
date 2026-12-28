@@ -1,7 +1,7 @@
-import type { CliInstallStatus } from '../../../shared/cli/cli-install-types'
+import type { CliInstallStatus } from '#shared/cli/cli-install-types'
 import { getBridgePathFromCommandPath, getPosixDirname } from './wsl-cli-scripts'
 import { CLI_COMMAND_NAME } from '../installation/cli-install-constants'
-import { quotePosixShellDoubleQuotedApostrophe } from '../../../shared/shell/launch/shell-argument-quoting'
+import { quotePosixShellDoubleQuotedApostrophe } from '#shared/shell/launch/shell-argument-quoting'
 
 /**
  * The command this build registers in the WSL guest. Why not upstream's `orca-ide`: an official
@@ -13,6 +13,7 @@ const WSL_COMMAND_NAME = CLI_COMMAND_NAME
 export type WslCliRunOptions = {
   /** Only the `$PATH` check needs it; everything else reads $HOME or absolute paths. */
   loginPath?: 'none' | 'preferred'
+  canStart?: () => Promise<boolean>
 }
 
 export type WslCliRun = (
@@ -151,7 +152,7 @@ export function unreachableWslCliStatus(distro: string): CliInstallStatus {
   )
 }
 
-/** A background status read found the distro stopped (E9); Settings' refresh is a user act that starts it. */
+/** A background status read found the distro stopped; Settings' refresh is a user act that starts it. */
 export function notRunningWslCliStatus(
   distro: string,
   state: 'stopped' | 'unverifiable'

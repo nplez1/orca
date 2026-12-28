@@ -2,7 +2,7 @@ import type { PathSearchMode } from '../../../shared/quick-open/quick-open-path-
 import {
   getFileExplorerListUnavailableMessage,
   getFileExplorerOwnerUnresolvedMessage
-} from './right-sidebar/file-explorer/navigation/file-explorer-operation-owner'
+} from '@/lib/files/explorer/file-explorer-operation-owner'
 import { NO_LISTING, type RuntimeFileListing } from './runtime-path-search-request'
 import { MAX_WORKSPACE_PATH_SEARCH_PAGE_BYTES } from './runtime-path-search-request-matching'
 

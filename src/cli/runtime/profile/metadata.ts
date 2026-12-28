@@ -5,7 +5,7 @@ import {
   findTransport,
   getRuntimeMetadataPath,
   type RuntimeMetadata
-} from '../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
+} from '#shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { APP_DATA_DIRECTORY_NAME } from '../../../shared/app-directory-names'
 import { runtimeAccessDeniedError } from '../connection/runtime-access-denied'
 import { RuntimeClientError } from '../connection/types'
@@ -17,7 +17,8 @@ export function readMetadata(userDataPath: string): RuntimeMetadata {
     if (!metadata || !findTransport(metadata, 'unix', 'named-pipe') || !metadata.authToken) {
       throw new RuntimeClientError(
         'runtime_unavailable',
-        `Orca runtime metadata is incomplete at ${metadataPath}`
+        `Orca runtime metadata is incomplete at ${metadataPath}`,
+        { requestSent: false }
       )
     }
     return metadata
@@ -30,7 +31,8 @@ export function readMetadata(userDataPath: string): RuntimeMetadata {
       denied ??
       new RuntimeClientError(
         'runtime_unavailable',
-        `Could not read Orca runtime metadata at ${metadataPath}.`
+        `Could not read Orca runtime metadata at ${metadataPath}.`,
+        { requestSent: false }
       )
     )
   }

@@ -1,10 +1,6 @@
 /* eslint-disable max-lines -- Why: upstream-owned file from the 2026-12 sync (upstream e7e41da89 has 330 lines, budget 300); the fork's delta takes it to 345. Exempted rather than split, per LOCAL-PATCHES.md section local(lint). */
-import {
-  remoteSessionContentLines,
-  type RemoteSessionContent
-} from '../../transcripts/remote-session-content-lines'
+import { readTranscriptLines } from '../../../native-chat/transcript-streaming/transcript-stream-lines'
 import { openTranscriptReadStream } from '../../../native-chat/transcript-filesystem/wsl-transcript-fs-access'
-import { createInterface } from 'node:readline'
 import { claudeProjectBuckets, claudeTranscriptBucketName } from './claude-project-dir-encoding'
 import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import {
@@ -29,6 +25,10 @@ import {
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
 import { addSessionContent } from '../../parsing/session-scanner-messages'
+import {
+  claudeParseStateSnapshot,
+  readClaudeParseStateSnapshot
+} from './session-scanner-claude-resume-snapshot'
 import { countSubagentTranscripts } from './session-scanner-subagent-transcripts'
 import { readClaudePiParentMarker } from '../../session-scanner-claude-pi-parent-marker'
 import { claudeHarnessTurnTitle } from './claude-harness-turn-title'
@@ -261,7 +261,10 @@ export async function finalizeClaudeSessionParseState(
   const snapshot = cloneClaudeSessionParseState(state)
   // Explicit custom titles win, then generated names, real prompts and injected-context fallbacks.
   snapshot.accumulator.fallbackTitle =
-    snapshot.generatedTitle ?? snapshot.firstUserTitle ?? snapshot.metaTitle
+    snapshot.generatedTitle ??
+    snapshot.accumulator.fallbackTitle ??
+    snapshot.firstUserTitle ??
+    snapshot.metaTitle
   // Count only on the transcript-owning host; runtime hosts stamp identity after parsing, while SSH walks supply counts.
   const ownsTranscriptDisk =
     !options.executionHostId || options.executionHostId === LOCAL_EXECUTION_HOST_ID
@@ -293,6 +296,16 @@ export function createClaudeSessionResumeState(
   return resumeState(createClaudeSessionParseState(file, messages))
 }
 
+/** A resume state rebuilt from a persisted snapshot, or null when the snapshot is unusable. */
+export function restoreClaudeSessionResumeState(
+  file: FileWithMtime,
+  messages: TranscriptMessageSink,
+  snapshot: unknown
+): ResumableSessionParseState | null {
+  const state = readClaudeParseStateSnapshot(snapshot, file.path, messages)
+  return state ? resumeState(state) : null
+}
+
 function resumeState(state: ClaudeSessionParseState): ResumableSessionParseState {
   return {
     consumeLine: (line) => consumeClaudeSessionLine(state, line),
@@ -301,6 +314,7 @@ function resumeState(state: ClaudeSessionParseState): ResumableSessionParseState
     touchFile: (file) => {
       state.accumulator.modifiedAt = file.modifiedAt
     },
+    snapshot: () => claudeParseStateSnapshot(state),
     finalize: (platform, options) => finalizeClaudeSessionParseState(state, platform, options)
   }
 }
@@ -311,26 +325,10 @@ export async function parseClaudeSessionFile(
   messages?: TranscriptMessageSink,
   signal?: AbortSignal
 ): Promise<AiVaultSession | null> {
-  const lines = createInterface({
-    input: openTranscriptReadStream(file.path, { encoding: 'utf-8' }, 'scan', signal),
-    crlfDelay: Infinity
-  })
+  const lines = readTranscriptLines(
+    openTranscriptReadStream(file.path, { encoding: 'utf-8' }, 'scan', signal)
+  )
   return parseClaudeSessionLines({ file, lines, platform, messages })
-}
-
-export async function parseClaudeSessionContent(
-  file: FileWithMtime,
-  content: RemoteSessionContent,
-  platform: NodeJS.Platform = process.platform,
-  options: ParserSessionOptions = {},
-  signal?: AbortSignal
-): Promise<AiVaultSession | null> {
-  return parseClaudeSessionLines({
-    file,
-    lines: remoteSessionContentLines(content, signal),
-    platform,
-    options
-  })
 }
 
 async function parseClaudeSessionLines(args: {

@@ -3,7 +3,10 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { JiraIssue } from '../../../../../../shared/jira/jira-types'
-import { applyJiraIssueKeyCasing } from '../../../../../../shared/workspace/naming/workspace-name'
+import {
+  applyJiraIssueKeyCasing,
+  removeIntraWordApostrophes
+} from '../../../../../../shared/workspace/naming/workspace-name'
 import type { WorkspaceSeedNameOptions } from '../../../../../../shared/workspace/naming/workspace-name'
 import { foldLatinAccents } from '../../../../../../shared/text/latin-accent-folding'
 import { getJiraIssueKeyCasingSeedOptions } from '@/lib/work-items/jira/jira-issue-key-casing'
@@ -20,7 +23,7 @@ export function buildJiraBranchName(
   issue: Pick<JiraIssue, 'key' | 'title'>,
   options: WorkspaceSeedNameOptions = {}
 ): string {
-  const slug = foldLatinAccents(issue.title)
+  const slug = removeIntraWordApostrophes(foldLatinAccents(issue.title))
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')

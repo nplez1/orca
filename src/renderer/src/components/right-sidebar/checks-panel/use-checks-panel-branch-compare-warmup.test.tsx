@@ -62,7 +62,7 @@ function summary(overrides: Partial<GitBranchCompareSummary> = {}): GitBranchCom
   }
 }
 
-const DEFAULT_REVIEW = { baseRefName: 'main' }
+const DEFAULT_REVIEW = { state: 'open' as const, baseRefName: 'main' }
 
 function Probe({
   isPanelVisible,
@@ -70,7 +70,7 @@ function Probe({
   worktreeBaseRef = 'main'
 }: {
   isPanelVisible: boolean
-  activeReview: { baseRefName?: string } | null
+  activeReview: { state: 'open' | 'draft' | 'merged' | 'closed'; baseRefName?: string } | null
   worktreeBaseRef?: string | null
 }): null {
   useChecksPanelBranchCompareWarmup({
@@ -122,7 +122,7 @@ describe('useChecksPanelBranchCompareWarmup', () => {
     await mountProbe(
       <Probe
         isPanelVisible
-        activeReview={{ baseRefName: 'release/2.0' }}
+        activeReview={{ state: 'open', baseRefName: 'release/2.0' }}
         worktreeBaseRef={'a'.repeat(40)}
       />
     )

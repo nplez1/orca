@@ -6,7 +6,7 @@ import type { PluginService } from '../../plugins/plugin-service'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import { startEphemeralVmRuntimeReclaim } from '../../ephemeral-vm-runtime-reclaim'
 import { flagInterruptedEphemeralVmProvisioning } from '../../ephemeral-vm-runtime-provisioning-recovery'
-import { getCurrentMainWindow } from '../ssh/ssh-ipc-context'
+import { getCurrentMainWindow } from '../../ssh/application/ssh-application-context'
 
 const EPHEMERAL_VM_STORE_FILES = [
   'orca-ephemeral-vm-runtimes.json',

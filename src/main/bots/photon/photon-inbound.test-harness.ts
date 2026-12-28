@@ -1,6 +1,6 @@
 // The stores and the two seams an inbound test drives, built over one temp profile. Shared so the
 // ordering tests and the recovery tests describe the same world.
-import type { BotRequestPerson } from '../../../shared/bots/bot-acts-for'
+import type { BotRequestPerson } from '../../../shared/bots/access/bot-acts-for'
 import { PhotonCursorStore } from './photon-cursor'
 import { PhotonInbound, type PhotonPerson } from './photon-inbound'
 import { PhotonInbox } from './photon-inbox'

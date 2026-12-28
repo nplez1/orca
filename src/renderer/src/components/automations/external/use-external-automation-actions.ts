@@ -7,6 +7,7 @@ import type {
 } from '../../../../../shared/automations/external/external-automation'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { runAsyncTaskWithFailure } from '@/lib/async-task-with-cleanup'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { useAppStore } from '@/store/index'
 import {
   externalAutomationActionKey,
@@ -18,12 +19,11 @@ import type { AutomationsPageActionContext } from '../automations-page-action-co
 async function executeExternalAutomationAction({
   local,
   list,
-  pageRefresh,
   scope,
   job,
   action,
   t
-}: Pick<AutomationsPageActionContext, 'local' | 'list' | 'pageRefresh'> & {
+}: Pick<AutomationsPageActionContext, 'local' | 'list'> & {
   scope: ExternalAutomationScope
   job: ExternalAutomationJob
   action: ExternalAutomationAction
@@ -45,7 +45,7 @@ async function executeExternalAutomationAction({
       if (action === 'run') {
         useAppStore.getState().recordFeatureInteraction('automation-run')
       }
-      await pageRefresh.refresh({ awaitExternalManagers: true })
+      await scopedExternal.reload()
       if (action === 'delete') {
         const deletedKey = externalAutomationJobKey(scope, job.id)
         if (selectedExternalKeyRef.current === deletedKey) {
@@ -77,14 +77,14 @@ async function executeExternalAutomationAction({
       )
     },
     async (error) => {
-      await pageRefresh.refresh().catch(() => undefined)
+      // Not awaited: the reload starts CLI processes, and the failure must show at once.
+      void scopedExternal.reload().catch(() => undefined)
       toast.error(
-        error instanceof Error
-          ? error.message
-          : t(
-              'auto.components.automations.AutomationsPage.126d726546',
-              'External automation action failed.'
-            )
+        readIpcErrorDetail(error) ??
+          t(
+            'auto.components.automations.AutomationsPage.126d726546',
+            'External automation action failed.'
+          )
       )
     },
     () => setExternalActionKey(null)
@@ -94,9 +94,8 @@ async function executeExternalAutomationAction({
 /** External manager actions always carry the scope that produced their row. */
 export function useExternalAutomationActions({
   local,
-  list,
-  pageRefresh
-}: AutomationsPageActionContext) {
+  list
+}: Pick<AutomationsPageActionContext, 'local' | 'list'>) {
   const t = useTranslate()
   const { setSelectedAutomationRunPageId, setExternalDeleteTarget, externalDeleteTarget } = local
 
@@ -104,8 +103,7 @@ export function useExternalAutomationActions({
     scope: ExternalAutomationScope,
     job: ExternalAutomationJob,
     action: ExternalAutomationAction
-  ): Promise<void> =>
-    executeExternalAutomationAction({ local, list, pageRefresh, scope, job, action, t })
+  ): Promise<void> => executeExternalAutomationAction({ local, list, scope, job, action, t })
 
   const openAutomationRunPage = (run: AutomationRun): void => {
     setSelectedAutomationRunPageId(run.id)
@@ -138,5 +136,3 @@ export function useExternalAutomationActions({
     confirmDeleteExternalAutomation
   }
 }
-
-export type ExternalAutomationActions = ReturnType<typeof useExternalAutomationActions>

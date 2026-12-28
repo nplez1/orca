@@ -10,7 +10,7 @@ import { JenkinsCheckDetailsError } from '@/lib/check-details-error-action'
 import { ChecksList } from './checks-panel/presentation/checks-list'
 import { clearCheckDetailsCache } from '@/components/github/check-details-cache'
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 const openSettingsTarget = vi.hoisted(() => vi.fn())
 const rerunJenkinsCheck = vi.hoisted(() =>

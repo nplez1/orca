@@ -5,11 +5,11 @@ import {
   sharedDarwinFilesystemCache,
   WorktreeLinkedPathTargetExistsError,
   type DarwinFilesystemCache
-} from './worktrees/linked-paths/worktree-apfs-clone'
+} from '../workspaces/linked-paths/worktree-apfs-clone'
 import {
   createWorktreeCopyBudgetTracker,
   type SkippedWorktreeCopyPath
-} from './worktrees/linked-paths/worktree-include-copy-budget'
+} from '../workspaces/linked-paths/worktree-include-copy-budget'
 import {
   copyIsCopyOnWrite,
   createWorktreeLinkedPath,

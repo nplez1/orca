@@ -2,16 +2,20 @@ import type { MouseEvent } from 'react'
 import { ReviewMergeReadinessBadge } from '../metadata/WorktreeCardMetadataStatusBadges'
 import { GitPullRequest } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { WorktreeCardDetailSection } from '../details/WorktreeCardDetailSection'
+import {
+  WorktreeCardDetailSection,
+  WorktreeCardDetailSectionContent
+} from '../details/WorktreeCardDetailSection'
 import { DetailHeader } from '../metadata/WorktreeCardMetadataControls'
-import type { WorktreeCardPrDisplay } from './worktree-card-pr-display'
+import type { WorktreeCardPrDisplay } from '@/lib/workspace/references/worktree-card-pr-display'
 import { getProviderName, getReviewLabel } from './worktree-review-presentation'
-import { WorktreeCardReferenceRow } from './WorktreeCardReferenceRow'
+import { WorktreeCardReferenceItem, WorktreeCardReferenceRow } from './WorktreeCardReferenceRow'
 import { WorktreeCardReviewActions } from './WorktreeCardReviewActions'
 import { getWorkspaceAttachmentSourceLabel } from './workspace-attachment-source-label'
 
 export function WorktreeCardReviewDetailSection({
   review,
+  stale,
   reviewMenuOpen,
   onReviewMenuOpenChange,
   onOpenReviewInOrca,
@@ -21,6 +25,8 @@ export function WorktreeCardReviewDetailSection({
   onManageLinks
 }: {
   review: WorktreeCardPrDisplay | null
+  /** The review's state is the last known one. */
+  stale?: boolean
   reviewMenuOpen: boolean
   onReviewMenuOpenChange: (open: boolean) => void
   onOpenReviewInOrca?: (event: MouseEvent) => void
@@ -47,39 +53,43 @@ export function WorktreeCardReviewDetailSection({
     <WorktreeCardDetailSection>
       <DetailHeader
         icon={<GitPullRequest className="size-3" />}
-        label={`${t('workspace.links.reviews', 'Reviews')} · 1`}
+        label={t('workspace.links.reviews', 'Reviews')}
+        count={1}
         onAddReference={onManageLinks}
       />
-      <div className="py-1.5">
-        <WorktreeCardReferenceRow
-          review={review}
-          kind={label === 'MR' ? 'mr' : 'pr'}
-          title={review.title}
-          label={`${label} ${label === 'MR' ? '!' : '#'}${review.number}`}
-          provider={getProviderName(review)}
-          source={source}
-          url={review.url}
-          onOpen={onOpenLink}
-          actions={
-            <WorktreeCardReviewActions
-              label={label}
-              number={review.number}
-              provider={getProviderName(review)}
-              open={reviewMenuOpen}
-              onOpenChange={onReviewMenuOpenChange}
-              onOpenInOrca={
-                review.url && review.provider === 'github' ? onOpenReviewInOrca : undefined
-              }
-              onUnlink={onUnlinkReview}
-              closeHover={closeHover}
-            />
-          }
-        />
+      <WorktreeCardDetailSectionContent>
+        <WorktreeCardReferenceItem>
+          <WorktreeCardReferenceRow
+            review={review}
+            kind={label === 'MR' ? 'mr' : 'pr'}
+            title={review.title}
+            label={`${label} ${label === 'MR' ? '!' : '#'}${review.number}`}
+            provider={getProviderName(review)}
+            source={source}
+            stale={stale}
+            url={review.url}
+            onOpen={onOpenLink}
+            actions={
+              <WorktreeCardReviewActions
+                label={label}
+                number={review.number}
+                provider={getProviderName(review)}
+                open={reviewMenuOpen}
+                onOpenChange={onReviewMenuOpenChange}
+                onOpenInOrca={
+                  review.url && review.provider === 'github' ? onOpenReviewInOrca : undefined
+                }
+                onUnlink={onUnlinkReview}
+                closeHover={closeHover}
+              />
+            }
+          />
+        </WorktreeCardReferenceItem>
         {/* Why beside the checks dot: "Checks: Passing" alone reads as "this can merge". */}
         <div className="mt-1 flex pl-5.5 empty:hidden">
           <ReviewMergeReadinessBadge review={review} />
         </div>
-      </div>
+      </WorktreeCardDetailSectionContent>
     </WorktreeCardDetailSection>
   )
 }

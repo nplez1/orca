@@ -1,5 +1,7 @@
 import { ArrowRight, FolderOpen, LoaderCircle, X } from 'lucide-react'
 import { useState } from 'react'
+import { SendToBotMenuItem, TaskStartSplit } from '@/components/bots/send-to-bot/TaskStartSplit'
+import { jiraSendTarget } from '@/components/bots/send-to-bot/send-task-to-bot-open'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -36,12 +38,14 @@ export function JiraIssueWorkspaceHeader({
   attachedWorkspaceLabel,
   displayed,
   issueLoading,
+  hasReachableBot,
   onOpenOrStartWorkspace,
   onClose
 }: {
   attachedWorkspaceLabel: string | null
   displayed: JiraIssue
   issueLoading: boolean
+  hasReachableBot: boolean
   onOpenOrStartWorkspace: (issue: JiraIssue) => void
   onClose: () => void
 }): React.JSX.Element {
@@ -64,20 +68,31 @@ export function JiraIssueWorkspaceHeader({
             {displayed.title}
           </h2>
         </div>
-        <Button
-          onClick={() => onOpenOrStartWorkspace(displayed)}
-          className="hidden shrink-0 gap-2 sm:inline-flex"
-          size="sm"
+        <TaskStartSplit
+          size="icon-sm"
+          groupClassName="hidden shrink-0 sm:flex"
+          menuLabel={t('bots.sendTask.moreWorkspaceActions', 'More workspace actions')}
+          menu={
+            hasReachableBot ? (
+              <SendToBotMenuItem target={jiraSendTarget(displayed, 'detail')} />
+            ) : null
+          }
         >
-          {attachedWorkspaceLabel
-            ? t('auto.components.JiraIssueWorkspace.showWorkspace', 'Show workspace')
-            : t('auto.components.JiraIssueWorkspace.2441be6f9f', 'Start workspace')}
-          {attachedWorkspaceLabel ? (
-            <FolderOpen className="size-4" />
-          ) : (
-            <ArrowRight className="size-4" />
-          )}
-        </Button>
+          <Button
+            onClick={() => onOpenOrStartWorkspace(displayed)}
+            className="hidden shrink-0 gap-2 sm:inline-flex"
+            size="sm"
+          >
+            {attachedWorkspaceLabel
+              ? t('auto.components.JiraIssueWorkspace.showWorkspace', 'Show workspace')
+              : t('auto.components.JiraIssueWorkspace.2441be6f9f', 'Start workspace')}
+            {attachedWorkspaceLabel ? (
+              <FolderOpen className="size-4" />
+            ) : (
+              <ArrowRight className="size-4" />
+            )}
+          </Button>
+        </TaskStartSplit>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

@@ -74,6 +74,7 @@ export const HOST_MESH_METHODS = [
     // admitting anyone still needs a box only the joining machine's key could have minted.
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshJoinParamsSchema,
     handler: async (params, ctx) => await meshService().join(params, meshCaller(ctx))
   }),
@@ -81,6 +82,7 @@ export const HOST_MESH_METHODS = [
     name: HOST_MESH_RELAY_METHOD,
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshRelayParamsSchema,
     handler: async (params, ctx) => await meshService().relayIntroductions(params, meshCaller(ctx))
   }),
@@ -88,6 +90,7 @@ export const HOST_MESH_METHODS = [
     name: HOST_MESH_INTRODUCE_METHOD,
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshIntroduceParamsSchema,
     handler: async (params, ctx) => await meshService().introduce(params, meshCaller(ctx))
   }),
@@ -95,6 +98,7 @@ export const HOST_MESH_METHODS = [
     name: HOST_MESH_PENDING_METHOD,
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshPendingParamsSchema,
     handler: async (params, ctx) => await meshService().pending(params, meshCaller(ctx))
   }),
@@ -104,6 +108,7 @@ export const HOST_MESH_METHODS = [
     // so this adds no capability to the connection that carries it; this host's Mesh mode is the consent.
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshOfferBackParamsSchema,
     handler: async (params, ctx) => await meshService().offerBack(params, meshCaller(ctx))
   }),
@@ -111,6 +116,7 @@ export const HOST_MESH_METHODS = [
     name: HOST_MESH_SYNC_METHOD,
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     // Why not `pending`'s schema: a sync publishes where the sender can be dialed, so the narrower strict object
     // refused the only call a pass needs (#492).
     params: HostMeshSyncParamsSchema,
@@ -121,6 +127,7 @@ export const HOST_MESH_METHODS = [
     // Removal changes who may connect to this host, so it stays administrative.
     permission: 'host-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshRemoveParamsSchema,
     handler: async (params, ctx) => await meshService().remove(params, meshCaller(ctx))
   }),
@@ -132,6 +139,7 @@ export const HOST_MESH_METHODS = [
     name: 'hostMesh.snapshot',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshLocalSnapshotParamsSchema,
     handler: () => readHostMeshSnapshot()
   }),
@@ -139,6 +147,7 @@ export const HOST_MESH_METHODS = [
     name: 'hostMesh.joinGroup',
     permission: 'host-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshLocalJoinParamsSchema,
     handler: (params) => joinHostMesh(params.environmentId)
   }),
@@ -146,6 +155,7 @@ export const HOST_MESH_METHODS = [
     name: 'hostMesh.syncNow',
     permission: 'host-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshLocalSnapshotParamsSchema,
     handler: () => syncHostMesh()
   }),
@@ -153,6 +163,7 @@ export const HOST_MESH_METHODS = [
     name: 'hostMesh.removeMember',
     permission: 'host-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshLocalRemoveParamsSchema,
     handler: (params) => removeHostMeshMember(params.hostKey)
   }),
@@ -160,6 +171,7 @@ export const HOST_MESH_METHODS = [
     name: 'hostMesh.leaveGroup',
     permission: 'host-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshLocalSnapshotParamsSchema,
     handler: () => leaveHostMeshGroup()
   }),
@@ -167,6 +179,7 @@ export const HOST_MESH_METHODS = [
     name: 'hostMesh.settings',
     permission: 'host-admin',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: HostMeshSettingsPatchParamsSchema,
     handler: (params) => updateHostMeshSettings(params)
   })

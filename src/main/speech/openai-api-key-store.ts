@@ -1,4 +1,3 @@
-import { HOME_DIRECTORY_NAME } from '../../shared/app-directory-names'
 import {
   inCredentialFileOrder,
   credentialFileExists,
@@ -10,6 +9,7 @@ import {
   classifyUnenvelopedCredential,
   type SecretAtRestProtection
 } from '../../shared/secure-storage/secret-at-rest-protection'
+import { HOME_DIRECTORY_NAME } from '../../shared/app-directory-names'
 import { chmod, mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'

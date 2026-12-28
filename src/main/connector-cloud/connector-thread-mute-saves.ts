@@ -59,7 +59,7 @@ export function threadMuteSaves(
     // in memory): nothing new to write, but it is answered only once a flush says it is on disk.
     if (!writeLinkFact(store, key, { muted: muted ? true : undefined, leaveLine })) {
       try {
-        await store.flushPendingOrThrowAsync?.({
+        await store.flushPendingOrThrowAsync({
           drainToStableGeneration: false,
           trackedOnly: true
         })
@@ -69,7 +69,7 @@ export function threadMuteSaves(
       return
     }
     const id = idOf(key)
-    const flushed = store.flushPendingOrThrowAsync?.({
+    const flushed = store.flushPendingOrThrowAsync({
       drainToStableGeneration: false,
       trackedOnly: true
     })
@@ -91,5 +91,22 @@ export function threadMuteSaves(
         saving.delete(id)
       }
     }
+  }
+}
+
+/** Link-backed mute reader and unmute writer for a local connector source. */
+export function localLinkThreadMute(store: MuteSaveStore, source: 'telegram' | 'lark') {
+  const save = threadMuteSaves(store)
+  return {
+    isMuted: (externalId: string) => {
+      const entry = readThreadMute(store, { source, externalId })
+      return typeof entry === 'object' && entry !== null && entry.muted
+    },
+    unmute: (externalId: string) =>
+      save({ source, externalId }, false).catch((error) => {
+        if (!(error instanceof ThreadMuteUnconfirmedError)) {
+          throw error
+        }
+      })
   }
 }

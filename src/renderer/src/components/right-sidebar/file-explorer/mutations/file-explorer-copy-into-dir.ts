@@ -2,7 +2,7 @@ import { basename, dirname, joinPath } from '@/lib/path'
 import { copyRuntimePath } from '@/runtime/files/mutations/runtime-file-mutation-client'
 import { runtimePathExists } from '@/runtime/files/metadata/runtime-file-metadata-client'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
-import type { FileExplorerOperationGuard } from '../navigation/file-explorer-operation-owner'
+import type { FileExplorerOperationGuard } from '@/lib/files/explorer/file-explorer-operation-owner'
 import { copyNameCandidates } from './file-explorer-move-copy-paths'
 
 const MAX_EEXIST_RETRIES = 10

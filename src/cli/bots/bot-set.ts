@@ -1,4 +1,4 @@
-import { BOT_AGENTS, BOT_HELD_BACK_AGENTS, isBotAgent, type Bot } from '../../shared/bot-types'
+import { BOT_AGENTS, BOT_HELD_BACK_AGENTS, isBotAgent } from '../../shared/bot-types'
 import { readInjectedBotToken } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { BotSetupEditSchema, type BotSetupEdit } from '../../shared/rpc-contract/bots-params'
 import { getPresentNonBlankStringFlag, getRequiredStringFlag } from '../arguments/flags'
@@ -49,14 +49,11 @@ export const BOT_SET_HANDLERS: Record<string, CommandHandler> = {
     const setupEdit = parseBotSetSetupEdit(flags)
     const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
     const botToken = !client.isRemote ? readInjectedBotToken() : undefined
-    let result: Awaited<ReturnType<typeof callBots<{ bot: Bot }>>>
-    try {
-      result = await callBots<{ bot: Bot }>(client, 'bots.update', {
-        botId: bot.id,
-        ...(botToken ? { botToken } : {}),
-        updates: { setupEdit }
-      })
-    } catch (error) {
+    const result = await callBots(client, 'bots.update', {
+      botId: bot.id,
+      ...(botToken ? { botToken } : {}),
+      updates: { setupEdit }
+    }).catch((error: unknown) => {
       if (isUnsupportedSetupEditError(error)) {
         throw new RuntimeClientError(
           'incompatible_runtime',
@@ -64,7 +61,7 @@ export const BOT_SET_HANDLERS: Record<string, CommandHandler> = {
         )
       }
       throw error
-    }
+    })
     printResult(result, json, ({ bot: updated }) => {
       const model = updated.launch?.model ?? 'the default model'
       const effort = updated.launch?.options?.effort

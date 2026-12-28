@@ -8,8 +8,8 @@ import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
 } from '../../../shared/execution-host/execution-host'
-import { planWorktreeFolderRename } from '../../ipc/worktrees/creation/worktree-folder-rename-target'
-import { getWorktreePathSettings } from '../../ipc/worktrees/paths/worktree-logic'
+import { planWorktreeFolderRename } from '../../workspaces/creation/worktree-folder-rename-target'
+import { getWorktreePathSettings } from '../../workspaces/paths/worktree-logic'
 import { hostWorktreeTargetForRepo } from '../../persistence/host-qualified-worktree-meta'
 import type { HostWorktreeTarget } from '../../../shared/worktree/host-qualified-identity'
 

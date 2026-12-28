@@ -8,7 +8,9 @@ import {
 } from '../../../../../../shared/git/remotes/git-remote-identity'
 import type { HostedReviewInfo } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import {
+  isSchemelessGitHubUrl,
   parseGitHubIssueOrPRLink,
+  parseSavedGitHubItemLink,
   type GitHubIssueOrPRLink,
   type RepoSlug
 } from '../../../../../../shared/github/repositories/links'
@@ -152,8 +154,11 @@ function repoMatchesGitHubSlug(repo: Repo | undefined, slug: RepoSlug): boolean 
 
 export function parseCmdJTaskSourceUrl(query: string): CmdJTaskSourceUrl | null {
   const trimmed = query.trim()
-  // All supported links are absolute. Skip four URL constructor exceptions for plain searches.
-  if (isWorktreePaletteQueryTooLarge(trimmed) || !trimmed.includes(':')) {
+  if (isWorktreePaletteQueryTooLarge(trimmed)) {
+    return null
+  }
+  // Only GitHub links may omit the scheme. Skip four URL constructor exceptions for plain searches.
+  if (!trimmed.includes(':') && !isSchemelessGitHubUrl(trimmed)) {
     return null
   }
 
@@ -178,6 +183,16 @@ export function parseCmdJTaskSourceUrl(query: string): CmdJTaskSourceUrl | null 
   }
 
   return null
+}
+
+/** Links on other forges have no create action but still find the worktrees they are attached to. */
+export function parseCmdJWorktreeSearchUrl(query: string): CmdJTaskSourceUrl | null {
+  const taskSourceUrl = parseCmdJTaskSourceUrl(query)
+  if (taskSourceUrl || isWorktreePaletteQueryTooLarge(query) || !query.includes(':')) {
+    return taskSourceUrl
+  }
+  const link = parseSavedGitHubItemLink(query)
+  return link && { provider: 'github', link }
 }
 
 export function getCmdJTaskUrlCreatePreview(
@@ -238,12 +253,15 @@ function worktreeMatchesGitHubUrl(
 ): boolean {
   const attachments = getWorkspaceAttachments(worktree).filter((item) => item.provider === 'github')
   const attachmentMatch = attachments.some((item) => {
-    const itemUrl = item.url ? parseGitHubIssueOrPRLink(item.url) : null
-    return itemUrl
-      ? githubLinksEqual(itemUrl, link)
-      : item.type === link.type &&
-          item.number === link.number &&
-          repoMatchesGitHubSlug(repo, link.slug) !== false
+    const itemUrl = item.url ? parseSavedGitHubItemLink(item.url) : null
+    if (itemUrl) {
+      return githubLinksEqual(itemUrl, link)
+    }
+    return (
+      item.type === link.type &&
+      item.number === link.number &&
+      repoMatchesGitHubSlug(repo, link.slug) !== false
+    )
   })
   const reviewUrl = review?.url ? parseGitHubIssueOrPRLink(review.url) : null
   const legacyItem = worktree.linkedWorkItem
@@ -271,8 +289,9 @@ function worktreeMatchesLinearUrl(worktree: Worktree, intent: LinearIssueUrlInte
     if (!identifier || linkedIdentifier !== identifier) {
       return false
     }
-    const orgKey = item.linearOrganizationUrlKey ?? linkedUrl?.organizationUrlKey
-    const org = orgKey?.trim().toLowerCase()
+    const org = (item.linearOrganizationUrlKey ?? linkedUrl?.organizationUrlKey)
+      ?.trim()
+      .toLowerCase()
     return !org || org === intent.organizationUrlKey.toLowerCase()
   })
 }

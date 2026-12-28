@@ -23,7 +23,7 @@ import { pickLocalProjectLocationFolder } from '../../new-workspace/project-loca
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { useTranslate } from '@/i18n/use-translate'
 
 export type HostFolderSettingRowProps = {

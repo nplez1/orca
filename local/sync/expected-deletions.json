@@ -7,17 +7,9 @@
   },
   "deletions": [
     {
-      "path": "src/main/pi/managed-extensions/agent-status/agent-status-extension-held-turn-repost.test.ts",
-      "commit": "ff2c90c5211",
-      "upstreamBlob": "e1bb6e39464415e2be451dcf666ac7e2b0d5a2cf",
-      "class": "fork-refactor",
-      "status": "expected-deletion",
-      "reason": "Upstream #48146's held-turn repost suite drives the two `subagent:async-*` bindings the fork removed from upstream's roster setup (convergence-ledger.md § \"pi subagent bindings: one binding per channel\" — \"Do not re-add\"), so every case in it exercises a lane this fork does not run, and it cannot pass without re-adding them. COVERAGE OWED (#464): the fork's roster lane still reposts a child-held turn, and nothing pins that on this tree — the repost cadence, the single timer across a Pi reload and the one-day cap are untested since this deletion, and whether a pi pane held by an async child for longer than the 30-minute staleness window goes stale is unowned. Port those cases onto the `task:subagent:lifecycle` lane that the fork does run, or record the gap on the issue that closes it."
-    },
-    {
       "path": "native/computer-use-macos/Sources/OrcaComputerUseMacOSCore/TrustedOrcaApplication.swift",
       "commit": "accb095dd6",
-      "upstreamBlob": "7fb9dc71dea0365106017acd21d0e002f77f26e1",
+      "upstreamBlob": "d1b91ebe356c64caa25100c6da635dd3e1f4b0de",
       "class": "identity",
       "status": "expected-deletion",
       "reason": "Upstream hardcodes com.stablyai.orca as the app it trusts; this fork's helper trusts com.nplez1.orca.computer-use from its own OrcaBundleIdentity.swift, so taking it back would make the helper trust the wrong app. evidence: convergence-ledger.md Identity Do-not, config/scripts/computer-use-bundle-identity.test.mjs"
@@ -89,7 +81,7 @@
     {
       "path": "src/main/ipc/dashboard/dashboard-popout.ts",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "ddd9165e45ca4d6165134c9bb004653733874bd6",
+      "upstreamBlob": "6b889aaf7b8be07c63775379270787aff36e3bef",
       "class": "dashboard-delivery",
       "status": "restore",
       "reason": "Held, not used: the dashboard delivery is the fork’s content-area view, so upstream’s pop-out is rejected — but the main-process pair costs nothing to hold. It imports nothing of the fork’s and nothing imports it; upstream retired the two suites that covered it in the 2026-11-24 sync, so keeping upstream’s bytes removes the modify/delete conflict at no cost. The preload half of the same subsystem was NOT kept: it exists only to publish window.api.dashboard, which has no caller. Re-bound at that sync, where upstream moved the file from src/main/ipc/ into src/main/ipc/dashboard/."
@@ -161,7 +153,7 @@
     {
       "path": "src/main/window/dashboard-popout-window.ts",
       "commit": "ab57bb7bbb",
-      "upstreamBlob": "6fe7663e8a08b32b29577302a8303bbec37b870b",
+      "upstreamBlob": "d564624c98a4860d862db46886d7d0938f1f4298",
       "class": "dashboard-delivery",
       "status": "restore",
       "reason": "Held, not used: the dashboard delivery is the fork’s content-area view, so upstream’s pop-out is rejected — but this main-process pair costs nothing to hold. It imports nothing of the fork’s, nothing imports it, and its two suites pass, so keeping upstream’s bytes removes the modify/delete conflict at no cost. The preload half of the same subsystem was NOT kept: it exists only to publish window.api.dashboard, which has no caller."
@@ -169,7 +161,7 @@
     {
       "path": "src/preload/api/window-ui/dashboard-api.ts",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "d7ea30e6bdc3b355db40a7f7f729abbea26d6017",
+      "upstreamBlob": "c27babd90dab7584690a8a4dc12ec00986180b3e",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
       "reason": "Deleted: the fork’s board removed the relay these bridges served, so window.api.dashboard has no caller. Keeping them needs a `dashboard` member on PreloadApi for a runtime API nothing registers, and dashboard-bridge.ts type-checks itself against that member — the lie would be load-bearing. Re-bound at the 2026-11-24 sync, where upstream moved the pair from src/preload/api/ into src/preload/api/window-ui/, and again at the 2026-12-19 sync, where upstream added an optional onDeliveryChanged callback and widened ack's return type."
@@ -193,7 +185,7 @@
     {
       "path": "src/renderer/src/components/dashboard-popout/DashboardPopoutRoot.tsx",
       "commit": "ab57bb7bbb",
-      "upstreamBlob": "e277b4d15bc95324fa4f9b1795c9aec1e44eafa1",
+      "upstreamBlob": "02b753e85734447a9af14623f2c343ed76a402c3",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
       "reason": "The popout window is never opened, and popout.tsx mounts DashboardPopoutRoot, which requires the onAckAgent/onRevealAgent props upstream added to AgentKanbanBoard. The fork's live page view is built on that same board, so restoring this means either two live dashboard implementations or changing the shipped view. Re-bound at the 2026-11-27 sync: upstream's only change was 2 insertions, and nothing outside the deleted set imports it."
@@ -201,7 +193,7 @@
     {
       "path": "src/renderer/src/components/dashboard-popout/snapshot/useDashboardSnapshot.ts",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "5e5fc18f9554034f38bf4c39b4a0760a631afcfc",
+      "upstreamBlob": "55f7ae154a5dd9956faf5ffd8eb65ae8ffd3e3bf",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
       "reason": "The popout window is never opened, and popout.tsx mounts DashboardPopoutRoot, which requires the onAckAgent/onRevealAgent props upstream added to AgentKanbanBoard. The fork's live page view is built on that same board, so restoring this means either two live dashboard implementations or changing the shipped view. Re-bound at the 2026-11-24 sync, where upstream moved it under snapshot/, again at the 2026-11-27 sync, and again at the 2026-12-19 sync, where upstream derived card deadlines from statusDecaysAt instead of statusUpdatedAt."
@@ -217,7 +209,7 @@
     {
       "path": "src/renderer/src/components/dashboard/AgentDashboardDrawer.tsx",
       "commit": "ab57bb7bbb",
-      "upstreamBlob": "22c00d00a037dcac6e286f1308b3450be0cbe71f",
+      "upstreamBlob": "6eb4b1f54b42d4dbb18021f78726a30dbdb8c83a",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
       "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-12-15 sync: upstream's change was still only the popout/drawer delivery the fork does not mount."
@@ -233,7 +225,7 @@
     {
       "path": "src/renderer/src/components/dashboard/popout-bridge/useDashboardPopoutBridge.ts",
       "commit": "a8c508f5fb7",
-      "upstreamBlob": "e85bb075b1c13060d9b64a20dd50eb657bb2646c",
+      "upstreamBlob": "d266167d1e53a33753902dc956cbb7ea8cfcfebe",
       "class": "dashboard-delivery",
       "status": "expected-deletion",
       "reason": "The fork delivers the dashboard as a full-page view (#44), which is the only delivery it exposes. Upstream's drawer and sidebar host need AppState.agentDashboardDrawerOpen, which the fork removed, and upstream's newer AgentKanbanBoard props. Restoring them re-adds a second live implementation of the same surface. Re-bound at the 2026-11-26 sync, where upstream edited the bridge again and the deletion was re-applied."

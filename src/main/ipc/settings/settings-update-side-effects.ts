@@ -4,13 +4,10 @@ import type { GlobalSettings } from '../../../shared/settings/global-settings-ty
 import { setMainUiLanguage } from '../../i18n/main-i18n'
 import { rebuildAppMenu } from '../../menu/register-app-menu'
 import { rebuildSystemTrayMenu } from '../../tray/system-tray'
-import { track } from '../../telemetry/client'
-import { trackAutomaticAccountSwitchingSettingUpdate } from '../../telemetry/automatic-account-switch-limit-telemetry'
 import {
-  SETTINGS_CHANGED_WHITELIST,
-  type SettingsChangedKey
-} from '../../../shared/telemetry/schemas/telemetry-property-schemas'
-import { isAgentStatusHooksEnabledForAgent } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
+  isAgentStatusHooksEnabledForAgent,
+  needsFullHookReconcile
+} from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import {
   isHookStartupQuitting,
   pendingAgentHookBirthProof
@@ -20,7 +17,12 @@ import { applyBrowserSessionProxies } from '../../browser/sessions/proxy/browser
 import { applyProxyToElectronUpdaterSession } from '../../updater/lifecycle/electron-updater-proxy-session'
 import { getLoadedBrowserSessionRegistry } from '../../browser/loaded-browser-singletons'
 import { prepareLocalWorktreeRootsForRepos } from '../../workspaces/creation/worktree-root-preparation'
-import { scheduleCurrentWorktreeBaseDirectoryWatcherSync } from '../worktrees/creation/worktree-base-directory-watcher'
+import { scheduleCurrentWorktreeBaseDirectoryWatcherSync } from '../../workspaces/watchers/base-directory/worktree-base-directory-watcher'
+import {
+  refreshWorktreeRootsAfterUpdate,
+  trackChangedSettings,
+  trackDashboardAndAccountSwitchingUpdate
+} from './shared-settings-side-effects'
 import { haveSameDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import {
   claimHeldHermesRepair,
@@ -29,8 +31,6 @@ import {
   hermesLaunchNeedsPlugin,
   hermesSettingsHome
 } from '../../hermes/hermes-arguments-profile'
-
-const SETTINGS_CHANGED_WHITELIST_SET = new Set<string>(SETTINGS_CHANGED_WHITELIST)
 
 // Electron menus do not react to settings; rebuild appearance checkboxes after writes.
 const APPEARANCE_MENU_KEYS: readonly (keyof GlobalSettings)[] = [
@@ -59,21 +59,15 @@ function hermesRepairCurrent(
 
 export async function applySettingsUpdateSideEffects(args: {
   store: Store
+  managedHooksDispatched?: boolean
+  heldProof?: Promise<void> | null
   sanitizedArgs: Partial<GlobalSettings>
   before: GlobalSettings
   result: GlobalSettings
 }): Promise<void> {
   const { store, sanitizedArgs, before, result } = args
 
-  if (
-    'experimentalAgentDashboardPopout' in sanitizedArgs &&
-    before.experimentalAgentDashboardPopout !== result.experimentalAgentDashboardPopout
-  ) {
-    track('agent_dashboard_enabled', {
-      enabled: result.experimentalAgentDashboardPopout === true
-    })
-  }
-  trackAutomaticAccountSwitchingSettingUpdate(before, result, sanitizedArgs)
+  trackDashboardAndAccountSwitchingUpdate(args)
   const proxySettingsChanged =
     ('httpProxyUrl' in sanitizedArgs && before.httpProxyUrl !== result.httpProxyUrl) ||
     ('httpProxyBypassRules' in sanitizedArgs &&
@@ -95,22 +89,18 @@ export async function applySettingsUpdateSideEffects(args: {
       console.warn('[settings] failed to apply network proxy settings to browser sessions')
     }
   }
-  const hookSettingChanged =
-    ('agentStatusHooksEnabled' in sanitizedArgs &&
-      (result.agentStatusHooksEnabled ||
-        before.agentStatusHooksEnabled !== result.agentStatusHooksEnabled)) ||
-    ('disabledTuiAgents' in sanitizedArgs &&
-      !haveSameDisabledTuiAgents(before.disabledTuiAgents, result.disabledTuiAgents))
+  const hookSettingChanged = needsFullHookReconcile(before, result, sanitizedArgs)
   const hermesOnly = !hookSettingChanged && hermesLaunchNeedsPlugin(before, result)
   const agentViewRelevant =
     hookSettingChanged ||
     'claudeSubagentNavigationEnabled' in sanitizedArgs ||
     before.agentDefaultEnv?.claude?.CLAUDE_CONFIG_DIR !==
       result.agentDefaultEnv?.claude?.CLAUDE_CONFIG_DIR
-  const birthProof = pendingAgentHookBirthProof()
+  const birthProof = args.heldProof ?? pendingAgentHookBirthProof()
   if (birthProof && (agentViewRelevant || hermesOnly)) {
     await birthProof
   }
+  const admitted = result.agentHookAdmission?.version === 3
   const latestSettings = birthProof ? store.getSettings() : result
   const quittingAfterProof = Boolean(birthProof && isHookStartupQuitting(store))
   if (
@@ -121,7 +111,12 @@ export async function applySettingsUpdateSideEffects(args: {
         !isAgentStatusHooksEnabledForAgent(latestSettings, 'claude')))
   ) {
     const { getClaudeAgentViewService } = await import('../../claude/agent-view/agent-view-service')
-    await getClaudeAgentViewService().reconcile(latestSettings)
+    const view = getClaudeAgentViewService().reconcile(
+      admitted ? store.getSettings() : latestSettings
+    )
+    if (!args.managedHooksDispatched) {
+      await view
+    }
   }
   const hookDirectionCurrent =
     !birthProof ||
@@ -131,7 +126,7 @@ export async function applySettingsUpdateSideEffects(args: {
         (hermesRepairCurrent(before, result, latestSettings) &&
           (!quittingAfterProof || latestSettings.agentStatusHooksEnabled === false) &&
           claimHeldHermesRepair(birthProof, store, latestSettings))))
-  if ((hookSettingChanged || hermesOnly) && hookDirectionCurrent) {
+  if (!args.managedHooksDispatched && (hookSettingChanged || hermesOnly) && hookDirectionCurrent) {
     try {
       const [{ applyAgentStatusHooksEnabled }, { recordManagedHookInstallFailure }] =
         await Promise.all([
@@ -148,7 +143,7 @@ export async function applySettingsUpdateSideEffects(args: {
           shouldHydrateShellPath: app.isPackaged,
           onInstallError: recordManagedHookInstallFailure,
           shouldContinue: (agent) =>
-            (!birthProof || quittingAfterProof || !isHookStartupQuitting(store)) &&
+            ((!birthProof && !admitted) || quittingAfterProof || !isHookStartupQuitting(store)) &&
             isAgentStatusHooksEnabledForAgent(store.getSettings(), agent)
         }
       )
@@ -164,11 +159,15 @@ export async function applySettingsUpdateSideEffects(args: {
     rebuildAppMenu()
     rebuildSystemTrayMenu()
   }
-  if (
+  const rootsRefreshedByLayoutNeutralKeys =
     ('workspaceDir' in sanitizedArgs && before.workspaceDir !== result.workspaceDir) ||
-    ('nestWorkspaces' in sanitizedArgs && before.nestWorkspaces !== result.nestWorkspaces) ||
-    ('worktreeLayoutMode' in sanitizedArgs &&
-      before.worktreeLayoutMode !== result.worktreeLayoutMode)
+    ('nestWorkspaces' in sanitizedArgs && before.nestWorkspaces !== result.nestWorkspaces)
+  refreshWorktreeRootsAfterUpdate(args)
+  // Why: switching layout also moves each repo's worktree root; the shared helper covers only the other two keys.
+  if (
+    !rootsRefreshedByLayoutNeutralKeys &&
+    'worktreeLayoutMode' in sanitizedArgs &&
+    before.worktreeLayoutMode !== result.worktreeLayoutMode
   ) {
     void prepareLocalWorktreeRootsForRepos(store)
     scheduleCurrentWorktreeBaseDirectoryWatcherSync()
@@ -176,24 +175,5 @@ export async function applySettingsUpdateSideEffects(args: {
   if (APPEARANCE_MENU_KEYS.some((key) => key in sanitizedArgs)) {
     rebuildAppMenu()
   }
-
-  // Emit only allowlisted keys without raw values; new value kinds require matching schema support.
-  for (const key of Object.keys(sanitizedArgs)) {
-    if (!SETTINGS_CHANGED_WHITELIST_SET.has(key)) {
-      continue
-    }
-    const beforeValue = (before as Record<string, unknown>)[key]
-    const afterValue = (result as Record<string, unknown>)[key]
-    if (beforeValue === afterValue) {
-      continue
-    }
-    if (typeof afterValue !== 'boolean') {
-      // Unsupported value kinds must not be guessed.
-      continue
-    }
-    track('settings_changed', {
-      setting_key: key as SettingsChangedKey,
-      value_kind: 'bool'
-    })
-  }
+  trackChangedSettings(args)
 }

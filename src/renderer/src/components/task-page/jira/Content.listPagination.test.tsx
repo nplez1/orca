@@ -11,7 +11,7 @@ import type { JiraIssue } from '../../../../../shared/jira/jira-types'
 import { buildJiraIssueWorkspaceAttachmentIndex } from '@/lib/work-items/jira/jira-issue-workspace-attachment'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { defaultJiraListColumnIds, visibleJiraListColumns } from './listing/jira-list-columns'
-import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
+import { jiraContentGroups } from '../../__mocks__/task-page-jira-content-groups'
 import type { TaskPageJiraListPage } from './task-page-jira-list-pagination'
 import { TaskPageJiraContent } from './Content'
 
@@ -47,9 +47,8 @@ function model(
     loadMoreError?: string | null
     loadMore?: () => void
   } = {}
-): TaskPageComposerActionsModel {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test supplies only the members this component reads.
-  return {
+) {
+  const flat = {
     settings: createGlobalSettingsFixture({ defaultJiraBoard: null }),
     jiraStatus: {
       connected: true,
@@ -102,13 +101,14 @@ function model(
     handleOpenOrUseJiraItem: vi.fn(),
     getJiraIssueWorkspaces: () => [],
     setJiraRefreshNonce: vi.fn()
-  } as unknown as TaskPageComposerActionsModel
+  }
+  return jiraContentGroups(flat)
 }
 
 function renderContent(overrides: Parameters<typeof model>[0]) {
   return render(
     <TooltipProvider>
-      <TaskPageJiraContent model={model(overrides)} />
+      <TaskPageJiraContent groups={model(overrides)} />
     </TooltipProvider>
   )
 }

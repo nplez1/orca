@@ -1,5 +1,10 @@
 import type { JiraAdfMediaAttrs } from '../adf-markdown'
 import { MAX_IMAGES, parseImageAttachmentMetas } from './meta'
+import {
+  groupJiraAttachmentsByFilename,
+  normalizeJiraAttachmentFilename,
+  pickFromSameNameGroup
+} from './normalize-filename'
 
 // Why shared: the same attachment shapes address an image inside Jira's rendered
 // HTML and inside a thumbnail link there, so the pattern lives in one place.
@@ -63,7 +68,9 @@ export function selectPreferredAttachmentIds(args: {
   let fallbackRan = false
 
   if (needCount > preferredIds.length) {
-    const metas = parseImageAttachmentMetas(args.attachmentField, args.maxBytes)
+    const metasByFilename = groupJiraAttachmentsByFilename(
+      parseImageAttachmentMetas(args.attachmentField, args.maxBytes)
+    )
     // Screenshots often share image.png; assign each the next unused attachment.
     for (const node of needing) {
       if (preferredIds.length >= (args.maxImages ?? MAX_IMAGES)) {
@@ -73,9 +80,10 @@ export function selectPreferredAttachmentIds(args: {
       if (!alt) {
         continue
       }
-      const altKey = alt.toLowerCase()
-      const meta = metas.find(
-        (candidate) => candidate.filename.toLowerCase() === altKey && !taken.has(candidate.id)
+      const sameName = metasByFilename.get(normalizeJiraAttachmentFilename(alt)) ?? []
+      const meta = pickFromSameNameGroup(
+        sameName.filter((candidate) => !taken.has(candidate.id)),
+        alt
       )
       if (!meta) {
         continue

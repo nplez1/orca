@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useShallow } from '@/store/shallow'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { getRelativePathInsideRoot } from '@/lib/path'
 import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
-import { getFileExplorerOperationOwnerFromState } from '../navigation/file-explorer-operation-owner'
+import { getFileExplorerOperationOwnerFromState } from '@/lib/files/explorer/file-explorer-operation-owner'
 import {
   useRuntimeFileListForWorktree,
   type RuntimeFileListState
@@ -39,7 +40,8 @@ export function useFileExplorerNameFilter({
   worktreePath,
   displayRootPath,
   showDotfiles,
-  remotePreviewLimit = NAME_MATCH_PREVIEW_LIMIT
+  remotePreviewLimit = NAME_MATCH_PREVIEW_LIMIT,
+  refreshNonce = 0
 }: {
   query: string
   activeWorktreeId: string | null
@@ -48,6 +50,7 @@ export function useFileExplorerNameFilter({
   showDotfiles: boolean
   /** Legacy remote listings can include ignored paths that consume preview slots. */
   remotePreviewLimit?: number
+  refreshNonce?: number
 }): UseFileExplorerNameFilterResult {
   const hasNameFilterQuery = query.trim().length > 0
   const queryTooLarge = useMemo(() => isNameFilterQueryTooLarge(query), [query])
@@ -111,6 +114,13 @@ export function useFileExplorerNameFilter({
     worktreeId: activeWorktreeId,
     query,
     hostFilterWhenCapped: true,
+    // Why: a remote host returns only its top matches, so it has to know the folder.
+    scopePath:
+      (worktreePath && displayRootPath
+        ? getRelativePathInsideRoot(displayRootPath, worktreePath)
+        : null) || undefined,
+    whenCapped: 'filter-on-host',
+    refreshNonce,
     // Why: host filtering and page retention must use the same visibility scope as the rows; an
     // ignored-inclusive scan is a superset the size of the whole ignored tree.
     includeIgnoredFiles: showGitIgnoredFiles,

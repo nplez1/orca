@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import NewWorkspaceComposerCard from './new-workspace/composer/NewWorkspaceComposerCard'
 import type { NewWorkspaceComposerCardProps } from './new-workspace/composer/new-workspace-composer-card-props'
+import { PendingWorkspaceEmojiShortcodes } from '@/lib/workspace/display/pending-workspace-emoji-shortcodes'
 import type { NeedsSetupProjectHostOption } from '@/lib/workspace/creation/project-host-setup-options'
 import type { RunTargetAutoClone } from './new-workspace/use-run-target-auto-clone'
 
@@ -98,6 +99,7 @@ async function renderCard(props: Partial<NewWorkspaceComposerCardProps>): Promis
         primaryActionLabel="Create workspace"
         name=""
         onNameValueChange={() => {}}
+        pendingEmojiShortcodes={new PendingWorkspaceEmojiShortcodes()}
         branchNameOverride={undefined}
         onBranchNameOverrideChange={() => {}}
         onSmartGitHubItemSelect={() => {}}

@@ -15,6 +15,7 @@ import type { ProcessTableReader } from '../pty/process-retirement/pty-descendan
 import { sameProviderProcess, type ProviderGroupIdentity } from './provider-group-orphan-guard'
 import {
   PROCESS_ROW_TIMEOUT_MS,
+  providerProcessStartTimeMs,
   readPosixProcessRow,
   type ProviderProcessRowReader,
   type ProcessRowRead
@@ -122,17 +123,15 @@ export async function terminateProviderFaultDescendants(
     if (after === 'unverifiable') {
       throw new Error('Provider ownership is unreadable')
     }
-    const expectedStart =
-      expected.startResolution === 'microsecond'
-        ? Number(expected.startedAt.split(':')[1]) * 1_000
-        : parsePsStartTime(expected.startedAt)
+    const expectedStartMs = providerProcessStartTimeMs(expected)
     // The table's `lstart` is read under `TZ=UTC` and names no zone, so it needs the UTC reading.
     const tableStart = root === undefined ? Number.NaN : parsePsStartTime(root.startedAt)
     const matchesTable =
       root?.pgid === identity.pgid &&
       Number.isFinite(tableStart) &&
       (expected.startResolution === 'clock-tick' ||
-        Math.floor(tableStart / 1_000) === Math.floor(expectedStart / 1_000))
+        (expectedStartMs !== undefined &&
+          Math.floor(tableStart / 1_000) === Math.floor(expectedStartMs / 1_000)))
     if (
       !matchesRoot(before, capture.capturedAtMs) ||
       !matchesRoot(after, capture.capturedAtMs) ||

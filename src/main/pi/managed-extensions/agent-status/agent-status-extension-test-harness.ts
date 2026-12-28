@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { createContext, runInContext } from 'node:vm'
 // TypeScript 7 is a native CLI; transpile tests still need the legacy JavaScript API.
 import ts from 'typescript-api'
-import { vi } from 'vitest'
+import { assert, vi } from 'vitest'
 
 import {
   createTrackedPiEventBus,
@@ -19,6 +19,7 @@ export type HookContext = {
   hasUI?: boolean
   ui?: {
     setEditorText?: (text: string) => void
+    getEditorText?: () => string
     notify?: (message: string, level: string) => void
     setStatus?: (key: string, text: string | undefined) => void
     onTerminalInput?: (handler: (data: string) => { consume?: boolean } | undefined) => () => void
@@ -41,10 +42,7 @@ type FakeCurlChild = {
   kill: ReturnType<typeof vi.fn>
   emit: (event: string, ...args: unknown[]) => boolean
   on: ReturnType<typeof vi.fn>
-  stdin: {
-    on: ReturnType<typeof vi.fn>
-    end: ReturnType<typeof vi.fn>
-  }
+  stdin: { on: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn> }
 }
 
 export type AgentStatusExtensionHarness = {
@@ -74,7 +72,10 @@ export type AgentStatusExtensionHarness = {
   // /new, resume and fork replace registration and bus while retaining module state.
   replacePiSession: (reason: 'new' | 'resume' | 'fork', targetSessionFile?: string) => Promise<void>
   // /reload also reevaluates the module, preserving globalThis.
-  reloadPi: () => Promise<void>
+  reloadPi: (sources?: string[], afterShutdown?: () => void) => Promise<void>
+  rosterSizes: () => number[]
+  rosterActive: (key?: 'active' | 'nativeCandidates') => Set<string> | undefined
+  rosterDetails: () => Map<string, unknown> | undefined
   registerTaskChild: () => {
     emitPiEvent: (name: string, event: unknown) => void
     callHook: (name: string, event?: unknown, context?: HookContext) => Promise<void>
@@ -94,17 +95,17 @@ function transpileExtensionSource(source: string): string {
     return cached
   }
   const output = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020
-    }
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
   }).outputText
   transpiledExtensionSources.set(source, output)
   return output
 }
 
+type HookAnswer = { ok: boolean; headers?: Headers }
+
 export function createAgentStatusExtensionHarness(args: {
   kind: 'pi' | 'omp' | 'prime-agent'
+  extensionSources?: string[]
   killImpl?: (pid: number, signal: number) => void
   env?: Record<string, string | undefined>
   pid?: number
@@ -114,19 +115,32 @@ export function createAgentStatusExtensionHarness(args: {
   readFileSync?: (path: string, encoding: string) => string
   statSync?: (path: string) => { mtimeMs: number; size: number; ino: number }
   curlExitCode?: number | null
-  fetchImpl?: (...params: Parameters<typeof fetch>) => Promise<unknown>
+  fetchImpl?: (...params: Parameters<typeof fetch>) => Promise<HookAnswer>
   seedEventBus?: (bus: EventEmitter) => void
   // OMP hands extensions its package exports as `pi.pi`.
   ompModule?: unknown
   // Pi versions before 0.84 shared one event bus across registrations.
   sharedEventBus?: boolean
 }): AgentStatusExtensionHarness {
-  const fetchMock = vi.fn(
-    args.fetchImpl ??
-      (async () => ({
-        ok: true
-      }))
-  )
+  const fetchMock = vi.fn(args.fetchImpl ?? (async (): Promise<HookAnswer> => ({ ok: true })))
+  // The extension posts over a plain socket; each post is read and answered here as a fetch call.
+  const connectMock = (port: number, hostname: string) => {
+    const socket = new EventEmitter()
+    const write = (request: string): void => {
+      const [head = '', body = ''] = request.split('\r\n\r\n')
+      const [requestLine = '', ...headerLines] = head.split('\r\n')
+      const [method, pathname] = requestLine.split(' ')
+      const headers = Object.fromEntries(headerLines.map((line) => line.split(': ')))
+      void fetchMock(`http://${hostname}:${port}${pathname}`, { method, headers, body }).then(
+        ({ ok, headers: answered }) => {
+          const lines = [...(answered ?? [])].map(([name, value]) => `${name}: ${value}\r\n`)
+          socket.emit('data', Buffer.from(`HTTP/1.1 ${ok ? 200 : 500}\r\n${lines.join('')}\r\n`))
+        },
+        (error) => socket.emit('error', error)
+      )
+    }
+    return Object.assign(socket, { write, destroy: () => {} })
+  }
 
   const spawnedChildren: FakeCurlChild[] = []
   const spawnMock = vi.fn(() => {
@@ -190,14 +204,17 @@ export function createAgentStatusExtensionHarness(args: {
     if (specifier === 'fs') {
       return fsMock
     }
+    if (specifier === 'child_process') {
+      return { spawn: spawnMock }
+    }
+    if (specifier === 'node:net') {
+      return { connect: connectMock }
+    }
     if (specifier === 'os') {
       return { tmpdir: () => tmpdir() }
     }
     if (specifier === 'path') {
       return { dirname, join }
-    }
-    if (specifier === 'child_process') {
-      return { spawn: spawnMock }
     }
     throw new Error(`unexpected require(${specifier})`)
   })
@@ -215,18 +232,19 @@ export function createAgentStatusExtensionHarness(args: {
     argv: args.argv ?? ['node', '/usr/bin/orca']
   }
 
-  // Why the annotation: the VM sandbox takes an indexable global bag, and `globalThis` is assigned below.
-  const context: Record<string, unknown> = {
+  const context: Record<string, unknown> & {
+    __orcaPiSubagents?: {
+      active: Set<string>
+      nativeCandidates?: Set<string>
+      details?: Map<string, unknown>
+      exited?: Set<string>
+    }
+  } = {
     module,
     exports: module.exports,
     require: requireMock,
     process: processMock,
-    fetch: fetchMock,
-    console: {
-      warn: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn()
-    },
+    console: { warn: vi.fn(), error: vi.fn(), log: vi.fn() },
     Promise,
     Buffer,
     URL,
@@ -239,11 +257,11 @@ export function createAgentStatusExtensionHarness(args: {
   }
   context.globalThis = context
 
-  const source = getPiAgentStatusExtensionSource(args.kind)
-  const output = transpileExtensionSource(source)
+  const sources = args.extensionSources ?? [getPiAgentStatusExtensionSource(args.kind)]
+  const outputs = sources.map(transpileExtensionSource)
   createContext(context)
   // Wrap evaluations so reload can reuse the same VM realm.
-  const evaluateModule = (): NonNullable<typeof module.exports.default> => {
+  const evaluateModule = (output: string): NonNullable<typeof module.exports.default> => {
     runInContext(`(function () {\n${output}\n})()`, context)
     const factory = module.exports.default
     if (!factory) {
@@ -251,7 +269,7 @@ export function createAgentStatusExtensionHarness(args: {
     }
     return factory
   }
-  let register = evaluateModule()
+  let extensions = outputs.map(evaluateModule)
 
   const handlers: Record<string, HookHandler> = {}
   // Pi invokes handlers in registration order.
@@ -266,21 +284,26 @@ export function createAgentStatusExtensionHarness(args: {
   const setModelMock = vi.fn(async (_model: unknown) => true)
   const registerInto = (
     target: Record<string, HookHandler>,
-    events: PiEventBus = piEvents
+    events: () => PiEventBus = () => piEvents
   ): void => {
+    for (const key of Object.keys(target)) {
+      delete target[key]
+    }
     handlerLists = {}
-    register({
-      registerCommand: (name, command) => {
-        commands[name] = command
-      },
-      setModel: setModelMock,
-      events,
-      pi: args.ompModule,
-      on(name: string, handler: HookHandler) {
-        target[name] = handler
-        ;(handlerLists[name] ??= []).push(handler)
-      }
-    })
+    for (const register of extensions) {
+      register({
+        registerCommand: (name, command) => {
+          commands[name] = command
+        },
+        setModel: setModelMock,
+        events: events(),
+        pi: args.ompModule,
+        on(name: string, handler: HookHandler) {
+          target[name] = handler
+          ;(handlerLists[name] ??= []).push(handler)
+        }
+      })
+    }
   }
   const callHook: AgentStatusExtensionHarness['callHook'] = async (name, event, hookContext) => {
     for (const handler of handlerLists[name] ?? []) {
@@ -292,12 +315,9 @@ export function createAgentStatusExtensionHarness(args: {
     for (const [name, listener] of busSubscriptions) {
       piEvents.off(name, listener)
     }
-    busSubscriptions.length = 0
-    for (const key of Object.keys(handlers)) {
-      delete handlers[key]
-    }
+    busSubscriptions = []
     piEventsObject = createTrackedPiEventBus(piEvents, busSubscriptions)
-    registerInto(handlers, piEventsObject)
+    registerInto(handlers, () => piEventsObject ?? piEvents)
   }
   args.seedEventBus?.(piEvents)
   if (args.kind === 'pi' && !args.sharedEventBus) {
@@ -318,18 +338,11 @@ export function createAgentStatusExtensionHarness(args: {
     handlers,
     processEnv: processMock.env,
     callHook,
-    emitPiEvent: (name, event) => {
-      piEvents.emit(name, event)
-    },
+    emitPiEvent: (name, event) => piEvents.emit(name, event),
     piEventListenerCount: (name) => piEvents.listenerCount(name),
-    reload: () => {
-      for (const key of Object.keys(handlers)) {
-        delete handlers[key]
-      }
-      // Why: re-running the factory does not replace the registration, so it is handed the bus
-      // object it already has — only a new session (`replacePiSession`) gets a new one.
-      registerInto(handlers, piEventsObject ?? piEvents)
-    },
+    // Why: re-running the factory does not replace the registration, so it is handed the bus
+    // object it already has — only a new session (`replacePiSession`) gets a new one.
+    reload: () => registerInto(handlers, () => piEventsObject ?? piEvents),
     replacePiSession: async (reason, targetSessionFile) => {
       await callHook('session_shutdown', { reason, targetSessionFile })
       piEvents = new EventEmitter()
@@ -338,7 +351,7 @@ export function createAgentStatusExtensionHarness(args: {
     registerTaskChild: () => {
       const leadHandlerLists = handlerLists
       const childBus = new EventEmitter()
-      registerInto({}, childBus)
+      registerInto({}, () => childBus)
       const childHandlerLists = handlerLists
       handlerLists = leadHandlerLists
       return {
@@ -353,9 +366,17 @@ export function createAgentStatusExtensionHarness(args: {
         piEventListenerCount: (name: string) => childBus.listenerCount(name)
       }
     },
-    reloadPi: async () => {
+    rosterActive: (key = 'active') => context.__orcaPiSubagents?.[key],
+    rosterDetails: () => context.__orcaPiSubagents?.details,
+    rosterSizes: () => {
+      const roster = context.__orcaPiSubagents
+      assert.isDefined(roster, 'Missing Pi roster')
+      return [roster.active.size, roster.details?.size ?? 0, roster.exited?.size ?? 0]
+    },
+    reloadPi: async (sources, afterShutdown) => {
       await callHook('session_shutdown', { reason: 'reload' })
-      register = evaluateModule()
+      afterShutdown?.()
+      extensions = (sources?.map(transpileExtensionSource) ?? outputs).map(evaluateModule)
       registerLikePi()
     }
   }

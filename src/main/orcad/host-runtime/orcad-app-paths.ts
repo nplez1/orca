@@ -4,8 +4,8 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { APP_DATA_DIRECTORY_NAME, HOME_DIRECTORY_NAME } from '../../../shared/app-directory-names'
-import type { AppPathName } from '../../../shared/app-lifecycle/app-environment'
-import { isBunCompiledExecutable } from '../../../shared/runtime/bun-compiled-executable'
+import type { AppPathName } from '#shared/app-lifecycle/app-environment'
+import { isBunCompiledExecutable } from '#shared/runtime/bun-compiled-executable'
 
 export { isBunCompiledExecutable }
 

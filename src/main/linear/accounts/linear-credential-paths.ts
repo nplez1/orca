@@ -1,29 +1,24 @@
 import { credentialFileExists } from '../../credentials/credential-file-io'
 import { mkdir } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { HOME_DIRECTORY_NAME } from '../../../shared/app-directory-names'
+import { orcaUserDir } from '../../credentials/orca-user-directory'
 
 export const LEGACY_WORKSPACE_ID = 'legacy'
 
-function getOrcaDir(): string {
-  return join(homedir(), HOME_DIRECTORY_NAME)
-}
-
 function getLegacyTokenPath(): string {
-  return join(getOrcaDir(), 'linear-token.enc')
+  return join(orcaUserDir(), 'linear-token.enc')
 }
 
 export function getLegacyViewerPath(): string {
-  return join(getOrcaDir(), 'linear-viewer.json')
+  return join(orcaUserDir(), 'linear-viewer.json')
 }
 
 export function getWorkspaceFilePath(): string {
-  return join(getOrcaDir(), 'linear-workspaces.json')
+  return join(orcaUserDir(), 'linear-workspaces.json')
 }
 
 export function getWorkspaceTokenDir(): string {
-  return join(getOrcaDir(), 'linear-tokens')
+  return join(orcaUserDir(), 'linear-tokens')
 }
 
 export function getWorkspaceTokenPath(workspaceId: string): string {
@@ -36,13 +31,6 @@ export function getWorkspaceTokenPath(workspaceId: string): string {
 // The login Connect Linear hands this Mac, next to the workspace's API key.
 export function getWorkspaceLoginPath(workspaceId: string): string {
   return join(getWorkspaceTokenDir(), `${Buffer.from(workspaceId).toString('base64url')}.login.enc`)
-}
-
-export async function ensureOrcaDir(): Promise<void> {
-  const dir = getOrcaDir()
-  if (!(await credentialFileExists(dir))) {
-    await mkdir(dir, { recursive: true })
-  }
 }
 
 export async function ensureWorkspaceTokenDir(): Promise<void> {

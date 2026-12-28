@@ -11,7 +11,10 @@ import {
   type SettingsSearchableSelectGroup,
   type SettingsSearchableSelectOption
 } from '../form-controls/SettingsSearchableSelect'
-import type { SettingsHostScope, SettingsHostScopeHost } from './settings-host-scope'
+import type {
+  SettingsHostScope,
+  SettingsHostScopeHost
+} from '@/runtime/hosts/selection/settings-host-scope'
 
 type SettingsHostScopePickerProps = {
   scope: SettingsHostScope

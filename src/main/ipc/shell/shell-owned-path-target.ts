@@ -1,20 +1,17 @@
 import { realpath } from 'node:fs/promises'
 import type { Stats } from 'node:fs'
-import { extname, isAbsolute, normalize, resolve, win32 } from 'node:path'
+import { extname, isAbsolute, normalize, posix, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseRoutableExecutionHostId } from '../../../shared/execution-host/execution-host'
-import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
-import { extractUncShareHost } from '../../../shared/file-access/unc-host'
 import { statWithoutArchiveLock } from '../../filesystem/asar-transparent-fs'
 import type { ShellOpenLocalPathFailureReason } from '../../../shared/shell/opening/shell-open-types'
 import { resolveWindowsPathAccess } from '../../windows/windows-path-access-host'
-import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
+import { wslMountedDrivePath } from '../../wsl/filesystem/wsl-mounted-drive-path'
 import {
   isDeviceNamespacePath,
   isNetworkSharePath
-} from '../filesystem/access/automatic-load-path-text'
-import { getAllowedRoots } from '../filesystem/access/filesystem-allowed-roots'
-import { isApprovedUncHost } from '../filesystem/access/unc-host-approval'
+} from '../../filesystem/access/automatic-load-path-text'
+import { isPermittedShellNetworkPath, type ShellCorePort } from './shell-core-port'
 
 export async function pathExists(pathValue: string): Promise<boolean> {
   try {
@@ -25,48 +22,20 @@ export async function pathExists(pathValue: string): Promise<boolean> {
   }
 }
 
-async function isPermittedLocalUncTarget(
-  targetPath: string,
-  store?: RuntimeStore
-): Promise<boolean> {
-  if (isDeviceNamespacePath(targetPath)) {
-    return false
-  }
-  if (!isNetworkSharePath(targetPath)) {
-    return true
-  }
-  const host = extractUncShareHost(targetPath)
-  if (host && isApprovedUncHost(host, store?.getSettings().allowedUncHosts)) {
-    return true
-  }
-  if (!store) {
-    return false
-  }
-  const resolvedTarget = resolve(targetPath)
-  const roots = await getAllowedRoots(store)
-  return roots.some((root) => isPathInsideOrEqual(root, resolvedTarget))
-}
-
 export async function validateLocalPathTarget(
   pathValue: string,
   // Injectable path rules allow checking Windows-only WSL UNC paths.
-  pathApi: { normalize: (path: string) => string; isAbsolute: (path: string) => boolean } = {
-    normalize,
-    isAbsolute
-  },
-  store?: RuntimeStore
+  pathApi: { normalize: (path: string) => string; isAbsolute: (path: string) => boolean },
+  core: Pick<ShellCorePort, 'permitNetworkPaths'>
 ): Promise<{ ok: true; path: string } | { ok: false; reason: 'not-absolute' | 'not-found' }> {
-  const target = await statLocalTarget(pathValue, pathApi, store)
+  const target = await statLocalTarget(pathValue, pathApi, core)
   return target.ok ? { ok: true, path: target.path } : target
 }
 
 async function statLocalTarget(
   pathValue: string,
-  pathApi: { normalize: (path: string) => string; isAbsolute: (path: string) => boolean } = {
-    normalize,
-    isAbsolute
-  },
-  store?: RuntimeStore
+  pathApi: { normalize: (path: string) => string; isAbsolute: (path: string) => boolean },
+  core: Pick<ShellCorePort, 'permitNetworkPaths'>
 ): Promise<
   { ok: true; path: string; stats: Stats } | { ok: false; reason: 'not-absolute' | 'not-found' }
 > {
@@ -74,7 +43,7 @@ async function statLocalTarget(
   if (!pathApi.isAbsolute(normalizedPath)) {
     return { ok: false, reason: 'not-absolute' }
   }
-  if (!(await isPermittedLocalUncTarget(normalizedPath, store))) {
+  if (!(await isPermittedShellNetworkPath(normalizedPath, core))) {
     return { ok: false, reason: 'not-found' }
   }
   return statWithoutArchiveLock(normalizedPath).then(
@@ -145,6 +114,10 @@ export type DefaultAppOpenTarget =
   | { ok: true; path: string }
   | { ok: false; reason: 'not-absolute' | 'not-found' | 'executable-target' }
 
+const DENY_NETWORK_PATHS: Pick<ShellCorePort, 'permitNetworkPaths'> = {
+  permitNetworkPaths: async (paths) => paths.map(() => false)
+}
+
 /**
  * Target for `shell.openPath`, which is an execute request on macOS and Windows.
  *
@@ -155,9 +128,9 @@ export type DefaultAppOpenTarget =
  */
 export async function resolveDefaultAppOpenTarget(
   pathValue: string,
-  store?: RuntimeStore
+  core: Pick<ShellCorePort, 'permitNetworkPaths'> = DENY_NETWORK_PATHS
 ): Promise<DefaultAppOpenTarget> {
-  const target = await statLocalTarget(pathValue, { normalize, isAbsolute }, store)
+  const target = await statLocalTarget(pathValue, { normalize, isAbsolute }, core)
   if (target.ok === false) {
     return target
   }
@@ -190,23 +163,33 @@ export function isLocallyOwned(ownerHostId: unknown): boolean {
   )
 }
 
-/** Resolve local paths or WSL-owner UNC paths; refuse other owners. */
+/**
+ * Resolve local paths or WSL-owner paths; refuse other owners. A WSL file on a mounted Windows drive
+ * gets its drive path, since Windows can deny it through the share; `sharePath` is then its share form.
+ */
 export async function resolveOwnedPathTarget(
   pathValue: string,
   ownerHostId: unknown,
-  store?: RuntimeStore
-): Promise<{ ok: true; path: string } | { ok: false; reason: ShellOpenLocalPathFailureReason }> {
+  core: Pick<ShellCorePort, 'permitNetworkPaths'>,
+  drivePathOf = wslMountedDrivePath
+): Promise<
+  | { ok: true; path: string; sharePath?: string }
+  | { ok: false; reason: ShellOpenLocalPathFailureReason }
+> {
   if (isLocallyOwned(ownerHostId)) {
-    return validateLocalPathTarget(pathValue, { normalize, isAbsolute }, store)
+    return validateLocalPathTarget(pathValue, { normalize, isAbsolute }, core)
   }
   const access = await resolveWindowsPathAccess(ownerHostId)
   if (!access) {
     return { ok: false, reason: 'remote-runtime-unsupported' }
   }
-  const windowsPath = access.toWindows(pathValue)
-  return windowsPath
-    ? validateLocalPathTarget(windowsPath, win32, store)
-    : { ok: false, reason: 'not-absolute' }
+  const sharePath = access.toWindows(pathValue)
+  if (!sharePath) {
+    return { ok: false, reason: 'not-absolute' }
+  }
+  const drivePath = await drivePathOf(posix.normalize(pathValue), access.wslDistro)
+  const drive = drivePath ? await validateLocalPathTarget(drivePath, win32, core) : null
+  return drive?.ok ? { ...drive, sharePath } : validateLocalPathTarget(sharePath, win32, core)
 }
 
 /** The path of a `file:` URI on this computer; null for other schemes and remote hosts. */

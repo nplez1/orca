@@ -65,6 +65,7 @@ import type {
   AiVaultSessionTitlesArgs,
   AiVaultSessionTitlesResult
 } from '../../../shared/ai-vault/contracts/ai-vault-session-title'
+import { aiVaultListKeyFlags } from '../../../shared/ai-vault/scanning/ai-vault-local-scan-key'
 import {
   resolveAiVaultSessionTitlesByHost,
   type RuntimeAiVaultSessionTitleResolver
@@ -137,8 +138,7 @@ async function listAiVaultSessions(
       scopePaths:
         paths.length <= AI_VAULT_SCOPE_PATHS_MAX_COUNT ? [...new Set(paths)].sort() : paths,
       executionHostScope,
-      includeAntigravityIdeSessions: args?.includeAntigravityIdeSessions === true,
-      ...(args?.scopeOnly === true ? { scopeOnly: true } : {})
+      ...aiVaultListKeyFlags(args)
     })
   const key = scopeKey(aiVaultAppliedScopePaths(args) ?? [])
   const depth = requestedAiVaultSessionDepth(args)

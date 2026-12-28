@@ -6,7 +6,7 @@ import {
 } from '../../../shared/worktree/paths/orca-workspace-layout'
 import { deriveCloneRepoNameFromUrl } from '../../git/repositories/cloning/repo-clone-path'
 import { getRemoteDefaultBranchName } from '../../git/remote-default-branch'
-import { sanitizeWorktreeName } from '../worktrees/paths/worktree-logic'
+import { sanitizeWorktreeName } from '../../workspaces/paths/worktree-logic'
 
 export type CloneTargetPlacement = {
   /** Path for the checkout, relative to the clone destination. Absent means the legacy

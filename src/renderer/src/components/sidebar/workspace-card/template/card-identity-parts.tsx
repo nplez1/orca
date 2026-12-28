@@ -1,6 +1,4 @@
 import React from 'react'
-import { useWslHostDistro, WslHostMark } from '@/components/wsl-host-mark/WslHostMark'
-import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import CacheTimer from '../activity/CacheTimer'
 import { TruncatedSidebarLabel } from '../../../ui/truncated-sidebar-label'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
@@ -40,9 +38,18 @@ import {
   WorktreeCardFolderPath
 } from '../metadata/worktree-card-meta-items'
 import { WorktreeBranchHostSelect } from '../../WorktreeBranchHostSelect'
-import { WorktreeHostContextBadge } from '../host/WorktreeHostContextBadge'
+import { CardHostBadge } from '../host/CardHostBadge'
 import { WorktreeTitleInlineRename } from '../identity/WorktreeTitleInlineRename'
-import { useWorktreeCardRolledUpUnread } from '../surface/worktree-card-title-status'
+import {
+  useWorktreeCardRolledUpUnread,
+  useWorktreeCardTitleStatus
+} from '../surface/worktree-card-title-status'
+import { WorktreeCardLineAgent } from '../surface/WorktreeCardLineAgent'
+import {
+  WorktreeCardLineProject,
+  WorktreeCardLineProjectName
+} from '../surface/WorktreeCardLineProject'
+import { WorktreeCardLineEnd, worktreeLineMark } from '../surface/WorktreeCardLineEnd'
 import { WorktreeCardTitleStatus } from '../surface/worktree-card-title-status-row'
 import { ReviewIcon } from '@/components/github/review-status-icon'
 import { getReviewStatusLabel, STALE_REVIEW_SHIMMER } from '../review/worktree-review-presentation'
@@ -63,7 +70,6 @@ import { cardElement } from './card-template-compiler'
 type Card = WorktreeCardController
 const part = cardElement<Card>
 
-// Why: a parent hover card already shows the full title, so the title skips its own tooltip.
 const withoutTitleTooltip = (title: React.ReactElement): React.ReactElement => title
 
 function CardTitle({
@@ -77,14 +83,21 @@ function CardTitle({
   const isWindowMarker = Boolean(card.windowMarkerOwnerKey || card.windowMarkerLabel)
   // Bold and the unread dot are one signal: any unread the card speaks for, its own or a hidden one.
   const rolledUpUnread = useWorktreeCardRolledUpUnread()
+  const unread = card.showUnreadEmphasis || rolledUpUnread
+  const quietLine = worktreeLineMark(useWorktreeCardTitleStatus()) === null && card.compactLine
   return (
     <WorktreeTitleInlineRename
       displayName={card.visibleCardTitle}
+      renameFrom={card.lineTask ? card.worktree.displayName : undefined}
       disabled={card.isDeleting || affiliateListMode}
-      showUnreadEmphasis={!isWindowMarker && (card.showUnreadEmphasis || rolledUpUnread)}
+      showUnreadEmphasis={unread}
       dimReadTitle={!isWindowMarker && props.dimWhenRead === true && !card.isActiveSurface}
-      className="text-[13px] leading-5"
+      className={cn(
+        card.compactLine ? 'text-xs leading-5' : 'text-[13px] leading-5',
+        quietLine && !unread && !card.isActiveSurface && 'text-muted-foreground'
+      )}
       editingClassName="flex-1"
+      tooltipSide={props.tooltip === 'top' ? 'top' : 'right'}
       titleWrapper={props.tooltip === false ? withoutTitleTooltip : undefined}
       onEditingChange={affiliateListMode ? undefined : card.setTitleRenaming}
       onRename={card.handleRenameTitle}
@@ -92,6 +105,33 @@ function CardTitle({
       onBeginEditingConsumed={
         affiliateListMode ? undefined : () => card.setRenamingWorktreeId(null)
       }
+    />
+  )
+}
+
+function CardLineAgent({ card }: { card: Card }): React.JSX.Element | null {
+  const status = useWorktreeCardTitleStatus()
+  return status ? <WorktreeCardLineAgent card={card} status={status} /> : null
+}
+
+function CardLineEnd({ card }: { card: Card }): React.JSX.Element | null {
+  const status = useWorktreeCardTitleStatus()
+  return status ? <WorktreeCardLineEnd card={card} status={status} /> : null
+}
+
+function branchHostSelect(props: Readonly<Record<string, unknown>>, card: Card): React.ReactNode {
+  const members = card.branchGroup
+  if (!members || members.length < 2) {
+    return null
+  }
+  return (
+    <WorktreeBranchHostSelect
+      members={members}
+      selectedHostId={card.selectedBranchHostId ?? members[0].hostId}
+      groupKey={card.branchGroupKey ?? ''}
+      onSelectHost={card.onSelectBranchHost}
+      onPointerDown={card.stopQuickActionPointerPropagation}
+      menuAlign={props.menuAlign === 'start' ? 'start' : undefined}
     />
   )
 }
@@ -116,50 +156,13 @@ function sshControl(props: Readonly<Record<string, unknown>>, card: Card): React
   )
 }
 
-function branchHostSelect(props: Readonly<Record<string, unknown>>, card: Card): React.ReactNode {
-  const members = card.branchGroup
-  if (!members || members.length < 2) {
-    return null
-  }
-  return (
-    <WorktreeBranchHostSelect
-      members={members}
-      selectedHostId={card.selectedBranchHostId ?? members[0].hostId}
-      groupKey={card.branchGroupKey ?? ''}
-      onSelectHost={card.onSelectBranchHost}
-      onPointerDown={card.stopQuickActionPointerPropagation}
-      menuAlign={props.menuAlign === 'start' ? 'start' : undefined}
-    />
-  )
-}
-
-function CardHostBadge({
-  card,
-  label,
-  dropAtNarrow = false
-}: {
-  card: Card
-  label: string
-  dropAtNarrow?: boolean
-}): React.JSX.Element {
-  const wslDistro = useWslHostDistro(getWorktreeExecutionHostId(card.worktree, card.repo))
-  return (
-    <span
-      data-worktree-card-host-badge=""
-      data-drop-at-narrow={dropAtNarrow ? '' : undefined}
-      className={cn('inline-flex shrink-0', dropAtNarrow && '@max-[260px]/card-body:hidden')}
-    >
-      {wslDistro ? <WslHostMark distro={wslDistro} /> : <WorktreeHostContextBadge label={label} />}
-    </span>
-  )
-}
-
 function sidebarLabel(text: string, tooltip: unknown): React.ReactNode {
   return (
     <TruncatedSidebarLabel
       text={text}
       variant="meta"
-      // Why: a whole-card hover already shows the full identity; a nested tooltip would compete.
+      tooltipSide={tooltip === 'bottom' ? 'bottom' : 'right'}
+      tooltipSideOffset={tooltip === 'bottom' ? 4 : 8}
       tooltipEnabled={tooltip !== false}
     />
   )
@@ -284,7 +287,21 @@ export const CARD_IDENTITY_PARTS = {
         )}
     </>
   )),
-  TitleStatus: part([], () => <WorktreeCardTitleStatus />),
+  BranchHostSelect: part(['menuAlign'], (props, _children, card) => branchHostSelect(props, card)),
+  LineAgent: part([], (_props, _children, card) => <CardLineAgent card={card} />),
+  LineProject: part([], (_props, _children, card) => (
+    <WorktreeCardLineProject worktree={card.worktree} />
+  )),
+  LineProjectName: part([], (_props, _children, card) => (
+    <WorktreeCardLineProjectName worktree={card.worktree} />
+  )),
+  TitleStatus: part([], (_props, _children, card) =>
+    card.compactLine ? (
+      <CardLineEnd card={card} />
+    ) : (
+      <WorktreeCardTitleStatus moved={Boolean(card.windowMarkerOwnerKey)} />
+    )
+  ),
   TitlePrSlot: part(['hasHoverDetails', 'flushEnd'], (props, _children, card) => (
     <CardTitlePrSlot
       card={card}
@@ -315,13 +332,14 @@ export const CARD_IDENTITY_PARTS = {
       />
     ) : null
   ),
-  BranchHostSelect: part(['menuAlign'], (props, _children, card) => branchHostSelect(props, card)),
   SshControl: part(['iconOnly'], (props, _children, card) => sshControl(props, card)),
   RuntimeHostMark: part(['narrowOnly'], (props, _children, card) => (
     <WorktreeCardRuntimeHostMark
       hostId={card.runtimeHostId}
       disconnected={card.isRuntimeDisconnected}
       hostLabel={card.runtimeHostLabel}
+      // A bot's row already shows its own computer, so its lines there mark only trouble.
+      hideWhenConnected={card.runtimeHostId === card.lineOwnerHostId}
       className={
         props.narrowOnly === true ? 'hidden @max-[260px]/card-body:inline-flex' : undefined
       }
@@ -353,7 +371,11 @@ export const CARD_IDENTITY_PARTS = {
     <WorktreeCardNotificationsMutedBadge worktreeId={card.worktree.id} />
   )),
   WslBridgeOffline: part([], (_props, _children, card) => (
-    <WorktreeCardWslBridgeOfflineBadge repo={card.repo} path={card.worktree.path} />
+    <WorktreeCardWslBridgeOfflineBadge
+      repo={card.repo}
+      worktree={card.worktree}
+      markInHeader={card.offlineMarkInHeader === true}
+    />
   )),
   DeleteQuickAction: part([], (_props, _children, card) => (
     <WorktreeCardDeleteQuickAction

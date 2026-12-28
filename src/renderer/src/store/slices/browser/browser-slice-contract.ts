@@ -1,4 +1,3 @@
-import type { StateCreator } from 'zustand'
 import type { BrowserPageLoadingOwner } from '@/lib/browser/browser-page-loading-ownership'
 import type { ManagedBrowserProfileOwner } from '../../../../../shared/browser/profiles/browser-profile-scope'
 
@@ -178,7 +177,11 @@ export type BrowserSlice = {
     profileId: string | null
   ) => Promise<boolean>
   closeBrowserTab: (tabId: string, options?: { reason?: 'cleanup' }) => void
-  shutdownWorktreeBrowsers: (worktreeId: string) => void
+  shutdownWorktreeBrowsers: (
+    worktreeId: string,
+    /** `keepPairedDesktopTabs`: Sleep here must not close a page another desktop runs. */
+    options?: { keepPairedDesktopTabs?: boolean }
+  ) => void
   /** `browserTabId`: that tab's entry, not the newest (a server named this desktop's own tab). */
   reopenClosedBrowserTab: (worktreeId: string, browserTabId?: string) => BrowserWorkspace | null
   /** Activation uses the tab's workspace unless a target is supplied; global selection
@@ -348,7 +351,3 @@ export type BrowserSlice = {
   setBrowserHistoryPageId: (pageId: string | null) => void
   setDefaultBrowserSessionProfileId: (profileId: string | null) => Promise<void>
 }
-
-type BrowserStateCreator = StateCreator<AppState, [], [], BrowserSlice>
-export type BrowserSliceSet = Parameters<BrowserStateCreator>[0]
-export type BrowserSliceGet = Parameters<BrowserStateCreator>[1]

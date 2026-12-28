@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import { AgentHookServer } from '../../../agent-hook-server'
-import type { EnrichedAgentHookEventPayload } from '../../../server-types'
+import type { EnrichedAgentHookEventPayload } from '../../../rows/status-row-types'
 import type { AgentStatusIpcPayload } from '../../../../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { buildBody, PANE, postHookEvent } from '../../server.test-fixtures'
 
@@ -48,7 +48,7 @@ function watchListeners(): {
   server.setPaneStatusClearListener((clear) => cleared.push(clear))
   server.subscribeStatusDrop((paneKey) => dropped.push(paneKey))
   server.subscribeEnrichedStatus((row) => published.push(row))
-  server.subscribeStatusChanges(() => {
+  server.subscribeStatusRowMutations(() => {
     changes += 1
   })
   return { cleared, dropped, published, changes: () => changes }
@@ -73,7 +73,7 @@ it('tells every listener when the last child drains and no lead verdict claims t
   expect(listeners.dropped).toEqual([])
   expect(listeners.changes()).toBeGreaterThan(changesBeforeDrain)
   expect(visibleRows()).toEqual([])
-  expect(server.getStatusChangeSnapshot()).toEqual([])
+  expect(server.getStatusSnapshot()).toEqual([])
   // Why no `done`: nothing on this post described the pane's own turn, so no verdict may be invented.
   expect(listeners.published.filter((row) => row.payload.state === 'done')).toEqual([])
 })

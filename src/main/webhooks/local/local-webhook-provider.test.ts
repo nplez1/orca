@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as z from 'zod'
 import { automationRunPrompt } from '../../automations/automation-event-prompt'
-import { makeTestBot } from '../../bots/bot.test-fixture'
+import { makeTestBot } from '../../bots/core/bot.test-fixture'
 import type { EventStartGate } from '../../automations/automation-trigger-runs'
 import { EVENT_ONLY_SCHEDULE } from '../../../shared/automation-event-triggers'
 import type { Automation } from '../../../shared/automations/automation-definition'
@@ -24,7 +24,7 @@ import {
   LocalWebhooks,
   type LocalWebhooksDeps
 } from './local-webhook-provider'
-import type { ConnectorCloudStatus } from '../../../shared/bots/connector-cloud-status'
+import type { ConnectorCloudStatus } from '../../../shared/bots/connectors/connector-cloud-status'
 import { localWebhookPort } from './local-webhook-listener'
 import { LOCAL_MINT_GRACE_MS, LOCAL_WEBHOOK_DIR, LocalWebhookStore } from './local-webhook-store'
 

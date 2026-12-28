@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef } from 'react'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import { runtimeHostIdFromEnvironmentId } from '../../../../shared/work-items/task-source-context'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type { JiraBoardSelection } from '../../../../shared/jira/jira-types'
 import {
   addJiraBoardSelection,
@@ -44,7 +47,10 @@ export function JiraBoardSettings({
   }, [checkJiraConnection])
   // Why the focused host: this pane edits that host's own settings, so it owns the boards listed
   // here (same rule as the settings host scope). The Tasks switcher routes by its page's host.
-  const boardOwnerHostId = runtimeHostIdFromEnvironmentId(settings.activeRuntimeEnvironmentId)
+  const focusedEnvironmentId = settings.activeRuntimeEnvironmentId?.trim()
+  const boardOwnerHostId = focusedEnvironmentId
+    ? toRuntimeExecutionHostId(focusedEnvironmentId)
+    : LOCAL_EXECUTION_HOST_ID
   const runtimeSettings = useJiraBoardRuntimeSettingsForHost(boardOwnerHostId)
   // Why every site: a set spans sites, so the picker must find a board on any connected account.
   const search = useJiraBoardSearch({ runtimeSettings, siteId: 'all' })

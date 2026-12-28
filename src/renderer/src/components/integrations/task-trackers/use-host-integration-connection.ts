@@ -22,7 +22,7 @@ import { useScopeServerName } from '../../provider-accounts/use-provider-host-sc
 import {
   LOCAL_SETTINGS_HOST_SCOPE,
   type SettingsHostScope
-} from '../../settings/host-scope/settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 import { useServerSettingValue } from '../../settings/host-scope/use-host-setting'
 import { integrationWriteCapability } from './integration-card-connection'
 

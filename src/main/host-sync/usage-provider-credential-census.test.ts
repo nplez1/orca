@@ -6,7 +6,7 @@ import {
   USAGE_PROVIDER_MANIFEST_IDS
 } from '../../shared/usage-providers/usage-provider-manifest'
 import { usageProviderPendingReadout } from '../../shared/usage-providers/usage-provider-readouts'
-import { disabledUsageProviderSnapshot } from '../rate-limits/service/service-state'
+import { disabledUsageProviderSnapshot } from '../rate-limits/service/disabled-usage-snapshot'
 import { HOST_SETTINGS_CREDENTIAL_PORTS } from './host-settings-credential-ports'
 
 /**
@@ -145,10 +145,12 @@ function listCredentialStoreModules(): string[] {
   return found.sort()
 }
 
-const manifestStoreModules = new Set(
+const manifestStoreModules = new Set<string>(
   USAGE_PROVIDER_MANIFEST_IDS.flatMap((providerId) =>
     USAGE_PROVIDER_MANIFEST[providerId].credentials.flatMap((credential) =>
-      credential.storeModule === undefined ? [] : [credential.storeModule]
+      'storeModule' in credential && credential.storeModule !== undefined
+        ? [credential.storeModule]
+        : []
     )
   )
 )

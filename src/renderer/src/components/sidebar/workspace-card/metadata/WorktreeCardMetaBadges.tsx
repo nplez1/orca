@@ -9,14 +9,14 @@ import {
   getHostedReviewMergeReadiness,
   hostedReviewMergeVerdictLabel
 } from '@/components/hosted-review-merge-readiness'
-import type { WorktreeCardPrDisplay } from '../review/worktree-card-pr-display'
+import type { WorktreeCardPrDisplay } from '@/lib/workspace/references/worktree-card-pr-display'
 import type {
   WorktreeCardMetaBadgesProps,
   WorktreeCardMetaBadgesRootProps
 } from './worktree-card-meta-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { WorktreeReferenceStack } from '../review/WorktreeReferenceStack'
-import { BotAvatar } from '@/components/bots/BotAvatar'
+import { BotAvatar } from '@/components/bots/avatars/BotAvatar'
 
 export function hasComment(comment: string | null): boolean {
   return (comment ?? '').trim().length > 0

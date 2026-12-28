@@ -149,7 +149,6 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   projectGroupingMode: 'replicated',
   projectGroupingOverrides: 'hostLocal',
   // Why replicated: skip-confirmation choices, like every other `skip…Confirm` key.
-  skipClaudeRateLimitResetConfirm: 'replicated',
   skipRemoveAccessConfirm: 'replicated',
   // Why hostLocal: a notice this install already showed, like `claudeCopiedSystemDefaultNoticeDismissed`.
   terminalAttentionDeprecationNotice: 'hostLocal',
@@ -186,7 +185,6 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   bunAotRolloutEnrolledChannels: 'hostLocal',
   experimentalBunAotRuntimeOptOut: 'hostLocal',
   // Why replicated: feature and display/chat preferences, like `experimentalActivity` and `nativeChatIdleCompaction`.
-  experimentalThreadsView: 'replicated',
   threadRowDisplay: 'replicated',
   nativeChatBackgroundCompaction: 'replicated',
   mobileEmulatorAndroidClipboardSync: 'replicated',
@@ -213,5 +211,28 @@ export const GLOBAL_SETTINGS_HOST_SYNC_DISPOSITION = {
   // Why hostLocal: notices and asks this install showed about this machine's WSL distros, like `wslHostOfferDismissed`.
   wslBridgeRemovalNoticesDismissed: 'hostLocal',
   wslDriveRuntimeAsk: 'hostLocal',
-  wslRuntimeRetiredNoticeRepoIds: 'hostLocal'
+  wslRuntimeRetiredNoticeRepoIds: 'hostLocal',
+  // 2026-12 sync: upstream settings merged into the base types; classified by the same rule.
+  agentCliAutoUpdateDefault: 'replicated',
+  editorHighlightAmbiguousCharacters: 'replicated',
+  experimentalMacTerminalHostIdentity: 'hostLocal',
+  experimentalShallowCloneRepack: 'replicated',
+  legacyOpencodeGoApiKeySupersededHash: 'hostLocal',
+  mobileEmulatorAndroidGpu: 'hostLocal',
+  mobileEmulatorIosClipboardSync: 'replicated',
+  nativeChatLinkBareGitHubReferences: 'replicated',
+  nativeChatPromptSuggestionPredictor: 'replicated',
+  nativeChatPromptSuggestionsFallback: 'replicated',
+  nativeChatSendShortcut: 'replicated',
+  skipRemovePhoneConfirm: 'replicated',
+  terminalAnimateSplits: 'replicated',
+  terminalEqualizeSplits: 'replicated',
+  terminalEqualizeSplitsNoticePending: 'hostLocal',
+  terminalQuickCommandsUnavailable: 'hostLocal',
+  wslMoveKeptEditsAnswered: 'hostLocal',
+  settingsFileState: 'hostLocal',
+  showBotsSection: 'replicated',
+  showProjectsSection: 'replicated',
+  showThreadsSection: 'replicated',
+  sidebarSectionsIntro: 'hostLocal'
 } as const satisfies Record<keyof GlobalSettings, SettingsFieldHostSyncDisposition>

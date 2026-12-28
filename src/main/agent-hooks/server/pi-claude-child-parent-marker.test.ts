@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { writePiClaudeChildParentMarker } from './pi-claude-child-parent-marker'
 import { piClaudeParentMarkerPath } from '../../../shared/pi-claude-parent-marker'
-import type { EnrichedAgentHookEventPayload } from './server-types'
+import type { EnrichedAgentHookEventPayload } from './rows/status-row-types'
 import type { AgentHookEventPayload } from '../../../shared/agent-hook-listener/listener-event'
 
 const CONVERSATION = 'child-conversation'

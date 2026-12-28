@@ -1,8 +1,6 @@
 import { cleanup } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
-import { useTaskPageGitHubSearchPagination } from './github/listing/use-task-page-github-search-pagination'
-import { useTaskPageGitHubLandingRefresh } from './github/refresh/use-task-page-github-landing-refresh'
-import { taskPageGitHubResumeCache } from './github/cache/task-page-github-resume-cache'
+import { taskPageGitHubResumeCache } from '@/store/github/sources/task-page-github-resume-cache'
 import { afterEach, beforeEach, vi, type Mock } from 'vitest'
 import type { AppState } from '@/store/types'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -11,22 +9,22 @@ import { i18n } from '@/i18n/i18n'
 import type { WorkItemsCacheSources } from '@/store/github/cache/cache-model'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../shared/github/repositories/repository-identity'
 import type { Repo } from '../../../../shared/repository/repo-types'
-import { getGitHubTaskKind } from '../../../../shared/work-items/task-github-search'
-import { parseTaskQuery } from '../../../../shared/work-items/task-query'
 import { useTaskPageStoreBindings } from './use-task-page-store-bindings'
 import { useTaskPageRepoSelection } from './use-task-page-repo-selection'
 import { useTaskPageRuntimeHosts } from './use-task-page-runtime-hosts'
 import { useTaskPageSourceAvailability } from './use-task-page-source-availability'
+import { useTaskPageSourceSummary } from './use-task-page-source-summary'
 import { useTaskPageProviderState } from './use-task-page-provider-state'
 import { useTaskPageGitHubListState } from './github/listing/use-task-page-github-list-state'
 import { useTaskPageGitHubDetail } from './github/use-task-page-github-detail'
 import { useTaskPageGitHubCacheReconciliation } from './github/cache/use-task-page-github-cache-reconciliation'
+import { useTaskPageGitHubIssueDraft } from './github/issue-creation/use-task-page-github-issue-draft'
+import { useTaskPageGitHubMutationState } from './github/mutations/use-task-page-github-mutation-state'
+import { useTaskPageGitHubListActivity } from './github/listing/use-task-page-github-list-activity'
 import { useTaskPageSourceDisplay } from './use-task-page-source-display'
 import { TaskPageGitHubListChrome } from './github/listing/Filters'
-import { useTaskPageSearchActions } from './use-task-page-search-actions'
 import { TaskPageGitHubList } from './github/listing/List'
-import { useTaskPageGitHubListProjection } from './github/listing/use-task-page-github-list-projection'
-import type { TaskPageComposerActionsModel } from './use-task-page-composer-actions'
+import { useTaskPageWorkspaceActions } from './use-task-page-workspace-actions'
 
 export const Q1 = 'is:issue is:open'
 export const Q2 = 'is:issue label:bug'
@@ -64,54 +62,80 @@ export const setIssueSourcePreference: Mock<AppState['setIssueSourcePreference']
 
 function useMountedSourceDisplay(runRequests = false) {
   const store = useTaskPageStoreBindings()
-  const selection = useTaskPageRepoSelection(store)
-  const hosts = useTaskPageRuntimeHosts(selection)
-  const availability = useTaskPageSourceAvailability(hosts)
-  const provider = useTaskPageProviderState(availability)
-  const list = useTaskPageGitHubListState(provider)
-  const detail = useTaskPageGitHubDetail(list)
-  const reconciled = useTaskPageGitHubCacheReconciliation(detail)
-  // Stage 21 derives the kind the same way before handing off to the source display.
-  const kindModel = Object.assign(reconciled, {
-    activeGithubTaskKind: getGitHubTaskKind(
-      reconciled.activeTaskPreset,
-      reconciled.appliedTaskSearch
-    )
+  const selection = useTaskPageRepoSelection({
+    taskPage: store.taskPage,
+    repoCatalog: store.repoCatalog,
+    providerStatus: store.providerStatus
   })
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: pagination reads the stage-8 list state, source kind and store bindings present here; intervening provider stages add no GitHub pagination inputs.
-  const paginationInput = kindModel as unknown as typeof kindModel &
-    Parameters<typeof useTaskPageGitHubSearchPagination>[0]
-  const withKind = useTaskPageGitHubSearchPagination(paginationInput)
-  // Stage 26 as mounted in production; without requests its run stays inert, as before the resume step.
-  useTaskPageGitHubLandingRefresh({
-    ...withKind,
-    taskResumeApplied: runRequests && withKind.taskResumeApplied,
-    githubWorkItemMutationQueryKey: 'mounted-source-flow'
+  const hosts = useTaskPageRuntimeHosts({
+    taskPage: store.taskPage,
+    repoCatalog: store.repoCatalog,
+    repoScope: selection.repoScope,
+    listOptions: selection.listOptions
   })
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every field the source display reads comes from stages 1-8 or the kind above; stages 9-20 add none of them.
-  const sourceDisplayInput = withKind as unknown as typeof withKind &
-    Parameters<typeof useTaskPageSourceDisplay>[0]
-  return useTaskPageSourceDisplay(sourceDisplayInput)
+  const sourceHosts = useTaskPageSourceAvailability({
+    ...store,
+    ...selection,
+    ...hosts
+  })
+  const availabilityNotices = useTaskPageSourceSummary({
+    ...store,
+    ...selection,
+    ...hosts,
+    sourceHosts
+  })
+  const provider = useTaskPageProviderState({
+    ...store,
+    ...selection,
+    ...hosts
+  })
+  const source = {
+    ...store,
+    ...selection,
+    ...hosts,
+    sourceHosts,
+    availabilityNotices,
+    ...provider
+  }
+  const list = useTaskPageGitHubListState(source)
+  const detail = useTaskPageGitHubDetail({ ...source, ...list })
+  const githubSources = useTaskPageGitHubCacheReconciliation({ ...source, ...list, ...detail })
+  const newGitHubIssue = useTaskPageGitHubIssueDraft(source)
+  const githubMutations = useTaskPageGitHubMutationState({
+    ...source,
+    ...list,
+    githubSources
+  })
+  const activityInput = {
+    ...source,
+    ...list,
+    ...detail,
+    githubSources,
+    newGitHubIssue,
+    githubMutations,
+    resumeState: {
+      ...provider.resumeState,
+      taskResumeApplied: runRequests && provider.resumeState.taskResumeApplied
+    }
+  }
+  const { githubListing, githubPaging, githubSearchActions } =
+    useTaskPageGitHubListActivity(activityInput)
+  const workspaceActions = useTaskPageWorkspaceActions(activityInput)
+  const sourceDisplay = useTaskPageSourceDisplay(activityInput)
+  return {
+    ...activityInput,
+    githubListing,
+    githubPaging,
+    githubSearchActions,
+    workspaceActions,
+    ...sourceDisplay
+  }
 }
 type MountedSourceDisplay = ReturnType<typeof useMountedSourceDisplay>
 export let view: MountedSourceDisplay
-const NO_ROW_MUTATIONS = { softHiddenItemKeys: new Set<string>() }
 // A child, so the list's own subscriptions never count as Harness renders.
 function MountedList({ model }: { model: MountedSourceDisplay }) {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the projection reads stage 1-8 state and the kind; of stages 9-23 it reads only row mutations, stubbed with none hidden.
-  const listInput = { ...model, githubWorkItemMutation: NO_ROW_MUTATIONS } as unknown as Parameters<
-    typeof useTaskPageGitHubListProjection
-  >[0]
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: List reads stage 1-8 state, refs and the projection; Rows, the only reader of later stages, is stubbed.
-  const listModel = useTaskPageGitHubListProjection(
-    listInput
-  ) as unknown as TaskPageComposerActionsModel
-  return (
-    <>
-      <output data-testid="mounted-pending">{String(listModel.githubListPending)}</output>
-      <TaskPageGitHubList model={listModel} />
-    </>
-  )
+  return <TaskPageGitHubList groups={model} />
 }
 /** Harness renders since the last reset; a test resets it to count one update's renders. */
 export const harnessRenders = { count: 0 }
@@ -128,31 +152,22 @@ export function Harness({
   useLayoutEffect(() => {
     view = model
   })
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the filter actions read the store bindings, search state and kind mounted here; modal and dialog fields only gate the find shortcut.
-  const searchInput = { ...model } as unknown as Parameters<typeof useTaskPageSearchActions>[0]
-  const searchActions = useTaskPageSearchActions(searchInput)
-  const filtersFields = {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mounted pipeline plus this stub covers every field Filters reads; no effect handler is fired here.
+  const filtersModel = {
     ...model,
-    applyPRFilterChange: searchActions.applyPRFilterChange,
-    handleSetDefaultTaskPreset: searchActions.handleSetDefaultTaskPreset,
-    setIssueSourcePreference: runRequests
-      ? useAppStore.getState().setIssueSourcePreference
-      : setIssueSourcePreference,
-    appliedTaskQuery: parseTaskQuery(model.appliedTaskSearch),
-    loadedGitHubAuthorLogins: [],
-    primaryGithubFilterSlug: null,
-    githubTasksBusy: false,
-    newIssueTargetRepo: null
-  }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mounted stage-8 model plus these stubs cover every field Filters reads; later-stage handlers are never fired here.
-  const filtersModel = filtersFields as unknown as TaskPageComposerActionsModel
+    githubActivity: { githubTasksBusy: false }
+  } as unknown as Parameters<typeof TaskPageGitHubListChrome>[0]['groups']
   return (
     <TooltipProvider>
-      <TaskPageGitHubListChrome model={filtersModel} />
+      <TaskPageGitHubListChrome groups={filtersModel} />
       <output data-testid="mounted-rows">
-        {model.pages[model.currentPage]?.map((row) => row.title).join(',') ?? ''}
+        {model.githubPages.pages[model.githubPages.currentPage]
+          ?.map((row) => row.title)
+          .join(',') ?? ''}
       </output>
-      <output data-testid="mounted-count">{model.countedTotalPages ?? 'unknown'}</output>
+      <output data-testid="mounted-count">
+        {model.githubPages.countedTotalPages ?? 'unknown'}
+      </output>
       {list ? <MountedList model={model} /> : null}
     </TooltipProvider>
   )

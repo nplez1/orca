@@ -38,11 +38,11 @@ import { createTestStore, makeWorktree, seedStore } from '../store/slices/store-
 import {
   markRendererOwnedAgentStatusWrite,
   registerRendererOwnedAgentStatusPane
-} from '../components/terminal-pane/agent-status/renderer-owned-agent-status-registry'
+} from '@/lib/agent-status/ownership/renderer-owned-agent-status-registry'
 import { applyWebSessionTabsSnapshot } from './web-session-tabs-sync/snapshots/snapshot-api'
 import { resetWebSessionTabsSnapshotFreshnessForTests } from './web-session-tabs-sync/tracking/tracking-lifecycle'
 import { shouldApplyWebSessionTabsSnapshot } from './web-session-tabs-sync/tracking/tracking-decisions'
-import { selectWorktreeAgentActivitySummary } from '../components/sidebar/workspace-card/activity/worktree-agent-activity-summary'
+import { selectWorktreeAgentActivitySummary } from '@/store/slices/agent-status/projection/worktree-agent-activity-summary'
 
 vi.mock('../store', () => ({
   useAppStore: {

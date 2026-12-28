@@ -63,7 +63,7 @@ export function accumulatorSessionIdentity(
   accumulator: SessionAccumulator
 ): TranscriptSessionIdentity | null {
   const sessionId = accumulator.sessionId.trim()
-  if (!sessionId) {
+  if (!sessionId || accumulator.antigravitySubagent) {
     return null
   }
   return {
@@ -118,7 +118,7 @@ export function finalizeSession(
   } = {}
 ): AiVaultSession | null {
   const sessionId = accumulator.sessionId.trim()
-  if (!sessionId) {
+  if (!sessionId || accumulator.antigravitySubagent) {
     return null
   }
   const title =
@@ -165,6 +165,9 @@ export function finalizeSession(
       platform,
       codexHome: options.codexHome
     }),
+    ...(accumulator.sessionOrigin && accumulator.sessionOrigin !== 'main'
+      ? { subagentSource: accumulator.sessionOrigin }
+      : {}),
     subagent: scannedSubagentInfo(
       accumulator,
       sessionId,

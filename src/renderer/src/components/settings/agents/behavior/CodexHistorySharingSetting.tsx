@@ -1,5 +1,5 @@
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
-import type { SettingsServerScope } from '../../host-scope/settings-host-scope'
+import type { SettingsServerScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import {
   getCodexHistorySharingDescription,

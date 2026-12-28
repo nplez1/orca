@@ -1,12 +1,15 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { basename, dirname } from '@/lib/path'
-import type { TreeNode } from '../tree/file-explorer-types'
+import type { TreeNode } from '@/lib/files/explorer/file-explorer-types'
 import { copyFileIntoDir, fileExplorerGuardContext } from './file-explorer-copy-into-dir'
-import { extractIpcErrorMessage } from './useFileExplorerMoveDrop'
-import { captureFileExplorerOperationGuard } from '../navigation/file-explorer-operation-owner'
+import { captureFileExplorerOperationGuard } from '@/lib/files/explorer/file-explorer-operation-owner'
 import { translate } from '@/i18n/i18n'
-import { dropFileExplorerHistoryThrough, getFileExplorerHistoryMark } from './fileExplorerUndoRedo'
+import {
+  dropFileExplorerHistoryThrough,
+  getFileExplorerHistoryMark
+} from '@/lib/files/explorer/fileExplorerUndoRedo'
+import { stripIpcInvokeWrapper } from '@/runtime/errors/ipc-invoke-wrapper'
 
 type UseFileDuplicateParams = {
   activeWorktreeId: string | null
@@ -27,7 +30,7 @@ export function useFileDuplicate({
       const dir = dirname(node.path)
       const name = basename(node.path)
       const failedMessage = (err: unknown): string =>
-        extractIpcErrorMessage(
+        stripIpcInvokeWrapper(
           err,
           translate(
             'components.toastFallbacks.fileDuplicateFailed',

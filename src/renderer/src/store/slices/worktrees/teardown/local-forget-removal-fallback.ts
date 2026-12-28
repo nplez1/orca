@@ -13,7 +13,7 @@ import {
   resolveWorktreeOperationRouteResult,
   resolveWorktreeOperationRouteResultForHost
 } from '@/lib/workspace/ownership/worktree-operation-route'
-import type { WorktreeSliceGet } from '../listing/worktree-slice-types'
+import type { AppStoreGet } from '../../../types'
 import {
   isRuntimeRepoNotFoundError,
   isRuntimeSelectorNotFoundError
@@ -70,7 +70,7 @@ export async function resolveLocalForgetRemovalFallback(args: {
   requiredExecutionHostId: ExecutionHostId | null
   target: RuntimeClientTarget
   generationGuard: WorktreeOperationGenerationGuard | null
-  get: WorktreeSliceGet
+  get: AppStoreGet
   snapshotPruneBatchId: string | undefined
   worktreePath: string
   allowFailedArchiveHook: boolean

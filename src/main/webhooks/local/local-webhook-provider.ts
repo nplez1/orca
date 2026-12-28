@@ -11,7 +11,7 @@ import type { Automation } from '../../../shared/automations/automation-definiti
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import { hookIdOfRule } from '../../../shared/connector-webhook-contract'
 import type { GhForwardHostState } from '../../../shared/rpc-contract/webhooks-params'
-import type { LocalSignIns } from '../../../shared/bots/bot-connectors-view'
+import type { LocalSignIns } from '../../../shared/bots/connectors/bot-connectors-view'
 import type { EventStartGate } from '../../automations/automation-trigger-runs'
 import { WebhookCallRuns } from '../webhook-call-runs'
 import { webhookCloudCalls, type WebhookCloudCalls } from '../webhook-cloud-routes'

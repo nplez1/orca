@@ -28,14 +28,19 @@ describe('useTaskPageGitHubListState', () => {
       taskPageData: { taskSource: 'github' }
     })
     render(<Harness />)
-    act(() => view.setAppliedTaskSearch(Q1))
-    act(() => view.setPaginationError({ page: 2, message: 'Couldn’t load page 3 — offline' }))
-    expect(view.paginationError).toEqual({ page: 2, message: 'Couldn’t load page 3 — offline' })
+    act(() => view.githubSearch.setAppliedTaskSearch(Q1))
+    act(() =>
+      view.githubPages.setPaginationError({ page: 2, message: 'Couldn’t load page 3 — offline' })
+    )
+    expect(view.githubPages.paginationError).toEqual({
+      page: 2,
+      message: 'Couldn’t load page 3 — offline'
+    })
 
     // Why: keyed-only hiding would let the banner reappear on the way back to the old query.
-    act(() => view.setAppliedTaskSearch(Q2))
-    expect(view.paginationError).toBeNull()
-    act(() => view.setAppliedTaskSearch(Q1))
-    expect(view.paginationError).toBeNull()
+    act(() => view.githubSearch.setAppliedTaskSearch(Q2))
+    expect(view.githubPages.paginationError).toBeNull()
+    act(() => view.githubSearch.setAppliedTaskSearch(Q1))
+    expect(view.githubPages.paginationError).toBeNull()
   })
 })

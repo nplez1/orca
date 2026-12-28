@@ -9,7 +9,7 @@ import type { WorkspaceAttachmentMutation } from '../../../../shared/workspace-a
 import { getWorkspaceAttachmentKey } from '../../../../shared/workspace-attachments/workspace-attachment-normalization'
 import type { WorktreeMeta } from '../../../../shared/worktree/meta-types'
 import { useTranslate } from '@/i18n/use-translate'
-import { buildWorkspaceAttachmentEdits } from '../sidebar/workspace-card/metadata/worktree-attachment-editing'
+import { buildWorkspaceAttachmentEdits } from '@/lib/workspace/references/worktree-attachment-editing'
 import { buildIssueUnlinkUpdates } from '@/components/sidebar/workspace-issue-unlink-updates'
 import {
   findWorkspaceIssueAttachment,

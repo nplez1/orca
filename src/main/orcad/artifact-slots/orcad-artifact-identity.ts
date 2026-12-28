@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync } from 'node:fs'
+import { createReadStream } from 'node:fs'
 import { access, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -95,7 +95,7 @@ export async function listOrcadArtifactFilenames(directory: string): Promise<str
     ),
     ...(await readOrcadSpectrumClosureFilenames(directory))
   ])
-  if (existsSync(join(directory, browser))) {
+  if (await pathExists(browser)) {
     filenames.push(browser)
   }
   return filenames

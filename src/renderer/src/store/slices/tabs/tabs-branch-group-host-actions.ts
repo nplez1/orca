@@ -1,4 +1,5 @@
-import type { TabsSlice, TabsSliceSet } from './tabs-slice-contract'
+import type { AppStoreSet } from '../../types'
+import type { TabsSlice } from './tabs-slice-contract'
 
 /**
  * The group-by-branch host choice, shared by the sidebar card's dropdown and the
@@ -6,7 +7,7 @@ import type { TabsSlice, TabsSliceSet } from './tabs-slice-contract'
  * `tabs-split-ratio-actions.ts`, so only this action is left here.
  */
 export function createTabsBranchGroupHostActions(
-  set: TabsSliceSet
+  set: AppStoreSet
 ): Pick<TabsSlice, 'setBranchGroupHost'> {
   return {
     setBranchGroupHost: (groupKey, hostId) => {

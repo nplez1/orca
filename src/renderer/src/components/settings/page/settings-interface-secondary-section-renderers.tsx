@@ -14,7 +14,7 @@ import {
   SettingsHostScopeMachineOnlyNotice,
   SettingsHostScopeUnavailableNotice
 } from '../host-scope/SettingsHostScopePicker'
-import { isServerScope } from '../host-scope/settings-host-scope'
+import { isServerScope } from '@/runtime/hosts/selection/settings-host-scope'
 
 export function renderAppearanceSettingsSection(
   context: SettingsRenderContext,
@@ -40,6 +40,7 @@ export function renderAppearanceSettingsSection(
           terminalFontSuggestions={model.terminalFontSuggestions}
           onRequestFontSuggestions={interactions.requestFontSuggestions}
           systemPrefersDark={model.systemPrefersDark}
+          sidebarAppearanceInSettings={navigation.sidebarAppearanceInSettings}
           terminalConfigImport={model.terminalConfigImport}
           warpThemes={model.warpThemes}
           hostScope={model.settingsHostScope}

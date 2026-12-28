@@ -2,6 +2,7 @@ import { JiraIssueListFiltersParam } from './jira-quick-filter-params'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
+  ClientWriteId,
   OptionalFiniteNumber,
   OptionalPlainString,
   OptionalString,
@@ -57,7 +58,7 @@ export const SearchIssues = lazyZodSchema(() =>
   })
 )
 
-const ListIssuesFields = lazyZodSchema(() =>
+export const ListIssuesFields = lazyZodSchema(() =>
   z.object({
     filter: z.enum(VALID_FILTERS).optional(),
     limit: OptionalFiniteNumber,
@@ -108,7 +109,8 @@ export const CreateIssue = lazyZodSchema(() =>
     description: OptionalPlainString,
     customFields: z.record(z.string(), z.unknown()).optional(),
     userFieldKeys: z.array(z.string()).optional(),
-    textFieldKeys: z.array(z.string()).optional()
+    textFieldKeys: z.array(z.string()).optional(),
+    clientWriteId: ClientWriteId.optional()
   })
 )
 
@@ -169,7 +171,8 @@ export const IssueComment = lazyZodSchema(() =>
     siteId: OptionalString,
     // Why optional: a client that omits it (an older one, or the CLI) sends text the
     // host stores verbatim, which is what every pre-composer caller already did.
-    bodyFormat: z.enum(['plain', 'markdown']).optional()
+    bodyFormat: z.enum(['plain', 'markdown']).optional(),
+    clientWriteId: ClientWriteId.optional()
   })
 )
 

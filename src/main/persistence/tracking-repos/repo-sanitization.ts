@@ -75,10 +75,15 @@ export function sanitizeGitRemoteIdentity(value: unknown): GitRemoteIdentity | n
         )
       ]
     : []
+  const webOrigin =
+    typeof value.webOrigin === 'string' && /^https?:\/\/[^/\\@?#\s]+$/.test(value.webOrigin)
+      ? value.webOrigin
+      : undefined
   return {
     canonicalKey,
     remoteName,
     remoteUrl,
+    ...(webOrigin ? { webOrigin } : {}),
     ...(remoteKeys.length > 0 ? { remoteKeys } : {})
   }
 }

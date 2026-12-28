@@ -166,7 +166,7 @@ export class PhotonPrompts {
           this.schedulePost(news.sessionId)
         }
       },
-      'photon-prompts',
+      undefined,
       false
     )
   }

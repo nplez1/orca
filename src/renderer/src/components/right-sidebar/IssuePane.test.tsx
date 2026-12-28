@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import type { TaskSourceContext } from '../../../../shared/work-items/task-source-context'
 import type { Worktree } from '../../../../shared/worktree/types'
-import { getWorkspaceAttachmentSourceContext } from '../sidebar/workspace-card/review/workspace-attachment-source-result'
+import { getWorkspaceAttachmentSourceContext } from '@/lib/workspace/references/workspace-attachment-source-result'
 import IssuePane from './IssuePane'
 
 const mocks = vi.hoisted(

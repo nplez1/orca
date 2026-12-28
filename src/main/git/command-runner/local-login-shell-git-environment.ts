@@ -1,6 +1,6 @@
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
 import { recordSwallowedFailure } from '../../observability/swallowed-failure'
-import { resolveLoginShellEnvironment } from '../../startup/shell-environment/login-shell-environment'
+import { resolveLoginShellEnvironment } from '../../shell-environment/login-shell-environment'
 import type { ResolvedCommand } from './host-routing/wsl-command-resolution'
 
 /**

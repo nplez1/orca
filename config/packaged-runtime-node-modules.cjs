@@ -669,6 +669,10 @@ function prunePackagedNodePty(resourcesDir, electronPlatformName, electronArch) 
   rmSync(join(nodePtyDir, 'third_party', 'conpty'), { recursive: true, force: true })
   rmSync(join(nodePtyDir, 'deps', 'winpty'), { recursive: true, force: true })
   rmSync(join(nodePtyDir, 'src'), { recursive: true, force: true })
+  const lib = join(nodePtyDir, 'lib')
+  if (existsSync(lib)) {
+    pruneMatchingFiles(lib, (filename) => filename.endsWith('.test.js'))
+  }
 }
 
 function prunePackagedParcelWatcher(resourcesDir, electronPlatformName, electronArch) {
@@ -726,6 +730,7 @@ function prunePackagedZodSources(resourcesDir) {
 
 function prunePackagedBuildOnlyArtifacts(resourcesDir) {
   const nodeModulesDir = join(resourcesDir, 'node_modules')
+  rmSync(join(nodeModulesDir, 'undici', 'docs'), { recursive: true, force: true })
   // koffi loads @koromix/koffi-<platform>-<arch> at runtime; its C++ sources, vendor libs, docs, and build tool are compile-only.
   const koffiDir = join(nodeModulesDir, 'koffi')
   if (existsSync(koffiDir)) {

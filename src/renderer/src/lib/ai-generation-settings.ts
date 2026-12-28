@@ -93,11 +93,10 @@ export function resolveAiGenerationSelection(
     settings.disabledTuiAgents
   )
   const isCustom = isCustomAgentId(resolvedAgentId)
-  const specCapability =
-    resolvedAgentId && !isCustomAgentId(resolvedAgentId)
-      ? getCommitMessageAgentCapability(resolvedAgentId)
-      : undefined
-  const discovered = (resolvedAgentId && settings.discoveredModelsByAgent?.[resolvedAgentId]) || []
+  const tuiAgentId: TuiAgent | null =
+    resolvedAgentId && !isCustomAgentId(resolvedAgentId) ? resolvedAgentId : null
+  const specCapability = tuiAgentId ? getCommitMessageAgentCapability(tuiAgentId) : undefined
+  const discovered = (tuiAgentId && settings.discoveredModelsByAgent?.[tuiAgentId]) || []
   // Why the default entry: an unset choice runs the agent's own default, so the probe list
   // must still show it — otherwise the pane displays a model the fold will not run.
   const defaultEntry =

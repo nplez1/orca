@@ -26,6 +26,8 @@ export type ShellApi = {
   /** Opens a URL at the destination the user's link-routing preference names (Orca's browser by
    *  default), falling back to the system browser when the window cannot route it. */
   openUrl: (url: string) => Promise<void>
+  /** Desktop only: hands a validated mailto: URL to the mail app. */
+  openMailto?: (url: string) => Promise<void>
   /** Always hands the URL to the OS browser — the explicit "open externally" actions. */
   openUrlInSystemBrowser: (url: string) => Promise<void>
   /** Main → renderer: a link reached the window with no in-app handler. */

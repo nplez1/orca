@@ -41,6 +41,7 @@ export const sshApi = {
     ipcRenderer.invoke('ssh:setTargetHidden', args),
   checkRemoveTarget: (args: { id: string }): Promise<void> =>
     ipcRenderer.invoke('ssh:checkRemoveTarget', args),
+  removeTargetWithProjects: (args) => ipcRenderer.invoke('ssh:removeTargetWithProjects', args),
 
   importConfig: (args?: { reAdopt?: boolean }): Promise<SshConfigImportResult> =>
     ipcRenderer.invoke('ssh:importConfig', args),

@@ -1,12 +1,9 @@
 import { getLinearSourceScope } from '@/store/slices/linear/linear-slice-scope'
-import '@/store/slices/linear/linear-issue-read'
 import { confirmLinearIssueWrite } from '@/store/slices/linear/linear-issue-write-publication'
 import { linearGetIssue, linearUpdateIssue } from '@/runtime/linear/runtime-linear-issue-client'
 import { linearTeamStates } from '@/runtime/linear/runtime-linear-project-client'
-import type {
-  LinearMutationResult,
-  RuntimeLinearSettings
-} from '@/runtime/linear/runtime-linear-client'
+import type { RuntimeLinearSettings } from '@/runtime/linear/runtime-linear-client'
+import type { LinearMutationResult } from '../../../../../../shared/rpc-contract/linear/linear-rpc-results'
 import type { LinearIssue } from '../../../../../../shared/linear/issue-types'
 import type { LinearWorkflowState } from '../../../../../../shared/linear/workspace-types'
 import type {

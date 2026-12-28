@@ -18,9 +18,9 @@ import {
   type BotWorkRows
 } from './bot-work-pr-branch'
 import { getGitHubTrackedRepository } from './bot-work-pr-github-repo'
-import type { BotWorkRuntime } from './bot-work-runtime'
-import type { BotWorkRow } from './bot-work-store'
-import type { BotWorkWorker } from './bot-work-types'
+import type { BotWorkRuntime } from './work/bot-work-runtime'
+import type { BotWorkRow } from './work/bot-work-store'
+import type { BotWorkWorker } from './work/bot-work-types'
 
 const CHECKOUT = '/checkout'
 const REPO = { repoId: 101, repoFullName: 'org/repo' }

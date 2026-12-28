@@ -274,6 +274,9 @@ export function TaskPageJiraBoardView({
         pending={pending}
         providerSettings={sourceContext ?? undefined}
         onClose={close}
+        onBack={() =>
+          setPrompt((current) => (current ? { ...current, selected: null, error: null } : null))
+        }
         onChoose={(transition) => {
           if (prompt) {
             void choose(prompt.issue, transition)

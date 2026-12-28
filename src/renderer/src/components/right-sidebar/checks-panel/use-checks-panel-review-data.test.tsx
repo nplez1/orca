@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
+vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import {
   mountProbe,
   unmountProbes
 } from '../source-control/panel/source-control-hook-probe.test-fixture'
+import { appStoreActions } from '@/store/actions'
 import { useChecksPanelReviewData } from './review-data/use-checks-panel-review-data'
 import type { PRComment } from '../../../../../shared/github/comments/comment-types'
 import type { PRInfo } from '../../../../../shared/github/pull-requests/pull-request-types'
@@ -33,10 +34,7 @@ const prBase: PRInfo = {
   updatedAt: '2026-05-14T00:00:00Z'
 }
 
-const fetchPRComments = vi.fn<
-  (repoPath: string, prNumber: number, options?: { force?: boolean }) => Promise<PRComment[]>
->(async () => [])
-const fetchPRCheckDetails = vi.fn<() => Promise<null>>(async () => null)
+const readPRComments = vi.spyOn(appStoreActions, 'readPRComments')
 const setComments = vi.fn()
 const setCommentsError = vi.fn()
 const setCommentsLoading = vi.fn()
@@ -45,30 +43,24 @@ const setCommentsLoading = vi.fn()
 const isCurrentAsyncResult = (): boolean => true
 
 function Probe({ pr, prCacheKey }: { pr: PRInfo; prCacheKey: string }): null {
-  useChecksPanelReviewData({
-    activeGitLabReview: null,
-    branch: 'feature',
-    fetchPRCheckDetails,
-    fetchPRComments,
-    gitLabProjectRefRef: { current: null },
-    isCurrentAsyncResult,
-    isPanelVisible: true,
-    pr,
-    prCacheKey,
-    prNumber: pr.number,
-    repo,
-    activeWorktree: null,
-    setComments,
-    setCommentsError,
-    setCommentsLoading
-  })
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test supplies only the members this hook reads.
+  const groups = {
+    workspace: { branch: 'feature', repo, activeWorktree: null },
+    panel: { isPanelVisible: true },
+    commentsRead: { setComments, setCommentsError, setCommentsLoading },
+    readTracking: { gitLabProjectRefRef: { current: null } },
+    review: { activeGitLabReview: null, pr, prCacheKey, prNumber: pr.number },
+    activeRead: { isCurrentAsyncResult }
+  } as unknown as Parameters<typeof useChecksPanelReviewData>[0]
+  useChecksPanelReviewData(groups)
   return null
 }
 
-const lastForce = (): boolean | undefined => fetchPRComments.mock.calls.at(-1)?.[2]?.force
+const lastForce = (): boolean | undefined => readPRComments.mock.calls.at(-1)?.[2]?.force
 
 beforeEach(() => {
-  fetchPRComments.mockClear()
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mocked IPC returns a typed comment list, empty here.
+  readPRComments.mockReset().mockResolvedValue([] as PRComment[])
   setComments.mockClear()
   setCommentsLoading.mockClear()
   vi.stubGlobal('api', {
@@ -86,7 +78,7 @@ describe('checks panel review data refresh', () => {
     const root = await mountProbe(<Probe pr={prBase} prCacheKey="repo-1::feature" />)
     await flush()
 
-    expect(fetchPRComments).toHaveBeenCalledTimes(1)
+    expect(readPRComments).toHaveBeenCalledTimes(1)
     expect(lastForce()).toBe(false)
 
     // Same PR, same review state: nothing to re-read.
@@ -94,7 +86,7 @@ describe('checks panel review data refresh', () => {
       await root.render(<Probe pr={{ ...prBase }} prCacheKey="repo-1::feature" />)
     })
     await flush()
-    expect(fetchPRComments).toHaveBeenCalledTimes(1)
+    expect(readPRComments).toHaveBeenCalledTimes(1)
   })
 
   it('re-reads past the comments cache when the PR review state moves', async () => {
@@ -116,7 +108,7 @@ describe('checks panel review data refresh', () => {
     })
     await flush()
 
-    expect(fetchPRComments).toHaveBeenCalledTimes(2)
+    expect(readPRComments).toHaveBeenCalledTimes(2)
     expect(lastForce()).toBe(true)
   })
 
@@ -136,7 +128,7 @@ describe('checks panel review data refresh', () => {
     })
     await flush()
 
-    expect(fetchPRComments).toHaveBeenCalledTimes(2)
+    expect(readPRComments).toHaveBeenCalledTimes(2)
     expect(lastForce()).toBe(false)
   })
 })

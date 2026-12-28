@@ -1,5 +1,5 @@
+import type { TaskPageGroups } from '../task-page-groups'
 import { RailPageScroll } from '@/components/rail-page/RailPage'
-import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
 import { LoaderCircle } from 'lucide-react'
 import { JiraIcon } from '@/components/icons/JiraIcon'
 import { useTranslate } from '@/i18n/use-translate'
@@ -17,7 +17,7 @@ import { TaskPageJiraViewControls } from '@/components/task-page/jira/task-page-
 import { formatRelativeTime } from '../task-page-source-context'
 import { getJiraStatusTone } from '@/components/task-page/jira/listing/task-page-jira-status-tone'
 import JiraIssueWorkspace from '@/components/task-page/jira/issue-workspace/JiraIssueWorkspace'
-import { TaskPageLinearContent } from '../linear/Content'
+import { TaskPageLinearContent, type TaskPageLinearContentGroups } from '../linear/Content'
 import {
   ipcOrRuntimeTargetForHostId,
   runtimeTargetEnvironmentId
@@ -29,58 +29,70 @@ import { useJiraBoardMode } from './use-jira-board-mode'
 import { useEnvironmentRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import { getJiraBoardColumnOrderScopeKey } from './boards/task-page-jira-board-column-order'
 export function TaskPageJiraContent({
-  model
+  groups
 }: {
-  model: TaskPageComposerActionsModel
+  groups: Pick<
+    TaskPageGroups,
+    'jiraDetail' | 'jiraSearch' | 'jiraView' | 'jiraLoad' | 'jiraListing'
+  > &
+    TaskPageLinearContentGroups
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const { jiraStatus, jiraStatusReady, jiraConnected } = groups.providerStatus
+  const { selectedJiraSiteId } = groups.accountScope
+  const { hideTaskSource } = groups.listOptions
+  const { taskSource } = groups.sourceState
+  const { jiraTaskSourceContext, jiraTaskSourceScopeKey, accountBackedTaskSourceHostId } =
+    groups.sourceHosts
+  const { selectedJiraIssue, openJiraDetailPage } = groups.jiraDetail
+  const { closeTaskDetailPage } = groups.detailPage
+  const { jiraHasWorkspace, jiraSearchInput, jiraCurrentSprint, setJiraCurrentSprint } =
+    groups.jiraSearch
   const {
-    jiraStatus,
-    jiraHasWorkspace,
-    getJiraIssueWorkspaces,
-    jiraStatusReady,
-    jiraConnected,
-    selectedJiraSiteId,
-    hideTaskSource,
-    taskSource,
-    closeTaskDetailPage,
-    selectedJiraIssue,
-    openJiraDetailPage,
-    jiraIssues,
-    jiraListPage,
-    jiraListLoadingMore,
-    jiraListLoadMoreError,
-    loadMoreJiraListPage,
-    jiraLoading,
-    jiraError,
-    jiraErrorDetailsOpen,
-    setJiraErrorDetailsOpen,
-    jiraJqlRejection,
-    jiraSearchInput,
     jiraOrderBy,
     jiraOrderDirection,
     handleJiraSort,
     jiraColumnIds,
     jiraColumns,
     toggleJiraColumn,
+    jiraViewMode,
+    setJiraViewMode
+  } = groups.jiraView
+  const {
+    jiraIssues,
+    jiraLoading,
+    jiraError,
+    jiraErrorDetailsOpen,
+    setJiraErrorDetailsOpen,
+    jiraJqlRejection,
+    setJiraRefreshNonce,
+    jiraListPage,
+    jiraListLoadingMore,
+    jiraListLoadMoreError,
+    loadMoreJiraListPage
+  } = groups.jiraLoad
+  const {
+    getJiraIssueWorkspaces,
     displayedJiraIssues,
     displayedJiraStatusOrder,
     displayedJiraProjectScope,
-    sortedJiraIssues,
-    setJiraConnectOpen,
-    handleUseJiraItem,
-    jiraViewMode,
-    setJiraViewMode,
-    jiraCurrentSprint,
-    setJiraCurrentSprint,
-    jiraTaskSourceContext,
-    jiraTaskSourceScopeKey,
+    sortedJiraIssues
+  } = groups.jiraListing
+  const { setJiraConnectOpen } = groups.connectDialogs
+  const { handleUseJiraItem, handleOpenOrUseJiraItem, jiraIssueAttachmentIndex } =
+    groups.composerActions
+  const boardModel = {
     accountBackedTaskSourceHostId,
-    setJiraRefreshNonce,
+    jiraTaskSourceContext,
+    jiraStatus,
     jiraIssueAttachmentIndex,
-    handleOpenOrUseJiraItem
-  } = model
-  const boardMode = useJiraBoardMode(model)
+    selectedJiraIssue,
+    openJiraDetailPage,
+    handleOpenOrUseJiraItem,
+    handleUseJiraItem,
+    getJiraIssueWorkspaces
+  }
+  const boardMode = useJiraBoardMode(groups)
   const boardTarget = ipcOrRuntimeTargetForHostId(
     jiraTaskSourceContext?.hostId ?? accountBackedTaskSourceHostId
   )
@@ -101,7 +113,7 @@ export function TaskPageJiraContent({
       <>
         <TaskPageJiraBoard
           key={`${board.siteId}:${board.boardId}`}
-          model={model}
+          model={boardModel}
           selection={board}
           onUseIssueList={boardMode.showIssueList}
           onBoardUnavailable={boardMode.reportRuntimeBoardUnavailable}
@@ -308,7 +320,7 @@ export function TaskPageJiraContent({
               shownCount={displayedJiraIssues.length}
               loadingMore={jiraListLoadingMore}
               error={jiraListLoadMoreError}
-              onLoadMore={() => void loadMoreJiraListPage()}
+              onLoadMore={() => void loadMoreJiraListPage?.()}
             />
           )}
         </RailPageScroll>
@@ -320,6 +332,6 @@ export function TaskPageJiraContent({
       </div>
     )
   ) : (
-    <TaskPageLinearContent model={model} />
+    <TaskPageLinearContent groups={groups} />
   )
 }
