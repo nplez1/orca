@@ -124,6 +124,9 @@ export function linkedSkillsSection(
   const usage = forWorker
     ? 'use them when they fit your task.'
     : "use them to plan and drive that project's work; code work still goes to a worker in that project, which has them too; name the skill in the spec."
+  const folderUsage = forWorker
+    ? 'run their commands yourself.'
+    : 'No worker has them, so run their commands yourself.'
   return [
     folders.length > 0 || own.length > 0 ? '## Skills' : '## Skills from linked projects',
     '',
@@ -135,7 +138,7 @@ export function linkedSkillsSection(
     ...(linked.length > 0 ? [`Skills from ${names}: ${usage}`] : []),
     ...(folders.length > 0
       ? [
-          `Skills from this computer's own folders (${folders.map((folder) => folder.name).join(', ')}): they document tools installed here, not a project. No worker has them, so run their commands yourself.`
+          `Skills from this computer's own folders (${folders.map((folder) => folder.name).join(', ')}): they document tools installed here, not a project. ${folderUsage}`
         ]
       : []),
     ...(named

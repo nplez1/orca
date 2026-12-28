@@ -196,19 +196,38 @@ function reinstallLocalRoot(rootKey: string, root: WatchedRoot): void {
   watcherLifecycleState.watchedRoots.delete(rootKey)
   cancelLocalBatchFlush(root)
   const detached = trackDetachedLocalUnsubscribe(rootKey, root)
+  // Why after the old native watch is released: an immediate re-subscribe takes the queued window
+  // listeners and cancels their capacity retry wait.
+  let indexResubscribed = false
+  const resubscribeIndexWatcher = (): void => {
+    if (indexResubscribed || !root.indexConsumers.has(LOCAL_PATH_INDEX_CONSUMER_ID)) {
+      return
+    }
+    indexResubscribed = true
+    void subscribeLocalPathIndexWatcher(root.rootPath)
+  }
   scheduleLocalCapacityRetry(
     rootKey,
     root.rootPath,
     root.listeners,
     subscribeLocalWatcher,
     (retry) => {
-      void detached.then(retry, retry)
+      void detached.then(
+        () => {
+          resubscribeIndexWatcher()
+          retry()
+        },
+        () => {
+          resubscribeIndexWatcher()
+          retry()
+        }
+      )
       return () => {}
     }
   )
-  if (root.indexConsumers.has(LOCAL_PATH_INDEX_CONSUMER_ID)) {
-    void subscribeLocalPathIndexWatcher(root.rootPath)
-  }
+  // Why here too: an index-only root has no window listener, so scheduleLocalCapacityRetry never
+  // invokes waitForRetry and the release still has to be awaited.
+  void detached.then(resubscribeIndexWatcher, resubscribeIndexWatcher)
 }
 
 /** A mounted volume can cover the directory an existing native subscription watches. */

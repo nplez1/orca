@@ -44,7 +44,7 @@ export function botToolSettingsRevision(
   return { hostRun: HOST_RUN, digest }
 }
 
-/** What a launch read, from one snapshot, for the chat's later comparisons. */
+/** What Orca's own GitHub App can do on a workspace, as one launch read it. */
 export type BotLaunchedAppIdentity = {
   epoch: number
   installationId: number | null

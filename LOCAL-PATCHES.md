@@ -8285,3 +8285,11 @@ tree before the delta round:
 - `local-create-terminals.ts` restored the setup-runner observation the re-homed `worktree-remote.ts`
   delta carried: a `completionToken` in the sequenced setup, `resolveObservedSetupLaunch` for the
   command/env, and `armWorktreeSetupRunner(setupTerminal.handle, worktreeId, token)` after spawning.
+
+Round-1 minor fixes in the same commit: `command-runner.ts` settles an SSH timeout with the timeout
+message before closing the channel (upstream #84532, so a stalled peer cannot lose the result);
+`filesystem-watcher-local-subscription.ts` re-subscribes the path-index consumer only after the
+detached watch settles; `native-chat-skill-roots.ts` gives a bot-home worker the same folder-skills
+wording as a linked project; the duplicate `PI_CLIPBOARD_OSC52_ENV` WSLENV line and the duplicate
+`bot-tools-revision.ts` doc comment are removed; `agent-status-restart-reannounce.test.ts` pins that a
+`composer_draft` post does not displace the endpoint-watch snapshot or attempted endpoint.

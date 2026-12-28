@@ -297,6 +297,9 @@ function runSshChannelCommand(
 
     timeout = setTimeout(() => {
       timedOut = true
+      // Why before closing: a stalled peer may never acknowledge close, so waiting for its close
+      // event would lose the timeout result to the outer dispatch deadline.
+      settle(null, timeoutMessage(run))
       channel.close()
     }, timeoutMs)
     run.signal?.addEventListener('abort', abort, { once: true })

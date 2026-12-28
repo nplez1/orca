@@ -9,7 +9,14 @@ import {
   startChild,
   startWorkflow
 } from './managed-extensions/agent-status/agent-status-subagent-event-fixtures'
-import { harnessWithEndpoint, restartOrca, WATCH_MS, working } from './agent-status-restart-harness'
+import {
+  ENDPOINT_FILE,
+  endpointFile,
+  harnessWithEndpoint,
+  restartOrca,
+  WATCH_MS,
+  working
+} from './agent-status-restart-harness'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -196,3 +203,34 @@ it.each(['omp', 'prime-agent'] as const)(
     expect(deliveredUrl(harness)).toContain(':5002')
   }
 )
+
+it('keeps the work in flight when a composer draft is posted after it', async () => {
+  let text = ''
+  const listeners = new Set<(data: string) => { consume?: boolean } | undefined>()
+  const ui = {
+    getEditorText: () => text,
+    onTerminalInput: (handler: (data: string) => { consume?: boolean } | undefined) => {
+      listeners.add(handler)
+      return () => listeners.delete(handler)
+    }
+  }
+  const harness = createAgentStatusExtensionHarness({
+    kind: 'pi',
+    env: { ORCA_AGENT_HOOK_ENDPOINT: ENDPOINT_FILE },
+    statSync: () => ({ mtimeMs: 1, size: 100, ino: 1 }),
+    readFileSync: () => endpointFile('5001', 'first')
+  })
+  await harness.callHook('session_start', { reason: 'startup' }, { ui })
+  await harness.callHook('agent_start', {}, working)
+  await vi.advanceTimersByTimeAsync(0)
+  text = 'half typed'
+  listeners.forEach((listener) => listener('x'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(posts(harness).at(-1)).toMatchObject({ hook_event_name: 'composer_draft' })
+
+  restartOrca(harness, '5002', 'second')
+  await vi.advanceTimersByTimeAsync(WATCH_MS)
+
+  // Why: typing is not the pane's working state; the watch must republish the turn still in flight.
+  expect(posts(harness).at(-1)).toMatchObject({ hook_event_name: 'agent_start' })
+})
