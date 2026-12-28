@@ -1,0 +1,371 @@
+{
+  "revision": "d30a1e85817696b717ef51770a61dc940e4b8a46",
+  "tree": "0b9d130ed86a0e714231d26c3e2c76f4b75bbc3e",
+  "base": "c590622bea31ddf024974d781723abed14d79a4b",
+  "upstream": "6e11a969b9e84fd5ab8f0fb09a9bf9254faa5891",
+  "mergeCommit": "269522d52a13958820dbdc7e6bdf6ef268a06917",
+  "reviewer": {
+    "provider": "claude",
+    "alias": "opus",
+    "name": "Opus 5.6",
+    "thinking": "high"
+  },
+  "generatedBy": "node local/release-review-packets.mjs --write",
+  "artifact": {
+    "kind": "remerge-diff",
+    "path": "orca-review/sync-269522d52a13/remerge-diff.patch",
+    "bytes": 145043,
+    "files": 60,
+    "reviewedBytes": 136243,
+    "excluded": {
+      "files": 2,
+      "bytes": 8800,
+      "rules": [
+        {
+          "id": "ratchet-baselines",
+          "covers": ["gate-lint:check:main-sync-fs-ratchet", "gate-lint:check:max-lines-ratchet"],
+          "files": 2,
+          "bytes": 8800,
+          "why": "a list of known offenders; its ratchet fails when the tree grows past it",
+          "residual": "an edit that raises an allowance still passes; the +/- counts show whether a list grew"
+        }
+      ]
+    },
+    "uncovered": []
+  },
+  "note": "1 slice(s) over the remerge diff of 269522d52a1, 136243 of 145043 bytes reviewed (8800 bytes in 2 files left to their verifying checks). Round 1: 0 BLOCKER, 0 SHOULD-FIX, 1 MINOR, 2 NIT. Sweep: 8 fine slice(s) by Opus 5.6, 6 finding(s): 0 BLOCKER, 0 SHOULD-FIX, 3 MINOR, 3 NIT. Adjudication: 1 packet(s) by Opus 5.6, 9 judgment(s) and 0 BLOCKER, 0 SHOULD-FIX, 0 MINOR, 0 NIT the sweep missed. 1 delta round(s) (delta 269522d52a13..d30a1e858176): 0 BLOCKER, 0 SHOULD-FIX, 0 MINOR, 0 NIT. 3/3 slices reported; $10.64 total.",
+  "slices": [
+    {
+      "id": "A",
+      "round": "R1",
+      "scope": "",
+      "files": 58,
+      "bytes": 136243,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 1,
+      "nits": 2,
+      "unresolved": 0,
+      "costUsd": 5.5697342,
+      "coverage": "Read all 58 files' resolution hunks as given in the prompt and compared most of the behavioural ones with the tree at HEAD and, where needed, both merge parents; about a dozen small hunks were judged from the diff alone, and no tests, typecheck, lint or app were run, per the task.",
+      "findings": [
+        {
+          "id": "A-1",
+          "severity": "MINOR",
+          "file": "src/main/rate-limits/providers/claude/claude-oauth-credentials.ts",
+          "summary": "The fork's settings-env login return drops upstream's new `mcpOAuthServers` that was read from the Keychain item.",
+          "status": "open"
+        },
+        {
+          "id": "A-2",
+          "severity": "NIT",
+          "file": "src/renderer/src/components/right-sidebar/checks-panel/presentation/active-content.tsx",
+          "summary": "Upstream's comment about a failed GitLab parent leading the triage strip landed above `shownReviewRow`/`canUnlinkReview` instead of above `shouldShowReviewTriageStrip`.",
+          "status": "open"
+        },
+        {
+          "id": "A-3",
+          "severity": "NIT",
+          "file": "src/renderer/src/components/status-bar/composition/status-bar-provider-visibility.ts",
+          "summary": "The hand-written Mistral Vibe pending and configured checks are redundant now that `mistral-vibe` is in `USAGE_PROVIDER_MANIFEST`.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "id": "adj-1",
+      "round": "adj-1",
+      "scope": "adjudication 1 of 1",
+      "files": 7,
+      "bytes": 37855,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 2.6431022,
+      "coverage": "Read all resolution hunks for the 7 named files, their current text, both parents where a side could have been dropped, and the callers, manifest and MCP listing cache needed to judge each claim; nothing was run, so test and typecheck status is unverified.",
+      "findings": []
+    },
+    {
+      "id": "delta-1",
+      "round": "delta-1",
+      "scope": "delta 269522d52a13..d30a1e858176",
+      "files": 55,
+      "bytes": 137902,
+      "verdict": "reported",
+      "blockers": 0,
+      "shouldFix": 0,
+      "minors": 0,
+      "nits": 0,
+      "unresolved": 0,
+      "costUsd": 2.4261668,
+      "coverage": "Read the whole delta plus the current text of the main touched source files and their direct callers, focusing on the Pi read-only gate, the diff batcher, the orchestration DB open order, the Mistral Vibe wiring, the settings switch layout and the review tooling; no tests were run.",
+      "findings": []
+    }
+  ],
+  "sweep": {
+    "reviewer": {
+      "name": "cheap-tier"
+    },
+    "budgetBytes": 24576,
+    "slices": [
+      {
+        "id": "A",
+        "scope": "config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs, pnpm-lock.yaml, src/main/agent-hooks/installation/scripts/managed-hook-script-path.ts, src/main/ai-vault-search, src/main/antigravity/hook-service-runtime-path.test.ts, src/main/bots/bot-turn-context.ts, src/main/git/repositories/cloning/repo-clone-path.ts",
+        "files": 8,
+        "bytes": 15418,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "B",
+        "scope": "src/main/ipc, src/main/providers/accounts/provider-account-services.ts, src/main/rate-limits/providers/claude/claude-oauth-credentials.ts",
+        "files": 6,
+        "bytes": 15032,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "C",
+        "scope": "src/main/rate-limits/service",
+        "files": 7,
+        "bytes": 21946,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "D",
+        "scope": "src/main/{runtime,startup}, src/renderer/src/components/github-item-dialog/inspect-pull-request/checks-tab-request-details.ts, src/renderer/src/components/pull-request-page/checks/details-request.ts",
+        "files": 11,
+        "bytes": 16114,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": []
+      },
+      {
+        "id": "E",
+        "scope": "src/renderer/src/components/right-sidebar",
+        "files": 3,
+        "bytes": 17610,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 1,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-E-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/right-sidebar/checks-panel/presentation/active-content.tsx",
+            "summary": "The comment explaining shouldShowReviewTriageStrip now sits above shownReviewRow and canUnlinkReview instead of the statement it describes.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "F",
+        "scope": "src/renderer/src/components/settings, src/renderer/src/components/stats/ShareUsageButton.tsx",
+        "files": 4,
+        "bytes": 12331,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 2,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-F-1",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/settings/appearance/appearance-status-bar-search.ts",
+            "summary": "Upstream's appearance-status-bar-deepseek-toggle-search.ts is left unreferenced in the fork tree after the resolution keeps the fork's own deepseek entry in appearance-status-bar-provider-toggles.ts.",
+            "status": "open"
+          },
+          {
+            "id": "S-F-2",
+            "severity": "NIT",
+            "file": "src/renderer/src/components/settings/bots/BotSettingsGroups.tsx",
+            "summary": "The fork's githubActsAs summary now lives inline in the upstream-owned ComputerConnectors JSX instead of alongside the moved connectorSummary in bot-settings-connector-summary.ts.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "G",
+        "scope": "src/renderer/src/components/status-bar, src/renderer/src/lib/work-items/github/github-work-item-source-lookup.ts, src/renderer/src/store",
+        "files": 8,
+        "bytes": 18033,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 2,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-G-1",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/status-bar/composition/status-bar-provider-visibility.ts",
+            "summary": "The resolution keeps upstream's explicit mistralVibePendingForBar block and !isProviderConfigured(providers.mistralVibe) alongside the fork's manifest-driven pendingForBar/every loops, duplicating mistral-vibe handling now that the manifest classifies 'mistral-vibe'.",
+            "status": "open"
+          },
+          {
+            "id": "S-G-2",
+            "severity": "MINOR",
+            "file": "src/renderer/src/components/status-bar/usage/owner-usage-rate-limits.ts",
+            "summary": "The kept comment 'Why not in the manifest: a service-run fact…' and explicit copilotAuthConfigured assignment are stale and redundant because the merged manifest's copilot entry lists copilotAuthConfigured in configuredFlags and usageProviderConfiguredFlagDefaults(partial) already assigns it.",
+            "status": "open"
+          }
+        ]
+      },
+      {
+        "id": "H",
+        "scope": "src/shared",
+        "files": 11,
+        "bytes": 19759,
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 1,
+        "nits": 0,
+        "reviewer": "cheap-tier",
+        "costUsd": null,
+        "unresolved": 0,
+        "findings": [
+          {
+            "id": "S-H-1",
+            "severity": "MINOR",
+            "file": "src/shared/rpc-contract/client-ui/client-ui-status-bar-params.ts",
+            "summary": "The resolved per-provider usage-template schema includes upstream's 'mistral-vibe' but omits the fork's 'fireworks' and 'deepinfra', and the runtime whitelist in src/shared/status-bar/status-bar-usage-format.ts STATUS_BAR_USAGE_PROVIDERS has the same omission.",
+            "status": "open"
+          }
+        ]
+      }
+    ],
+    "costUsd": 0
+  },
+  "adjudication": {
+    "reviewer": {
+      "provider": "claude",
+      "alias": "opus",
+      "name": "Opus 5.6",
+      "thinking": "high"
+    },
+    "slices": [
+      {
+        "id": "adj-1",
+        "verdict": "reported",
+        "blockers": 0,
+        "shouldFix": 0,
+        "minors": 0,
+        "nits": 0,
+        "costUsd": 2.6431022,
+        "judged": 9,
+        "missing": 0
+      }
+    ],
+    "judged": [
+      {
+        "id": "S-E-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "Upstream has the comment directly above shouldShowReviewTriageStrip; in the tree it sits at active-content.tsx:171 above shownReviewRow. Fix: move it down to line 176; no behaviour change.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-F-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "No file imports appearance-status-bar-deepseek-toggle-search.ts, but that was already so at the fork pre-sync tip. No fix: the fork's own deepseek entry covers the toggle and importing both would duplicate the id.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-F-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "The githubActsAs branch is inline in ComputerConnectors and gives the same results as the pre-sync connectorSummary, including Connected winning when a bot has GitHub. No fix: placement only.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-G-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "The manifest's mistral-vibe entry has a credential and no pendingNeedsSetup, so pendingForBar tests the same three conditions and the every() loop repeats the configured check. Fix: delete the explicit block and the extra isProviderConfigured line; no behaviour change.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-G-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "The manifest's copilot configuredFlags include copilotAuthConfigured, so usageProviderConfiguredFlagDefaults already sets the same value and the comment is false. Fix: delete lines 110-111; the lines predate the sync and have no runtime effect.",
+        "by": "adj-1"
+      },
+      {
+        "id": "S-H-1",
+        "real": true,
+        "severity": "NIT",
+        "why": "Both lists omit fireworks and deepinfra, as they did before the sync, but no UI writes byProvider: StatusBarUsageFormatSetting edits only the global template, which still applies to both providers. Fix: add the two keys to both lists.",
+        "by": "adj-1"
+      },
+      {
+        "id": "A-1",
+        "real": true,
+        "severity": "MINOR",
+        "why": "The settings-env return at claude-oauth-credentials.ts:300-303 drops keychain.mcpOAuthServers, which upstream returned when the credentials file is missing, so readSessionOAuthMetadata loses it and Orca probes those servers. Impact is limited because a 401/403 is cached with an infinite TTL and shows the same notice. Fix: return { ...settingsEnv, mcpOAuthServers: keychain.mcpOAuthServers }.",
+        "by": "adj-1"
+      },
+      {
+        "id": "A-2",
+        "real": true,
+        "severity": "NIT",
+        "why": "Same defect as S-E-1: the comment at active-content.tsx:171 describes shouldShowReviewTriageStrip at line 176. Fix: move the comment; no behaviour change.",
+        "by": "adj-1"
+      },
+      {
+        "id": "A-3",
+        "real": true,
+        "severity": "NIT",
+        "why": "Same defect as S-G-1: since cb09e336840 the manifest loops cover mistral-vibe with identical conditions. Fix: delete the hand-written checks; no behaviour change.",
+        "by": "adj-1"
+      }
+    ]
+  },
+  "waiver": null
+}
