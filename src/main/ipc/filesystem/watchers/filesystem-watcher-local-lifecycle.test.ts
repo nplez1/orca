@@ -11,7 +11,8 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('fs/promises', () => ({
+vi.mock('fs/promises', async (importOriginal) => ({
+  ...(await importOriginal()),
   stat: vi.fn()
 }))
 

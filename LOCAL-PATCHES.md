@@ -8195,3 +8195,40 @@ Closed the gate reds the 2026-12-28 sync of upstream `8e1787743aa` left on the r
   `fork-comment-ok:` markers.
 - **Unit selection:** restored the fork-owned `ci-unit-plan.mjs` plus its `discoverUnitFiles` and
   `fullUnitMatrix` exports so the fork's `fork-main-tests.yml` / `fork-release.yml` plan jobs run.
+
+### `local(release)`: the 2026-12-28 sync's unit repair
+
+The first full unit gate on the merged tip failed 292 sync-introduced cases in 83 files. They were
+fixed at the source rather than baselined, and the gate is green at `9adcda6785c` after two follow-ups
+(`fork-read-only-gate.ts` re-mirrored to upstream's current look-around policy hash — shell syntax and
+the `git -c`/unquoted error paths; `filesystem-watcher-local-lifecycle.test.ts`'s `fs/promises` mock now
+spreads the original for the fork's new `realpath` use):
+
+- **PI agent-status:** restored `agent-status-async-subagent-session-source.ts` and wired it into the
+  refactored `agent-status-extension-source.ts`; module-level scheduled-work flush now calls
+  `enqueueStatusPost` (upstream renamed module-level `post`), and the harness composes handler lists per
+  registration; paneless owner claims remain allowed when the owner env marker exists.
+- **Quick-open/file explorer:** the merge had dropped the fork's split path-search modules. Restored
+  `runtime-file-list-state.ts`, `runtime-path-search-request.ts`, `runtime-path-search-scheduler.ts`,
+  `runtime-file-listing-fallback.ts`, `runtime-file-list-derived-state.ts`,
+  `use-runtime-path-search-scheduler-lifecycle.ts` and `quick-open-recent-file-merge.ts`, re-wired
+  `file-actions/quick-open/quick-open-file-list.ts` onto them (upstream host-search/capped behavior
+  layered on top), restored the lazy `node_modules` filtering in the visible-row projection, and trimmed
+  the `runtime-file-client.ts` barrel to the three imports the restored hook uses.
+- **Shared contracts/behaviour restored at the source:** `filesystem-allowed-roots.ts` optional-store
+  tolerance; `orca-hook-vm-recipe-config.ts` `extend`/durations/context-menu items; the fork's printer
+  parameter on `watchChatNews`; Jira rendered-HTML→ADF→Markdown body reads; Jira label-editor `htmlFor`
+  links and detail-state label-delta/comment retention; `bot-skill-folder-scan` `manualOnly`; upstream
+  subagent skill copy; `SessionSearch` schema v9 migration (with fork `subagent_source`) and
+  `sessionSearchHitSnippet` fallback; Muse managed-account classification and the two missing fork
+  `en.json` entries (`managedMuse`, `managedMuseDescription`, `failedToAddComment`); upstream worktree
+  half-delete restore + path-containment checks; own-database Bun/macOS SQLite `-shm` bootstrap in
+  `sync-database.ts` (with its fork sqlite overlay row 6 and main-sync-fs probe back to 1); pre-DDL
+  schema-refusal ordering in `migrate-v58`; `orcad` profile-state WAL reopen; `runtime-electron` still
+  green with the path-index runtime using `getAppEnvironment()` and lazy local-watcher imports.
+- **Ratchets/localization:** the 13 `local/unit-known-red.json` entries whose test files upstream
+  retired were pruned (recorded in `prunedSince`), `tests/tools/unit-gate.test.mjs` keeps its static
+  check intact; `local/upstream-file-comments-baseline.json` re-frozen at 4641 lines (304 entries) for
+  the repaired upstream files; unused-export stale rows pruned and three upstream API exports
+  signed off (`quick-open-capped-local-listing.ts` ×2, `worktree-apfs-clone.ts`); all new relative
+  `src/shared` imports rewritten to `#shared`; 77 quarantined upstream test files remain quarantined.

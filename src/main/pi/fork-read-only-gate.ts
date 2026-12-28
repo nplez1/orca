@@ -238,6 +238,40 @@ function cliPositionalWords(args) {
 // A selector flag, however its part reads: its value may be a pairing credential.
 const SELECTOR_FLAG = new RegExp('--(?:' + GLOBAL_VALUE_FLAGS.join('|') + ')(?![A-Za-z0-9-])')
 
+const BARE_PROGRAM = /^[A-Za-z][A-Za-z0-9._-]*$/
+const LEADING_FLAG = /^(?:--[A-Za-z0-9-]*|-[A-Za-z0-9])/
+
+function readCommands(program) {
+  return Object.hasOwn(READ_COMMANDS, program) ? READ_COMMANDS[program] : undefined
+}
+
+function subcommandWords(rest) {
+  const end = rest.findIndex((word) => !/^[a-z][a-z-]*$/.test(word))
+  return rest.slice(0, Math.min(3, end === -1 ? 3 : end))
+}
+
+function disallowedCommandRefusal(program, rest) {
+  const flag = readCommands(program) && LEADING_FLAG.exec(rest[0] ?? '')?.[0]
+  return notARead(
+    flag
+      ? '"' + program + '" takes its subcommand first ("' + flag + '" isn\\'t allowed before it)'
+      : '"' + [program, ...subcommandWords(rest)].join(' ') + '" isn\\'t a read'
+  )
+}
+
+function unparsedCommandRefusal(command) {
+  const [program, ...rest] = command.split(/[ \\t]+/, 4)
+  const sub = subcommandWords(rest)
+  const couldBeRead =
+    !LEADING_FLAG.test(rest[0] ?? '') &&
+    readCommands(program)?.some((path) =>
+      path.every((word, index) => index >= sub.length || sub[index] === word)
+    )
+  return BARE_PROGRAM.test(program) && !couldBeRead
+    ? disallowedCommandRefusal(program, rest)
+    : shellSyntaxRefusal(command)
+}
+
 function partRefusal(part, shell) {
   const read = part.replace(TRAILING_REDIRECT[shell], '')
   const inner =
@@ -246,7 +280,17 @@ function partRefusal(part, shell) {
       : read
   const parsed = words(inner)
   if (!parsed) {
-    return shellSyntaxRefusal(inner)
+    return unparsedCommandRefusal(inner)
+  }
+  if (parsed.length === 0) {
+    return notARead('an empty command runs nothing')
+  }
+  const [program, ...rest] = parsed.map((word) => word.text)
+  const path = readCommands(program)?.find((candidate) =>
+    candidate.every((word, index) => rest[index] === word)
+  )
+  if (!path) {
+    return disallowedCommandRefusal(program, rest)
   }
   const wordRefusal =
     (shell === 'powershell' ? powerShellWordRefusal(parsed) : null) ??
@@ -256,20 +300,6 @@ function partRefusal(part, shell) {
   if (wordRefusal !== null) {
     return wordRefusal
   }
-  if (parsed.length === 0) {
-    return notARead('an empty command runs nothing')
-  }
-  const [program, ...rest] = parsed.map((word) => word.text)
-  const path = Object.hasOwn(READ_COMMANDS, program)
-    ? READ_COMMANDS[program].find((candidate) =>
-        candidate.every((word, index) => rest[index] === word)
-      )
-    : undefined
-  if (!path) {
-    const end = rest.findIndex((word) => !/^[a-z][a-z-]*$/.test(word))
-    const subcommand = rest.slice(0, Math.min(3, end === -1 ? 3 : end))
-    return notARead('"' + [program, ...subcommand].join(' ') + '" isn\\'t a read')
-  }
   const name = [program, ...path].join(' ')
   const args = rest.slice(path.length)
   const refused = args.find((word) => REFUSED_ARGUMENTS[program]?.(word) === true)
@@ -277,8 +307,8 @@ function partRefusal(part, shell) {
     const label = refused.startsWith('--') ? refused.split('=', 1)[0] : refused
     return notARead('"' + label + '" makes "' + name + '" more than a read')
   }
-  if (name === 'orca bot chats' && cliPositionalWords(args).includes('open')) {
-    return notARead('"orca bot chats open" changes which tabs are open')
+  if (name === 'orca bot chats' && cliPositionalWords(args).some((w) => /^(open|close)$/.test(w))) {
+    return notARead('"orca bot chats open" or "close" changes which tabs are open')
   }
   if (program === 'gh' && !ghStaysOnGitHub(args)) {
     return notARead('"' + name + '" may only read github.com, without --web')

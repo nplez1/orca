@@ -162,7 +162,7 @@ const OTHER_READS = [
 
 const POLICY_FILE = fileURLToPath(new URL('../bots/bot-look-around-policy.ts', import.meta.url))
 const SHELL_SYNTAX_FILE = fileURLToPath(
-  new URL('../bots/bot-look-around-shell-syntax.ts', import.meta.url)
+  new URL('../bots/look-around/bot-look-around-shell-syntax.ts', import.meta.url)
 )
 
 /** The policy text the extension mirrors: the syntax rules it holds a command to, then the tables, the
@@ -184,7 +184,7 @@ function mirroredPolicy(): string {
  * removed, or a refused argument added, after a security report would leave the extension's copy
  * loose while every case above still agreed.
  */
-const MIRRORED_POLICY_SHA256 = '01a4a0e0d90fc75e8bcd570f12a97cf4761665cb8b62ac21d0a1caa19c5f032d'
+const MIRRORED_POLICY_SHA256 = 'fcd9185ae1bcacd2ffd2286847fc033e40f03f946881feed54c5bacfc28b7649'
 
 describe('the look-around gate Pi loads', () => {
   it('pins the policy text it mirrors', () => {
