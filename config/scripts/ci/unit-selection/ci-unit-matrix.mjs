@@ -1,7 +1,7 @@
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const FULL_SHARD_COUNT = 32
+export const FULL_SHARD_COUNT = 32
 
 function fullUnitMatrix(requestedCount = String(FULL_SHARD_COUNT)) {
   if (!/^([2-9]|[1-3][0-9]|40)$/.test(requestedCount)) {

@@ -337,8 +337,8 @@ export async function resolveLocalGitUsername(
         (storeOrAccount as
           | OptionalStorePartsPick<{ projects: 'setResolvedRepoGitUsername' }>
           | undefined)
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: callers pass a gh account binding exactly when repo is a string.
   const account =
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: callers pass a gh account binding exactly when repo is a string.
     typeof repo === 'string' ? (storeOrAccount as GhAccountBinding | undefined) : undefined
   const { username, authoritative } = await resolveLocalGitUsernameDetailed(
     repoPath,
