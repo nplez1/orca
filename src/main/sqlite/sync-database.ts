@@ -36,7 +36,7 @@ const STATEMENT_CACHE_LIMIT = 256
 const SHRINK_MEMORY_PRAGMA = /^\s*shrink_memory\b/i
 const SCHEMA_CHANGING_SQL = /\b(?:ALTER|CREATE|DROP|REINDEX|VACUUM|ATTACH|DETACH)\b/i
 
-/** CANTOPEN (14) with the database proven present means the WAL index companions are unavailable. */
+/** fork-comment-ok: CANTOPEN (14) with the database proven present means the WAL index companions are unavailable. */
 function sqliteCantOpenError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return false
