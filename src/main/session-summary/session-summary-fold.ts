@@ -269,16 +269,14 @@ export async function foldSessionSummaryEvents(args: {
         lastApplied -= 1
       }
     }
-    if (lastApplied === -1) {
-      // Nothing before the failure settled. Why that is not always a failure: a slice that is merely
-      // failing — not yet at its third fold — must still record the gap, or the brief reads as
-      // current and the retry never happens on an idle session. Only a fold where *nothing* settled
-      // is a brain that is not working, and that has to stay visible.
-      if (freshRanges.size === 0) {
-        const reason = firstRejectionReason(outcomes) ?? new Error('fold produced no chunks')
-        foldController.abort(reason)
-        throw reason
-      }
+    // Nothing before the failure settled. Why that is not always a failure: a slice that is merely
+    // failing — not yet at its third fold — must still record the gap, or the brief reads as
+    // current and the retry never happens on an idle session. Only a fold where *nothing* settled
+    // is a brain that is not working, and that has to stay visible.
+    if (lastApplied === -1 && freshRanges.size === 0) {
+      const reason = firstRejectionReason(outcomes) ?? new Error('fold produced no chunks')
+      foldController.abort(reason)
+      throw reason
     }
 
     const deltas = outcomes.slice(0, lastApplied + 1).map((entry) => {

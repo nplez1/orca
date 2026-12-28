@@ -19,12 +19,9 @@ vi.mock('sonner', () => ({
   }
 }))
 
-vi.mock(
-  '@/components/sidebar/workspace-creation/base-ref-update/worktree-base-fallback-notice',
-  () => ({
-    requestWorktreeBaseFallbackNotice: vi.fn()
-  })
-)
+vi.mock('@/store/slices/worktrees/create/worktree-base-fallback-notice', () => ({
+  requestWorktreeBaseFallbackNotice: vi.fn()
+}))
 
 beforeEach(resetWorktreeSliceModuleMemory)
 

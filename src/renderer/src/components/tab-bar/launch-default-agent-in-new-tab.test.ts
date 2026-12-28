@@ -13,7 +13,7 @@ vi.mock('@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-host-agents.
 vi.mock('../../../../shared/identifiers/non-secure-context-uuid', () => ({
   createNonSecureContextUuid: () => 'req-1'
 }))
-vi.mock('@/components/native-chat/composer/focus/native-chat-composer-focus-intent.ts', () => ({
+vi.mock('@/lib/text-input/focus/native-chat-composer-focus-intent', () => ({
   captureNativeChatComposerFocusIntent: () => ({ kind: 'none' })
 }))
 vi.mock('sonner', () => ({ toast: { error: toastError } }))

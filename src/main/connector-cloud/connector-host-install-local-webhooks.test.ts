@@ -15,11 +15,11 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { installConnectorHost, type ConnectorHost } from './connector-host-install'
 
 vi.mock('./connector-cloud-install', () => ({ createConnectorCloud: () => null }))
-vi.mock('../bots/bot-access-request-watch', () => ({
+vi.mock('../bots/access/bot-access-request-watch', () => ({
   botAccessSeenFile: () => '',
   createBotAccessRequestWatch: () => ({ start: () => () => {} })
 }))
-vi.mock('../bots/bot-access-host', () => ({ botAccessHost: () => ({}) }))
+vi.mock('../bots/access/bot-access-host', () => ({ botAccessHost: () => ({}) }))
 vi.mock('./bot-avatar-sync', () => ({
   BotAvatarSync: class {
     changed = () => {}

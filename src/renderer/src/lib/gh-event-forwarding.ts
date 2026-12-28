@@ -21,10 +21,11 @@ const SET_TIMEOUT_MS = 180_000
 function saysNoRoute(error: unknown): boolean {
   // The host's code, not its wording: a host without the method answers `method_not_found`, and one
   // that refuses the caller answers `forbidden` — neither is a failure this row can say anything about.
-  if (error instanceof RuntimeRpcCallError) {
-    if (error.code === 'method_not_found' || error.code === 'forbidden') {
-      return true
-    }
+  if (
+    error instanceof RuntimeRpcCallError &&
+    (error.code === 'method_not_found' || error.code === 'forbidden')
+  ) {
+    return true
   }
   const message = error instanceof Error ? error.message : ''
   return (

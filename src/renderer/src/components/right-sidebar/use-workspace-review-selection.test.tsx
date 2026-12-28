@@ -39,7 +39,7 @@ vi.mock('@/runtime/rpc/environment-revisions/runtime-environment-revision.ts', (
   getRuntimeEnvironmentRevision: () => 0
 }))
 
-vi.mock('../sidebar/workspace-card/review/workspace-reference-review-source.ts', () => ({
+vi.mock('@/lib/workspace/references/workspace-reference-review-source', () => ({
   canReadWorkspaceReferenceReview: () => true
 }))
 

@@ -59,7 +59,7 @@ vi.mock('./workspace-card/activity/use-worktree-activity-status.ts', () => ({
   useWorktreeActivityStatus: () => 'active'
 }))
 
-vi.mock('./workspace-actions/sleep/use-worktree-sleep-state.ts', () => ({
+vi.mock('@/lib/workspace/sleep/use-worktree-sleep-state', () => ({
   useIsSleepingWorktree: () => false
 }))
 

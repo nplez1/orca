@@ -26,7 +26,7 @@ vi.mock('./github-app-credentials', () => ({
 
 // The per-bot config is written under the bots root; a test must not touch the real one.
 const root = mkdtempSync(join(tmpdir(), 'orca-bot-gitconfig-'))
-vi.mock('../../bots/bot-home', () => ({ botsRootFolder: () => root }))
+vi.mock('../../bots/workspaces/bot-home', () => ({ botsRootFolder: () => root }))
 
 const { appBoundBotGitEnv, isAppBoundGitRepo } = await import('./github-app-bound-repo-git')
 const { APP_BOUND_GIT_ENV_MARKER } = await import('./github-app-git-credential-env')

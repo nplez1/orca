@@ -135,7 +135,7 @@ test('counts non-blank, non-comment lines, as the oxlint rule does', () => {
 
 // Why assembled: the max-lines ratchet reads source text, so a contiguous disable directive in a
 // fixture is counted as a new exemption for this file and fails the changed-code gate.
-const MAX_LINES_DISABLE = '/* eslint' + '-disable max-lines'
+const MAX_LINES_DISABLE = ['/* eslint', '-disable max-lines'].join('')
 
 test('writes the header once, above a shebang and never twice', () => {
   const header = exemptionHeader('upstream-owned and at its budget.')

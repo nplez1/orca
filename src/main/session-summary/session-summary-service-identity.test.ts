@@ -315,7 +315,7 @@ describe('SessionSummaryService unavailable reason', () => {
       store,
       readEvents: async () => null,
       getAgentStatusEntry: () => undefined,
-      canReadTranscript: canReadTranscript,
+      canReadTranscript,
       createBrain: () => ({ complete: async () => '{}' }),
       now: () => 1000
     })

@@ -32,14 +32,14 @@ vi.mock('@/runtime/hosted-terminals/mounted-surfaces/mounted-terminal-tab-regist
   findRegisteredTerminalTab: mocks.findRegisteredTerminalTab,
   focusRuntimeTerminalSurface: mocks.focusRuntimeTerminalSurface
 }))
-vi.mock('@/components/terminal-pane/chat/native-chat-covered-pane.ts', () => ({
+vi.mock('@/lib/pane-manager/pane-focus/native-chat-covered-pane', () => ({
   paneIsCoveredByNativeChat: mocks.paneIsCoveredByNativeChat,
   focusNativeChatCover: vi.fn(() => false)
 }))
-vi.mock('@/components/native-chat/composer/focus/native-chat-composer-focus-intent.ts', () => ({
+vi.mock('@/lib/text-input/focus/native-chat-composer-focus-intent', () => ({
   requestNativeChatComposerFocus: mocks.requestNativeChatComposerFocus
 }))
-vi.mock('@/components/terminal-pane/input/ime/terminal-ime-input-context-refresh.ts', () => ({
+vi.mock('@/lib/text-input/ime/terminal-ime-input-context-refresh', () => ({
   refreshTerminalImeInputContext: mocks.refreshTerminalImeInputContext
 }))
 

@@ -44,7 +44,7 @@ export function enablesNewTuiAgents(
 
 /** Every local workspace, named the way a runtime context resolves it. */
 function localWorkspaceIds(state: WorkspaceRecordState): string[] {
-  const worktrees = Object.values(selectWorktreesByRepo(state)).flatMap((perRepo) => perRepo)
+  const worktrees = Object.values(selectWorktreesByRepo(state)).flat()
   return [
     ...worktrees.map((worktree) => worktree.id),
     // Why the key: a folder workspace answers to `folder:<id>`, and a bare id resolves as none.

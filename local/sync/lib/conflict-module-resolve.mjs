@@ -107,10 +107,13 @@ const isTypeOnly = (node) =>
 export function modulePaths(sf) {
   const found = new Map()
   const take = (node, kind) => {
-    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
-      if (isPathSpecifier(node.text) && !found.has(`${kind}\u0000${node.text}`)) {
-        found.set(`${kind}\u0000${node.text}`, { specifier: node.text, kind })
-      }
+    if (
+      node &&
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      isPathSpecifier(node.text) &&
+      !found.has(`${kind}\u0000${node.text}`)
+    ) {
+      found.set(`${kind}\u0000${node.text}`, { specifier: node.text, kind })
     }
   }
   const visit = (node) => {

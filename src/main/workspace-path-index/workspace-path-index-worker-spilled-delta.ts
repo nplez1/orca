@@ -131,11 +131,10 @@ export async function applyWorkspacePathIndexSpilledDelta(
     for (const [path, mutation] of mutations) {
       if (
         (mutation.kind === 'add' || mutation.kind === 'upsert') &&
-        mutation.sequence > deletedPrefixes.latestSequence(path)
+        mutation.sequence > deletedPrefixes.latestSequence(path) &&
+        !(await spillRuns.addFlags('all', path, mutation.flags))
       ) {
-        if (!(await spillRuns.addFlags('all', path, mutation.flags))) {
-          throw new Error('Spilled delta exceeded its build-run budget')
-        }
+        throw new Error('Spilled delta exceeded its build-run budget')
       }
     }
     const metadata: WorkspacePathCatalogMetadata = {

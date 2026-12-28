@@ -24,7 +24,7 @@ vi.mock('@/lib/editor/file-operations/execute-open-editor-path-move', () => {
 vi.mock('@/runtime/files/metadata/runtime-file-metadata-client', () => ({
   runtimePathExists: async (_context: unknown, path: string) => host.existing.has(path)
 }))
-vi.mock('../navigation/file-explorer-operation-owner', () => ({
+vi.mock('@/lib/files/explorer/file-explorer-operation-owner', () => ({
   captureFileExplorerOperationGuard: () => ({
     route: { target: { kind: 'local' } },
     assertCurrent: () => ({})

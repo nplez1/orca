@@ -44,9 +44,9 @@ const pathIndexMock = vi.hoisted(() => {
 })
 
 vi.mock('electron', async () => (await import('./testing/filesystem-test-harness')).electronMock)
-vi.mock('./search/filesystem-list-files', () => listFilesMock)
-vi.mock('./search/filesystem-search-file-paths', () => pathSearchMock)
-vi.mock('./access/filesystem-auth.ts', async (importOriginal) => ({
+vi.mock('../../filesystem/search/filesystem-list-files', () => listFilesMock)
+vi.mock('../../filesystem/search/filesystem-search-file-paths', () => pathSearchMock)
+vi.mock('../../filesystem/access/filesystem-auth', async (importOriginal) => ({
   ...(await importOriginal<typeof FilesystemAuth>()),
   resolveAuthorizedPath: authMock.resolveAuthorizedPath
 }))

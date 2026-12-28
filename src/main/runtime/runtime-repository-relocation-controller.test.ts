@@ -14,8 +14,10 @@ import { runProcessSync } from '@orca/process-host'
 import type { Repo } from '../../shared/repository/repo-types'
 import { RuntimeRepositoryRelocationController } from './runtime-repository-relocation-controller'
 
-vi.mock('../ipc/filesystem/access/filesystem-auth.ts', () => ({ invalidateAuthorizedRootsCache: vi.fn() }))
-vi.mock('../workspaces/creation/worktree-root-preparation.ts', () => ({ prepareLocalWorktreeRootForRepo: vi.fn() }))
+vi.mock('../filesystem/access/filesystem-auth', () => ({ invalidateAuthorizedRootsCache: vi.fn() }))
+vi.mock('../workspaces/creation/worktree-root-preparation.ts', () => ({
+  prepareLocalWorktreeRootForRepo: vi.fn()
+}))
 
 let root: string
 

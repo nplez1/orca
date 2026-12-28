@@ -198,7 +198,7 @@ describe('GithubLinkedIssuePane', () => {
     render(
       <TooltipProvider delayDuration={0}>
         <GithubLinkedIssuePane
-          worktree={{ ...worktree, repoId: 'repo-remote', linkedWorkItem: linkedWorkItem }}
+          worktree={{ ...worktree, repoId: 'repo-remote', linkedWorkItem }}
           linkedIssue={linkedIssue}
           sourceContext={null}
         />
@@ -254,7 +254,7 @@ describe('GithubLinkedIssuePane', () => {
     render(
       <TooltipProvider delayDuration={0}>
         <GithubLinkedIssuePane
-          worktree={{ ...worktree, linkedWorkItem: linkedWorkItem }}
+          worktree={{ ...worktree, linkedWorkItem }}
           linkedIssue={linkedIssue}
           sourceContext={null}
         />
@@ -282,7 +282,7 @@ describe('GithubLinkedIssuePane', () => {
     render(
       <TooltipProvider delayDuration={0}>
         <GithubLinkedIssuePane
-          worktree={{ ...worktree, repoId: 'repo-remote', linkedWorkItem: linkedWorkItem }}
+          worktree={{ ...worktree, repoId: 'repo-remote', linkedWorkItem }}
           linkedIssue={linkedIssue}
           sourceContext={{
             kind: 'task-source',
@@ -323,7 +323,7 @@ describe('GithubLinkedIssuePane', () => {
     render(
       <TooltipProvider delayDuration={0}>
         <GithubLinkedIssuePane
-          worktree={{ ...worktree, repoId: 'repo-remote', linkedWorkItem: linkedWorkItem }}
+          worktree={{ ...worktree, repoId: 'repo-remote', linkedWorkItem }}
           linkedIssue={linkedIssue}
           sourceContext={sourceContext}
         />

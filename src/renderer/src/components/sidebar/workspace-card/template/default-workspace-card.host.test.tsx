@@ -62,7 +62,7 @@ vi.mock('@/components/ui/tooltip', () => ({
 vi.mock('../activity/use-worktree-activity-status', () => ({
   useWorktreeActivityStatus: () => 'active'
 }))
-vi.mock('../../workspace-actions/sleep/use-worktree-sleep-state', () => ({
+vi.mock('@/lib/workspace/sleep/use-worktree-sleep-state', () => ({
   useIsSleepingWorktree: () => false,
   // The status slot reads the selector through one shallow subscription, not the hook.
   selectIsSleepingWorktree: () => false

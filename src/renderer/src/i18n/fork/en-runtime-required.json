@@ -20,7 +20,9 @@
           "foreignColumnRefusedDescription_one": "This workspace lives on {{host}}.",
           "foreignColumnRefusedDescription_other": "These {{count}} workspaces live on {{host}}.",
           "foreignColumnRefusedOtherHosts_one": "This workspace lives on another host.",
-          "foreignColumnRefusedOtherHosts_other": "These {{count}} workspaces live on other hosts."
+          "foreignColumnRefusedOtherHosts_other": "These {{count}} workspaces live on other hosts.",
+          "statusDropPartiallyRefused": "Some workspaces cannot use a status from another host.",
+          "statusDropRefused": "This status belongs to a different host."
         }
       },
       "status": {

@@ -41,19 +41,9 @@
           }
         },
         "appearance": {
-          "search": {
-            "931c53cd16": null,
-            "20e7d30150": null,
-            "40c10c4deb": null,
-            "c29089716e": null
-          }
+          "search": {}
         },
-        "WorkspaceDirectorySetting": {
-          "1a2b3c4d5e": null,
-          "2b3c4d5e6f": null,
-          "3c4d5e6f7a": null,
-          "4d5e6f7a8b": null
-        },
+        "WorkspaceDirectorySetting": {},
         "CliSection": {
           "installDescription": {
             "darwin": null,

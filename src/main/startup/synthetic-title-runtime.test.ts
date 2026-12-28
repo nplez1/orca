@@ -11,7 +11,7 @@ const hooks = vi.hoisted(() => {
 })
 const titles = vi.hoisted(() => new Map<string, string>())
 
-vi.mock('../ipc/pty/pane/key-state', () => ({
+vi.mock('../pty/pane/key-state', () => ({
   registerPaneKeyTeardownListener: vi.fn(),
   getPtyIdForPaneKey: (paneKey: string) => (paneKey === 'pane-1' ? 'pty-1' : null)
 }))

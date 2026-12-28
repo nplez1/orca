@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('./ssh/targets/ssh-target-registry', () => ({
   getSshConnectionManager: mocks.getSshConnectionManager
 }))
-vi.mock('./ipc/runtime-environments/connections/runtime-environment-request-connections', () => ({
+vi.mock('./runtime/environments/connections/runtime-environment-request-connections', () => ({
   getRuntimeEnvironmentStatusSnapshots: mocks.getRuntimeEnvironmentStatusSnapshots
 }))
 vi.mock('./ipc/ephemeral-vm/ephemeral-vm-recipe-context', () => ({

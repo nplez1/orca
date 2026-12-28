@@ -11,8 +11,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Repo } from '../../shared/repository/repo-types'
 import { RuntimeRepositoryRelocationController } from './runtime-repository-relocation-controller'
 
-vi.mock('../ipc/filesystem/access/filesystem-auth.ts', () => ({ invalidateAuthorizedRootsCache: vi.fn() }))
-vi.mock('../workspaces/creation/worktree-root-preparation.ts', () => ({ prepareLocalWorktreeRootForRepo: vi.fn() }))
+vi.mock('../filesystem/access/filesystem-auth', () => ({ invalidateAuthorizedRootsCache: vi.fn() }))
+vi.mock('../workspaces/creation/worktree-root-preparation.ts', () => ({
+  prepareLocalWorktreeRootForRepo: vi.fn()
+}))
 
 const branchReads = vi.hoisted(() => {
   const calls: (string | null | undefined)[][] = []

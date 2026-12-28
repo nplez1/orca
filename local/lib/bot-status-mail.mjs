@@ -141,10 +141,11 @@ export function setLineProblems({
       problems.push('an option has an empty label')
     }
   }
-  if (recommended !== null) {
-    if (!Number.isInteger(recommended) || recommended < 1 || recommended > options.length) {
-      problems.push(`--recommended ${String(recommended)} names no option (1..${options.length})`)
-    }
+  if (
+    recommended !== null &&
+    (!Number.isInteger(recommended) || recommended < 1 || recommended > options.length)
+  ) {
+    problems.push(`--recommended ${String(recommended)} names no option (1..${options.length})`)
   }
   return problems
 }

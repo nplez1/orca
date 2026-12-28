@@ -417,7 +417,7 @@ export function judgeOverlap({
       repo: pull.repo ?? forkBase.repo,
       headRefName: pull.headRefName ?? '',
       baseRefName: pull.baseRefName ?? '',
-      basis: basis
+      basis
     }
     if (!onForkLine) {
       // Why every overlapping file fails here: this base carries no local patch, so the branch's diff

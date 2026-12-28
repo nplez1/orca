@@ -201,13 +201,9 @@ export function parseArgs(argv) {
     if (name === 'section' && !SECTIONS.includes(String(value))) {
       throw new Error(`--section takes one of ${SECTIONS.join(', ')}, got "${String(value)}"`)
     }
-    if (name === 'since') {
-      // Why strict: Date.parse accepts "Nov 20, 2026", and `--created` would then receive `>=Nov 20, 20`.
-      if (!ISO_INSTANT.test(String(value))) {
-        throw new Error(
-          `--since takes an ISO 8601 timestamp with an offset, got "${String(value)}"`
-        )
-      }
+    // Why strict: Date.parse accepts "Nov 20, 2026", and `--created` would then receive `>=Nov 20, 20`.
+    if (name === 'since' && !ISO_INSTANT.test(String(value))) {
+      throw new Error(`--since takes an ISO 8601 timestamp with an offset, got "${String(value)}"`)
     }
     if (REPEATABLE.has(name)) {
       options[name].push(String(value))

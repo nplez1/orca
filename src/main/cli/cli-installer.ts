@@ -162,7 +162,7 @@ export class CliInstaller {
     } else if (
       isWindowsPackagedBundledCommand(this.environment, status.commandPath, status.launcherPath)
     ) {
-      // Why: packaged Windows already ships resources/bin/orca.exe; registration only owns the PATH entry.
+      // Why: packaged Windows already ships resources/bin/orca-np.exe; registration only owns the PATH entry.
     } else {
       await mkdir(dirname(status.commandPath), { recursive: true })
       await writeFile(status.commandPath, buildWindowsForwarder(status.launcherPath), 'utf8')

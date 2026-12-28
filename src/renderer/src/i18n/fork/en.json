@@ -462,7 +462,10 @@
                   "c0227ee68e": "(checked out)"
                 }
               },
-              "content": {},
+              "content": {
+                "openGitHubPrBeforeResolvingComments": "Open a GitHub PR before sending comments to an agent.",
+                "openGitLabMrBeforeResolvingComments": "Open a GitLab MR before sending comments to an agent."
+              },
               "review": {
                 "verdicts": {
                   "0bf5a253a984": "Changes requested",
@@ -784,16 +787,7 @@
           "transcript": "transcript"
         },
         "appearance": {
-          "search": {
-            "9dc15020d7": "Claude Usage",
-            "54b1acf24f": "Codex Usage",
-            "bc046e7899": "OpenCode Go Usage",
-            "3a6c028ea8": "Kimi Usage",
-            "931c53cd16": null,
-            "20e7d30150": null,
-            "40c10c4deb": null,
-            "c29089716e": null
-          }
+          "search": {}
         },
         "experimental": {
           "search": {
@@ -901,10 +895,7 @@
         },
         "WorkspaceDirectorySetting": {
           "remoteCaption": "The workspace folder on {{value0}}, as that machine spells it. It is never this computer’s path.",
-          "1a2b3c4d5e": null,
-          "2b3c4d5e6f": null,
-          "3c4d5e6f7a": null,
-          "4d5e6f7a8b": null
+          "5e6f7a8b9c": "Reset"
         },
         "RepoRootSetting": {
           "title": "Repository root folder",
@@ -1577,23 +1568,13 @@
     },
     "appearance": {
       "search": {
-        "aiCreditsKeyword": "ai credits",
         "balanceKeyword": "balance",
-        "cnyKeyword": "cny",
-        "copilotDescription": "Show your GitHub Copilot AI credit usage in the status bar.",
-        "copilotKeyword": "copilot",
-        "copilotTitle": "GitHub Copilot Usage",
         "creditsKeyword": "credits",
-        "deepseekDescription": "Show your DeepSeek account balance in the status bar.",
-        "deepseekKeyword": "deepseek",
-        "deepseekTitle": "DeepSeek Balance",
         "fireworksAiKeyword": "fireworks.ai",
         "fireworksDescription": "Show your Fireworks.ai rated spend in the status bar.",
         "fireworksKeyword": "fireworks",
         "fireworksTitle": "Fireworks.ai Spend",
-        "githubKeyword": "github",
         "spendKeyword": "spend",
-        "tokenKeyword": "token",
         "deepinfraTitle": "DeepInfra Balance",
         "deepinfraDescription": "Show your remaining DeepInfra credit balance in the status bar.",
         "deepinfraKeyword": "deepinfra",
