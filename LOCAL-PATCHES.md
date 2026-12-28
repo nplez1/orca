@@ -4079,7 +4079,8 @@ section stays readable. `tests/tools/fork-process-docs.test.mjs` holds the three
 
 - **2026-12-28 — merge of upstream `8e1787743aa` (6,723 commits) into the release line, from
   `842c3763ff7`** (merge base `6e11a969b9e`, rollback tag `archive/pre-sync-842c3763ff`, merge commit
-  `93cb9d0b16a`, repairs `d548a67f68d`, `9f51dd48e2d`, `6a43f8e6afd`, `713e328b55d`). **797
+  `93cb9d0b16a`, repairs `d548a67f68d`, `9f51dd48e2d`, `6a43f8e6afd`, `713e328b55d`,
+  `9cd872fb719`, `20b1737136b`). **797
   conflicted paths** — `both-rewrote 369, modify/delete 199, union 176, rename-replay 26,
   duplicate-tail 14, duplicate-members 8, both-deleted 5`. Resolved in tiers: **68 paths proved** by
   `conflicts.mjs --apply-proven`; **89 upstream-deleted test files taken as deletions** (87

@@ -5,7 +5,20 @@
 name; where an older entry reads oddly for the topology it was written in (a `main` that mirrored
 upstream), the date on it is the explanation. `upstream/main` has always meant upstream's.
 
-Last updated **2026-12-21** — `main` merged upstream main @ `6e11a969b9e` (348 commits) from
+Last updated **2026-12-28** — `main` merged upstream main @ `8e1787743aa` (6,723 commits) from
+`842c3763ff7` (merge base `6e11a969b9e`, rollback tag `archive/pre-sync-842c3763ff`, merge
+`93cb9d0b16a`, repairs `d548a67f68d`, `9f51dd48e2d`, `6a43f8e6afd`, `713e328b55d`, `9cd872fb719`,
+`20b1737136b`). **797 conflicted paths** — `both-rewrote 369, modify/delete 199, union 176,
+rename-replay 26, duplicate-tail 14, duplicate-members 8, both-deleted 5` — resolved as 68 proved
+paths, 89 upstream-deleted test files taken as deletions, `package.json` + lockfile centrally, 44
+resolver batches and 5 re-home passes. Upstream retired the dashboard-popout family and split
+several subsystems; the fork's deltas were re-homed onto the new parts. `pnpm tc`, all ratchets,
+`node local/gate-lint.mjs` and `post-sync.mjs` are green on the merged tip; the early Linux lane is
+dispatched on it. Decisions are in [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md)
+§ "2026-12-28 sync", the narrative in [LOCAL-PATCHES.md](./LOCAL-PATCHES.md) § Sync log. Every local
+PR branch sits on a pre-sync base and needs its own catch-up before it can be opened.
+
+Previous — **2026-12-21** — `main` merged upstream main @ `6e11a969b9e` (348 commits) from
 `c590622bea3` (merge base `3ab02a344c`, rollback tag `archive/pre-sync-c590622bea`, merge
 `269522d52a1`, repair `cb09e336840`). **53 conflicted paths** — `both-rewrote 26, union 21,
 rename-replay 5, duplicate-tail 1` — with no `package.json` conflict and one upstream rename
