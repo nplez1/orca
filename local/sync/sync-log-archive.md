@@ -6,6 +6,49 @@ three most recent inline so that section stays readable. Same text and same orde
 Entries dated before the 2026-11-09 rename have been rewritten to say `main`; where one reads oddly
 for the topology it was written in (a `main` that mirrored upstream), its date is the explanation.
 
+- **2026-11-27 — merge of upstream `27a700fd8d6` (441 commits) into the release line, from
+  `e8321ad760`** (merge base `3e227259249`, rollback tag `archive/pre-sync-e8321ad760`). **98
+  conflicted paths** — `both-rewrote 60, union 28, duplicate-tail 3, modify/delete 3, rename-replay 3,
+  duplicate-members 1` — with **no** `package.json` or lockfile conflict and no upstream rename in the
+  range (checked at `-M50%`; the two hits at `-M20%` are unrelated files). Resolved in eight area
+  batches of ≤20 paths. The three `modify/delete` paths were settled from `expected-deletions.json`
+  rather than by a human: they stay deleted and the manifest was re-bound to the new upstream blobs.
+  Decisions are in [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md) § 2026-11-27.
+  What a reviewer will want first:
+
+  - **The one feature upstream removed was a safety fix.** `289e3c029e2` stopped reading Antigravity
+    usage because the fetcher ran the user's `agy` outside ACP, and headless `agy` runs have been
+    reported to get Google accounts flagged. The fork accepts the retirement instead of restoring the
+    fetcher it shipped in `np.62`: `antigravityAccounts: []` still publishes for older clients, the
+    chat/ACP provider and its accounts section are untouched, and
+    `src/main/antigravity/native-account-store.ts` now classifies in `NON_USAGE_CREDENTIAL_STORES`
+    because it is an account store, not a usage store.
+  - **The dashboard pop-out trio stays deleted.** Upstream's whole delta on the three files was 8
+    insertions, nothing outside the deleted set imports them, and the close-shortcut hook — upstream's
+    own file at the pinned base — went with them and carries its own `expected-deletion` row.
+  - **A re-export was the bug, not the retry.** `jira-api-error.ts` re-exported the class that
+    `authenticated-request.ts` declares, so a test mocking the request layer erased `JiraApiError`
+    itself and upstream's new unbounded-JQL cases threw on every `instanceof` and every construction.
+    The class is declared in `jira-api-error.ts` now. The machinery itself was re-homed onto the fork's
+    read path (`jira-issue-page-reads.ts`), and the **paged** path is still unguarded against unbounded
+    JQL — a named follow-up, not a sync repair.
+  - **The Claude monitor policy narrowed to background shells.** The fork's `local(agents)` demotion
+    applied to every running non-agent task; a monitor is its own kind, and the fork's own #284 already
+    grants monitoring to pi watch loops, so a monitor now keeps upstream's `workingMode: 'monitoring'`
+    and its agent time. `LOCAL-PATCHES.md` § `local(agents)` was corrected to match.
+  - **The order that saved a release dispatch:** the early Linux lane ran before the release gates and
+    found three shards red on tests the Mac gate cannot see. All three were fixed, not classified.
+  - **Baselines moved, each with its reason.** Five upstream-owned files the union pushed past the
+    300/400-line budget were exempted with `local/max-lines-exemption.mjs` rather than split; the
+    identity sweep's report-only baseline was re-frozen at 551 after `--fix` rewrote five `.orca`
+    literals; the deleted-fork-tests baseline was re-bound to `27a700fd8d`..`e8321ad760` and records two
+    fork cases whose only subject was the retired Antigravity enable gate; `expected-deletions.json`
+    gained the seven `USAGE_PROVIDER_MANIFEST.antigravity.*` symbols and two dead renderer constants; and the fork-comment ratchet was
+    pruned to **4817/4817** after its rationale was moved out of upstream-owned files into the ledger
+    and § Fork comment rationale below.
+  - **Opened clean:** `pnpm tc` was green on the merged tip, `post-sync.mjs` passed 16 of 18 rows with
+    2 info, and `check:code-quality:changed` reported 0 findings across 2,982 changed files.
+
 - **2026-11-24 — merge of upstream `7daf01d99f3` (1,350 commits) into the release line, from
   `cc4fefcbaad`** (merge base `0c6207e3d7`, rollback tag `archive/pre-sync-cc4fefcbaa`, merge commit
   `a8c508f5fb7`). **323 conflicted paths** —

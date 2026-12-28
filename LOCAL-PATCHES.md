@@ -4077,6 +4077,53 @@ pnpm run sync:localization-runtime-catalog
 [local/sync/sync-log-archive.md](./local/sync/sync-log-archive.md), newest first, so this
 section stays readable. `tests/tools/fork-process-docs.test.mjs` holds the three-entry rule.
 
+- **2026-12-28 — merge of upstream `8e1787743aa` (6,723 commits) into the release line, from
+  `842c3763ff7`** (merge base `6e11a969b9e`, rollback tag `archive/pre-sync-842c3763ff`, merge commit
+  `93cb9d0b16a`, repairs `d548a67f68d`, `9f51dd48e2d`, `6a43f8e6afd`, `713e328b55d`). **797
+  conflicted paths** — `both-rewrote 369, modify/delete 199, union 176, rename-replay 26,
+  duplicate-tail 14, duplicate-members 8, both-deleted 5`. Resolved in tiers: **68 paths proved** by
+  `conflicts.mjs --apply-proven`; **89 upstream-deleted test files taken as deletions** (87
+  fork-modified files and 41 fork-added cases recorded in
+  `local/sync/upstream-deleted-fork-tests-baseline.json`); `package.json` resolved centrally
+  (upstream's file + the fork's rows) and `pnpm-lock.yaml` regenerated from the merged manifest; 5
+  fork-added files restaged at upstream's renamed paths; **44 resolver batches of ≤20 paths** across
+  the remaining conflicts; **5 re-home passes** for upstream-split modules (agent-hooks/server,
+  rate-limits/service, runtime construction/rpc/bots, worktree creation/removal, runtime-environment
+  hint). Decisions are in [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md) §
+  2026-12-28. What a reviewer will want first:
+
+  - **Upstream split whole subsystems; fork deltas were re-homed, not reverted.** The rate-limit
+    service, runtime construction parts, agent-hook server, worktree creation/removal and the
+    renderer quick-open/file-explorer/task-page shapes all moved to new parts/sibling modules; fork
+    behaviour lives on upstream's new shape, and the old part classes were removed with their
+    behaviour carried under new names (recorded in `expected-deletions.json` `symbols`).
+  - **Identity is re-pointed through upstream's new helpers.** `src/main/credentials/orca-user-directory.ts`
+    returns `~/.orca-np` and `codex-home-path-resolution.ts` uses `APP_DATA_DIRECTORY_NAME`;
+    `identity-sweep --fix` rewrote `bin/orca-np.exe` in `cli-installer.ts`; the report-only baseline
+    was re-frozen at 919 (from 1131) with the new merge base (upstream added official-Orca
+    coexistence names and retired others).
+  - **Localization lives in the overlays.** `locales/` stays byte-identical to upstream; the fork
+    overlays dropped 8 stale tombstones (4 auto keys upstream ships again, 4 retired
+    `WorkspaceDirectorySetting` keys) and 14 obsolete `settings.appearance.search.*` keys, recorded
+    the two checks-panel English overrides in `en.overrides.json`, added the `HostFolderSettingRow`
+    Reset string, and regenerated `en-runtime-required.json` (27 fork entries).
+  - **The dashboard pop-out stays deleted.** `expected-deletions.json` was re-bound: the preload and
+    drawer deletions stay, `dashboard-popout.ts`/`dashboard-popout-window.ts` stay restored as
+    upstream bytes, and the prunable both-deleted entry was removed.
+  - **The unit-selection dependency graph stays fork-owned.** Upstream dropped
+    `ci-unit-selection.mjs` / `ci-unit-dependency-graph.mjs`; the fork keeps them with their
+    graph inputs (`ci-unit-indirect-inputs.mjs`, `ci-unit-input-ownership.{mjs,json}`) and exports
+    `FULL_SHARD_COUNT` from `ci-unit-matrix.mjs`, because `local/open-pr.mjs` and
+    `local/gate-flake-coupling.mjs` still import them.
+  - **Typecheck opened at 307 node / 318 web / 14 cli errors** after the resolver pass and is clean
+    after three repair passes (`pnpm tc` exit 0). `check-changed-code-quality.mjs` and
+    `ast-grep-scan.mjs` now chunk their file arguments so a sync-sized diff (~29k files) no longer
+    hits `E2BIG`.
+  - **9 repo-wide oxlint errors fixed** (7 in touched files, 5 pre-existing in `local/`), and the
+    post-sync rows were cleared: 8 `LOCAL-PATCHES.md` citations re-pointed to the surviving
+    test/module, 73 lost + 163 relocated fork-symbol entries acknowledged in
+    `expected-deletions.json`, and 7 deleted fork-only modules acknowledged.
+
 - **2026-12-21 — merge of upstream `6e11a969b9e` (348 commits) into the release line, from
   `c590622bea3`** (merge base `3ab02a344c`, rollback tag `archive/pre-sync-c590622bea`, merge commit
   `269522d52a1`, repairs `cb09e336840`). **53 conflicted paths** —
@@ -4162,49 +4209,6 @@ section stays readable. `tests/tools/fork-process-docs.test.mjs` holds the three
     baseline re-bound to `9f742836168..ac05cc91c68` (0 paths, 0 cases); `expected-deletions.json`
     acknowledged the relocated/retired fork symbols; `react-compiler-bailout-baseline.txt`
     regenerated.
-
-- **2026-11-27 — merge of upstream `27a700fd8d6` (441 commits) into the release line, from
-  `e8321ad760`** (merge base `3e227259249`, rollback tag `archive/pre-sync-e8321ad760`). **98
-  conflicted paths** — `both-rewrote 60, union 28, duplicate-tail 3, modify/delete 3, rename-replay 3,
-  duplicate-members 1` — with **no** `package.json` or lockfile conflict and no upstream rename in the
-  range (checked at `-M50%`; the two hits at `-M20%` are unrelated files). Resolved in eight area
-  batches of ≤20 paths. The three `modify/delete` paths were settled from `expected-deletions.json`
-  rather than by a human: they stay deleted and the manifest was re-bound to the new upstream blobs.
-  Decisions are in [local/sync/convergence-ledger.md](./local/sync/convergence-ledger.md) § 2026-11-27.
-  What a reviewer will want first:
-
-  - **The one feature upstream removed was a safety fix.** `289e3c029e2` stopped reading Antigravity
-    usage because the fetcher ran the user's `agy` outside ACP, and headless `agy` runs have been
-    reported to get Google accounts flagged. The fork accepts the retirement instead of restoring the
-    fetcher it shipped in `np.62`: `antigravityAccounts: []` still publishes for older clients, the
-    chat/ACP provider and its accounts section are untouched, and
-    `src/main/antigravity/native-account-store.ts` now classifies in `NON_USAGE_CREDENTIAL_STORES`
-    because it is an account store, not a usage store.
-  - **The dashboard pop-out trio stays deleted.** Upstream's whole delta on the three files was 8
-    insertions, nothing outside the deleted set imports them, and the close-shortcut hook — upstream's
-    own file at the pinned base — went with them and carries its own `expected-deletion` row.
-  - **A re-export was the bug, not the retry.** `jira-api-error.ts` re-exported the class that
-    `authenticated-request.ts` declares, so a test mocking the request layer erased `JiraApiError`
-    itself and upstream's new unbounded-JQL cases threw on every `instanceof` and every construction.
-    The class is declared in `jira-api-error.ts` now. The machinery itself was re-homed onto the fork's
-    read path (`jira-issue-page-reads.ts`), and the **paged** path is still unguarded against unbounded
-    JQL — a named follow-up, not a sync repair.
-  - **The Claude monitor policy narrowed to background shells.** The fork's `local(agents)` demotion
-    applied to every running non-agent task; a monitor is its own kind, and the fork's own #284 already
-    grants monitoring to pi watch loops, so a monitor now keeps upstream's `workingMode: 'monitoring'`
-    and its agent time. `LOCAL-PATCHES.md` § `local(agents)` was corrected to match.
-  - **The order that saved a release dispatch:** the early Linux lane ran before the release gates and
-    found three shards red on tests the Mac gate cannot see. All three were fixed, not classified.
-  - **Baselines moved, each with its reason.** Five upstream-owned files the union pushed past the
-    300/400-line budget were exempted with `local/max-lines-exemption.mjs` rather than split; the
-    identity sweep's report-only baseline was re-frozen at 551 after `--fix` rewrote five `.orca`
-    literals; the deleted-fork-tests baseline was re-bound to `27a700fd8d`..`e8321ad760` and records two
-    fork cases whose only subject was the retired Antigravity enable gate; `expected-deletions.json`
-    gained the seven `USAGE_PROVIDER_MANIFEST.antigravity.*` symbols and two dead renderer constants; and the fork-comment ratchet was
-    pruned to **4817/4817** after its rationale was moved out of upstream-owned files into the ledger
-    and § Fork comment rationale below.
-  - **Opened clean:** `pnpm tc` was green on the merged tip, `post-sync.mjs` passed 16 of 18 rows with
-    2 info, and `check:code-quality:changed` reported 0 findings across 2,982 changed files.
 
 ### Fork comment rationale moved out of upstream-owned files (2026-11-27 sync)
 

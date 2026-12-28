@@ -22,6 +22,90 @@ Rules for using it:
 
 ---
 
+## 2026-12-28 sync (upstream `8e1787743aa`, 6,723 commits, merge base `6e11a969b9e`)
+
+**Decision.** The release line merged upstream `8e1787743aa` from `842c3763ff7` (merge
+`93cb9d0b16a`, repairs `d548a67f68d`/`9f51dd48e2d`/`6a43f8e6afd`/`713e328b55d`): 797 conflicts
+(both-rewrote 369, modify/delete 199, union 176, rename-replay 26, duplicate-tail 14,
+duplicate-members 8, both-deleted 5), resolved as 68 `--apply-proven`, 89 upstream-deleted test files
+taken as deletions, `package.json` + lockfile centrally, 44 resolver batches, and 5 re-home passes.
+The entries below are the reusable decisions.
+
+### Runtime, rate-limit and agent-hook splits: fork delta re-homes, old part classes go
+
+**Paths:** `src/main/runtime/**`, `src/main/rate-limits/service/**`, `src/main/agent-hooks/server/**`, `src/main/ipc/worktrees/removal/**`, `src/main/workspaces/{creation,removal}/**` — **Resolution:** manual
+
+**Decision:** upstream replaced the runtime mixins, rate-limit service class and agent-hook server
+classes with parts/sibling-provider modules. Fork behaviour moved onto the new shapes rather than back
+into the old files: setup-runner state is a `WorktreeSetupRunnerState` port threaded through
+`WorkspaceCreationsDeps`/`terminalProvisioningHost`; pane screen prompts live on
+`PaneScreenPrompts`/`PaneAgentsPart`; disabled-provider gating and the fork provider cycle live in
+upstream's `ProviderUsageGate`/`forkProviders`/`usage-state-snapshot`/`usage-lifecycle` parts;
+`_orchestrationDbRefusal` lives on `OrchestrationDatabase`; own-PR bot guard lives on
+`RuntimeBotsPart`/`BotWorkStores`; agent-hook status spool drain, retraction and hydration live in
+`StatusHookOwner`/`ScreenPromptWiring`/`LocalHookNormalizer`; worktree-removal's
+`deleteRemoteBranch`, paired catalog notify and `skipped-preserved` results live in
+`workspaces/removal/execution/*`. Removed part classes and their members are acknowledged in
+`expected-deletions.json` `symbols`.
+
+**Do not:** restore the deleted runtime mixins/part classes or resurrect a deleted service-state file
+to carry a fork slot; add behaviour to upstream's new parts instead.
+
+### Identity helpers use the shared per-process names
+
+**Paths:** `src/main/credentials/orca-user-directory.ts`, `src/main/codex/configuration/homes/codex-home-path-resolution.ts`, `src/main/cli/cli-installer.ts`, `local/sync/identity-sweep-baseline.json` — **Resolution:** manual
+
+**Decision:** upstream's new `orcaUserDir()` helper returns `join(homedir(), HOME_DIRECTORY_NAME)`
+(`~/.orca-np`), and `getOrcaUserDataPath()` uses `APP_DATA_DIRECTORY_NAME` on every platform;
+`cli-installer.ts` uses `bin/orca-np.exe` (`identity-sweep --fix`). The report-only identity
+baseline is re-frozen per merge base (919, from 1131) with `--baseline-init --accept` because
+upstream added official-Orca coexistence names and retired others.
+
+**Do not:** return upstream's `~/.orca` from a new helper "because it is upstream's file" — every
+new caller of `orcaUserDir()` would regress the fork identity.
+
+### Localization overlays: prune stale tombstones and obsolete fork search keys
+
+**Paths:** `src/renderer/src/i18n/fork/*.json`, `config/scripts/locale-catalog/locale-ko-key-overrides.json` — **Resolution:** manual
+
+**Decision:** `locales/` stays byte-identical to upstream. Fork overlays dropped the stale
+tombstones for `auto.components.settings.appearance.search.{931c53cd16,20e7d30150,40c10c4deb,c29089716e}`
+(upstream ships those keys again) and for the four retired `WorkspaceDirectorySetting` keys, removed
+the 14 obsolete `settings.appearance.search.*` keys (upstream's plan/token usage search files now
+list every provider including fireworks/deepinfra), recorded the two checks-panel wording overrides
+in `en.overrides.json` (with upstream's current value), and added
+`WorkspaceDirectorySetting.5e6f7a8b9c` = `Reset` for the fork-extracted `HostFolderSettingRow`.
+`sync:localization-runtime-catalog` regenerated the boot subset.
+
+**Do not:** hand-merge `locales/*`; put fork strings/tombstones in the `i18n/fork/` overlays and
+record overrides in `en.overrides.json`.
+
+### Test-inventory deletions and the unit-selection graph
+
+**Paths:** `local/sync/upstream-deleted-fork-tests-baseline.json`, `config/scripts/ci/unit-selection/**`, `LOCAL-PATCHES.md` — **Resolution:** manual
+
+**Decision:** upstream retired 87 fork-modified test files and 41 fork-added cases; they are recorded
+in `upstream-deleted-fork-tests-baseline.json` (bound to `8e1787743aa..842c3763ff7`) with the reason
+that the fork takes upstream's deletion. Eight `LOCAL-PATCHES.md` citations that named retired tests
+were re-pointed to the surviving module/test. Upstream dropped the unit-selection dependency graph;
+the fork keeps `ci-unit-selection.mjs`, `ci-unit-dependency-graph.mjs` and their graph inputs
+because `local/open-pr.mjs` and `local/gate-flake-coupling.mjs` import them, and exports
+`FULL_SHARD_COUNT` from `ci-unit-matrix.mjs`.
+
+**Do not:** restore a retired upstream test to carry a fork case, or delete the unit-selection graph
+files without re-homing `unitRuntimeInputs`/`isUnitRuntimeEntryPoint`.
+
+### Sync-sized tooling fixes: chunked scan arguments
+
+**Paths:** `config/scripts/preflight/changed-checks/check-changed-code-quality.mjs`, `config/scripts/static-analysis/structural-scan/ast-grep-scan.mjs`, `local/sync/lib/rename-forecast.mjs`, `config/max-lines-baseline.txt` — **Resolution:** manual
+
+**Decision:** the changed-code gate now chunks oxlint and ast-grep file arguments (96 KB per spawn),
+because a sync-sized diff (~29k files) hits `E2BIG`. `rename-forecast.mjs` resolves `@/` for
+`docs/site/**` against `docs/site/src`, not the renderer root. `check-changed.mjs` is exempted from
+max-lines (upstream-owned and at budget; the fork's `origin/HEAD` base candidate rides inside it).
+
+**Do not:** pass a 29k-path list to a spawned linter in one argv.
+
 ## 2026-12-21 sync (upstream `6e11a969b9e`, 348 commits, merge base `3ab02a344c`)
 
 **Decision.** The release line merged upstream `6e11a969b9e` from `c590622bea3` (merge `269522d52a1`,
