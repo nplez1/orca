@@ -8,6 +8,7 @@ import { getPiAgentStatusHandlerSourceLines } from './agent-status-handler-sourc
 import { getPiAgentStatusRuntimeDetectionSourceLines } from './agent-status-runtime-detection-source'
 import { getPiAgentStatusWslCurlSourceLines } from './agent-status-wsl-curl-source'
 import { getPiSubagentSnapshotSourceLines } from './agent-status-subagent-roster-source'
+import { getPiAgentStatusAsyncSubagentSessionModuleLines } from '../../agent-status-async-subagent-session-source'
 import { getPiAgentStatusScheduledWorkModuleLines } from '../../agent-status-scheduled-work-source'
 import { getPiAgentStatusScheduledWorkRosterLines } from '../../agent-status-scheduled-work-roster-source'
 import {
@@ -144,6 +145,7 @@ export function getPiAgentStatusExtensionSource(kind: PiAgentKind = 'pi'): strin
     ...getPiAgentStatusPostQueueSourceLines(kind),
     ...(kind === 'pi' ? ['let piUiPromptDepth = 0', 'let piTurnInFlight = false'] : []),
     ...getPiAgentStatusComposerDraftSourceLines(kind),
+    ...getPiAgentStatusAsyncSubagentSessionModuleLines(kind),
     ...modelMetadataSourceLines,
     '',
     ...getPiSubagentSnapshotSourceLines(kind),

@@ -36,12 +36,13 @@ import {
   workspacePathCatalogCheckpointIdentityHash,
   workspacePathCatalogCheckpointIdentityKey
 } from './workspace-path-catalog-checkpoint-manifest'
-// upward-import-ok: fork path-index subscription helper predates the layer rule; moving it is tracked.
-import {
-  subscribeLocalPathIndexWatcher,
-  unsubscribeLocalPathIndexWatcher
-} from '../ipc/filesystem/watchers/filesystem-watcher-local-subscription'
 import { scheduleWorkspacePathCatalogSpillSweep } from './workspace-path-catalog-spill-sweep'
+
+// Why lazy: the subscription module loads local watcher events, which only Electron main needs.
+function loadLocalPathIndexWatcher() {
+  // upward-import-ok: fork path-index subscription helper predates the layer rule; moving it is tracked.
+  return import('../ipc/filesystem/watchers/filesystem-watcher-local-subscription')
+}
 
 export const WORKSPACE_PATH_INDEX_LISTING_POLICY_VERSION = 'quick-open-scope-v1'
 
@@ -120,7 +121,10 @@ export function createLocalWorkspacePathIndexService(
         () => undefined
       )
     },
-    beforeBuild: (owner) => subscribeLocalPathIndexWatcher(owner.authorizedCanonicalRoot),
+    beforeBuild: async (owner) => {
+      const { subscribeLocalPathIndexWatcher } = await loadLocalPathIndexWatcher()
+      return subscribeLocalPathIndexWatcher(owner.authorizedCanonicalRoot)
+    },
     validationIntervalForOwner: (owner) => workspacePathIndexValidationIntervalForOwner(owner),
     freshnessDeadlineForOwner: (owner) => workspacePathIndexFreshnessDeadlineForOwner(owner),
     build: async (request) => {
@@ -185,7 +189,11 @@ export function createLocalWorkspacePathIndexService(
     dropRejectedGeneration: (key, generationId) => {
       void worker?.drop(key, generationId).catch(() => undefined)
     },
-    onDisposeOwner: (owner) => unsubscribeLocalPathIndexWatcher(owner.authorizedCanonicalRoot),
+    onDisposeOwner: (owner) => {
+      void loadLocalPathIndexWatcher().then(({ unsubscribeLocalPathIndexWatcher }) =>
+        unsubscribeLocalPathIndexWatcher(owner.authorizedCanonicalRoot)
+      )
+    },
     shutdownWorker: () => worker?.dispose()
   })
   return localService

@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { HOME_DIRECTORY_NAME } from '#shared/app-directory-names'
 import { localDiskSftp } from '../../agent-hooks/installation/remote/local-disk-sftp.test-fixture'
 import { wrapRuntimeHomeHookCommand } from '../../agent-hooks/installation/commands/runtime-home-hook-command'
 import { ClaudeHookService } from '../hook-service'
@@ -51,7 +52,7 @@ describe.skipIf(process.platform === 'win32')('Claude hook command on POSIX-only
     expect([mine, extra]).toEqual(['/usr/local/bin/mine.sh', []])
     expect(command).not.toMatch(/OSTYPE|powershell|\.cmd/)
 
-    const script = join(home, '.orca', 'agent-hooks', 'claude-hook.sh')
+    const script = join(home, HOME_DIRECTORY_NAME, 'agent-hooks', 'claude-hook.sh')
     writeFileSync(script, 'printf "ran:"; cat', { mode: 0o755 })
     const run = (env: Record<string, string>): string =>
       spawnSync('/bin/sh', ['-c', command], { env, input: 'payload', encoding: 'utf8' }).stdout
@@ -71,7 +72,7 @@ describe.skipIf(process.platform === 'win32')('Claude hook command on POSIX-only
   })
 
   it('treats a local link onto a Windows drive and an unresolvable folder as reachable', async () => {
-    const script = join(home, '.orca', 'agent-hooks', 'claude-hook.sh')
+    const script = join(home, HOME_DIRECTORY_NAME, 'agent-hooks', 'claude-hook.sh')
     const config = join(home, '.claude', 'settings.json')
     expect(await isPosixOnlyHook('claude', config, script)).toBe(false)
 

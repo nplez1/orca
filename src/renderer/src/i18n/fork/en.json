@@ -94,7 +94,8 @@
         "failedToLoadComments": "Failed to load comments.",
         "noIssueSelected": "No Jira issue is selected.",
         "retryEditFields": "Retry",
-        "showWorkspace": "Show workspace"
+        "showWorkspace": "Show workspace",
+        "failedToAddComment": "Failed to add comment."
       },
       "JiraSprintPicker": {
         "active": "Active",
@@ -756,7 +757,9 @@
             "managedOpenCodeDescription": "Select which managed OpenCode account new agent launches use on the Orca host.",
             "managedKeyword": "managed",
             "managedDevin": "Devin accounts",
-            "managedDevinDescription": "Select which managed Devin account new agent launches use on the Orca host."
+            "managedDevinDescription": "Select which managed Devin account new agent launches use on the Orca host.",
+            "managedMuse": "Muse accounts",
+            "managedMuseDescription": "Select which managed Muse account new agent launches use on the Orca host."
           }
         },
         "advanced": {

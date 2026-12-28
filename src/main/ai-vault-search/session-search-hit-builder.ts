@@ -9,7 +9,7 @@ import type { RankedSession, SessionRow } from './query/session-search-hit-ranki
 import type { SessionSearchMetadataRetrieval } from './session-search-metadata-retrieval'
 import type { RetrievalScope, Retrieved } from './query/session-search-retrieval'
 import type { planSessionSearchQuery } from './query/session-search-query-planner'
-import { EMPTY_SNIPPET, sessionSearchSnippet } from './query/session-search-snippet'
+import { EMPTY_SNIPPET, sessionSearchHitSnippet } from './query/session-search-snippet'
 import { sessionSourcePresence } from './query/session-search-source-presence'
 
 export type SnippetPlan = Pick<Retrieved, 'plan' | 'route' | 'repairedTerms'>
@@ -79,7 +79,7 @@ function buildHit(
   const { session, message } = entry
   const snippet =
     message && retrieved
-      ? sessionSearchSnippet(db, scope, message.rowid, retrieved.plan, retrieved.route)
+      ? sessionSearchHitSnippet(db, scope, message.rowid, retrieved.plan, retrieved.route)
       : EMPTY_SNIPPET
   return {
     ...sessionFields(session),

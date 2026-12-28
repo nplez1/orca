@@ -210,7 +210,7 @@ export function getPiAgentStatusScheduledWorkModuleLines(kind: PiAgentKind): str
     '  const stale =',
     '    key !== "" && Date.now() - piScheduledWork.postedAt > PI_SCHEDULED_WORK_HEARTBEAT_MS',
     '  if (!changed && !stale) return',
-    "  post('scheduled_work_update')",
+    "  enqueueStatusPost('scheduled_work_update')",
     '}',
     '',
     'function piScheduledWorkScheduleUpdate(): void {',

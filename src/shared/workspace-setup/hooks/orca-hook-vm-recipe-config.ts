@@ -11,11 +11,18 @@ export function getVmRecipeTrustContent(yamlHooks: OrcaHooks | null): string {
         `create: ${recipe.create}`,
         recipe.suspend ? `suspend: ${recipe.suspend}` : null,
         recipe.resume ? `resume: ${recipe.resume}` : null,
+        recipe.extend ? `extend: ${recipe.extend}` : null,
+        recipe.extendDurations?.length
+          ? `extendDurations: ${recipe.extendDurations.join(', ')}`
+          : null,
         recipe.destroyDisabled
           ? 'destroy: none'
           : recipe.destroy
             ? `destroy: ${recipe.destroy}`
-            : null
+            : null,
+        ...(recipe.contextMenuItems ?? []).map(
+          (item) => `contextMenuItems.${item.id} (${item.label}): ${item.command}`
+        )
       ]
         .filter((entry): entry is string => entry !== null)
         .join('\n')

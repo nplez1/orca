@@ -51,7 +51,7 @@ function renderPane(rows: TreeNode[], shownDirCache: Record<string, DirCache>): 
         }
       },
       handlers: {},
-      nodeCommands: {}
+      nodeCommands: { canCopyTo: () => false }
     },
     rowProjection: createFileExplorerRowProjection(rows),
     ignoredByRelativePath: none,

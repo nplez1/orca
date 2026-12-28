@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type MoveHost = { existing: Set<string>; moveFailure: Error | null; moves: [string, string][] }
@@ -52,6 +53,14 @@ const move = (sourcePath: string, destDir: string) =>
 
 describe('moveFileExplorerPath', () => {
   beforeEach(() => {
+    Object.assign(window, {
+      api: {
+        ui: {
+          onAppMenuPaste: () => () => {},
+          onWindowShortcutConsumed: () => () => {}
+        }
+      }
+    })
     host.existing.clear()
     host.moveFailure = null
     host.moves = []

@@ -147,7 +147,12 @@ function renderPane(source: TaskSourceContext): void {
 
 beforeEach(() => {
   // The pane's markdown editor subscribes to the context-menu channel on mount.
-  Object.assign(window, { api: { ui: { onRichMarkdownContextCommand: vi.fn(() => vi.fn()) } } })
+  Object.assign(window, {
+    api: {
+      ui: { onRichMarkdownContextCommand: vi.fn(() => vi.fn()) },
+      app: { onAutomaticUnload: vi.fn(() => vi.fn()) }
+    }
+  })
   mocks.linearGetIssue.mockResolvedValue(issue())
   mocks.linearIssueComments.mockResolvedValue([])
   mocks.linearUpdateIssue.mockResolvedValue({ ok: true })

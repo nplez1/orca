@@ -8,7 +8,7 @@ const { handleMock, openExternalMock, onMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({
-  ipcMain: { handle: handleMock, on: onMock },
+  ipcMain: { handle: handleMock, on: onMock, removeHandler: vi.fn() },
   shell: { openExternal: openExternalMock },
   dialog: { showOpenDialog: vi.fn() }
 }))

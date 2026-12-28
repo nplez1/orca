@@ -1,4 +1,7 @@
-import type { ProviderRateLimits, RateLimitState } from '../agent-usage/rate-limits/rate-limit-types'
+import type {
+  ProviderRateLimits,
+  RateLimitState
+} from '../agent-usage/rate-limits/rate-limit-types'
 import {
   USAGE_PROVIDER_MANIFEST,
   USAGE_PROVIDER_MANIFEST_IDS,
@@ -123,5 +126,16 @@ export function isUsageProviderSignInLocalOnly(
       credential.kind === 'local-only' &&
       credential.flag !== undefined &&
       local[credential.flag] === true
+  )
+}
+
+/** Whether this device holds any credential flag the provider's manifest declares. */
+export function isUsageProviderCredentialSavedHere(
+  local: Partial<Pick<RateLimitState, UsageProviderConfiguredFlag>>,
+  providerId: ManifestUsageProviderId
+): boolean {
+  return USAGE_PROVIDER_MANIFEST[providerId].credentials.some(
+    (credential) =>
+      'flag' in credential && credential.flag !== undefined && local[credential.flag] === true
   )
 }

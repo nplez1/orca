@@ -12,6 +12,7 @@ const sourceScriptPath = fileURLToPath(
 const SCRIPT_DIR_SEGMENTS = ['config', 'scripts', 'native-build', 'node-addons']
 // ensure-native-runtime builds provider-exec before the node-pty checks; the walk copies modules, not C sources.
 const PROVIDER_EXEC_SOURCES = ['provider-exec.c']
+const PROCESS_QUERY_SOURCES = ['main.c']
 // Fixture import walk misses createRequire CJS edges; name siblings explicitly or temp project cannot load.
 const REQUIRED_CJS_SIBLINGS = [
   'node-pty-job-ownership.cjs',
@@ -50,6 +51,14 @@ export function runProcessSync(options) {
     copyFileSync(
       fileURLToPath(new URL(`../../native/provider-exec/${name}`, import.meta.url)),
       join(providerExecDir, name)
+    )
+  }
+  const processQueryDir = join(projectDir, 'native', 'process-query-macos')
+  mkdirSync(processQueryDir, { recursive: true })
+  for (const name of PROCESS_QUERY_SOURCES) {
+    copyFileSync(
+      fileURLToPath(new URL(`../../native/process-query-macos/${name}`, import.meta.url)),
+      join(processQueryDir, name)
     )
   }
   return projectDir

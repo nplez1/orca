@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { HOME_DIRECTORY_NAME } from '#shared/app-directory-names'
 import { getCodexHookTrustSignature } from '../definitions/codex-hook-identity'
 import { wrapReadablePosixHookCommand } from '../definitions/codex-hook-definition'
 import {
@@ -38,9 +39,9 @@ describe('refreshWslRuntimeUserHooks', () => {
     const tomlPath = join(runtimeHome, 'config.toml')
 
     const currentSourcePath = '/home/dev/.codex/hooks.json'
-    const currentScriptPath = '/home/dev/.codex/.orca/agent-hooks/codex-hook.sh'
+    const currentScriptPath = `/home/dev/.codex/${HOME_DIRECTORY_NAME}/agent-hooks/codex-hook.sh`
     const staleSourcePath = '/mnt/wsl-old/home/dev/.codex/hooks.json'
-    const staleScriptPath = '/mnt/wsl-old/home/dev/.codex/.orca/agent-hooks/codex-hook.sh'
+    const staleScriptPath = `/mnt/wsl-old/home/dev/.codex/${HOME_DIRECTORY_NAME}/agent-hooks/codex-hook.sh`
 
     const staleKey = `${staleSourcePath}:stop:0:0`
     const currentKey = `${currentSourcePath}:session_start:0:0`
@@ -110,7 +111,7 @@ describe('refreshWslRuntimeUserHooks', () => {
     const plan: CodexWslRuntimeHookInstallPlan = {
       configPath,
       tomlPath,
-      scriptPath: join(runtimeHome, '.orca', 'agent-hooks', 'codex-hook.sh'),
+      scriptPath: join(runtimeHome, HOME_DIRECTORY_NAME, 'agent-hooks', 'codex-hook.sh'),
       commandScriptPath: currentScriptPath,
       trustConfigPath: currentSourcePath,
       wslDistro: 'Ubuntu',

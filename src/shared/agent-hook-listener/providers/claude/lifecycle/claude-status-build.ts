@@ -20,6 +20,7 @@ export function buildClaudeStatusPayload(
   options: {
     stateName: AgentStatusState
     workingMode?: AgentWorkingMode
+    claudeMonitoringEquivalentHold?: true
     updateToolSnapshot: boolean
     /** A new prompt_id opened the turn on this event, ahead of its prompt event. */
     opensTurn?: boolean
@@ -64,7 +65,8 @@ export function buildClaudeStatusPayload(
     ),
     // Only a row its background shells hold open names them; a turn in progress does not.
     backgroundCommands:
-      options.workingMode === 'monitoring'
+      options.workingMode === 'monitoring' ||
+      (options.claudeMonitoringEquivalentHold === true && mainAgentRecord?.state === 'done')
         ? state.claudeRunningNonAgentTasksByPaneKey
             .get(paneKey)
             ?.flatMap(({ command }) => command ?? [])

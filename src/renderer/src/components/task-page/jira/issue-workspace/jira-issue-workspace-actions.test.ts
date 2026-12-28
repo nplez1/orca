@@ -53,24 +53,29 @@ it('keeps an unsent comment with its own issue until Jira has taken it', async (
   const issue = (key: string) =>
     createElement(StoreBackedWorkspace, { key, initial: jiraIssue('Refund', { key }) })
   const { rerender } = render(issue('ENG-1'))
-  const field = (): HTMLTextAreaElement => screen.getByLabelText('Add a Jira comment...')
+  const field = (): HTMLElement => screen.getByRole('textbox', { name: 'Add a Jira comment...' })
+  const type = (value: string): void => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', value)
+    fireEvent.paste(field(), { clipboardData })
+  }
   const send = (): void => {
-    fireEvent.click(field().nextElementSibling ?? field())
+    fireEvent.click(screen.getByRole('button', { name: 'Comment' }))
   }
 
-  fireEvent.change(field(), { target: { value: 'It fails on staging too' } })
+  type('It fails on staging too')
   send()
   rerender(issue('ENG-2'))
-  expect(field().value).toBe('')
+  expect(field().textContent).toBe('')
   await act(async () => refused.resolve({ ok: false, error: 'offline' }))
   rerender(issue('ENG-1'))
-  expect(field().value).toBe('It fails on staging too')
+  expect(field().textContent).toBe('It fails on staging too')
 
   send()
   rerender(issue('ENG-2'))
   await act(async () => taken.resolve({ ok: true, id: 'comment-1' }))
   rerender(issue('ENG-1'))
-  expect(field().value).toBe('')
+  expect(field().textContent).toBe('')
 })
 
 it('keeps an unsaved title for the next visit unless Jira has a newer one', async () => {

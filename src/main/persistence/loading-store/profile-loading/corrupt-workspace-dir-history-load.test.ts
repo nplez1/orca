@@ -83,7 +83,8 @@ describe('loading a corrupt workspace directory history (#14016)', () => {
     // Worktrees an older build placed under /repos/app/app keep their known layout.
     expect(buildKnownOrcaWorkspaceLayouts(store.getSettings(), repo)).toContainEqual({
       path: '/repos/app',
-      nestWorkspaces: true
+      nestWorkspaces: true,
+      worktreeLayoutMode: 'project-folder'
     })
 
     store.updateSettings({ workspaceDir: '/srv/worktrees' })
@@ -108,7 +109,9 @@ describe('loading a corrupt workspace directory history (#14016)', () => {
 
     for (let load = 0; load < 3; load += 1) {
       const store = await createStore()
-      expect(store.getSettings().workspaceDirHistory).toEqual([{ path: '', nestWorkspaces: true }])
+      expect(store.getSettings().workspaceDirHistory).toEqual([
+        { path: '', nestWorkspaces: true, worktreeLayoutMode: 'project-folder' }
+      ])
       const listed = buildDetectedCatalogWorktrees(
         store,
         repo,

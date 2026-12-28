@@ -13,6 +13,7 @@ import { AntigravityAccountsSection } from './accounts/providers/AntigravityAcco
 import { getAccountsAntigravitySearchEntries } from './accounts/accounts-search'
 import {
   getAccountsDevinManagedSearchEntries,
+  getAccountsMuseManagedSearchEntries,
   getAccountsOpenCodeManagedSearchEntries
 } from './accounts/accounts-managed-data-search'
 
@@ -85,6 +86,7 @@ function switchCopy(
 
 const OpenCodeIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="opencode" size={size} />
 const DevinIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="devin" size={size} />
+const MuseIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="muse" size={size} />
 const AntigravityIcon: ProviderAccountsIcon = ({ size }) => (
   <AgentIcon agent="antigravity" size={size} />
 )
@@ -93,6 +95,7 @@ export const getAccountProviderSections = createLocalizedCatalog(
   (): AccountProviderSectionEntry[] => {
     const openCodeTitle = translate('auto.lib.agent.catalog.e7a4ca5103', 'OpenCode')
     const devinTitle = translate('auto.lib.agent.catalog.fc80296033', 'Devin')
+    const museTitle = translate('auto.lib.agent.catalog.muse_label', 'Muse')
     const antigravityTitle = translate('accounts.antigravity.title', 'Antigravity')
     const managedDescription = translate(
       'accounts.managedData.description',
@@ -130,6 +133,23 @@ export const getAccountProviderSections = createLocalizedCatalog(
           <ManagedDataAccountsSection
             key={`devin:${accountOwnerKey}`}
             provider="devin"
+            target={accountOwner}
+            {...(pausedAccounts ? { pausedAccounts } : {})}
+          />
+        )
+      },
+      {
+        id: 'muse',
+        title: museTitle,
+        description: managedDescription,
+        Icon: MuseIcon,
+        searchEntries: getAccountsMuseManagedSearchEntries,
+        selfHeaded: true,
+        ...switchCopy(museTitle),
+        renderBody: ({ accountOwner, accountOwnerKey, pausedAccounts }) => (
+          <ManagedDataAccountsSection
+            key={`muse:${accountOwnerKey}`}
+            provider="muse"
             target={accountOwner}
             {...(pausedAccounts ? { pausedAccounts } : {})}
           />

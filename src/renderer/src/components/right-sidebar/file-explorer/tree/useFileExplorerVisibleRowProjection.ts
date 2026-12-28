@@ -73,7 +73,8 @@ export function useFileExplorerVisibleRowProjection(
             )
           : getFileExplorerIgnoredQueryRelativePaths(
               { dirCache, expanded, worktreePath, displayRootPath },
-              showDotfiles
+              showDotfiles,
+              showGitIgnoredFiles
             ),
     [
       activeRepoSupportsGit,
@@ -82,6 +83,7 @@ export function useFileExplorerVisibleRowProjection(
       hostProvidesIgnoredPaths,
       nameFilter,
       showDotfiles,
+      showGitIgnoredFiles,
       worktreePath,
       displayRootPath
     ]

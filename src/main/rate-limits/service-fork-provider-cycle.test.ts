@@ -18,6 +18,19 @@ import {
   resetRateLimitProviderMocks
 } from './service/rate-limit-service-test-harness'
 
+const realSetTimeout = globalThis.setTimeout
+
+/** Let real fs credential-stat checks finish before invalidating mid-cycle. */
+async function waitForCycleFetch(): Promise<void> {
+  for (let i = 0; i < 100; i += 1) {
+    if (vi.mocked(fetchActiveClaudeRateLimits).mock.calls.length >= 2) {
+      return
+    }
+    await new Promise<void>((resolve) => realSetTimeout(resolve, 0))
+  }
+  throw new Error('cycle did not start its Claude fetch')
+}
+
 vi.mock('./providers/claude/claude-active-usage-fetch', () => ({
   fetchActiveClaudeRateLimits: vi.fn()
 }))
@@ -265,7 +278,7 @@ describe('RateLimitService fork provider sibling cycle', () => {
         vi.setSystemTime(Date.now() + 6 * 60 * 1000)
         holdClaude = true
         const cycle = service.refreshIfStale()
-        await flushMicrotasks(12)
+        await waitForCycleFetch()
         service.invalidateDeepSeekCredentialState()
         heldClaude.resolve(okProvider('claude', 4))
         await cycle

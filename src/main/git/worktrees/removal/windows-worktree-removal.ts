@@ -135,7 +135,9 @@ export async function removeWindowsCheckout(
     return undefined
   } catch (error) {
     const leftover = leftoverCheckoutFolderOf(error)
-    if (!leftover) {
+    // An unforced pass restores what the failed delete removed and refuses; only a forced pass
+    // reports the folder as a leftover after releasing its registration.
+    if (!leftover || !force) {
       throw error
     }
     await releaseLeftoverCheckoutRegistration(repo, root, options, leftover)

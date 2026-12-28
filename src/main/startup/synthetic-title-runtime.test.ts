@@ -43,9 +43,13 @@ beforeEach(() => {
   mainProcessState.store = null
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: driveSyntheticTitle only reads these two runtime members.
   mainProcessState.core.runtime = {
-    ingestSyntheticTitleFrame: hooks.ingest,
-    getTrackedPtyTitle: (ptyId: string) => titles.get(ptyId) ?? null,
-    getTrackedVisiblePtyTitle: (ptyId: string) => titles.get(ptyId) ?? null
+    parts: {
+      ingestion: { ingestSyntheticTitleFrame: hooks.ingest },
+      output: {
+        getTrackedPtyTitle: (ptyId: string) => titles.get(ptyId) ?? null,
+        getTrackedVisiblePtyTitle: (ptyId: string) => titles.get(ptyId) ?? null
+      }
+    }
   } as unknown as typeof mainProcessState.core.runtime
 })
 

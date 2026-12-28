@@ -45,3 +45,22 @@ export const getAccountsDevinManagedSearchEntries = createLocalizedCatalog(
     }
   ]
 )
+
+export const getAccountsMuseManagedSearchEntries = createLocalizedCatalog(
+  (): SettingsSearchEntry[] => [
+    {
+      targetSectionId: 'accounts-muse',
+      title: translate('auto.components.settings.accounts.search.managedMuse', 'Muse accounts'),
+      description: translate(
+        'auto.components.settings.accounts.search.managedMuseDescription',
+        'Select which managed Muse account new agent launches use on the Orca host.'
+      ),
+      keywords: [
+        ...searchKeywords([['auto.lib.agent.catalog.muse_label', 'Muse']]),
+        ...searchKeywords([['auto.components.settings.accounts.search.06662af91e', 'account']]),
+        ...searchKeywords([['auto.components.settings.accounts.search.managedKeyword', 'managed']]),
+        ...searchKeywords([['auto.components.settings.accounts.search.a9f3d7b5c8', 'login']])
+      ]
+    }
+  ]
+)

@@ -8,3 +8,5 @@
 # This is a RATCHET: counts may only go DOWN. Prune: node config/scripts/static-analysis/ratchets/runtime-lifecycle/check-main-blocking-api-ratchet.mjs --prune
 27 src/main/ai-vault/parse-cache/session-parse-cache-database.ts # worker-only: +7 is the fork's parser-version stamp (#238); the database opens only in the scanner child (initSessionParseCachePersistence), main imports its sibling for the options
 10 src/main/runtime/orchestration/db/schema/migrate.ts # merge of upstream's 9 counted pragmas with #238's fork pre-DDL user_version refusal (+1); overlay replaces the base row, so the row is the file total
+
+6 src/main/sqlite/sync-database.ts # 2026-12-28 sync: fork #238 own-database Bun/macOS -shm bootstrap adds one SQLite read over upstream 5 (overlay replaces base row)

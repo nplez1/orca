@@ -75,8 +75,20 @@ function hasRemoteFolderWorkspaceOwner(
   })
 }
 
+function optionalProjectGroups(store: Partial<Pick<RuntimeStore, 'getProjectGroups'>>) {
+  return store.getProjectGroups?.() ?? []
+}
+
+function optionalFolderWorkspaces(store: Partial<Pick<RuntimeStore, 'getFolderWorkspaces'>>) {
+  return store.getFolderWorkspaces?.() ?? []
+}
+
+function optionalProjects(store: Partial<Pick<RuntimeStore, 'getProjects'>>) {
+  return store.getProjects?.() ?? []
+}
+
 function getLocalFolderScopeRoots(store: RuntimeStore, repos: readonly Repo[]): string[] {
-  const projectGroups = store.getProjectGroups()
+  const projectGroups = optionalProjectGroups(store)
   const childGroupIndex = buildProjectGroupChildIndex(projectGroups)
   const roots: string[] = []
   for (const group of projectGroups) {
@@ -93,7 +105,7 @@ function getLocalFolderScopeRoots(store: RuntimeStore, repos: readonly Repo[]): 
       roots.push(resolve(group.parentPath))
     }
   }
-  for (const workspace of store.getFolderWorkspaces()) {
+  for (const workspace of optionalFolderWorkspaces(store)) {
     if (
       !isRemoteOnlyFolderScope(
         workspace.folderPath,
@@ -174,7 +186,7 @@ export async function getAllowedRoots(
   const repos = store.getRepos()
   const localRepos = filterLocalRepos(repos)
   const localRepoIds = new Set(localRepos.map((repo) => repo.id))
-  const localProjectMemberRoots = store.getProjects().flatMap((project) =>
+  const localProjectMemberRoots = optionalProjects(store).flatMap((project) =>
     (project.members ?? [])
       .filter((member) => {
         if (!member.sourcePath || !isAbsolute(member.sourcePath)) {

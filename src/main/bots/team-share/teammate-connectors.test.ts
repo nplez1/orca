@@ -483,7 +483,8 @@ it('shows a teammate every connector the shared agent has, so a new one can’t 
   }
   // iMessage answers only the owner's own phone number, so it has no teammate view.
   for (const source of CONNECTOR_SOURCES.filter((entry) => entry !== 'imessage')) {
-    const method = `bots.${source}.state`
+    // Photon's status method predates the <source>.state naming.
+    const method = source === 'photon' ? 'bots.photon.status' : `bots.${source}.state`
     const params = ['slack', 'teams'].includes(source) ? { botId: LINKED.id } : null
     expect([method, await refusalOf(method, params)]).toEqual([method, null])
   }

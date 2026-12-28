@@ -195,7 +195,12 @@ describe('deleting a workspace whose VM is unreachable', () => {
     expect(result).toEqual({ ok: true })
     expect(store.getState().worktreesByRepo['repo1']).toEqual([])
     // The provider node is released — the step that never ran before.
-    expect(cleanupRuntime).toHaveBeenCalledWith({ runtimeId: 'rt-vm-1' })
+    expect(cleanupRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runtimeId: 'rt-vm-1',
+        deletion: expect.objectContaining({ workspaceId: WORKTREE_ID })
+      })
+    )
     // The workspace row is forgotten locally, since no guest answered.
     expect(forgetLocal).toHaveBeenCalledWith(
       expect.objectContaining({ worktreeId: WORKTREE_ID, hostId: `runtime:${ENV_ID}` })
@@ -416,7 +421,12 @@ describe('deleting a workspace whose VM is unreachable', () => {
 
     expect(result).toEqual({ ok: true })
     expect(store.getState().worktreesByRepo['repo1']).toEqual([])
-    expect(cleanupRuntime).toHaveBeenCalledWith({ runtimeId: 'rt-vm-1' })
+    expect(cleanupRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runtimeId: 'rt-vm-1',
+        deletion: expect.objectContaining({ workspaceId: WORKTREE_ID })
+      })
+    )
   })
 
   it('removes the workspace even when the runtime records cannot be read', async () => {

@@ -101,7 +101,7 @@ describe('createWorktreeSymlinks', () => {
 
     expect(cloneWorktreePath).toHaveBeenCalledWith(
       join(primary, '.env'),
-      join(worktree, '.env'),
+      expect.stringContaining(join(worktree, '.orca-worktree-stage-')),
       false
     )
     expect(lstatSync(join(worktree, '.env')).isSymbolicLink()).toBe(false)
@@ -496,7 +496,7 @@ describe('createWorktreeCopiedPaths', () => {
 
     expect(cloneWorktreePath).toHaveBeenCalledWith(
       join(primary, '.env'),
-      join(worktree, '.env'),
+      expect.stringContaining(join(worktree, '.orca-worktree-stage-')),
       false
     )
     expect(readFileSync(join(worktree, '.env'), 'utf8')).toBe('CLONED=1\n')

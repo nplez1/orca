@@ -2,15 +2,12 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import type { Store } from '../persistence/loading-store/store'
 import {
   clearLocalWorkspacePathIndex,
   createLocalWorkspacePathIndexService
 } from './workspace-path-index-runtime'
-
-const electronMock = vi.hoisted(() => ({ getPath: vi.fn<(name: string) => string>(() => '') }))
-
-vi.mock('electron', () => ({ app: { getPath: electronMock.getPath } }))
 
 // No live process can hold this pid: above POSIX pid_max, and Windows pids are multiples of 4.
 const DEAD_PID = '99999999'
@@ -19,7 +16,7 @@ let userDataDirectory: string | null = null
 
 beforeEach(async () => {
   userDataDirectory = await mkdtemp(join(tmpdir(), 'orca-path-index-runtime-sweep-'))
-  electronMock.getPath.mockReturnValue(userDataDirectory)
+  installFakeAppEnvironment({ getPath: () => userDataDirectory! })
 })
 
 afterEach(async () => {

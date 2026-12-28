@@ -128,6 +128,7 @@ function asStore(root: string): Store {
         kind: 'git'
       }
     ],
+    getProjects: () => [],
     getSettings: () => ({})
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: discovery only reads getRepos/getSettings in this local fixture, matching filesystem test stores.

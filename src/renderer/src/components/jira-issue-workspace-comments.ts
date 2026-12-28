@@ -4,6 +4,7 @@ import {
   getCommentBodySubmitState,
   hasBoundedCommentBodyText
 } from '@/lib/source-control/review/comments/comment-body-submit-state'
+import { useUnsentReviewText } from '@/lib/source-control/review/comments/use-unsent-review-text'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../shared/identifiers/non-secure-context-uuid'
 import { jiraAddIssueComment, jiraIssueComments } from '../runtime/jira/runtime-jira-client'
 import type { RuntimeJiraSettings } from '@/runtime/jira/runtime-jira-target'
@@ -29,17 +30,27 @@ export type JiraIssueCommentsState = {
 export function useJiraIssueComments({
   providerSettings,
   issueKey,
-  issueSiteId
+  issueSiteId,
+  requestKey
 }: {
   providerSettings: RuntimeJiraSettings
   issueKey: string | null
   issueSiteId: string | undefined
+  /** Scope of the open issue, so an unsent comment outlives the sheet per issue. */
+  requestKey?: string | null
 }): JiraIssueCommentsState {
   const [comments, setComments] = useState<JiraComment[]>([])
   const [commentsLoading, setCommentsLoading] = useState(false)
   const [commentsError, setCommentsError] = useState<string | null>(null)
-  const [commentDraft, setCommentDraft] = useState('')
-  const [commentSubmitting, setCommentSubmitting] = useState(false)
+  const unsentComment = useUnsentReviewText(
+    `jira\0${requestKey ?? `${issueSiteId ?? ''}\0${issueKey}`}\0comment`
+  )
+  const {
+    body: commentDraft,
+    setBody: setCommentDraft,
+    send: sendComment,
+    sending: commentSubmitting
+  } = unsentComment
   const requestIdRef = useRef(0)
   const optimisticCommentsRef = useRef<JiraComment[]>([])
 
@@ -87,7 +98,6 @@ export function useJiraIssueComments({
     optimisticCommentsRef.current = []
     setComments([])
     setCommentsError(null)
-    setCommentDraft('')
     if (!issueKey) {
       setCommentsLoading(false)
       return
@@ -112,42 +122,42 @@ export function useJiraIssueComments({
       )
       return
     }
-    setCommentSubmitting(true)
-    await runAsyncTaskWithFailure(
-      async () => {
-        const result = await jiraAddIssueComment(
-          providerSettings,
-          issueKey,
-          bodyState.body,
-          issueSiteId,
-          // Why: this composer is Markdown — its toolbar inserts it and the thread
-          // renders it — so the host has to convert it for the site.
-          'markdown'
-        )
-        if (!result.ok) {
-          throw new Error(result.error)
-        }
-        const comment: JiraComment = {
-          id: result.id || createBrowserUuid(),
-          body: bodyState.body,
-          createdAt: new Date().toISOString(),
-          user: { accountId: 'local', displayName: 'You' }
-        }
-        optimisticCommentsRef.current.push(comment)
-        setComments((prev) => [...prev, comment])
-        setCommentDraft('')
-      },
-      (error) => {
-        toast.error(
-          extractIpcErrorMessage(
-            error,
-            translate('auto.components.JiraIssueWorkspace.fa132c8aed', 'Failed to add comment.')
+    await sendComment(async () => {
+      const result = await jiraAddIssueComment(
+        providerSettings,
+        issueKey,
+        bodyState.body,
+        issueSiteId,
+        // Why: this composer is Markdown — its toolbar inserts it and the thread
+        // renders it — so the host has to convert it for the site.
+        'markdown'
+      )
+      if (!result.ok) {
+        throw new Error(result.error)
+      }
+      const comment: JiraComment = {
+        id: result.id || createBrowserUuid(),
+        body: bodyState.body,
+        createdAt: new Date().toISOString(),
+        user: { accountId: 'local', displayName: 'You' }
+      }
+      optimisticCommentsRef.current.push(comment)
+      setComments((previous) =>
+        previous.some(({ id }) => id === comment.id) ? previous : [...previous, comment]
+      )
+      return true
+    }).catch((error: unknown) => {
+      toast.error(
+        extractIpcErrorMessage(
+          error,
+          translate(
+            'auto.components.JiraIssueWorkspace.failedToAddComment',
+            'Failed to add comment.'
           )
         )
-      },
-      () => setCommentSubmitting(false)
-    )
-  }, [commentDraft, commentSubmitting, issueKey, issueSiteId, providerSettings])
+      )
+    })
+  }, [commentDraft, commentSubmitting, issueKey, issueSiteId, providerSettings, sendComment])
 
   const retryComments = useCallback((): void => {
     if (issueKey) {

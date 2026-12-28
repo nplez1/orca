@@ -49,12 +49,12 @@ const CREDENTIAL_STORE_PATTERNS = [
  */
 const NON_USAGE_CREDENTIAL_STORES: readonly { storeModule: string; reason: string }[] = [
   {
-    storeModule: 'antigravity/antigravity-chat-api-key-store',
+    storeModule: 'antigravity/chat/antigravity-chat-api-key-store',
     reason:
       "The Antigravity chat's own Gemini API key (model access), not the usage metering reader."
   },
   {
-    storeModule: 'antigravity/native-account-store',
+    storeModule: 'antigravity/accounts/native-account-store',
     reason:
       "The ACP chat lane's native `agy` account vault (the signed-in account itself, not a usage reading); usage reading for Antigravity was retired."
   },

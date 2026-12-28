@@ -236,9 +236,8 @@ export class OrchestrationDb extends OrchestrationConnection {
   }
 
   private open(dbPath: string): void {
-    this.connect(dbPath)
-    // fork-comment-ok: before any table write, because a newer build may own this database.
-    assertOrchestrationSchemaNotNewer(this.db)
+    // fork-comment-ok: before any pragma/table write, because a newer build may own this database.
+    this.connect(dbPath, assertOrchestrationSchemaNotNewer)
     createTables(this.db)
     // Read before migrate, which drops the capture triggers it may need to rebuild around.
     const removedWorkCaptureWasIntact = isRemovedWorkCaptureIntact(this.db)

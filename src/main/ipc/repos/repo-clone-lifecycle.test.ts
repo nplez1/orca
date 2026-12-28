@@ -49,7 +49,11 @@ type Handler = Parameters<Parameters<typeof registerRepoCloneHandlers>[3]['handl
 
 function clone(url: string): Promise<unknown> {
   const handlers = new Map<string, Handler>()
-  const stub: Pick<Store, 'getRepos'> = { getRepos: () => [] }
+  const stub: Pick<Store, 'getRepos' | 'getSettings'> = {
+    getRepos: () => [],
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the flat layout is the only setting a refused clone reads.
+    getSettings: () => ({ worktreeLayoutMode: 'flat', nestWorkspaces: false }) as never
+  }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a refused clone only reads the saved projects.
   registerRepoCloneHandlers(null, stub as Store, () => {}, {
     handle: (channel, handler) => {

@@ -4,6 +4,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { RpcRequest } from '../core'
 import { RpcDispatcher } from '../dispatcher'
 import { WORKTREE_METHODS } from './workspaces/worktree'
+import { noClientBrowserPages } from '../testing/no-client-browser-pages.test-fixtures'
 
 type RemovalTarget = { id: string; repoId: string; path: string; registered?: { hostId?: string } }
 
@@ -19,6 +20,7 @@ function makeRuntime(
   return {
     getRuntimeId: () => 'test-runtime',
     parts: {
+      browser: noClientBrowserPages,
       catalog: {
         listRepos: () =>
           repoHostIds.map((executionHostId) => ({ id: 'repo-1', path: '/repo', executionHostId }))

@@ -42,7 +42,7 @@ const runtime = (): BotWorkRuntime =>
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a double stands in for the runtime the module reads through.
   ({
     linkStore: () => ({ getRepos: () => [{ id: 'repo-1', path: CHECKOUT }] }),
-    getOrchestrationDb: () => ({ getFederatedDispatch: () => undefined })
+    getOrchestrationDb: () => ({ federatedDispatches: { getFederatedDispatch: () => undefined } })
   }) as unknown as BotWorkRuntime
 
 beforeEach(() => {

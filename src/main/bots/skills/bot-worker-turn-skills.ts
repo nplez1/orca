@@ -35,7 +35,8 @@ export function withBotWorkerSkills(
     planned: WorkerTurnSkills,
     id: string | undefined
   ): Promise<StructuredAgentSessionTurnContextPlan | null> => {
-    const relinked = await relinkedSkills(linkedSkills, sessionId, planned, true)
+    // Worker turns list skills only when the linked projects change or the agent refused them.
+    const relinked = await relinkedSkills(linkedSkills, sessionId, planned, true, false)
     if (relinked) {
       update(sessionId, relinked)
     }

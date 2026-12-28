@@ -3,6 +3,7 @@ import type * as os from 'node:os'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HOME_DIRECTORY_NAME } from '#shared/app-directory-names'
 
 const home = vi.hoisted(() => ({ dir: '' }))
 vi.mock('node:os', async (actual) => ({
@@ -71,7 +72,7 @@ describe('the Google account used without --account', () => {
     await connect('a@acme.com', 1_000)
     await connect('b@acme.com', 2_000)
     await saveGoogleDefaultAccount('b@acme.com')
-    const path = join(home.dir, '.orca', 'google', 'default-account.enc')
+    const path = join(home.dir, HOME_DIRECTORY_NAME, 'google', 'default-account.enc')
     writeFileSync(path, bytes)
     await expect(resolveGoogleAccount(undefined)).rejects.toThrow(
       "Couldn't read this computer's default Google account"
@@ -93,7 +94,7 @@ describe('the Google account used without --account', () => {
     await saveGoogleDefaultAccount('b@acme.com')
     const accountFile = join(
       home.dir,
-      '.orca',
+      HOME_DIRECTORY_NAME,
       'google',
       'accounts',
       `${Buffer.from('b@acme.com').toString('base64url')}.enc`

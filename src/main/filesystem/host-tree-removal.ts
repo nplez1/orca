@@ -219,10 +219,6 @@ export async function removeHostCheckout(
                   markerGone = true
                 }
               } catch (error) {
-                // The leftover folder is not a half-delete: the caller releases the registration and reports it.
-                if (leftoverCheckoutFolderOf(error)) {
-                  throw error
-                }
                 throw (await stopAfterHalfDelete?.()) ? new HalfDeletedCheckout(error) : error
               }
             }

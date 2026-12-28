@@ -58,7 +58,9 @@ const scope = (wslUserAct: boolean) =>
 it('opens a new floating terminal in the default folder when the one in WSL is gone', async () => {
   const workspace = await scope(true)
   const cwd = floatingCreateCwd({ getSettings: () => settings }, workspace, share)
-  expect([workspace.path, cwd]).toEqual(Array(2).fill(join(userData, 'floating-workspace')))
+  expect([workspace.path, cwd]).toEqual(
+    Array(2).fill(join(userData, '.orca-np', 'floating-workspace'))
+  )
   expect(() =>
     assertMobileTerminalShellSupported(null, workspace, 'powershell.exe', cwd)
   ).not.toThrow()
@@ -67,5 +69,5 @@ it('opens a new floating terminal in the default folder when the one in WSL is g
 it('takes the folder as saved without a user act, unless its distro is uninstalled', async () => {
   expect((await scope(false)).path).toBe(share)
   wsl.uninstalled = true
-  expect((await scope(false)).path).toBe(join(userData, 'floating-workspace'))
+  expect((await scope(false)).path).toBe(join(userData, '.orca-np', 'floating-workspace'))
 })

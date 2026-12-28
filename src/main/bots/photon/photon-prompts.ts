@@ -167,7 +167,8 @@ export class PhotonPrompts {
         }
       },
       undefined,
-      false
+      false,
+      'photon-prompts'
     )
   }
 

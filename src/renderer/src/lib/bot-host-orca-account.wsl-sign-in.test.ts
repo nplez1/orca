@@ -34,7 +34,7 @@ describe('validateBotHostApprovalUrl', () => {
 
   it('accepts a configured staging Orca Cloud sign-in origin and rejects mismatched origins', async () => {
     const openUrl = vi.fn().mockResolvedValue(undefined)
-    vi.stubGlobal('api', { shell: { openUrl } })
+    vi.stubGlobal('api', { shell: { openUrl, openUrlInSystemBrowser: openUrl } })
     useAppStore.setState({
       orcaProfileAuthStatus: {
         activeProfileId: 'local-default',

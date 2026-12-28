@@ -28,6 +28,8 @@ import {
 } from './jira-issue-page-reads'
 
 const ISSUE_SEARCH_TIMEOUT_MS = 30_000
+// Best-effort later pages end well before the 30 s limit here and in remote clients, so page 1 is never lost.
+const LATER_PAGES_BUDGET_MS = 5_000
 
 // fork-comment-ok: fork-only helper; its doc must sit on the definition a sync rewrites around
 /** Runs one read per connected site, keeping a site's failure from erasing the others'. */
@@ -38,13 +40,15 @@ async function runPerSite<T>(
   read: (
     entry: JiraClientForSite,
     agileFields: JiraAgileFieldIds,
-    signal: AbortSignal
+    signal: AbortSignal,
+    laterPagesSignal?: AbortSignal
   ) => Promise<T>,
-  failed: T
+  failed: T,
+  useLaterPagesBudget = false
 ): Promise<T[]> {
   const failures: (JiraIssueSearchFailure | undefined)[] = Array.from({ length: entries.length })
   const surfaceSiteFailure = shouldSurfaceSiteFailure(siteId, entries.length)
-  const results = await withJiraDeadline(signal, ISSUE_SEARCH_TIMEOUT_MS, (requestSignal) =>
+  const runReads = (requestSignal: AbortSignal, laterPagesSignal?: AbortSignal) =>
     Promise.all(
       entries.map(async (entry, index) => {
         // Discovery owns a slot, so finish it before acquiring the search slot.
@@ -52,7 +56,7 @@ async function runPerSite<T>(
         // Pass cancellation through queue admission so abandoned searches do not occupy the shared pool.
         await acquire(requestSignal)
         try {
-          return await read(entry, agileFields, requestSignal)
+          return await read(entry, agileFields, requestSignal, laterPagesSignal)
         } catch (error) {
           if (requestSignal.aborted) {
             // Abandoned by the caller: not a site failure, so don't clear tokens or mask a real one.
@@ -73,6 +77,12 @@ async function runPerSite<T>(
         }
       })
     )
+  const results = await withJiraDeadline(signal, ISSUE_SEARCH_TIMEOUT_MS, (requestSignal) =>
+    useLaterPagesBudget
+      ? withJiraDeadline(requestSignal, LATER_PAGES_BUDGET_MS, (laterPagesSignal) =>
+          runReads(requestSignal, laterPagesSignal)
+        )
+      : runReads(requestSignal)
   )
   // Preserve partial success, including empty results; report failure only when every connected site fails.
   const recordedFailures = failures.filter(
@@ -151,9 +161,10 @@ async function runIssueSearch(
     entries,
     siteId,
     signal,
-    (entry, agileFields, requestSignal) =>
-      readIssuesForClient(entry, query, safeLimit, agileFields, requestSignal),
-    [] as JiraIssue[]
+    (entry, agileFields, requestSignal, laterPagesSignal) =>
+      readIssuesForClient(entry, query, safeLimit, agileFields, requestSignal, laterPagesSignal),
+    [] as JiraIssue[],
+    true
   )
   return entries.length === 1
     ? results.flat().slice(0, safeLimit)

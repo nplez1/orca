@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { vi, type Mock } from 'vitest'
+import { useAppStore } from '@/store'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { JiraIssue, JiraIssueSearchPage } from '../../../../shared/jira/jira-types'
 import type { JiraSavedFilterState } from '../../../../shared/jira/jira-saved-filters'
@@ -64,6 +65,12 @@ export const favouritePageMeta: { hasMore: boolean; total: number | null } = {
   total: null
 }
 const noop = () => {}
+/** The list reads a page; the fixture's transports answer with rows, so wrap them. */
+const asPage = (issues: JiraIssue[]): JiraIssueSearchPage => ({
+  ...emptyPage,
+  ...favouritePageMeta,
+  issues
+})
 
 export function resetFavouriteTransport() {
   vi.resetAllMocks()
@@ -83,6 +90,16 @@ export function resetFavouriteTransport() {
   favouriteTransport.list.mockResolvedValue(emptyIssues)
   favouriteTransport.search.mockResolvedValue(emptyIssues)
   favouriteTransport.loadMore.mockResolvedValue(emptyPage)
+  // The hooks now read these actions from the store, so point them at the fixture's transports.
+  useAppStore.setState({
+    setTaskResumeState: favouriteTransport.resume,
+    listJiraIssues: favouriteTransport.list,
+    searchJiraIssues: favouriteTransport.search,
+    listJiraIssuePage: async (...args: unknown[]) => asPage(await favouriteTransport.list(...args)),
+    searchJiraIssuePage: async (...args: unknown[]) =>
+      asPage(await favouriteTransport.search(...args)),
+    loadMoreJiraIssues: favouriteTransport.loadMore
+  })
 }
 
 export type FavouriteFixtureProps = { hostId?: ExecutionHostId; siteId?: string; enabled?: boolean }
@@ -121,7 +138,8 @@ export function useFavouriteTaskPage({
       jiraTaskSourceContext: sourceContext,
       accountBackedTaskSourceHostId: hostId,
       jiraTaskSourceScopeKey: JSON.stringify([hostId, siteId])
-    }
+    },
+    resumeState: { taskResumeApplied: true }
   } as unknown as Parameters<typeof useTaskPageJiraListState>[0]
   const state = useTaskPageJiraListState(sourceGroups)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: All fields read by the actual Jira list effect are supplied; unrelated provider stages are omitted.

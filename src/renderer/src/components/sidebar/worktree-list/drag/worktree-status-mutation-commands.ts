@@ -55,7 +55,8 @@ function readManualOrderCatalog(): WorktreeManualOrderCatalog {
 function takeHostStatusDropRows(
   worktreeIds: readonly string[],
   status: WorkspaceStatus,
-  draggedCopies?: DraggedWorktreeCopies
+  draggedCopies?: DraggedWorktreeCopies,
+  announceRefusal = true
 ): { rowsFor: DropWriteRows; worktreeIds: readonly string[] } {
   const state = useAppStore.getState()
   const rowsFor = dropWriteRows(state, draggedCopies)
@@ -71,7 +72,7 @@ function takeHostStatusDropRows(
       refusedByHost = true
     }
   }
-  if (refusedByHost) {
+  if (refusedByHost && announceRefusal) {
     const refused = accepted.length === 0
     toast.warning(
       translate(
@@ -260,7 +261,8 @@ export function dropWorktreesOnWorkspaceBoard(
   notifyWorkspaceKanbanColumnRefusal(
     resolveWorkspaceKanbanColumnRefusal(state, refused, status, movableCount)
   )
-  const selection = takeHostStatusDropRows(requestedIds, status, draggedCopies)
+  // Why false: the board drop already reported the foreign-column refusal above.
+  const selection = takeHostStatusDropRows(requestedIds, status, draggedCopies, false)
   const worktreeIds = selection.worktreeIds
   if (worktreeIds.length === 0) {
     return

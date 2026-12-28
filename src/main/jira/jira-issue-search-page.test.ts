@@ -177,18 +177,18 @@ describe('Jira issue page reads', () => {
     ).rejects.toThrow('Jira issue paging needs the query that produced the page.')
   })
 
-  it('reads one page for the array callers, so their cost does not change', async () => {
+  it('follows a short page for the array callers up to the requested limit', async () => {
     getClientsMock.mockReturnValue([client('site-1')])
-    servePages(() => ({
-      issues: [issueRecord('ABC-1')],
-      isLast: false,
-      nextPageToken: 'token-2'
-    }))
+    servePages(({ body }) =>
+      body.nextPageToken === 'token-2'
+        ? { issues: [issueRecord('ABC-2')], isLast: true }
+        : { issues: [issueRecord('ABC-1')], isLast: false, nextPageToken: 'token-2' }
+    )
 
     const issues = await searchIssues('project = ABC', 50, 'site-1')
 
-    expect(issues.map((item) => item.key)).toEqual(['ABC-1'])
-    expect(sentBodies).toHaveLength(1)
+    expect(issues.map((item) => item.key)).toEqual(['ABC-1', 'ABC-2'])
+    expect(sentBodies).toHaveLength(2)
   })
 
   it('keeps the Cloud all-preset fan-out to a notice once it spans several chunks', async () => {

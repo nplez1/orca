@@ -19,6 +19,16 @@ import {
   mergeJiraIssueHydration,
   type EditableJiraIssueField
 } from './task-page/jira/issue-workspace/jira-issue-workspace-hydration'
+import { useJiraIssueTitleDraft } from './task-page/jira/issue-workspace/use-jira-issue-title-draft'
+
+function parseJiraLabels(text: string): Set<string> {
+  return new Set(
+    text
+      .split(',')
+      .map((label) => label.trim())
+      .filter(Boolean)
+  )
+}
 
 /** Hydrates one Jira issue and owns its mutations, shared by the Task view and
  *  the Issue pane. `fetchKey` hydrates from a bare key; neither input resets state. */
@@ -48,7 +58,8 @@ export function useJiraIssueWorkspaceDetail({
   const [fullIssue, setFullIssue] = useState<JiraIssue | null>(null)
   const [issueLoading, setIssueLoading] = useState(false)
   const [pendingField, setPendingField] = useState<string | null>(null)
-  const [titleDraft, setTitleDraft] = useState('')
+  // The labels as last filled in, so a label a teammate adds later never counts as removed here.
+  const [labelsSource, setLabelsSource] = useState('')
   const [labelsDraft, setLabelsDraft] = useState('')
   const [reloadSignal, setReloadSignal] = useState(0)
   const issueRequestIdRef = useRef(0)
@@ -69,7 +80,15 @@ export function useJiraIssueWorkspaceDetail({
   const requestKey = jiraIssueRequestScope(displayed, sourceContext, settings)
   // Key on the raw prop: the displayed issue stays the previous one for a render after a switch.
   const hydrationScopeKey = jiraIssueRequestScope(issue, sourceContext, settings)
+  const { titleDraft, setTitleDraft, sendTitle } = useJiraIssueTitleDraft(
+    hydrationScopeKey,
+    displayed?.title
+  )
   const mutationContextKey = getJiraReadIdentity(settings, sourceContext).contextKey
+  const labelsText = displayed?.labels.join(', ') ?? ''
+  if (labelsSource !== labelsDraft && labelsDraft === labelsText) {
+    setLabelsSource(labelsDraft)
+  }
 
   useEffect(() => {
     const reloadRequested = lastReloadSignalRef.current !== reloadSignal
@@ -89,8 +108,8 @@ export function useJiraIssueWorkspaceDetail({
     const seed = issue ?? null
     setFullIssue(seed)
     if (seed) {
-      setTitleDraft(seed.title)
       setLabelsDraft(seed.labels.join(', '))
+      setLabelsSource(seed.labels.join(', '))
     }
     setIssueLoading(true)
 
@@ -105,15 +124,7 @@ export function useJiraIssueWorkspaceDetail({
         }
         const edited = new Set(editedFieldsRef.current)
         setFullIssue((current) => mergeJiraIssueHydration(result, current, edited))
-        // Why the seed comparison: a background hydration must not overwrite what the user has typed
-        // since the issue was selected, and typing records no edited field until it is saved.
-        const seedTitle = seed?.title ?? null
         const seedLabels = seed ? seed.labels.join(', ') : null
-        if (!edited.has('title')) {
-          setTitleDraft((draft) =>
-            seedTitle === null || draft === seedTitle ? result.title : draft
-          )
-        }
         if (!edited.has('labels')) {
           setLabelsDraft((draft) =>
             seedLabels === null || draft === seedLabels ? result.labels.join(', ') : draft
@@ -151,7 +162,12 @@ export function useJiraIssueWorkspaceDetail({
     issueSiteId: siteId,
     sprintBoardId
   })
-  const commentsState = useJiraIssueComments({ providerSettings, issueKey, issueSiteId: siteId })
+  const commentsState = useJiraIssueComments({
+    providerSettings,
+    issueKey,
+    issueSiteId: siteId,
+    requestKey: hydrationScopeKey
+  })
   const reloadTransitions = sideData.reloadTransitions
   const reloadEditFields = sideData.reloadEditFields
   const retryComments = commentsState.retryComments
@@ -227,21 +243,30 @@ export function useJiraIssueWorkspaceDetail({
       setTitleDraft(displayed.title)
       return
     }
+    setTitleDraft(title)
     // Why: a failed save is already surfaced by the toast; `mutateIssue` resolves
     // a result rather than rejecting, so no unhandled rejection can escape here.
-    void mutateIssue('title', { title }, { title })
-  }, [displayed, mutateIssue, titleDraft])
+    void sendTitle(async () => (await mutateIssue('title', { title }, { title })).ok)
+  }, [displayed, mutateIssue, sendTitle, setTitleDraft, titleDraft])
 
   const handleSaveLabels = useCallback(() => {
     if (!displayed) {
       return
     }
-    const labels = labelsDraft
-      .split(',')
-      .map((label) => label.trim())
-      .filter(Boolean)
-    void mutateIssue('labels', { labels }, { labels })
-  }, [displayed, labelsDraft, mutateIssue])
+    const typed = parseJiraLabels(labelsDraft)
+    const filled = parseJiraLabels(labelsSource)
+    const add = [...typed].filter((label) => !filled.has(label))
+    const remove = [...filled].filter((label) => !typed.has(label))
+    const removed = new Set(remove)
+    const kept = displayed.labels.filter((label) => !removed.has(label))
+    const labels = [...new Set([...kept, ...add])]
+    setLabelsDraft(labels.join(', '))
+    setLabelsSource(displayed.labels.join(', '))
+    if (add.length === 0 && remove.length === 0) {
+      return
+    }
+    void mutateIssue('labels', { labels, labelOperations: { add, remove } }, { labels })
+  }, [displayed, labelsDraft, labelsSource, mutateIssue])
 
   const reload = useCallback((): void => {
     setReloadSignal((current) => current + 1)

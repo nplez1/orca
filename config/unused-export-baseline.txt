@@ -1,36 +1,36 @@
 # Exports in src/ and mobile/ that nothing reads, as "<file name> <export>" so a folder move changes nothing.
 # RATCHET: this list may only SHRINK. Compile-time proofs have no reader by design; the rest wait for a decision.
 # Prune after deleting or wiring one: pnpm check:unused-export-ratchet --prune
-JiraIssueCreateField.tsx JiraIssueCreateField # upstream Jira UI export; fork keeps its own task-page surface
-JiraIssueRowCopyMenu.tsx JiraIssueRowCopyMenu # upstream Jira UI export; fork keeps its own task-page surface
-JiraLinkedWorkspaceAction.tsx JiraLinkedWorkspaceAction # upstream Jira UI export; fork keeps its own task-page surface
-MarkdownReviewNotesSetting.tsx MarkdownReviewNotesSetting # fork-owned orphan kept per convergence ledger
-RemoteWorkspaceDirectorySetting.tsx RemoteWorkspaceDirectorySetting # upstream-owned API export; no fork reader after sync
-RunTargetRowActions.tsx CloneProgressLabel # upstream-owned API export; no fork reader after sync
-RunTargetRowActions.tsx RowTextAction # upstream-owned API export; no fork reader after sync
-accounts-pane-gemini-section.tsx renderGeminiAccountsSection # upstream-owned API export; no fork reader after sync
-accounts-pane-usage-sections.tsx renderAccountsUsageSections # upstream-owned API export; no fork reader after sync
+JiraIssueCreateField.tsx JiraIssueCreateField
+JiraIssueRowCopyMenu.tsx JiraIssueRowCopyMenu
+JiraLinkedWorkspaceAction.tsx JiraLinkedWorkspaceAction
+MarkdownReviewNotesSetting.tsx MarkdownReviewNotesSetting
+RemoteWorkspaceDirectorySetting.tsx RemoteWorkspaceDirectorySetting
+RunTargetRowActions.tsx CloneProgressLabel
+RunTargetRowActions.tsx RowTextAction
+accounts-pane-gemini-section.tsx renderGeminiAccountsSection
+accounts-pane-usage-sections.tsx renderAccountsUsageSections
 acp-kept-agent-state.ts acpKeptSessionIds
 acp-kept-temp-folders.ts acpSharedRelayAttemptId
 acp-kept-temp-folders.ts adoptAcpKeptTempFolderForRelay
 acp-relay-turns.ts acpRelayFloorsBySession
-agent-dashboard-open-mode.ts canOpenAgentDashboardPopout # upstream dashboard API; fork ships content-area view only
-agent-dashboard-open-mode.ts resolveAgentDashboardMode # upstream dashboard API; fork ships content-area view only
+agent-dashboard-open-mode.ts canOpenAgentDashboardPopout
+agent-dashboard-open-mode.ts resolveAgentDashboardMode
 agent-hook-consent-offer.ts AgentHookConsentOffer
 agent-hook-consent.ts agentHookConsentPatch
 agent-hook-consent.ts isAgentHookConsentGranted
 agent-hook-consent.ts withAgentHookConsent
 agent-hook-consent.ts withoutAgentHookConsent
-agent-hook-listener-test-harness.ts CLAUDE_PREVIOUS_PROMPT_ID # test-support helper not read by fork tests
-agent-hook-listener-test-harness.ts CLAUDE_PROMPT_ID # test-support helper not read by fork tests
+agent-hook-listener-test-harness.ts CLAUDE_PREVIOUS_PROMPT_ID
+agent-hook-listener-test-harness.ts CLAUDE_PROMPT_ID
 agent-launch-route-input.ts AgentLaunchRouteKeysAreComplete
 agent-session-context-usage-schema.ts CanonicalContextUsageIsAdmissible
 agent-session-journal-schemas.ts CanonicalJournalTypesAreAdmissible
 agent-session-journal-submission-schema.ts CanonicalJournalSubmissionIsAdmissible
 agent-session-record-store-test-harness.ts ensureTestStructuredAgentSessionHost
-agent-status-session-boundary-source.ts getPiLateBusyPostCompletionSourceLines # upstream-owned API export; no fork reader after sync
-agent-transcript-replay-test-harness.ts finalReadProjection # test-support helper not read by fork tests
-agent-transcript-replay-test-harness.ts readTimedRuntimeFixture # test-support helper not read by fork tests
+agent-status-session-boundary-source.ts getPiLateBusyPostCompletionSourceLines
+agent-transcript-replay-test-harness.ts finalReadProjection
+agent-transcript-replay-test-harness.ts readTimedRuntimeFixture
 agy-non-google-auth.ts agyAdminSettingsUsesGateway
 agy-non-google-auth.ts agySettingsUseNonGoogleAuth
 agy-non-google-auth.ts agyUserConfigUsesGateway
@@ -46,7 +46,7 @@ bot-chat-dispatches.ts botDispatches
 bot-group-store-db.ts UnreadBotGroupRoomMailRow
 bot-item-sent-answers.ts botItemPendingAnswersOnly
 bot-items-page-host.ts useBotItemsPageOpen
-bot-launch-tools.ts withBotLaunchToolsEnv # upstream-owned API export; no fork reader after sync
+bot-launch-tools.ts withBotLaunchToolsEnv
 bot-memory-editor-save.ts heldBotMemorySaves
 bot-memory-salvage-store.ts salvageNextProposal
 bot-memory-salvage.ts parseSalvageAnswer
@@ -59,9 +59,9 @@ bot-recipient.test-fixture.ts askedBy
 bot-recipient.test-fixture.ts dispatchWorker
 bot-recipient.test-fixture.ts serveLiveChats
 bot-share-chats.ts callerBotHome
-bot-tools-revision.ts botLaunchToolsChecks # upstream-owned API export; no fork reader after sync
+bot-tools-revision.ts botLaunchToolsChecks
 branch-conflict-ref-probes.ts listRemoteNamesViaExec
-branch-groups.ts getBranchGroupMembersForWorktree # fork-only export left unread by the 2026-12-28 sync
+branch-groups.ts getBranchGroupMembersForWorktree
 bridge-page-route-grants.ts BridgePageRouteGrants
 browser-cookie-import-picker-rows.ts BrowserCookieImportPickerSection
 browser-page-prompt-held-state.ts hasHeldBrowserPagePrompt
@@ -74,15 +74,15 @@ bun-aot-runtime-lifecycle.ts FALLBACK_CIRCUIT_BREAKER_THRESHOLD
 bun-aot-runtime-lifecycle.ts findLiveDaemonPinnedBunAotVersions
 bun-aot-runtime-manager.ts BunAotBootInitResult
 chat-worker-usage-limit-stall.ts USAGE_LIMIT_UNKNOWN_RESET_STALL_MS
-claude-oauth-token-refresh.ts flushPendingClaudeOAuthRotations # fork-only export left unread by the 2026-12-28 sync
+claude-oauth-token-refresh.ts flushPendingClaudeOAuthRotations
 claude-sideload-policy.ts parseClaudeSideloadPolicyObject
-client-test-harness.ts mockPRLookupRoutes # test-support helper not read by fork tests
+client-test-harness.ts mockPRLookupRoutes
 cohort-classifier.ts _resetSessionWarnFlagForTests
 cohort-classifier.ts _setStoreForTests
-commit-message-text-generation-test-harness.ts answerCodexAppServer # test-support helper not read by fork tests
-commit-message-text-generation-test-harness.ts createChildTerminationExpectation # test-support helper not read by fork tests
-commit-message-text-generation-test-harness.ts spawnedAgentArgv # test-support helper not read by fork tests
-commit-message-text-generation-test-harness.ts withPlatform # test-support helper not read by fork tests
+commit-message-text-generation-test-harness.ts answerCodexAppServer
+commit-message-text-generation-test-harness.ts createChildTerminationExpectation
+commit-message-text-generation-test-harness.ts spawnedAgentArgv
+commit-message-text-generation-test-harness.ts withPlatform
 connector-bot-lark-contract.ts larkPermissionsImportJson
 connector-bot-telegram-contract.ts TELEGRAM_BOT_USERNAME_PATTERN
 connector-share-contract.ts ConnectorShareDeviceRequest
@@ -91,9 +91,9 @@ connector-webhook-contract.ts WebhookCallStartConflict
 connector-webhook-contract.ts WebhookCallStartSettled
 connector-webhook-contract.ts WebhookNoticeCondition
 connector-webhook-contract.ts webhookRuleBytes
-create-terminal-right-click-paste-capture.ts createTerminalRightClickPasteCapture # upstream-owned API export; no fork reader after sync
+create-terminal-right-click-paste-capture.ts createTerminalRightClickPasteCapture
 daemon-preflight-guard.ts allObservedMatchIncumbent
-dashboard-snapshot.ts EMPTY_DASHBOARD_SNAPSHOT # upstream dashboard API; fork ships content-area view only
+dashboard-snapshot.ts EMPTY_DASHBOARD_SNAPSHOT
 declarative-renderer.ts OrcaPanelContext
 declarative-renderer.ts OrcaPanelModule
 declarative-renderer.ts OrcaWireNode
@@ -106,17 +106,16 @@ divergence-evidence.ts isKeyedObject
 electron-fixture-window.ts letFixtureGuestPaint
 electron-fixture-window.ts letFixtureWindowPaint
 external-conversation-runtime-host.ts countClaudeBackgroundTasks
-file-explorer-operation-owner.ts getFileExplorerListUnavailableMessage # upstream-owned API export; no fork reader after sync
 filesystem-file-watch-entry.ts getFileWatchCount
-filesystem-test-harness.ts dirEntry # test-support helper not read by fork tests
-filesystem-test-harness.ts withPlatform # test-support helper not read by fork tests
-filesystem-watcher-test-sender.ts fireWatcherSenderEvent # test-support helper not read by fork tests
-flags.ts getPromptFlag # upstream-owned API export; no fork reader after sync
-floating-workspace-directory.ts trustFloatingWorkspaceDirectory # upstream-owned API export; no fork reader after sync
-github-app-identity-epoch.ts forgetAppIdentityEpochForTests # fork-only export left unread by the 2026-12-28 sync
-github-app-params.ts GithubAppGitCredentialParams # fork-only export left unread by the 2026-12-28 sync
+filesystem-test-harness.ts dirEntry
+filesystem-test-harness.ts withPlatform
+filesystem-watcher-test-sender.ts fireWatcherSenderEvent
+flags.ts getPromptFlag
+floating-workspace-directory.ts trustFloatingWorkspaceDirectory
+github-app-identity-epoch.ts forgetAppIdentityEpochForTests
+github-app-params.ts GithubAppGitCredentialParams
 github-cache-persistence.ts _internals
-github-repository-identity.ts _getOwnerRepoCacheSize # upstream-owned API export; no fork reader after sync
+github-repository-identity.ts _getOwnerRepoCacheSize
 golden-recording.ts compareGolden
 golden-recording.ts expectGoldenFile
 golden-recording.ts goldenRecording
@@ -125,22 +124,22 @@ hook-mount.ts settleQueryNotifications
 host-app-version-store.ts loadHostAppVersion
 host-app-version-store.web.ts loadHostAppVersion
 host-copy.ts GitHostCopyCode
-host-graph-contract.ts HOST_GRAPH_MAX_REPORT_FILE_BYTES # fork host/protocol contract export; no current reader
-host-graph-contract.ts HostGraphExchangeParams # fork host/protocol contract export; no current reader
-host-graph-contract.ts hostGraphAliasesFor # fork host/protocol contract export; no current reader
-host-group-copy.ts hostGroupCapacityNote # fork-only export left unread by the 2026-12-28 sync
-host-group-copy.ts hostGroupMemberDetail # fork-only export left unread by the 2026-12-28 sync
-host-mesh-admission.ts sealedOfferAddressedTo # fork host/protocol contract export; no current reader
-host-mesh-contract.ts HOST_MESH_RUNTIME_CAPABILITY # fork host/protocol contract export; no current reader
-host-mesh-driver-contract.ts HostMeshStateReader # fork host/protocol contract export; no current reader
-host-settings-replication.ts HOST_SETTINGS_STATE_METHOD # fork host/protocol contract export; no current reader
-host-settings-replication.ts hostSettingsHasSynced # fork host/protocol contract export; no current reader
+host-graph-contract.ts HOST_GRAPH_MAX_REPORT_FILE_BYTES
+host-graph-contract.ts HostGraphExchangeParams
+host-graph-contract.ts hostGraphAliasesFor
+host-group-copy.ts hostGroupCapacityNote
+host-group-copy.ts hostGroupMemberDetail
+host-mesh-admission.ts sealedOfferAddressedTo
+host-mesh-contract.ts HOST_MESH_RUNTIME_CAPABILITY
+host-mesh-driver-contract.ts HostMeshStateReader
+host-settings-replication.ts HOST_SETTINGS_STATE_METHOD
+host-settings-replication.ts hostSettingsHasSynced
 index.ts MOBILE_WEB_SHELL_FAILURE_REASONS
 index.ts MobileWebShellFailureReason
 index.ts MobileWebShellLoadState
 index.ts NativeCrashEntry
 index.ts parseMobileWebShellLoadState
-jira-board-view-preferences.ts JiraBoardViewPreferencesByBoard # fork-only export left unread by the 2026-12-28 sync
+jira-board-view-preferences.ts JiraBoardViewPreferencesByBoard
 jira-issue-workspace-edit-fixture.tsx saveTitle
 jira-issue-workspace-edit-fixture.tsx selectSource
 journal-deferred-indexes.ts buildJournalDeferredIndexes
@@ -150,10 +149,10 @@ journal-outcome-format-3.ts OutcomeFormat3DeclaresPauseKeys
 journal-storage-row-schema.ts JournalRowsAreDeclared
 journal-storage-schema.ts StoredValuesAreDeclared
 label-colors.ts normalizeGitHubLabelList
-landing-layout.tsx LandingBrand # upstream-owned API export; no fork reader after sync
+landing-layout.tsx LandingBrand
 layout-owner-pane-intents.ts hasHeldDragEnds
-lazy-rate-limits-handlers.ts registerLazyRateLimitHandlers # upstream lazy registration; fork registers eagerly
-lazy-runtime-file-commands.ts LazyRuntimeFileSearch # upstream lazy registration; fork registers eagerly
+lazy-rate-limits-handlers.ts registerLazyRateLimitHandlers
+lazy-runtime-file-commands.ts LazyRuntimeFileSearch
 main-owned-session-rows.ts ExternalRowChangeDeps
 mcp-servers-params.ts McpServerAddParams
 mobile-agent-image-fit.ts fitMobileAgentImageBase64Sources
@@ -183,36 +182,38 @@ orchestration-worker-start-mode.ts downgradeWorkerStartModeForHost
 pane-agent-identity-adapter.ts PaneReplacementProof
 pane-agent-identity-adapter.ts buildPaneAgentIdentityEvidenceWire
 parked-terminal-tab-candidates.ts indexUniqueTerminalTabsById
-photon-contract.ts PhotonAttachment # fork Photon API/store helper; no current reader
-photon-contract.ts PhotonSender # fork Photon API/store helper; no current reader
-photon-credentials.ts requirePhotonSpectrumSecret # fork Photon API/store helper; no current reader
-photon-store-schema.ts PhotonSagaStep # fork Photon API/store helper; no current reader
-photon-store.ts clearPhotonInbox # fork Photon API/store helper; no current reader
-photon-turn-result.ts photonConversationOfChat # fork Photon API/store helper; no current reader
+photon-contract.ts PhotonAttachment
+photon-contract.ts PhotonSender
+photon-credentials.ts requirePhotonSpectrumSecret
+photon-store-schema.ts PhotonSagaStep
+photon-store.ts clearPhotonInbox
+photon-turn-result.ts photonConversationOfChat
 pilot-mount-adapters.ts pilotMountAdapters
 popup-identity-electron-probe.ts createPopupIdentityProbeRoot
 popup-identity-electron-probe.ts launchPopupIdentityProbe
-precheck-runner.ts killLocalPrecheckProcessTree # upstream-owned API export; no fork reader after sync
+precheck-runner.ts killLocalPrecheckProcessTree
 primary-state-writes.ts MAX_DURABLE_MUTATION_BATCH_APPLY_MS
 primary-state-writes.ts MAX_DURABLE_MUTATION_BATCH_SIZE
 process-query-protocol.ts STATUS_ERROR
 process-query-protocol.ts isProcessQueryError
-profile-project-session-field-disposition.ts SESSION_FIELDS_REPLICATED_ONLY_IF_EMPTY # fork host-sync disposition proof/filter, unread after sync
-profile-project-session-field-disposition.ts SESSION_FIELDS_REPLICATED_TO_HOSTS # fork host-sync disposition proof/filter, unread after sync
-profile-project-session-field-disposition.ts hostSyncKeysMatch # fork host-sync disposition proof/filter, unread after sync
+profile-project-session-field-disposition.ts SESSION_FIELDS_REPLICATED_ONLY_IF_EMPTY
+profile-project-session-field-disposition.ts SESSION_FIELDS_REPLICATED_TO_HOSTS
+profile-project-session-field-disposition.ts hostSyncKeysMatch
 project-cloud-target-adapter.ts resolveCloudBotProjectPolicy
 project-config-resolution.ts resolveProjectConfig
-project-host-setup-availability.ts getHostHealthUnavailableDetail # fork-only export left unread by the 2026-12-28 sync
-project-host-setup-availability.ts getPendingSetupDetail # fork-only export left unread by the 2026-12-28 sync
+project-host-setup-availability.ts getHostHealthUnavailableDetail
+project-host-setup-availability.ts getPendingSetupDetail
 project-worktree-companion-members.ts assertCompanionMembersCleanForRemoval
 project-worktree-companion-members.ts assertStoredWorktreeCompanionsClean
 project-worktree-companion-members.ts cleanupStoredWorktreeCompanions
-quick-open-bounded-result-page.ts finalizeResults # fork path-search/runtime helper superseded by split module
-quick-open-path-inventory.ts acquireQuickOpenPathInventoryLease # fork path-search/runtime helper superseded by split module
-quick-open-path-inventory.ts queryQuickOpenPathInventory # fork path-search/runtime helper superseded by split module
-quick-open-path-inventory.ts releaseQuickOpenPathInventoryLease # fork path-search/runtime helper superseded by split module
+quick-open-bounded-result-page.ts finalizeResults
+quick-open-capped-local-listing.ts cappedNameFilter
+quick-open-capped-local-listing.ts nextCappedLocalListing
+quick-open-path-inventory.ts acquireQuickOpenPathInventoryLease
+quick-open-path-inventory.ts queryQuickOpenPathInventory
+quick-open-path-inventory.ts releaseQuickOpenPathInventoryLease
 react-commit-cascade-telemetry.ts recordReactCommit
-react-commit-cascade-telemetry.ts setReactCommitCascadeRendererSurface # upstream-owned API export; no fork reader after sync
+react-commit-cascade-telemetry.ts setReactCommitCascadeRendererSurface
 react-commit-cascade-write-probe.ts StoreSetArgs
 recording-scenario.ts RpcRequestSender
 relay-delivery-window.ts readRelayFlowAttachOptions
@@ -220,9 +221,9 @@ relayed-wsl-hosts.ts isRelayedWslMachineUnverified
 relayed-wsl-hosts.ts noteRelayedWslMachinesListed
 remote-owed-actions.ts isRemoteStopProof
 remote-server-last-seen-store.ts projectLastSeenWorkspaceSession
-repository-host-setup-options.ts getSetupStateLabel # fork-only export left unread by the 2026-12-28 sync
+repository-host-setup-options.ts getSetupStateLabel
 request-active-terminal-pane-close.ts requestActiveTerminalPaneClose
-review-refresh-policy.ts FOCUSED_CHECKS_REFRESH_INTERVAL_MS # upstream-owned API export; no fork reader after sync
+review-refresh-policy.ts FOCUSED_CHECKS_REFRESH_INTERVAL_MS
 route-handoff.web.ts RouteHandoffMemberPin
 rpc-params-type-parity.ts RpcParamsTypeParity
 rpc-params-type-parity.ts RpcParamsUncataloguedMethods
@@ -230,41 +231,37 @@ rpc-result-type-parity.ts RpcResultTypeParity
 run-recording.ts runRecordingMutant
 runtime-agent-sender-associations.ts TerminalHandleAccess
 runtime-agent-sender-worker-history.ts AGENT_SENDER_PANE_READS
-runtime-jira-page-client.ts jiraListIssuesPage # fork-only export left unread by the 2026-12-28 sync
-runtime-path-search-request-matching.ts MAX_WORKSPACE_PATH_SEARCH_PAGE_BYTES # fork path-search/runtime helper superseded by split module
-runtime-path-search-request-matching.ts buildNameFilterScope # fork path-search/runtime helper superseded by split module
-runtime-path-search-request-matching.ts isExactCompleteSearchCount # fork path-search/runtime helper superseded by split module
-runtime-provider-accounts-client.ts watchProviderAccountsWithoutDataAccounts # upstream-owned API export; no fork reader after sync
-runtime-provisioning-persistence.ts prepareEphemeralVmCompatibilityPersistence # upstream-owned API export; no fork reader after sync
-runtime-rpc-client.ts assertRuntimeEnvironmentCapability # fork path-search/runtime helper superseded by split module
-runtime-rpc-client.ts readCachedRuntimeEnvironmentCapability # fork path-search/runtime helper superseded by split module
-runtime-rpc-fixtures.ts buildWorktree # test-support helper not read by fork tests
-runtime-rpc-fixtures.ts noFolderWorkspacesFixture # test-support helper not read by fork tests
-runtime-rpc-fixtures.ts queueNoFolderAtSelector # test-support helper not read by fork tests
-runtime-rpc-fixtures.ts workspaceDestinationFixtures # test-support helper not read by fork tests
-runtime-rpc-fixtures.ts worktreeListFixture # test-support helper not read by fork tests
+runtime-jira-page-client.ts jiraListIssuesPage
+runtime-provider-accounts-client.ts watchProviderAccountsWithoutDataAccounts
+runtime-provisioning-persistence.ts prepareEphemeralVmCompatibilityPersistence
+runtime-rpc-client.ts assertRuntimeEnvironmentCapability
+runtime-rpc-client.ts readCachedRuntimeEnvironmentCapability
+runtime-rpc-fixtures.ts buildWorktree
+runtime-rpc-fixtures.ts noFolderWorkspacesFixture
+runtime-rpc-fixtures.ts queueNoFolderAtSelector
+runtime-rpc-fixtures.ts workspaceDestinationFixtures
+runtime-rpc-fixtures.ts worktreeListFixture
 runtime-rpc-test-harness.ts openFramedSession
-runtime-service.test-harness.ts makePairingCode # test-support helper not read by fork tests
+runtime-service.test-harness.ts makePairingCode
 runtime-status-connection-generation.ts getRecordedRuntimeEnvironmentRuntimeId
 runtime-status-owner.ts retainRuntimeStatusesForView
-runtime-store-partial-fixture.ts storeProject # upstream-owned API export; no fork reader after sync
-runtime-store-partial-fixture.ts storeProjectGroup # upstream-owned API export; no fork reader after sync
-runtime-store-partial-fixture.ts storeRepo # upstream-owned API export; no fork reader after sync
-runtime-store-partial-fixture.ts storeWorktreeMeta # upstream-owned API export; no fork reader after sync
+runtime-store-partial-fixture.ts storeProject
+runtime-store-partial-fixture.ts storeProjectGroup
+runtime-store-partial-fixture.ts storeRepo
+runtime-store-partial-fixture.ts storeWorktreeMeta
 schedule-driver.ts REQUIRED_SCHEDULES
 schedule-driver.ts interruptionSchedules
 schedule-driver.ts siblingSchedules
 send-delivery-hold.ts sendDeliveryHoldWarning
-service-deepseek-usage-fetch.ts resolveDeepSeekCycleState # upstream-owned API export; no fork reader after sync
-service-deepseek-usage-fetch.ts startDeepSeekUsageFetch # upstream-owned API export; no fork reader after sync
-service-window-lifecycle.ts readPersistedCredentialFlags # upstream-owned API export; no fork reader after sync
+service-deepseek-usage-fetch.ts resolveDeepSeekCycleState
+service-deepseek-usage-fetch.ts startDeepSeekUsageFetch
+service-window-lifecycle.ts readPersistedCredentialFlags
 session-host-partitions.ts withRequiredWorkspaceSessionMaps
 session-scanner-antigravity-metadata.ts antigravityWorkspacePath
-session-search-indexer-test-fixture.ts FakeSessionSearchClock # test-support helper not read by fork tests
-session-search-indexer-test-fixture.ts renameReplaceTranscript # test-support helper not read by fork tests
-session-search-indexer-test-fixture.ts writeMessageGraphTranscript # test-support helper not read by fork tests
-session-search-snippet.ts sessionSearchHitSnippet # upstream-owned API export; no fork reader after sync
-session-summary-types.ts SessionSummaryAskError # fork-only export left unread by the 2026-12-28 sync
+session-search-indexer-test-fixture.ts FakeSessionSearchClock
+session-search-indexer-test-fixture.ts renameReplaceTranscript
+session-search-indexer-test-fixture.ts writeMessageGraphTranscript
+session-summary-types.ts SessionSummaryAskError
 session-workers-method.ts workerResultSummary
 session-write-trace.ts SessionWriteTraceOp
 setup-script-prompt-inspection-cache.ts clearSetupScriptPromptInspectionCache
@@ -273,16 +270,16 @@ sidebar-inputs-feed.test-fixture.ts TestPhone
 sidebar-inputs-feed.test-fixture.ts truthOf
 slack-message-markup.ts slackMentionsPlainText
 slack-place.ts slackPlaceOf
-ssh-target-duplicate.ts isDuplicateSshTargetAlias # upstream-owned API export; no fork reader after sync
-startup-local-catalog.ts startDeferredLocalWorktreeRefresh # fork-only export left unread by the 2026-12-28 sync
+ssh-target-duplicate.ts isDuplicateSshTargetAlias
+startup-local-catalog.ts startDeferredLocalWorktreeRefresh
 store-identity-churn-probe.ts armStoreIdentityChurnProbe
 store-identity-churn-probe.ts disarmStoreIdentityChurnProbe
 store-identity-churn-probe.ts readStoreIdentityChurnReport
-store-test-state.ts makeOpenFile # test-support helper not read by fork tests
-store-test-state.ts makeRuntimeOwnedWorktree # test-support helper not read by fork tests
-store-test-state.ts makeTabGroup # test-support helper not read by fork tests
-store-test-state.ts makeUnifiedTab # test-support helper not read by fork tests
-store-test-state.ts runtimeOwnedRepoState # test-support helper not read by fork tests
+store-test-state.ts makeOpenFile
+store-test-state.ts makeRuntimeOwnedWorktree
+store-test-state.ts makeTabGroup
+store-test-state.ts makeUnifiedTab
+store-test-state.ts runtimeOwnedRepoState
 structured-agent-launch-composition.test-support.ts createAcpStructuredLaunchResolver
 structured-agent-launch-composition.test-support.ts createCodexStructuredLaunchResolver
 structured-agent-launch-composition.test-support.ts createPiRpcLaunchResolver
@@ -293,7 +290,7 @@ structured-attention-original-delivery.test-fixture.ts captureOriginalDeliveryRe
 structured-mail-source.ts StructuredMailSourceInput
 task-folder-materializer.ts attachTaskFolderMember
 task-folder-materializer.ts detachTaskFolderMember
-task-page-jira-issue-list.tsx TaskPageJiraIssueSection # upstream Jira UI export; fork keeps its own task-page surface
+task-page-jira-issue-list.tsx TaskPageJiraIssueSection
 teammate-own-tab-list.ts OWN_LIST_ANSWERED
 teammate-workspace-lists.ts TEAMMATE_HANDLER_FILTERED
 teammate-workspace-lists.ts TEAMMATE_LISTED_METHODS
@@ -314,23 +311,22 @@ terminal-worker-restart-resume.ts RESTART_RESUME_REOPEN_WAIT_MS
 testing-host.ts MockHostError
 testing-panel.ts StoredValue
 testing-plugin-data.ts MockPluginData
-title-derived-agent-row-input.ts TitleDerivedAgentRowsInput # upstream-owned API export; no fork reader after sync
-use-agent-dashboard-telemetry.ts useAgentDashboardTelemetry # upstream dashboard API; fork ships content-area view only
-use-app-theme-paint.ts applyStartupAppTheme # upstream-owned API export; no fork reader after sync
-use-jira-issue-comment-submission.ts useJiraIssueCommentSubmission # upstream Jira UI export; fork keeps its own task-page surface
-use-jira-issue-title-draft.ts useJiraIssueTitleDraft # upstream Jira UI export; fork keeps its own task-page surface
-use-jira-issue-workspace-data.ts useJiraIssueWorkspaceData # upstream Jira UI export; fork keeps its own task-page surface
+title-derived-agent-row-input.ts TitleDerivedAgentRowsInput
+use-agent-dashboard-telemetry.ts useAgentDashboardTelemetry
+use-app-theme-paint.ts applyStartupAppTheme
+use-jira-issue-comment-submission.ts useJiraIssueCommentSubmission
+use-jira-issue-workspace-data.ts useJiraIssueWorkspaceData
 use-mcp-host-workspaces.ts useMcpHostWorkspacesLoading
 use-native-chat-media-viewer-focus.ts nominateNativeChatMediaViewerReplacement
 use-phone-bot-item-question-steps.ts useBotItemHeldAnswers
-use-task-page-source-display.test-fixture.tsx sshTwin # test-support helper not read by fork tests
-useEphemeralVmRuntimes.ts useEphemeralVmWorkspaceLease # fork-only export left unread by the 2026-12-28 sync
+use-task-page-source-display.test-fixture.tsx sshTwin
+useEphemeralVmRuntimes.ts useEphemeralVmWorkspaceLease
 vitest-recording-scheduler.ts reactActQueuePrimed
 vitest-recording-scheduler.ts vitestRecordingScheduler
-web-preload-api-test-harness.ts TEST_COMMIT_OID # test-support helper not read by fork tests
-web-preload-api-test-harness.ts encodePairingCode # test-support helper not read by fork tests
-web-preload-api-test-harness.ts installApi # test-support helper not read by fork tests
-webhooks-params.ts WebhookForwardSetParams # upstream-owned API export; no fork reader after sync
+web-preload-api-test-harness.ts TEST_COMMIT_OID
+web-preload-api-test-harness.ts encodePairingCode
+web-preload-api-test-harness.ts installApi
+webhooks-params.ts WebhookForwardSetParams
 well-formed-uri-component.ts encodeWellFormedURI
 window-group-claims.ts diffGroupOwners
 window-group-claims.ts pruneGroupClaimsForLayouts
@@ -345,21 +341,22 @@ worker-model-wait-stalls.ts workerModelWaitStallCount
 worker-output-archive.ts WorkerOutputArchiveCaptureKind
 workspace-layout-disk-fields.ts UnwrittenLayoutSource
 workspace-layout-partition-merge.ts partialReloadDeltaLogSize
-workspace-path-catalog-blocks.ts workspacePathCatalogBlockChecksum # fork path-search/runtime helper superseded by split module
-workspace-path-catalog-compaction.ts workspacePathCatalogOverlayFoldLocaleIsCurrent # fork path-search/runtime helper superseded by split module
-workspace-path-catalog-overlay.ts findWorkspacePathCatalogInsertionRank # fork path-search/runtime helper superseded by split module
-workspace-path-search-contract.ts WORKSPACE_PATH_SEARCH_NAME_FILTER_NEGOTIATION_KEYS # fork path-search/runtime helper superseded by split module
-workspace-path-search-query-battery.ts WorkspacePathSearchQueryCase # test-support helper not read by fork tests
+workspace-path-catalog-blocks.ts workspacePathCatalogBlockChecksum
+workspace-path-catalog-compaction.ts workspacePathCatalogOverlayFoldLocaleIsCurrent
+workspace-path-catalog-overlay.ts findWorkspacePathCatalogInsertionRank
+workspace-path-search-contract.ts WORKSPACE_PATH_SEARCH_NAME_FILTER_NEGOTIATION_KEYS
+workspace-path-search-query-battery.ts WorkspacePathSearchQueryCase
 workspace-terminal-host-authority.ts AuthorityInputKeysAreComplete
-worktree-card-review-resolution.ts getWorktreeCardReviewCacheKeys # upstream-owned API export; no fork reader after sync
-worktree-card-review-resolution.ts resolveWorktreeCardReview # upstream-owned API export; no fork reader after sync
+worktree-apfs-clone.ts tryCloneWorktreePathWithApfs
+worktree-card-review-resolution.ts getWorktreeCardReviewCacheKeys
+worktree-card-review-resolution.ts resolveWorktreeCardReview
 worktree-catalog-host-transport.ts hasLiveWorktreeCatalogWorker
 worktree-identity-metadata.ts WorktreeMetaHostEntry
-worktree-list-lineage-card-test-fixtures.ts makeFolderWorkspacePathStatusMockState # test-support helper not read by fork tests
-worktree-list-lineage-card-test-fixtures.ts makeFolderWorkspacePathStatusState # test-support helper not read by fork tests
-worktree-list-lineage-card-test-fixtures.ts makeWorktree # test-support helper not read by fork tests
-worktree-removal-result.ts buildPreservedBranchCleanup # fork-only export left unread by the 2026-12-28 sync
-worktrees-slice-test-harness.ts createLocalLineageTestStore # test-support helper not read by fork tests
+worktree-list-lineage-card-test-fixtures.ts makeFolderWorkspacePathStatusMockState
+worktree-list-lineage-card-test-fixtures.ts makeFolderWorkspacePathStatusState
+worktree-list-lineage-card-test-fixtures.ts makeWorktree
+worktree-removal-result.ts buildPreservedBranchCleanup
+worktrees-slice-test-harness.ts createLocalLineageTestStore
 wsl-move-dialog-store.ts WslMoveReloadState
 wsl-move-dispositions.ts PERSISTED_STATE_DISPOSITIONS
 wsl-move-main-startup.ts ensureWslMoveStartupRegisteredInMain

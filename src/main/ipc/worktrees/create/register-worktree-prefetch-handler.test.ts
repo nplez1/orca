@@ -52,13 +52,14 @@ function handlerFrom(): PrefetchHandler {
 
 function registered(overrides: { repo?: Repo | undefined } = {}) {
   const store = { getRepo: vi.fn(() => ('repo' in overrides ? overrides.repo : REPO)) }
-  const runtime = { name: 'runtime' }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only getRepo and hands the runtime back to the injected prefetch.
+  const remoteFetches = { name: 'remoteFetches' }
+  const runtime = { parts: { workspaces: { remoteFetches } } }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only getRepo and hands the runtime's remote fetches back to the injected prefetch.
   const context = { store, runtime } as unknown as WorktreeIpcContext
   registerWorktreePrefetchHandler(context, {
     handle: (channel, listener) => ipcMain.handle(channel, listener)
   })
-  return { store, runtime, handler: handlerFrom() }
+  return { store, runtime, remoteFetches, handler: handlerFrom() }
 }
 
 beforeEach(() => {
@@ -73,12 +74,12 @@ beforeEach(() => {
 
 describe('worktrees:prefetchCreateBase', () => {
   it('prefetches with the repo, the runtime and a checkout preparation bound to the store', async () => {
-    const { runtime, handler } = registered()
+    const { remoteFetches, handler } = registered()
     await handler(NO_EVENT, { repoId: 'repo-1', baseBranch: 'release' })
 
     expect(prefetchWorktreeCreateBase).toHaveBeenCalledTimes(1)
     const args = vi.mocked(prefetchWorktreeCreateBase).mock.calls[0][0]
-    expect(args).toMatchObject({ repo: REPO, baseBranch: 'release', runtime })
+    expect(args).toMatchObject({ repo: REPO, baseBranch: 'release', runtime: remoteFetches })
     expect(args.gitOptions).toEqual({ wslDistro: 'Ubuntu' })
 
     if (!args.prepareCheckout) {

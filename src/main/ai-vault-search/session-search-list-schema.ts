@@ -23,9 +23,9 @@ export const SESSION_LIST_SCHEMA_VERSION = 1
 const SESSION_LIST_SCHEMA_KEY = 'session_list_schema_version'
 
 // The version this fork wrote while its columns were still in `sessions`, and
-// the upstream version whose content that layout carried.
+// the upstream version whose layout the migration produces.
 const MERGED_LEGACY_SCHEMA_VERSION = '10'
-const MERGED_LEGACY_UPSTREAM_VERSION = '8'
+const MERGED_LEGACY_UPSTREAM_VERSION = '9'
 
 // messages_fts's tokenizer, so a path or identifier tokenizes alike in both tiers.
 const TOKENIZER = `tokenize="unicode61 tokenchars '_.-/+'"`
@@ -237,6 +237,10 @@ function migrateMergedLegacyLayout(db: SyncDatabase): void {
   )
   for (const column of FACT_COLUMNS) {
     db.exec(`ALTER TABLE sessions DROP COLUMN ${column}`)
+  }
+  // Upstream 9 added the column; the merged-10 layout predates it.
+  if (!sessionColumns(db).has('subagent_source')) {
+    db.exec('ALTER TABLE sessions ADD COLUMN subagent_source TEXT')
   }
   db.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(
     MERGED_LEGACY_UPSTREAM_VERSION

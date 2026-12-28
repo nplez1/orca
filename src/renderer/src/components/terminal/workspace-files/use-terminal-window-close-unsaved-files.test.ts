@@ -50,7 +50,8 @@ beforeEach(() => {
     },
     ui: {
       confirmWindowClose: () => nativeAnswers.push('close'),
-      cancelWindowClose: () => nativeAnswers.push('cancel')
+      cancelWindowClose: () => nativeAnswers.push('cancel'),
+      cancelQuit: () => {}
     },
     app: {
       awaitBeforeUnloadCheckpoint: () => Promise.resolve(),

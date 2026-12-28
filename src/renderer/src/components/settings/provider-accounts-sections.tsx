@@ -31,7 +31,6 @@ import {
   getAccountsGrokSearchEntries,
   getAccountsKimiSearchEntries,
   getAccountsMiniMaxSearchEntries,
-  getAccountsMuseSearchEntries,
   getAccountsOpencodeSearchEntries,
   getAccountsZcodePlanSearchEntries
 } from './accounts/accounts-search'
@@ -116,7 +115,6 @@ const GeminiIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="gemini"
 const GrokIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="grok" size={size} />
 const CursorIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="cursor" size={size} />
 const ZcodeIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="zcode" size={size} />
-const MuseIcon: ProviderAccountsIcon = ({ size }) => <AgentIcon agent="muse" size={size} />
 
 export const getProviderAccountsSections = createLocalizedCatalog(
   (): ProviderAccountsSectionEntry[] => [
@@ -388,17 +386,6 @@ export const getProviderAccountsSections = createLocalizedCatalog(
           usageSettings={usageHostSettings}
         />
       )
-    },
-    {
-      id: 'muse',
-      title: translate('auto.lib.agent.catalog.muse_label', 'Muse'),
-      // Why no body: Muse quota comes from the Muse CLI's own sign-in.
-      description: translate(
-        'settings.appearance.statusBar.museToggleDescription',
-        'Subscription quota from the Muse CLI.'
-      ),
-      Icon: MuseIcon,
-      searchEntries: getAccountsMuseSearchEntries
     },
     {
       id: 'mistral-vibe',

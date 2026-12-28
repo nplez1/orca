@@ -62,8 +62,9 @@ export abstract class OrchestrationConnection {
   /** The chat session that created a Dispatch, if one did. */
   protected abstract creatorSessionOf(dispatchId: string): string | null | undefined
 
-  protected connect(dbPath: string): void {
+  protected connect(dbPath: string, beforePragmas?: (db: Database.Database) => void): void {
     this.db = new Database(dbPath, { timeout: 5000 })
+    beforePragmas?.(this.db)
     // First, so opening beside another connection's checkpoint waits rather than failing.
     // auto_vacuum before WAL and any table so a new file returns free pages in bounded steps.
     // Truncate WAL back to 8 MiB after checkpoint; temp_store=MEMORY avoids temp-dir failures (#38123).

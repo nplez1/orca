@@ -21,7 +21,7 @@ describe('pluginWorkerEnv', () => {
 
   it.each([
     ['darwin', 'orca'],
-    ['win32', 'orca.exe']
+    ['win32', 'orca-np.exe']
   ])("gives a packaged %s worker its own app's CLI, not one on the user PATH", (os, launcher) => {
     const bin = join('/opt/Orca/resources', 'bin')
     Object.defineProperty(process, 'platform', { configurable: true, value: os })

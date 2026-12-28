@@ -20,7 +20,8 @@ export function agentBackgroundWait(
   const lead = row.mainAgent
   if (
     row.state !== 'working' ||
-    row.workingMode !== 'monitoring' ||
+    // The fork reads a background shell as agent work (plain working, no monitoring badge), so
+    // named backgroundCommands, not workingMode, prove the turn is waiting on them.
     lead?.state !== 'done' ||
     lead.outcome === 'cancellation' ||
     lead.outcome === 'failure' ||

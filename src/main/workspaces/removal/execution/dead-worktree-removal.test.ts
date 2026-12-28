@@ -323,7 +323,7 @@ describe.skipIf(process.platform === 'win32')('executeWorktreeRemoval for dead w
       )
     })
     for (const path of [repoPath, worktreePath]) {
-      markAntigravityWorkspaceTrusted(path, agentHome)
+      await markAntigravityWorkspaceTrusted(path, agentHome)
       await markCodexProjectTrusted(path, [codexConfig])
     }
     expect(await readTrust()).toEqual({

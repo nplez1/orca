@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
+import { HOME_DIRECTORY_NAME } from '#shared/app-directory-names'
 import { KeybindingService } from './keybinding-service'
 
 it.skipIf(process.platform === 'win32')(
@@ -18,9 +19,9 @@ it.skipIf(process.platform === 'win32')(
     const homePath = mkdtempSync(join(tmpdir(), 'orca-keybindings-'))
     onTestFinished(() => rmSync(homePath, { recursive: true, force: true }))
     const linkedFile = join(homePath, 'dotfiles', 'keybindings.json')
-    const configPath = join(homePath, '.orca', 'keybindings.json')
+    const configPath = join(homePath, HOME_DIRECTORY_NAME, 'keybindings.json')
     mkdirSync(join(homePath, 'dotfiles'))
-    mkdirSync(join(homePath, '.orca'))
+    mkdirSync(join(homePath, HOME_DIRECTORY_NAME))
     writeFileSync(linkedFile, '{"version":1,"keybindings":{},"platforms":{}}')
     symlinkSync(linkedFile, configPath)
 

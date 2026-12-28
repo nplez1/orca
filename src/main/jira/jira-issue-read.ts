@@ -62,11 +62,7 @@ export async function getIssue(
       })
       issue = { ...issue, fields: { ...fields, description } }
       // Why: keep only JSON under the pool; binary downloads fan out after release.
-      mediaRequest = await collectIssueMediaRequest(
-        issue,
-        mediaFormat,
-        entry.site.authType === 'server'
-      )
+      mediaRequest = await collectIssueMediaRequest(issue, mediaFormat)
     } catch (error) {
       if (isAuthError(error)) {
         await clearToken(entry)
@@ -94,13 +90,7 @@ export async function getIssue(
       const prepared = mediaRequest
         ? await prepareMediaResolver(entry, mediaRequest, mediaFormat)
         : undefined
-      const mapped = await mapJiraIssue(
-        entry.site,
-        issue,
-        prepared?.options,
-        agileFields,
-        prepared?.htmlOptions
-      )
+      const mapped = await mapJiraIssue(entry.site, issue, prepared?.options, agileFields)
       if (prepared) {
         flushMediaResolutionWarn(entry, prepared)
       }

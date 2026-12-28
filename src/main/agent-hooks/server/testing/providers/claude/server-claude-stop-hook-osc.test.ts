@@ -223,7 +223,9 @@ it('marks a background shell as watched only while this server reads for its end
   const shell = { background_tasks: [{ id: 'task-1', type: 'shell', status: 'running' }] }
   const session = { session_id: 'session-1' }
   await stop({ ...session, ...shell })
-  expect(row()).toMatchObject({ state: 'working', workingMode: 'monitoring' })
+  // local(agents): a shell the agent started is agent work, so it holds plain working, not monitoring.
+  expect(row()).toMatchObject({ state: 'working' })
+  expect(row().workingMode).toBeUndefined()
   expect(watched()).toBeUndefined()
 
   const transcript = { ...session, transcript_path: join(userDataPath, 'session-1.jsonl') }
@@ -236,10 +238,10 @@ it('marks a background shell as watched only while this server reads for its end
   })
   vi.advanceTimersByTime(1_000)
   await restated
-  expect(row()).toMatchObject({ state: 'working', workingMode: 'monitoring', receivedAt })
+  expect(row()).toMatchObject({ state: 'working', receivedAt })
   expect(watched()).toBe(true)
   server.setStatusHooksEnabled(false)
-  expect(row()).toMatchObject({ state: 'working', workingMode: 'monitoring', receivedAt })
+  expect(row()).toMatchObject({ state: 'working', receivedAt })
   expect(watched()).toBeUndefined()
 })
 

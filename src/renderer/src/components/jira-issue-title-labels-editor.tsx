@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { LoaderCircle, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,13 +24,16 @@ export function JiraIssueTitleLabelsEditor({
   pendingField: string | null
 }): React.JSX.Element {
   const t = useTranslate()
+  const titleFieldId = useId()
+  const labelsFieldId = useId()
   return (
     <div className="grid gap-2">
-      <label className="text-2xs font-medium text-muted-foreground">
+      <label htmlFor={titleFieldId} className="text-2xs font-medium text-muted-foreground">
         {t('auto.components.JiraIssueWorkspace.444865b4a8', 'Title')}
       </label>
       <div className="flex gap-2">
         <Input
+          id={titleFieldId}
           value={titleDraft}
           onChange={(event) => setTitleDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -53,11 +57,12 @@ export function JiraIssueTitleLabelsEditor({
           )}
         </Button>
       </div>
-      <label className="mt-2 text-2xs font-medium text-muted-foreground">
+      <label htmlFor={labelsFieldId} className="mt-2 text-2xs font-medium text-muted-foreground">
         {t('auto.components.JiraIssueWorkspace.aee97b6913', 'Labels')}
       </label>
       <div className="flex gap-2">
         <Input
+          id={labelsFieldId}
           value={labelsDraft}
           onChange={(event) => setLabelsDraft(event.target.value)}
           placeholder={t('auto.components.JiraIssueWorkspace.0f3c07a901', 'backend, bug')}

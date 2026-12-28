@@ -1,4 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+
+const realSetTimeout = globalThis.setTimeout
+
+/** Credential stat checks use real fs I/O; let them settle before the timed plan runs. */
+async function settleCredentialStats(): Promise<void> {
+  for (let i = 0; i < 6; i += 1) {
+    await new Promise<void>((resolve) => realSetTimeout(resolve, 0))
+  }
+}
 import type { ProviderRateLimits } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
   USAGE_PROVIDER_IDS,
@@ -483,6 +492,7 @@ async function verifySwitchHonored(
     // #300: a disabled slot is null on every push, so a plan that counted one saw a null
     // slot and refetched every provider on every focus.
     window.emit('focus')
+    await settleCredentialStats()
     await vi.advanceTimersByTimeAsync(0)
     expect(service.fetchAllCalls).toBe(1)
 
@@ -490,6 +500,7 @@ async function verifySwitchHonored(
     // above is a gate and not a dead listener.
     await vi.advanceTimersByTimeAsync(MIN_REFETCH_MS + 1)
     window.emit('focus')
+    await settleCredentialStats()
     await vi.advanceTimersByTimeAsync(0)
     expect(service.fetchAllCalls).toBe(2)
     await service.inFlight

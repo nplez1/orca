@@ -119,7 +119,8 @@ it('watches only a shell whose end it can read, and settles the row when that sh
     hook_event_name: 'Stop',
     background_tasks: [{ type: 'shell', status: 'running', command: 'pnpm dev' }]
   })
-  expect(current()?.payload).toMatchObject({ state: 'working', workingMode: 'monitoring' })
+  expect(current()?.payload).toMatchObject({ state: 'working' })
+  expect(current()?.payload).not.toHaveProperty('workingMode', 'monitoring')
   await poller.poll('pane')
   expect(watched()).toBe(false)
 

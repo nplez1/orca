@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JiraProject } from '../../../../shared/jira/jira-types'
 import { toRuntimeExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { useAppStore } from '@/store'
 import { useTaskPageProviderMetadata } from './use-task-page-provider-metadata'
 
 const transport = vi.hoisted(() => ({ jiraListProjects: vi.fn() }))
@@ -61,6 +62,7 @@ beforeEach(() => {
   transport.jiraListProjects.mockReset()
   linear.cached.mockReset().mockReturnValue(null)
   linear.list.mockReset().mockResolvedValue([])
+  useAppStore.setState({ getCachedLinearTeams: linear.cached, listLinearTeams: linear.list })
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 afterEach(() => {

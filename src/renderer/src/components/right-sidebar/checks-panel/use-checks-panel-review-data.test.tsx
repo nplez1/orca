@@ -9,7 +9,8 @@ import {
   mountProbe,
   unmountProbes
 } from '../source-control/panel/source-control-hook-probe.test-fixture'
-import { appStoreActions } from '@/store/actions'
+import { useAppStore } from '@/store'
+import type { AppState } from '@/store/types'
 import { useChecksPanelReviewData } from './review-data/use-checks-panel-review-data'
 import type { PRComment } from '../../../../../shared/github/comments/comment-types'
 import type { PRInfo } from '../../../../../shared/github/pull-requests/pull-request-types'
@@ -34,7 +35,7 @@ const prBase: PRInfo = {
   updatedAt: '2026-05-14T00:00:00Z'
 }
 
-const readPRComments = vi.spyOn(appStoreActions, 'readPRComments')
+const readPRComments = vi.fn<AppState['readPRComments']>()
 const setComments = vi.fn()
 const setCommentsError = vi.fn()
 const setCommentsLoading = vi.fn()
@@ -61,6 +62,7 @@ const lastForce = (): boolean | undefined => readPRComments.mock.calls.at(-1)?.[
 beforeEach(() => {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mocked IPC returns a typed comment list, empty here.
   readPRComments.mockReset().mockResolvedValue([] as PRComment[])
+  useAppStore.setState({ readPRComments })
   setComments.mockClear()
   setCommentsLoading.mockClear()
   vi.stubGlobal('api', {

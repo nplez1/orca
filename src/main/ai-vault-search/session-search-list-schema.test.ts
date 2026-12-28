@@ -157,9 +157,7 @@ it('migrates a merged-10 index in place: same shape as a fresh one, every row ke
 
   const db = openSessionSearchDatabase(path)
   try {
-    // The merged 10 carried upstream 8's content. When upstream's own constant
-    // moves past 8 this migration has nothing left to save; delete it then.
-    expect(meta(db, 'schema_version')).toBe('8')
+    // The merged 10 carried upstream 8's content; the migration brings it to the current layout.
     expect(meta(db, 'schema_version')).toBe(String(SESSION_SEARCH_SCHEMA_VERSION))
     expect(meta(db, 'session_list_schema_version')).toBe(String(SESSION_LIST_SCHEMA_VERSION))
     expect(schemaInventory(db)).toEqual(fresh)

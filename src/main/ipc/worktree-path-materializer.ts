@@ -20,6 +20,8 @@ import {
 import { targetExists } from './worktree-materialization-staging'
 import { recordSwallowedFailure } from '../observability/swallowed-failure'
 import { getSafeRelativePath } from '../git/worktrees/content-paths/worktree-symlink-detection'
+import { resolveContainedTargetParent } from '../workspaces/linked-paths/worktree-target-containment'
+import { realpathAcrossWslDriveMount } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 
 import { hasErrorCode } from '#shared/errors/errno-code'
 
@@ -69,9 +71,15 @@ export async function materializeWorktreePaths(
     : sharedDarwinFilesystemCache
   const copyBudget = createWorktreeCopyBudgetTracker(options.copyBudget)
   const skipped: SkippedWorktreeCopyPath[] = []
+  const canonicalWorktreeRoot = await realpathAcrossWslDriveMount(worktreePath)
+    .then((p) => resolve(p))
+    .catch(() => null)
+  if (!canonicalWorktreeRoot) {
+    return skipped
+  }
 
   const materializePath = async (rawPath: string): Promise<PathMaterializationOutcome> => {
-    const safePath = getSafeRelativePath(rawPath)
+    const safePath = getSafeRelativePath(rawPath, { preserveEdgeSpaces: mode === 'copy' })
     if (!safePath.safe) {
       console.warn(`[worktree-symlinks] Skipping unsafe path "${rawPath}"`)
       return {}
@@ -88,6 +96,15 @@ export async function materializeWorktreePaths(
       return {}
     }
     if (await targetExists(target)) {
+      return {}
+    }
+    if (
+      (await resolveContainedTargetParent(worktreePath, canonicalWorktreeRoot, safePath.rel)) ===
+      null
+    ) {
+      console.warn(
+        `[worktree-symlinks] Skipping "${safePath.rel}": parent resolves outside worktree`
+      )
       return {}
     }
 
@@ -127,6 +144,16 @@ export async function materializeWorktreePaths(
     }
 
     try {
+      if (
+        (await resolveContainedTargetParent(worktreePath, canonicalWorktreeRoot, safePath.rel, {
+          createMissing: true
+        })) === null
+      ) {
+        console.warn(
+          `[worktree-symlinks] Skipping "${safePath.rel}": parent resolves outside worktree`
+        )
+        return {}
+      }
       const result = await createWorktreeLinkedPath(
         source,
         copySource,

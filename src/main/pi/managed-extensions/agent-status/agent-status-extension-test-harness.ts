@@ -299,10 +299,18 @@ export function createAgentStatusExtensionHarness(args: {
         events: events(),
         pi: args.ompModule,
         on(name: string, handler: HookHandler) {
-          target[name] = handler
           ;(handlerLists[name] ??= []).push(handler)
         }
       })
+    }
+    // Each handler list is the registration's own: a later registration must not retarget an
+    // earlier handler object a test saved before reload.
+    for (const [name, list] of Object.entries(handlerLists)) {
+      target[name] = async (event, context) => {
+        for (const handler of list) {
+          await handler(event, context)
+        }
+      }
     }
   }
   const callHook: AgentStatusExtensionHarness['callHook'] = async (name, event, hookContext) => {

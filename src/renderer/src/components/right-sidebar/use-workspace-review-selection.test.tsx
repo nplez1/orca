@@ -32,7 +32,8 @@ vi.mock('@/store', () => {
 })
 
 vi.mock('@/runtime/hosts/observations/provider-runtime-context', () => ({
-  getProviderRuntimeContextKey: () => 'runtime'
+  getProviderRuntimeContextKey: () => 'runtime',
+  getEnvironmentRuntimeContextKey: () => 'runtime'
 }))
 
 vi.mock('@/runtime/rpc/environment-revisions/runtime-environment-revision.ts', () => ({

@@ -196,36 +196,49 @@ async function collectIssuesForClient(
   query: JiraIssueQuery,
   limit: number,
   agileFields: JiraAgileFieldIds,
-  signal: AbortSignal
+  signal: AbortSignal,
+  laterPagesSignal?: AbortSignal
 ): Promise<JiraIssue[]> {
   const issues: JiraIssue[] = []
   const seenCursors = new Set<string>()
   let cursor: JiraIssuePageCursor | undefined
-  for (let page = 0; page < 100; page += 1) {
-    const result = await readIssuePageForClient(
-      entry,
-      query,
-      limit - issues.length,
-      agileFields,
-      signal,
-      cursor,
-      true
-    )
-    issues.push(...result.issues)
-    if (issues.length >= limit || !result.hasMore) {
-      return issues.slice(0, limit)
+  let hasFirstPage = false
+  try {
+    for (let page = 0; page < 100; page += 1) {
+      const pageSignal = hasFirstPage && laterPagesSignal ? laterPagesSignal : signal
+      pageSignal.throwIfAborted()
+      const result = await readIssuePageForClient(
+        entry,
+        query,
+        limit - issues.length,
+        agileFields,
+        pageSignal,
+        cursor,
+        !laterPagesSignal
+      )
+      issues.push(...result.issues)
+      hasFirstPage = true
+      if (entry.site.authType === 'server' || issues.length >= limit || !result.hasMore) {
+        return issues.slice(0, limit)
+      }
+      if (!result.cursor) {
+        throw new Error('Jira returned an incomplete issue page.')
+      }
+      const cursorKey = `${result.cursor.pageToken ?? ''}::${result.cursor.startAt}`
+      if (seenCursors.has(cursorKey)) {
+        throw new Error('Jira returned an invalid or repeated issue page token.')
+      }
+      seenCursors.add(cursorKey)
+      cursor = result.cursor
     }
-    if (!result.cursor) {
-      throw new Error('Jira returned an incomplete issue page.')
+    throw new Error('Jira issue search exceeded the page limit. Select a project with JQL instead.')
+  } catch (error) {
+    if (!laterPagesSignal || !hasFirstPage || signal.aborted) {
+      throw error
     }
-    const cursorKey = `${result.cursor.pageToken ?? ''}::${result.cursor.startAt}`
-    if (seenCursors.has(cursorKey)) {
-      throw new Error('Jira returned an invalid or repeated issue page token.')
-    }
-    seenCursors.add(cursorKey)
-    cursor = result.cursor
+    console.warn('[jira] searchIssues stopped before the last page:', error)
+    return issues
   }
-  throw new Error('Jira issue search exceeded the page limit. Select a project with JQL instead.')
 }
 
 function isUnboundedJqlError(error: unknown): boolean {
@@ -272,15 +285,20 @@ export async function readIssuesForClient(
   query: JiraIssueQuery,
   limit: number,
   agileFields: JiraAgileFieldIds,
-  signal: AbortSignal
+  signal: AbortSignal,
+  laterPagesSignal?: AbortSignal
 ): Promise<JiraIssue[]> {
   const chunks = await resolveProjectChunkJql(entry, query, signal)
   if (!chunks) {
-    // One page, as the array reads always asked for: a caller that wants more asks for a
-    // bigger limit, so following a cursor here would change every existing caller's cost.
     try {
-      const page = await readIssuePageForClient(entry, query, limit, agileFields, signal)
-      return page.issues.slice(0, limit)
+      return await collectIssuesForClient(
+        entry,
+        query,
+        limit,
+        agileFields,
+        signal,
+        laterPagesSignal
+      )
     } catch (error) {
       // Cloud rejects a JQL with no project restriction; Server has no such rule to retry.
       if (!('jql' in query) || entry.site.authType === 'server' || !isUnboundedJqlError(error)) {

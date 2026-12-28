@@ -5,6 +5,7 @@ import { readClaudeOAuthCredentials } from '../providers/claude/claude-oauth-cre
 import { refreshClaudeOAuthCredentials } from '../../claude-accounts/claude-oauth-token-refresh'
 import { OAuthUsageError } from '../providers/claude/claude-oauth-usage-error'
 import { readClaudeUsageFromCli } from './claude-cli-usage-probe'
+import { clearClaudeUsageAdmissionForTests } from '../providers/claude/claude-usage-admission'
 
 const RETRY_AFTER_MS = 3_593_000
 
@@ -62,6 +63,7 @@ const profileOptions = {
 }
 
 beforeEach(() => {
+  clearClaudeUsageAdmissionForTests()
   vi.mocked(fetchClaudeOAuthUsage).mockReset()
   vi.mocked(readClaudeUsageFromCli).mockReset().mockResolvedValue(null)
   vi.mocked(readClaudeOAuthCredentials)

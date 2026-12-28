@@ -5,9 +5,9 @@ import { translate } from '@/i18n/i18n'
 import { searchKeywords } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
-import { getPlanUsageStatusBarToggles } from '../appearance/appearance-status-bar-plan-usage-search'
 import {
   getAccountsDevinManagedSearchEntries,
+  getAccountsMuseManagedSearchEntries,
   getAccountsOpenCodeManagedSearchEntries
 } from './accounts-managed-data-search'
 import { getAccountsGeminiSearchEntries } from './accounts-gemini-search'
@@ -246,14 +246,6 @@ export const getAccountsCursorSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-// Why reused: Muse has nothing to configure here, so its switch is found by the status-bar copy.
-export const getAccountsMuseSearchEntries = createLocalizedCatalog(() => {
-  const entry = getPlanUsageStatusBarToggles().find((toggle) => toggle.id === 'muse')
-  return entry
-    ? [{ title: entry.title, description: entry.description, keywords: entry.keywords }]
-    : []
-})
-
 export const getAccountsDeepInfraSearchEntries = createLocalizedCatalog(() => [
   {
     title: translate('auto.components.settings.accounts.search.a0995731bd', 'DeepInfra Usage'),
@@ -308,7 +300,7 @@ function buildAccountsPaneSearchEntries(includeZcodeCliSetup: boolean): Settings
     ...getAccountsFireworksSearchEntries(),
     ...getAccountsOpenCodeManagedSearchEntries(),
     ...getAccountsDevinManagedSearchEntries(),
-    ...getAccountsMuseSearchEntries()
+    ...getAccountsMuseManagedSearchEntries()
   ]
 }
 

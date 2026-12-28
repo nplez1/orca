@@ -58,14 +58,14 @@ describe('RuntimeAccountController data accounts', () => {
     expect(mocks.list.mock.calls).toEqual([['devin']])
   })
 
-  it('still lists both providers when no provider is given', () => {
+  it('still lists every data-account provider when no provider is given', () => {
     mocks.list.mockClear()
     const controller = new RuntimeAccountController()
 
     const snapshot = controller.dataAccountsSnapshot()
 
-    expect(Object.keys(snapshot).sort()).toEqual(['devin', 'opencode'])
-    expect(mocks.list.mock.calls).toEqual([['opencode'], ['devin']])
+    expect(Object.keys(snapshot).sort()).toEqual(['devin', 'muse', 'opencode'])
+    expect(mocks.list.mock.calls).toEqual([['opencode'], ['devin'], ['muse']])
   })
 
   it('leaves both stores unread for a stream that shows no account-only provider', async () => {
@@ -80,7 +80,7 @@ describe('RuntimeAccountController data accounts', () => {
     expect(mocks.list).not.toHaveBeenCalled()
   })
 
-  it('keeps both stores in the stream every other watcher gets', async () => {
+  it('keeps every data-account store in the stream every other watcher gets', async () => {
     mocks.list.mockClear()
     const controller = new RuntimeAccountController()
     controller.setServices(servicesWithAccounts())
@@ -93,10 +93,11 @@ describe('RuntimeAccountController data accounts', () => {
       'claude',
       'codex',
       'devin',
+      'muse',
       'opencode',
       'rateLimits'
     ])
-    expect(mocks.list).toHaveBeenCalledTimes(2)
+    expect(mocks.list).toHaveBeenCalledTimes(3)
   })
 
   it('leaves both stores unread on the pushes after a scoped stream opens', async () => {

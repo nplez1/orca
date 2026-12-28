@@ -13,6 +13,7 @@ import {
   ORCAD_MOBILE_WEB_MANIFEST,
   ORCAD_NODE_RUNTIME_MARKER_FILENAME,
   ORCAD_SERVER_TARGET_FILENAME,
+  ORCAD_SPECTRUM_CLOSURE_MANIFEST,
   ORCAD_TEMPLATE_MANIFEST_FILENAME,
   ORCAD_TEMPLATE_TARGETS_DIR,
   orcadTemplateCommonFilenames,
@@ -91,9 +92,12 @@ function createHardLinkedTemplateFixture({ standalone = false } = {}) {
   const resourcesDir = join(root, 'resources')
   const packagedTemplateDir = join(resourcesDir, 'orcad-template')
 
+  const extraCommonFiles = standalone
+    ? PAGE_ASSETS
+    : [...PAGE_ASSETS, ORCAD_SPECTRUM_CLOSURE_MANIFEST]
   const commonFiles = standalone
-    ? orcadStandaloneTemplateCommonFilenames(PAGE_ASSETS)
-    : orcadTemplateCommonFilenames(PAGE_ASSETS)
+    ? orcadStandaloneTemplateCommonFilenames(extraCommonFiles)
+    : orcadTemplateCommonFilenames(extraCommonFiles)
   const commonSha256 = {}
   for (const filename of commonFiles) {
     let content = Buffer.from(`common:${filename}`)
@@ -101,6 +105,8 @@ function createHardLinkedTemplateFixture({ standalone = false } = {}) {
       content = Buffer.from(`${JSON.stringify(BASE_PACKAGE)}\n`)
     } else if (filename === ORCAD_MOBILE_WEB_MANIFEST) {
       content = Buffer.from(JSON.stringify({ assets: [{ path: 'index.html' }] }))
+    } else if (filename === ORCAD_SPECTRUM_CLOSURE_MANIFEST) {
+      content = Buffer.from(JSON.stringify({ files: [ORCAD_SPECTRUM_CLOSURE_MANIFEST] }))
     }
     commonSha256[filename] = writeAndHardLink(
       sourceTemplateDir,
@@ -114,7 +120,7 @@ function createHardLinkedTemplateFixture({ standalone = false } = {}) {
   for (const target of ORCAD_TEMPLATE_TARGETS) {
     const targetFiles = standalone
       ? orcadStandaloneTemplateTargetFilenames(target)
-      : orcadTemplateTargetFilenames(target)
+      : orcadTemplateTargetFilenames(target, extraCommonFiles)
     const files = {}
     const orcadExe = target.startsWith('win32-') ? 'orcad.exe' : 'orcad'
     let orcadHash = ''

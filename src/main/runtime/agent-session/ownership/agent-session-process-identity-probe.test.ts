@@ -22,7 +22,12 @@ vi.mock('#shared/runtime/install-sibling-require', async (importOriginal) => ({
 const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!
 
 const start = 'Thu Sep  3 16:02:01 2026'
-const owner = { hostId: 'local', pid: 42, processStartTimeMs: Date.parse(start), spawnToken: 'abc' }
+const owner = {
+  hostId: 'local',
+  pid: 42,
+  processStartTimeMs: Date.parse(`${start} UTC`),
+  spawnToken: 'abc'
+}
 
 afterEach(() => {
   Object.defineProperty(process, 'platform', originalPlatform)

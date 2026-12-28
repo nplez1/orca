@@ -10,7 +10,6 @@ import type {
   JiraStatus,
   JiraUser
 } from '../../shared/jira/jira-types'
-import { renderedJiraHtmlToBody, type RenderedJiraHtmlOptions } from './jira-rendered-html'
 import { buildJiraCreateTextAdf } from '../../shared/jira/jira-create-adf'
 import { adfDateText } from './adf-text-marks'
 import { adfToMarkdownText, type AdfToMarkdownOptions } from './adf-markdown'
@@ -201,27 +200,6 @@ export async function toBodyText(site: JiraSite, text: string): Promise<unknown>
   return markdownToAdf(text)
 }
 
-/** The description or comment body as markdown.
- *
- *  Self-hosted Jira v2 hands back wiki markup, whose macros (`{code}`, `{panel}`,
- *  `{*}`) render literally as Markdown, and the server's own HTML for it in
- *  `renderedFields`/`renderedBody`. Prefer that HTML; Cloud has no equivalent and
- *  keeps the ADF conversion. `renderedHtml` is empty on the summary paths, which
- *  do not read a body at all. */
-export async function mapJiraBody(
-  site: JiraSite,
-  rawBody: unknown,
-  renderedHtml: unknown,
-  adfOptions?: AdfToMarkdownOptions,
-  renderedOptions?: RenderedJiraHtmlOptions
-): Promise<string> {
-  const html = asString(renderedHtml)
-  if (site.authType === 'server' && html.trim()) {
-    return await renderedJiraHtmlToBody(html, { siteUrl: site.siteUrl, ...renderedOptions })
-  }
-  return adfToMarkdownText(rawBody, adfOptions)
-}
-
 /** Callers do not know the site type, so paragraph fields get the format its REST version accepts here. */
 export function toCustomFieldValue(site: JiraSite, fieldKey: string, value: unknown): unknown {
   if (fieldKey === 'environment' && typeof value === 'string') {
@@ -349,8 +327,7 @@ export async function mapJiraIssue(
   site: JiraSite,
   raw: JiraRecord,
   adfOptions?: AdfToMarkdownOptions,
-  fieldIds: JiraIssueFieldIds = {},
-  renderedOptions?: RenderedJiraHtmlOptions
+  fieldIds: JiraIssueFieldIds = {}
 ): Promise<JiraIssue> {
   const fields = asRecord(raw.fields)
   const key = asString(raw.key)
@@ -361,13 +338,7 @@ export async function mapJiraIssue(
     siteId: site.id,
     siteName: site.displayName,
     title: asString(fields.summary, key || 'Untitled issue'),
-    description: await mapJiraBody(
-      site,
-      fields.description,
-      asRecord(raw.renderedFields).description,
-      adfOptions,
-      renderedOptions
-    ),
+    description: adfToMarkdownText(fields.description, adfOptions),
     url: issueUrl(site, key),
     project: mapProject(fields.project, site),
     issueType: mapIssueType(fields.issuetype),

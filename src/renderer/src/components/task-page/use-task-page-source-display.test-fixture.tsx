@@ -128,7 +128,7 @@ function useMountedSourceDisplay(runRequests = false) {
     githubPaging,
     githubSearchActions,
     workspaceActions,
-    ...sourceDisplay
+    sourceDisplay
   }
 }
 type MountedSourceDisplay = ReturnType<typeof useMountedSourceDisplay>
@@ -152,10 +152,25 @@ export function Harness({
   useLayoutEffect(() => {
     view = model
   })
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mounted pipeline plus this stub covers every field Filters reads; no effect handler is fired here.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mounted pipeline plus inert non-GitHub group stubs covers every field Filters reads; no effect handler is fired here.
   const filtersModel = {
     ...model,
-    githubActivity: { githubTasksBusy: false }
+    githubActivity: { githubTasksBusy: false },
+    jiraDetail: { setSelectedJiraIssueKey: vi.fn(), setSelectedJiraIssueFallback: vi.fn() },
+    jiraLoad: { setJiraIssues: vi.fn(), setJiraLoading: vi.fn(), setJiraError: vi.fn() },
+    jiraView: { jiraBoardViewMode: 'board', jiraSelectedBoard: null },
+    linearTeamPicker: {
+      defaultLinearTeamSelection: null,
+      linearTeamSelection: [],
+      linearTeamOptions: []
+    },
+    linearPresentation: { selectedLinearTeamForExternalLink: null },
+    connectDialogs: { setLinearConnectOpen: vi.fn() },
+    composerActions: {
+      handleLinearWorkspaceChange: vi.fn(),
+      handleLinearTeamSelectionChange: vi.fn(),
+      handleLinearScopeOpen: vi.fn()
+    }
   } as unknown as Parameters<typeof TaskPageGitHubListChrome>[0]['groups']
   return (
     <TooltipProvider>

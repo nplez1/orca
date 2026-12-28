@@ -53,11 +53,13 @@ vi.mock('@/components/ui/tooltip', () => ({
   TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>
 }))
 
-vi.mock('./workspace-card/activity/use-worktree-activity-status.ts', () => ({
+vi.mock('./workspace-card/activity/use-worktree-activity-status.ts', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useWorktreeActivityStatus: () => 'active'
 }))
 
-vi.mock('@/lib/workspace/sleep/use-worktree-sleep-state', () => ({
+vi.mock('@/lib/workspace/sleep/use-worktree-sleep-state', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useIsSleepingWorktree: () => false,
   // The status slot reads the selector through one shallow subscription, not the hook.
   selectIsSleepingWorktree: () => false

@@ -45,6 +45,8 @@ function seed(store: ReturnType<typeof createTestStore>, runtimeEnvironmentId?: 
   // Why the full settings object: the row's owner picks the transport now, not the focused host.
   store.setState({
     worktreesByRepo: { repo1: [worktree] },
+    editorBufferKept: {},
+    strandedEditorDrafts: {},
     settings: getDefaultSettings('/home/test')
   })
 }

@@ -4,6 +4,7 @@ import { RpcDispatcher } from '../dispatcher'
 import type { RpcRequest } from '../core'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { WORKTREE_METHODS } from './workspaces/worktree'
+import { noClientBrowserPages } from '../testing/no-client-browser-pages.test-fixtures'
 
 /** The checkout the runtime resolves before removing; its registered row is where the host comes from. */
 const resolvedTarget = (hostId: string) => ({
@@ -18,6 +19,7 @@ function makeRuntime(hostId = 'local'): OrcaRuntimeService {
   return {
     getRuntimeId: () => 'test-runtime',
     parts: {
+      browser: noClientBrowserPages,
       catalog: {
         listRepos: () => [{ id: 'repo-1', path: '/repo', executionHostId: 'local' }]
       },

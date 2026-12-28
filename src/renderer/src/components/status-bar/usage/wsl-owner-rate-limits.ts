@@ -5,11 +5,14 @@ import type {
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { createEmptyRateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type { Translate } from '@/i18n/use-translate'
+import {
+  USAGE_PROVIDER_BY_STATE_KEY,
+  isUsageProviderCredentialSavedHere
+} from '#shared/usage-providers/usage-provider-readouts'
 import { createPendingProviderSnapshot } from '../composition/status-bar-provider-visibility'
 import {
   describeUnverifiableOwner,
   isSetUpHere,
-  isSignInSavedHereOnly,
   mapProviders,
   ownerPlaceholderSnapshot,
   type OwnerUsageFailureReason
@@ -83,7 +86,11 @@ export function wslOwnerRateLimits(
   return createEmptyRateLimitState({
     // Why: a key saved on this desktop is not tied to a runtime, so its reading holds for the distro too.
     // Others fail closed only when set up on this desktop; unconfigured ones stay absent.
-    ...mapProviders((key) => (isSignInSavedHereOnly(local, key) ? local[key] : notShown(key))),
+    ...mapProviders((key) =>
+      isUsageProviderCredentialSavedHere(local, USAGE_PROVIDER_BY_STATE_KEY[key])
+        ? local[key]
+        : notShown(key)
+    ),
     minimaxCookieConfigured: local.minimaxCookieConfigured,
     minimaxApiKeyConfigured: local.minimaxApiKeyConfigured,
     zcodePlanApiKeyConfigured: local.zcodePlanApiKeyConfigured,

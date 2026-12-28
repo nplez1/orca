@@ -215,6 +215,7 @@ export type RateLimitModuleMock = {
   noteRateLimitSpend: Mock
   repositoryRateLimitGuard: (repository: unknown, bucket: string) => RateLimitGuardResult
   noteRepositoryRateLimitSpend: (repository: unknown, bucket: string) => void
+  noteRepositoryRateLimitResponse: () => void
   spendsSharedGitHubComQuota: () => boolean
 }
 
@@ -228,6 +229,7 @@ export function rateLimitModuleMock(mocks: GitHubClientMocks): RateLimitModuleMo
       mocks.rateLimitGuardMock(bucket),
     noteRepositoryRateLimitSpend: (_repository: unknown, bucket: string) =>
       mocks.noteRateLimitSpendMock(bucket),
+    noteRepositoryRateLimitResponse: () => {},
     spendsSharedGitHubComQuota: () => true
   }
 }

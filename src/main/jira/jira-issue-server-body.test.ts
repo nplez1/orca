@@ -97,12 +97,12 @@ describe('Jira issue bodies on a self-hosted site', () => {
     const { getIssue } = await import('./jira-issue-read')
     const issue = await getIssue('ALP-77', 'server-1')
 
-    expect(issue?.description).toContain('<h3>Steps</h3>')
-    expect(issue?.description).toContain('<pre>npm test</pre>')
+    expect(issue?.description).toContain('### Steps')
+    expect(issue?.description).toContain('```')
     expect(issue?.description).not.toContain('{code}')
-    // Why: a server body has no ADF media nodes, so its rendered `<img>` ids are
-    // the only signal that an attachment needs downloading.
-    expect(issue?.description).toContain('data:image/png;base64,')
+    expect(issue?.description).toContain(
+      'https://jira.example.com/secure/attachment/10001/shot.png'
+    )
     expect(issue?.description).toContain('https://jira.example.com/browse/ALP-1')
   })
 })

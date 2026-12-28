@@ -4,7 +4,8 @@ import { useRef, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
-import { appStoreActions } from '@/store/actions'
+import { useAppStore } from '@/store'
+import type { AppState } from '@/store/types'
 import type { GitHubPageLoadError } from './listing/use-task-page-github-list-state'
 import { useTaskPageGitHubSearchPagination } from './listing/use-task-page-github-search-pagination'
 
@@ -33,10 +34,10 @@ function issue(number: number): GitHubWorkItem {
 }
 
 type PaginationInput = Parameters<typeof useTaskPageGitHubSearchPagination>[0]
-type FetchNextPage = typeof appStoreActions.fetchWorkItemsNextPage
+type FetchNextPage = AppState['fetchWorkItemsNextPage']
 
 function harness(fetchWorkItemsNextPage: FetchNextPage) {
-  vi.spyOn(appStoreActions, 'fetchWorkItemsNextPage').mockImplementation(fetchWorkItemsNextPage)
+  useAppStore.setState({ fetchWorkItemsNextPage, setTaskResumeState: vi.fn() })
   return renderHook(() => {
     const [pages, setPages] = useState<(GitHubWorkItem[] | null)[]>([[issue(1)]])
     const [currentPage, setCurrentPage] = useState(0)

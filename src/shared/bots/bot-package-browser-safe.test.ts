@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 // Why: the renderer value-imports bot-package (settings/bots/BotSkillsSection), and Vite stubs node
 // builtins in the browser with a proxy that throws on access, so one builtin anywhere in this graph
 // breaks the Bot activity panel under `pnpm dev` and every component fixture.
-const ENTRY = resolve(import.meta.dirname, 'bot-package.ts')
+const ENTRY = resolve(import.meta.dirname, 'sharing/bot-package.ts')
 const BUILTINS = new Set(builtinModules)
 const SPECIFIER_PATTERNS = [
   // import x from '…', import { a } from '…', export { a } from '…' — type-only forms are erased.

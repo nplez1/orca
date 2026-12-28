@@ -42,7 +42,7 @@ export type DisableableUsageProviderId = (typeof USAGE_PROVIDER_IDS)[number]
  * same off switch, so a provider id can be switched off without a usage row of its
  * own — `antigravity` appears here and in `USAGE_PROVIDER_IDS`, metered by upstream.
  */
-export const ACCOUNT_PROVIDER_IDS = ['opencode', 'devin', 'antigravity'] as const
+export const ACCOUNT_PROVIDER_IDS = ['opencode', 'devin', 'muse', 'antigravity'] as const
 
 export type AccountProviderId = (typeof ACCOUNT_PROVIDER_IDS)[number]
 

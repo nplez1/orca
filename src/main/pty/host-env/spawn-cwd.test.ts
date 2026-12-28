@@ -7,7 +7,7 @@ const { ensureFloatingWorkspaceLaunchDirectorySyncMock } = vi.hoisted(() => ({
   )
 }))
 
-vi.mock('../../../floating-workspace-launch-directory', () => ({
+vi.mock('../../floating-workspace-launch-directory', () => ({
   ensureFloatingWorkspaceLaunchDirectorySync: ensureFloatingWorkspaceLaunchDirectorySyncMock
 }))
 
