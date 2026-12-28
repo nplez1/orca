@@ -8,7 +8,9 @@ import { getRepoExecutionHostId } from '../../../../shared/execution-host/execut
 import {
   findWorkspaceReviewSelection,
   hasMultipleWorkspaceReviews,
+  isWorkspaceReviewProvider,
   resolveWorkspaceReviewSelection,
+  workspaceReviewSelectionKey,
   type WorkspaceActiveReview,
   type WorkspaceReviewSelectionEntry
 } from './workspace-review-selection'
@@ -97,11 +99,15 @@ export function useWorkspaceReviewSelection({
   }, [worktree, activeProvider, activeNumber, activeTitle, activeUrl])
 
   const selected = findWorkspaceReviewSelection(entries, storedKey)
-  // Why this is per-pane and stays that way: `entries[0]` is the review *this* pane would show with
-  // no pick, and the two panes resolve it from different async sources, so the same stored key can
-  // be the default in one and a pick in the other for a commit or two. It is therefore a render
-  // decision only — nothing writes the store from it, or one pane would drop the other's pick.
-  const isWorkspaceReview = selected !== null && selected.key === entries[0]?.key
+  // Why the active review rather than `entries[0]`: without a branch review the list leads with an
+  // attachment, and that review still has to be read and shown instead of falling back to null.
+  // The flag is a per-pane render decision only — the panes resolve the active review from different
+  // async sources, and nothing writes the store from it, or one pane would drop the other's pick.
+  const activeKey =
+    activeProvider !== null && activeNumber !== null && isWorkspaceReviewProvider(activeProvider)
+      ? workspaceReviewSelectionKey(activeProvider, activeNumber)
+      : null
+  const isWorkspaceReview = selected !== null && activeKey !== null && selected.key === activeKey
 
   // Why the runtime revision: the request key folds in the provider runtime, so a reconnected
   // runtime reads a fresh entry instead of the one the previous connection wrote.

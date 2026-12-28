@@ -167,4 +167,38 @@ describe('useWorkspaceReviewSelection', () => {
     expect(result.current.selected?.key).toBe('github:9')
     expect(result.current.selectedReview).toBeNull()
   })
+
+  it('lists and reads attached reviews when the workspace branch has no review of its own', () => {
+    const attachedOnly = makeWorktree({
+      id: 'worktree-1',
+      repoId: 'repo-1',
+      branch: 'feature/multi-pr',
+      linkedPR: null,
+      linkedItems: [
+        makeReview(),
+        makeReview({
+          number: 9,
+          title: 'Parent change',
+          url: 'https://github.com/acme/orca/pull/9'
+        })
+      ]
+    })
+    const { result } = renderHook(() =>
+      useWorkspaceReviewSelection({
+        activeReview: null,
+        isVisible: true,
+        repo: makeRepo(),
+        worktree: attachedOnly
+      })
+    )
+
+    expect(result.current.entries.map((entry) => entry.key)).toEqual(['github:12', 'github:9'])
+    expect(result.current.selected?.key).toBe('github:12')
+    expect(result.current.isWorkspaceReview).toBe(false)
+    expect(store.fetchHostedReviewForBranch).toHaveBeenCalledWith(
+      '/tmp/lineage-order',
+      'feature/multi-pr',
+      expect.objectContaining({ linkedGitHubPR: 12, exactReviewKey: expect.any(String) })
+    )
+  })
 })
