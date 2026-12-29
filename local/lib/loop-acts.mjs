@@ -81,6 +81,22 @@ export function reviewSpec({ item, head, base = 'main', diff = null, changedFile
  * Why no `--item`: the host's `worker-start --item` runs `itemsWriter`, which refuses anything but a bot's
  * own chat (§3 fact 1). The dispatch goes out without it, and the link is mailed as a line the bot runs.
  */
+/** Antigravity's model id for each reviewer alias (the `agy` CLI resolves the family, not the short alias). */
+const AGY_REVIEWER_MODEL = {
+  neon: 'gemini-4-neon',
+  carbon: 'gemini-4-carbon',
+  hydrogen: 'gemini-4-hydrogen',
+  opus: 'claude-opus-5-5',
+  sonnet: 'claude-sonnet-5-5'
+}
+
+/** The worker agent and model spelling a review dispatch names, per the reviewer's provider. */
+export function reviewerWorkerTarget() {
+  return REVIEWER.provider === 'agy'
+    ? { agent: 'antigravity', model: AGY_REVIEWER_MODEL[REVIEWER.alias] ?? REVIEWER.alias }
+    : { agent: null, model: REVIEWER.alias }
+}
+
 export function dispatchArgv({ decision, item, options }) {
   const argv = [
     options.orca,
@@ -97,9 +113,13 @@ export function dispatchArgv({ decision, item, options }) {
     '--json'
   ]
   if (decision.act === 'review') {
-    // `--model` reaches the Claude CLI as an alias (`review-packets/run.mjs` passes the same value), so a
-    // `provider/model` id here would be an opaque string the CLI cannot resolve.
-    argv.push('--model', REVIEWER.alias, '--effort', REVIEWER.thinking)
+    // The reviewer's provider decides the agent and model spelling: a Claude worker takes the CLI alias
+    // (`--model opus`), an Antigravity worker takes its agent id and an agy model family id.
+    const target = reviewerWorkerTarget()
+    if (target.agent) {
+      argv[argv.indexOf('--agent') + 1] = target.agent
+    }
+    argv.push('--model', target.model, '--effort', REVIEWER.thinking)
   }
   return argv
 }

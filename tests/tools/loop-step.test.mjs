@@ -33,6 +33,7 @@ import {
   mailFor,
   recordFor,
   reviewSpec,
+  reviewerWorkerTarget,
   taskSpec
 } from '../../local/lib/loop-acts.mjs'
 import {
@@ -364,8 +365,10 @@ it('dispatches without --item, because the host refuses that flag to a botless s
 it("dispatches a review to §6's reviewer, with the effort §6 names", () => {
   const options = { orca: 'orca-np', agent: 'claude', worktree: 'new-child' }
   const argv = dispatchArgv({ decision: { act: 'review' }, item: { number: 12 }, options })
-  // `--model` is the CLI's own alias, exactly as review-packets/run.mjs passes it.
-  expect(argv[argv.indexOf('--model') + 1]).toBe('opus')
+  // The reviewer's provider decides the worker agent and model spelling (Claude alias, or agy family id).
+  const target = reviewerWorkerTarget()
+  expect(argv[argv.indexOf('--agent') + 1]).toBe(target.agent ?? options.agent)
+  expect(argv[argv.indexOf('--model') + 1]).toBe(target.model)
   expect(argv[argv.indexOf('--effort') + 1]).toBe('high')
 })
 

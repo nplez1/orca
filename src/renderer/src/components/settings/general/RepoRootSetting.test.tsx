@@ -49,6 +49,10 @@ function renderRow(settings: GlobalSettings, scope: SettingsHostScope, updateSet
 beforeEach(() => {
   browseRuntimeServerDirectory.mockReset()
   browseRuntimeServerDirectory.mockResolvedValue({ resolvedPath: '/home/me', entries: [] })
+  Object.defineProperty(window, 'api', {
+    configurable: true,
+    value: { app: { onAutomaticUnload: vi.fn(() => vi.fn()) } }
+  })
 })
 
 afterEach(cleanup)

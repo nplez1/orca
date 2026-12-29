@@ -43,6 +43,11 @@ vi.mock('@/store', () => ({
   useAppStore: (selector: (state: unknown) => unknown) => selector({})
 }))
 
+vi.mock('@/lib/bot-catalog', () => ({
+  useBotsEnabled: () => false,
+  useHasReachableBot: () => false
+}))
+
 function issue(key: string, statusId: string, overrides: Partial<JiraIssue> = {}): JiraIssue {
   return {
     id: key,
