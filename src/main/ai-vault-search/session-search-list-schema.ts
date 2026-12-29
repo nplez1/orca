@@ -215,7 +215,7 @@ function migrateOrJudge(db: SyncDatabase): {
 }
 
 function isMergedLegacyLayout(db: SyncDatabase): boolean {
-  const columns = sessionColumns(db)
+  const columns = tableColumns(db, 'sessions')
   return (
     readMeta(db, 'schema_version') === MERGED_LEGACY_SCHEMA_VERSION &&
     hasTable(db, 'sessions_fts') &&
@@ -239,8 +239,11 @@ function migrateMergedLegacyLayout(db: SyncDatabase): void {
     db.exec(`ALTER TABLE sessions DROP COLUMN ${column}`)
   }
   // Upstream 9 added the column; the merged-10 layout predates it.
-  if (!sessionColumns(db).has('subagent_source')) {
+  if (!tableColumns(db, 'sessions').has('subagent_source')) {
     db.exec('ALTER TABLE sessions ADD COLUMN subagent_source TEXT')
+  }
+  if (!tableColumns(db, 'files').has('prefix_hash')) {
+    db.exec('ALTER TABLE files ADD COLUMN prefix_hash TEXT')
   }
   db.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(
     MERGED_LEGACY_UPSTREAM_VERSION
@@ -270,8 +273,8 @@ function readMeta(db: SyncDatabase, key: string): string | undefined {
     : undefined
 }
 
-function sessionColumns(db: SyncDatabase): Set<string> {
-  const rows: unknown = db.pragma('table_info(sessions)')
+function tableColumns(db: SyncDatabase, table: 'sessions' | 'files'): Set<string> {
+  const rows: unknown = db.pragma(`table_info(${table})`)
   const names = new Set<string>()
   if (Array.isArray(rows)) {
     for (const row of rows) {

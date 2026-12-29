@@ -39,6 +39,7 @@ import type {
   GoogleAccountView,
   GoogleStatusView
 } from '../../../shared/google/google-connect-types'
+import type { PhotonChannelStatus } from '#shared/rpc-contract/bots-photon-params'
 
 /** Another agent's id reads as none, so a teammate never learns of the owner's other agents. */
 const onlyShared = (botId: string | null, sharedBotId: string): string | null =>
@@ -187,6 +188,38 @@ export function botShareTelegramState(
         canJoinGroups: bot.canJoinGroups,
         hasTopicsEnabled: bot.hasTopicsEnabled,
         pollState: bot.pollState
+      }))
+  }
+}
+
+export function botSharePhotonStatus(
+  state: PhotonChannelStatus,
+  sharedBotId: string
+): PhotonChannelStatus {
+  return {
+    connected: state.connected,
+    organizationId: null,
+    accountKeyStored: false,
+    accountKeySealed: false,
+    bots: state.bots
+      .filter((bot) => bot.botId === sharedBotId)
+      .map((bot) => ({
+        botId: bot.botId,
+        mode: bot.mode,
+        slug: bot.slug,
+        projectId: bot.projectId,
+        phoneNumber: bot.phoneNumber,
+        handles: [...bot.handles],
+        stream: bot.stream,
+        completedThrough: bot.completedThrough,
+        released: bot.released,
+        secretMissing: bot.secretMissing,
+        secretRejected: bot.secretRejected,
+        unknownSenderCount: bot.unknownSenderCount,
+        parkedMessageCount: bot.parkedMessageCount,
+        lastParkedReason: bot.lastParkedReason,
+        undeliveredAnswerCount: bot.undeliveredAnswerCount,
+        lastUndeliveredReason: bot.lastUndeliveredReason
       }))
   }
 }

@@ -128,6 +128,7 @@ export const TEAMMATE_HANDLER_FILTERED: ReadonlySet<string> = new Set([
   'bots.linear.state',
   'bots.discord.state',
   'bots.telegram.state',
+  'bots.photon.status',
   'bots.lark.state',
   'google.status'
 ])

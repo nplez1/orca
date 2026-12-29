@@ -112,17 +112,25 @@ async function readActiveClaudeRateLimits(
   // only one carrying `fableWeekly` / `extraUsage` / `monthly`, so a healthy endpoint must not be
   // shadowed. The probe answers when the endpoint cannot — held by its own Retry-After, or refused.
   const gatedRetryAtMs = openEndpointRetryAtMs(options)
+  const hold = H.checkClaudeRateLimitHold(home)
   // fork-comment-ok: an API-key account has no plan, so a turn spent here would be billed for a reading it cannot produce.
-  if (gatedRetryAtMs !== null && (credentials.token || credentials.hasRefreshableCredentials)) {
+  if (
+    (gatedRetryAtMs !== null || hold !== null) &&
+    (credentials.token || credentials.hasRefreshableCredentials)
+  ) {
     const probed = await readActiveClaudeUsageFromProbe(options, undefined, probeToken(credentials))
     if (probed) {
-      return probed
+      return gatedRetryAtMs === null && hold
+        ? {
+            ...probed,
+            usageMetadata: { ...probed.usageMetadata, retryAtMs: hold.retryAtMs }
+          }
+        : probed
     }
     if (options?.signal?.aborted) {
       return abortedClaudeRateLimitResult()
     }
   }
-  const hold = H.checkClaudeRateLimitHold(home)
   if (hold) {
     emitAdmissionOutcome(options, 'cached-429-hold', hold.retryAtMs)
     return makeClaudeUsageResult('error', hold.message, {

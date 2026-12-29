@@ -149,7 +149,7 @@ async function writePreset(
       }
       return runExclusivelyForCodexTrustConfig(getAntigravityTrustLedgerPath(), async () => {
         if ((await readTrustDirectoryId(storedPath)) === directoryId) {
-          markAntigravityWorkspaceTrusted(storedPath, host.agentHome, host.guestWorkspacePath)
+          await markAntigravityWorkspaceTrusted(storedPath, host.agentHome, host.guestWorkspacePath)
         }
       })
     }

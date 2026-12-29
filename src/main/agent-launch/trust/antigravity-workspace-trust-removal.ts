@@ -1,17 +1,13 @@
 import { readFileSync, statSync } from 'node:fs'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
-import { isPlainRecord } from '../../../shared/validation/plain-record'
 import { isAbsentTrustPath, isDirectTrustPath } from './agent-trust-path-absence'
 import { resolve } from 'node:path'
 import { resolveCanonicalPluginWritePath } from '../../../shared/agent-launch/plugins/opencode/opencode-plugin-atomic-write'
-import {
-  parseJsonWithoutByteOrderMark,
-  withoutByteOrderMark
-} from '../../../shared/text/byte-order-mark'
+import { withoutByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { ConcurrentFileEditError } from '../../filesystem/concurrent-file-edit-guard'
 import { createAgentTrustOwnershipLedger } from './agent-trust-ownership-ledger'
-import { removeAgentTrustEntry } from './agent-trust-config-jsonc'
+import { parseAgentTrustConfig, removeAgentTrustEntry } from './agent-trust-config-jsonc'
 
 function openLedger(ledgerPath: string) {
   // The checkout no longer exists, so use the same lexical key as the grant.
@@ -95,8 +91,13 @@ export function removeOrcaCreatedAntigravityTrust(
 }
 
 function removeEntry(entry: string, content: string): string | undefined {
-  const parsed = parseJsonWithoutByteOrderMark(content)
-  if (!isPlainRecord(parsed)) {
+  let parsed: Record<string, unknown> | null
+  try {
+    parsed = parseAgentTrustConfig(content)
+  } catch {
+    return undefined
+  }
+  if (!parsed) {
     return undefined
   }
   const trusted = Array.isArray(parsed.trustedWorkspaces) ? parsed.trustedWorkspaces : []

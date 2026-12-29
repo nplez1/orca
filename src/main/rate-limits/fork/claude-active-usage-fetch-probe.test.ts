@@ -91,6 +91,23 @@ describe('Claude usage without a running session', () => {
     expect(result.usageMetadata?.authProvenance).toBe('profile:a')
   })
 
+  it('answers from the CLI probe while a cached 429 hold keeps the endpoint closed', async () => {
+    vi.mocked(fetchClaudeOAuthUsage).mockRejectedValueOnce(rateLimitedError())
+    vi.mocked(readClaudeUsageFromCli).mockResolvedValue(cliReading)
+
+    await fetchActiveClaudeRateLimits({ ...profileOptions, allowUsagePanelSupplement: true })
+    vi.mocked(fetchClaudeOAuthUsage).mockClear()
+    vi.mocked(readClaudeUsageFromCli).mockClear()
+    const result = await fetchActiveClaudeRateLimits({
+      ...profileOptions,
+      allowUsagePanelSupplement: true
+    })
+
+    expect(fetchClaudeOAuthUsage).not.toHaveBeenCalled()
+    expect(readClaudeUsageFromCli).toHaveBeenCalledTimes(1)
+    expect(result.session?.usedPercent).toBe(31)
+  })
+
   it('carries an open endpoint wait through a probe reading that answers', async () => {
     vi.mocked(readClaudeUsageFromCli).mockResolvedValue(cliReading)
 

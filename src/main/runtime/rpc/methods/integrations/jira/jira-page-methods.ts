@@ -26,7 +26,7 @@ export const JIRA_PAGE_METHODS = [
     name: 'jira.searchIssuesPage',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'default-scope-host', teammate: 'refused' },
+    callers: { phone: 'refused', teammate: 'refused' },
     params: SearchIssuesPage,
     handler: async (params, { runtime, signal }) =>
       runtime.jiraSearchIssuesPage(
@@ -42,7 +42,7 @@ export const JIRA_PAGE_METHODS = [
     name: 'jira.listIssuesPage',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'default-scope-host', teammate: 'refused' },
+    callers: { phone: 'refused', teammate: 'refused' },
     params: ListIssuesPage,
     handler: async (params, { runtime }) =>
       runtime.jiraListIssuesPage(

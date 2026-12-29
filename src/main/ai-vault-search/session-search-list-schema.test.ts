@@ -39,17 +39,22 @@ function count(db: SyncDatabase, sql: string, ...values: (string | number)[]): n
 }
 
 /** Everything a schema declares, by type and name, so two files can be compared as shapes. */
-function schemaInventory(db: SyncDatabase): { objects: string[]; sessionColumns: string[] } {
+function schemaInventory(db: SyncDatabase): {
+  objects: string[]
+  sessionColumns: string[]
+  fileColumns: string[]
+} {
   const objects = db
     .prepare(
       "SELECT type || ':' || name AS object FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY 1"
     )
     .all()
     .map((row) => String(row.object))
-  const sessionColumns = (db.prepare('SELECT name FROM pragma_table_info(?)').all('sessions') ?? [])
-    .map((row) => String(row.name))
-    .sort()
-  return { objects, sessionColumns }
+  const columnsOf = (table: string): string[] =>
+    (db.prepare('SELECT name FROM pragma_table_info(?)').all(table) ?? [])
+      .map((row) => String(row.name))
+      .sort()
+  return { objects, sessionColumns: columnsOf('sessions'), fileColumns: columnsOf('files') }
 }
 
 /**
@@ -67,6 +72,7 @@ function rewriteAsMergedTen(path: string): void {
       DROP TABLE session_metadata_fts;
       DELETE FROM meta WHERE key = 'session_list_schema_version';
       UPDATE meta SET value = '10' WHERE key = 'schema_version';
+      ALTER TABLE files DROP COLUMN prefix_hash;
       ALTER TABLE sessions ADD COLUMN model TEXT;
       ALTER TABLE sessions ADD COLUMN total_tokens INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE sessions ADD COLUMN queued_message_count INTEGER NOT NULL DEFAULT 0;

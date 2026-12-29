@@ -80,7 +80,7 @@ export const GITHUB_APP_METHODS = [
     name: 'github.app.gitCredential',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: 'refused' },
+    callers: { phone: 'refused', teammate: 'refused' },
     params: GithubAppGitCredential,
     handler: async ({ repo, path, asApp }, { runtime }) =>
       answered(() => runtime.appGitCredential(repo, path, asApp))

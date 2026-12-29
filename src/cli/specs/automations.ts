@@ -201,6 +201,7 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['automations', 'enable'],
     summary: 'Switch an Orca automation back on',
+    rootHelp: { section: 'Automations' },
     usage: 'orca automations enable <id> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id'],
     positionalArgs: ['id'],
@@ -209,6 +210,7 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['automations', 'disable'],
     summary: 'Switch an Orca automation off, keeping it and its history',
+    rootHelp: { section: 'Automations' },
     usage: 'orca automations disable <id> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id'],
     positionalArgs: ['id'],

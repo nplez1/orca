@@ -19,6 +19,7 @@ import type { ConnectorLinearState } from '../../../shared/connector-bot-linear-
 import type { ConnectorGitHubState } from '../../../shared/connector-bot-github-contract'
 import type { ConnectorDiscordState } from '../../../shared/connector-bot-discord-contract'
 import type { ConnectorTelegramState } from '#shared/connector-bot-telegram-contract'
+import type { PhotonChannelStatus } from '#shared/rpc-contract/bots-photon-params'
 import type { ConnectorLarkState } from '#shared/connector-bot-lark-contract'
 import type { GoogleStatusView } from '../../../shared/google/google-connect-types'
 import type { ConnectorBotSlackStateResponse } from '../../../shared/connector-bot-slack-contract'
@@ -33,6 +34,7 @@ import {
   botShareLarkState,
   botShareLinearState,
   botShareTeamsState,
+  botSharePhotonStatus,
   botShareTelegramState,
   botShareToolProblems,
   botShareTools,
@@ -66,6 +68,7 @@ export type BotShareScopedView = EveryScopedMethod<{
   'bots.discord.state': (state: ConnectorDiscordState) => ConnectorDiscordState
   /** This computer's Telegram and Feishu/Lark links, kept to the shared agent's. */
   'bots.telegram.state': (state: ConnectorTelegramState) => ConnectorTelegramState
+  'bots.photon.status': (state: PhotonChannelStatus) => PhotonChannelStatus
   'bots.lark.state': (state: ConnectorLarkState) => ConnectorLarkState
   /** Read as the shared bot reads it (its own accounts), without the app's key; `view` strips the rest. */
   'google.status': { bot: Bot | null; view: (view: GoogleStatusView) => GoogleStatusView }
@@ -124,6 +127,7 @@ export function botShareScopedView(
     'bots.github.state': (state) => botShareGitHubState(state, scope.botId),
     'bots.discord.state': (state) => botShareDiscordState(state, scope.botId),
     'bots.telegram.state': (state) => botShareTelegramState(state, scope.botId),
+    'bots.photon.status': (state) => botSharePhotonStatus(state, scope.botId),
     'bots.lark.state': (state) => botShareLarkState(state, scope.botId),
     'google.status': sharedGoogleStatus(runtime.bots.list(), scope.botId),
     'bots.activity': () => readBotShareActivity(runtime, scope),

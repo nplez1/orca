@@ -22,7 +22,7 @@ export const SESSION_SUMMARY_RPC_METHODS = [
     name: 'sessionSummary.openOnHost',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'default-scope-host', teammate: 'refused' },
+    callers: { phone: 'refused', teammate: 'refused' },
     params: SessionSummaryOpenOnHostParams,
     handler: async (params) => {
       // Why reject rather than fall back: the requesting client resolved this from its own
@@ -52,7 +52,7 @@ export const SESSION_SUMMARY_RPC_METHODS = [
     name: 'sessionSummary.snapshotOnHost',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'default-scope-host', teammate: 'refused' },
+    callers: { phone: 'refused', teammate: 'refused' },
     params: SessionSummarySnapshotOnHostParams,
     handler: async (params) => sessionSummaryHostService().peek(params.paneKey)
   }),
@@ -60,7 +60,7 @@ export const SESSION_SUMMARY_RPC_METHODS = [
     name: 'sessionSummary.closeOnHost',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'default-scope-host', teammate: 'refused' },
+    callers: { phone: 'refused', teammate: 'refused' },
     params: SessionSummaryCloseOnHostParams,
     handler: async (params) => {
       sessionSummaryHostService().close({

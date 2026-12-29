@@ -20,8 +20,18 @@ import {
 const WAIT_BLOCKED_CHECK_MIN_INTERVAL_MS = 50
 
 // Copilot's phrases are deliberately absent from the keyword pattern so its own latch reports them.
-const COPILOT_DIALOG_CANDIDATE =
-  /do you want to run this command|do you want to allow this access|tell copilot what to do|copilot needs information|ctrl\+d decline/i
+const COPILOT_DIALOG_PHRASES = [
+  'do you want to run this command',
+  'do you want to allow this access',
+  'tell copilot what to do',
+  'copilot needs information',
+  'ctrl+d decline'
+]
+
+function hasCopilotDialogCandidate(text: string): boolean {
+  const lowerCased = text.toLowerCase()
+  return COPILOT_DIALOG_PHRASES.some((phrase) => lowerCased.includes(phrase))
+}
 
 export type WaitBlockedChecksHost = {
   getPty(ptyId: string): RuntimePtyWorktreeRecord | undefined
@@ -45,7 +55,7 @@ export class WaitBlockedChecks {
       this.states.set(ptyId, state)
     }
     const keywordWindow = `${state.keywordCarry}${appendedText}`
-    const copilotCandidate = COPILOT_DIALOG_CANDIDATE.test(keywordWindow)
+    const copilotCandidate = hasCopilotDialogCandidate(keywordWindow)
     const keywordHit = matchWaitBlockedKeyword(state, appendedText)
     if (copilotCandidate !== state.copilotCandidate) {
       const paneKey = copilotCandidate ? this.host.paneKeyOfPty(ptyId) : null

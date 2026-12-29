@@ -135,7 +135,7 @@ export const WEBHOOK_METHODS = [
     name: 'webhooks.forwardState',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: { phone: 'refused', teammate: { class: 'scoped', hostWindow: 'none' } },
     params: null,
     handler: async (_params, { runtime }) => {
       const state = await webhooks(runtime).ghForwardState()
@@ -149,7 +149,7 @@ export const WEBHOOK_METHODS = [
     name: 'webhooks.forwardSet',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: { phone: 'refused', teammate: { class: 'scoped', hostWindow: 'none' } },
     params: WebhookForwardSet,
     handler: async ({ botId, on, repos }, { runtime }) => {
       const state = await webhooks(runtime).setGhForward(botId, on, repos)

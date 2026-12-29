@@ -235,7 +235,7 @@ export class UsagePolling {
   }
 
   private async runOneOff(retryDue: boolean): Promise<void> {
-    if (!this.isWatched() || this.deps.isStopped()) {
+    if (!this.shouldTimerPoll() || this.deps.isStopped()) {
       return
     }
     const now = Date.now()

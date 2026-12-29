@@ -5,6 +5,10 @@ export const VM_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['vm', 'recipe', 'extend'],
     summary: 'Run a per-workspace environment recipe extend hook against a stored recipe result',
+    rootHelp: {
+      section: 'Environment Recipes',
+      summary: 'Run a per-workspace environment recipe extend hook'
+    },
     usage:
       'orca vm recipe extend <recipe-id> --recipe-result <file> --lifetime <duration> [--repo-path <path>] [--write-result <file>] [--timeout-ms <ms>] [--json]',
     allowedFlags: [

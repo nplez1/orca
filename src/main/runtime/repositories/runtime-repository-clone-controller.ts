@@ -157,15 +157,15 @@ export class RuntimeRepositoryCloneController {
     }
     return runWithResolvedClonePathLock(
       clonePath,
-      async ({ resolvedClonePath }) => {
-        await refuseWslHostWindowsDrivePath(resolvedClonePath)
+      async ({ resolvedDestination: lockedDestination, resolvedClonePath }) => {
+        await refuseWslHostWindowsDrivePath(lockedDestination)
         return this.cloneAfterPathLock(
           trimmedUrl,
-          resolvedDestination,
+          lockedDestination,
           resolvedClonePath,
           clonePath,
           executionHostId,
-          displayName ?? placement.projectName,
+          displayName?.trim() || placement.projectName,
           cancellation
         )
       },
