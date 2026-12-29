@@ -9,10 +9,12 @@ import {
 } from '../../../../../shared/execution-host/host-setting-overrides'
 import {
   LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId
+  parseExecutionHostId,
+  toRuntimeExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { normalizeWorkspaceDirInput } from '../../../../../shared/worktree/paths/workspace-dir-input'
 import { isAbsoluteOrHomeFolderPath } from '@/lib/host-folder-path'
+import { typedPathForHostOrRefuse } from '@/runtime/hosts/wsl/typed-wsl-host-path-refusal'
 import { isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { useSaveBeforeWindowClose } from '@/app-shell/shutdown/use-save-before-window-close'
 import { Button } from '../../ui/button'
@@ -133,7 +135,15 @@ export function HostFolderSettingRow({
 
   const commitDraftValue = (): void => {
     // Show the value main will save, so a padded re-save of the saved path writes nothing.
-    const next = normalizeWorkspaceDirInput(draftValueRef.current, isWindowsUserAgent())
+    const typed = normalizeWorkspaceDirInput(draftValueRef.current, isWindowsUserAgent())
+    // A path pasted for an environment host is mapped to its WSL spelling or refused, never saved verbatim.
+    const next =
+      editedRef.current && scope.target?.kind === 'environment'
+        ? typedPathForHostOrRefuse(typed, toRuntimeExecutionHostId(scope.target.environmentId))
+        : typed
+    if (next === null) {
+      return
+    }
     setDraft(next)
     if (isUnusableFolderPath(next, requiresAbsolutePath, isWindowsHost)) {
       setPathRefused(true)

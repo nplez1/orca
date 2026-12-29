@@ -62,6 +62,7 @@ export function scheduleRuntimeFilePathSearch(args: {
   worktreeId: string
   worktreePath: string
   remoteQuery: string
+  scopePath: string | undefined
   queryInputAt: number | undefined
   queryMode: PathSearchMode
   queryLimit: number
@@ -93,6 +94,7 @@ export function scheduleRuntimeFilePathSearch(args: {
     worktreeId,
     worktreePath,
     remoteQuery,
+    scopePath,
     queryInputAt,
     queryMode,
     queryLimit,
@@ -153,6 +155,7 @@ export function scheduleRuntimeFilePathSearch(args: {
         limit: queryLimit,
         mode: queryMode,
         excludePaths,
+        ...(scopePath ? { scopePath } : {}),
         ...(queryMode === 'name-filter'
           ? { includeIgnoredFiles, includeDotfiles, correlationId: requestToken }
           : {}),

@@ -48,7 +48,7 @@ export function useRuntimeFileListForWorktree({
   includeDotfiles = true,
   whenCapped,
   refreshNonce = 0,
-  scopePath: _scopePath,
+  scopePath,
   recentPaths,
   queryInputAt
 }: {
@@ -132,6 +132,8 @@ export function useRuntimeFileListForWorktree({
   const usesRuntimePathSearch =
     !cappedHostSearchMode && query !== undefined && (hasRemoteHost || trimmedQuery.length > 0)
   const remoteQuery = usesRuntimePathSearch ? trimmedQuery : ''
+  // Only a paired host applies the folder; elsewhere a new folder must not repeat the listing.
+  const hostScopePath = usesRuntimePathSearch && runtimeEnvironmentId ? scopePath : undefined
   const remoteQueryTooLarge =
     usesRuntimePathSearch &&
     // Why: a local search never crosses the host's compact remote frame, so it gets the byte limit.
@@ -148,11 +150,13 @@ export function useRuntimeFileListForWorktree({
         queryMode,
         includeIgnoredFiles: includeIgnoredFiles ?? true,
         includeDotfiles,
-        refreshNonce
+        refreshNonce,
+        scopePath: hostScopePath ?? ''
       }),
     [
       activeTargetStatus,
       excludeRequest.key,
+      hostScopePath,
       includeDotfiles,
       includeIgnoredFiles,
       operationOwnerKey,
@@ -243,6 +247,7 @@ export function useRuntimeFileListForWorktree({
       worktreeId,
       worktreePath,
       remoteQuery,
+      scopePath: hostScopePath,
       queryInputAt,
       queryMode,
       queryLimit,
@@ -265,6 +270,7 @@ export function useRuntimeFileListForWorktree({
   }, [
     connectionId,
     excludeRequest,
+    hostScopePath,
     includeDotfiles,
     includeIgnoredFiles,
     operationOwnerKey,

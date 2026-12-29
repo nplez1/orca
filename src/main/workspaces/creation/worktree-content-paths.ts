@@ -6,6 +6,7 @@ import { excludeSharedDirectoryLinks } from '../../git/worktrees/content-paths/s
 import { resolveWorktreeIncludePaths } from '../../git/worktrees/content-paths/worktree-include-file'
 import { resolveWorktreeSharedDirectories } from '../../git/worktrees/content-paths/worktree-shared-directories'
 import { formatWorktreeSharedDirectoriesWarning } from '../../git/worktree-shared-directories-warning'
+// upward-import-ok: fork staging pipeline lives under ipc; moving it is tracked.
 import { materializeWorktreePaths } from '../../ipc/worktree-path-materializer'
 import { formatWorktreeIncludeCopyWarning } from '../linked-paths/worktree-include-copy-budget'
 import {

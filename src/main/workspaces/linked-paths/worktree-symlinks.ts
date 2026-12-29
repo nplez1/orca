@@ -66,7 +66,7 @@ export async function createWorktreeCopiedPaths(
   )
 }
 
-/** Shared directories always link; cloning would defeat one-install-for-all dependency sharing. */
+/** Shared directories materialize by the requested mode (link, share, copy or apfs-only); cloning would defeat one-install-for-all dependency sharing. */
 export async function createWorktreeSharedPaths(
   primaryPath: string,
   worktreePath: string,

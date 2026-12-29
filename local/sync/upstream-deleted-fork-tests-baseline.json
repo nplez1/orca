@@ -2,8 +2,8 @@
   "note": "Fork-modified test files that are gone at HEAD after a sync (deleted by upstream, or by the resolution). Bound to one sync range: a baseline whose base/tip do not match the range being checked records nothing. Regenerate with `node local/sync/lib/deleted-fork-tests.mjs --baseline-init [--accept <reason>]`: a range that adds a path or a case needs a reason, and every case needs one of its own.",
   "base": "8e1787743aa9d01b6bf02b7eb24d68965bb28d87",
   "tip": "842c3763ff73dd7448fecd3709a37504cd4fc3f4",
-  "accepted": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
-  "total": 87,
+  "accepted": "feb11c8821c restored the fork's dropped test suites; prune the entries that are present again",
+  "total": 74,
   "files": {
     "config/scripts/desktop-distribution/macos/darwin-cli-launcher.test.mjs": true,
     "config/scripts/desktop-distribution/windows/verify-windows-installer-archive.test.mjs": true,
@@ -11,8 +11,6 @@
     "src/main/agent-cli-update/agent-cli-update-run.test.ts": true,
     "src/main/agent-hooks/installation/local-agent-hook-footprint.test.ts": true,
     "src/main/agent-hooks/tool-events/agent-tool-call-reader.test.ts": true,
-    "src/main/agent-launch/trust/agent-trust-presets.test.ts": true,
-    "src/main/agent-launch/trust/antigravity-workspace-trust-removal.test.ts": true,
     "src/main/ai-vault-search/storage/session-search-direct-store.test.ts": true,
     "src/main/ai-vault/parsing/session-record-time.test.ts": true,
     "src/main/ai-vault/scan-service/session-scanner-service-idle-policy.test.ts": true,
@@ -52,16 +50,7 @@
     "src/main/updater/releases/updater-prerelease-feed.test.ts": true,
     "src/main/updater/releases/updater-release-feed-fetch.test.ts": true,
     "src/main/updater/releases/updater-release-readiness.test.ts": true,
-    "src/main/updater/updater-generic-feed-options.test.ts": true,
     "src/renderer/src/App.managed-gate.test.tsx": true,
-    "src/renderer/src/components/bots/ConnectorPageBrowserPicker.test.tsx": true,
-    "src/renderer/src/components/bots/slack/slack-remote-sign-in.test.tsx": true,
-    "src/renderer/src/components/bots/slack/slack-setup-shown-step.test.tsx": true,
-    "src/renderer/src/components/bots/workspace-agent-resolution.test.tsx": true,
-    "src/renderer/src/components/integrations/source-control/bitbucket-integration-card.test.tsx": true,
-    "src/renderer/src/components/integrations/task-trackers/linear-integration-card.test.tsx": true,
-    "src/renderer/src/components/integrations/task-trackers/use-host-jira-connection.test.tsx": true,
-    "src/renderer/src/components/integrations/task-trackers/use-host-linear-connection.test.tsx": true,
     "src/renderer/src/components/right-sidebar/ai-vault/session-list/ai-vault-session-filters.test.ts": true,
     "src/renderer/src/components/right-sidebar/checks-panel/checks-panel-read-owner-resets.test.tsx": true,
     "src/renderer/src/components/right-sidebar/file-explorer/combined-search/combined-search-intent-units.test.tsx": true,
@@ -82,8 +71,6 @@
     "src/renderer/src/components/sidebar/worktree-list/viewport/use-group-toggle.test.tsx": true,
     "src/renderer/src/components/status-bar/composition/StatusBarVisibilityMenu.test.tsx": true,
     "src/renderer/src/components/terminal-pane/provider-notices/agent-presence/agent-terminal-presence.test.ts": true,
-    "src/renderer/src/components/terminal-pane/pty-transport/output/terminal-side-effect-facts-handler.test.ts": true,
-    "src/renderer/src/components/terminal/tab-lifecycle/running-terminal-close-guard.test.ts": true,
     "src/renderer/src/lib/browser/navigation/browser-link-destination.test.ts": true,
     "src/renderer/src/lib/workspace-ports/forwarded-url-system-browser-open.test.ts": true,
     "src/renderer/src/store/slices/agent-inventory/local-detected-agent-state.test.ts": true,
@@ -101,9 +88,6 @@
       "forwards it from the single-line curl form too": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
       "forwards the captured identity from the multi-line .cmd form": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
     },
-    "src/main/agent-launch/trust/antigravity-workspace-trust-removal.test.ts": {
-      "removes the entry Orca added to a commented config and keeps the rest": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
-    },
     "src/main/bots/bot-tools-file.test.ts": {
       "puts the bot's own gh first on the PATH its CLI is launched with": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
     },
@@ -112,18 +96,21 @@
       "does not overwrite or remove a nested target after APFS clone-copy hits a conflict": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
       "preserves a directory target that appears while an APFS clone is staged": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
     },
+    "src/main/jira/jira-issue-search-page.test.ts": {
+      "reads one page for the array callers, so their cost does not change": "feb11c8821c restored the fork's dropped test suites; prune the entries that are present again"
+    },
     "src/main/rate-limits/service/service-activation-refresh.test.ts": {
       "recovers a focused Claude stale-token failure on backoff and stops timers once the window is gone": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
+    },
+    "src/main/runtime/agent-session/environment/runtime-account-controller.data-accounts.test.ts": {
+      "keeps both stores in the stream every other watcher gets": "feb11c8821c restored the fork's dropped test suites; prune the entries that are present again",
+      "still lists both providers when no provider is given": "feb11c8821c restored the fork's dropped test suites; prune the entries that are present again"
     },
     "src/main/runtime/rpc/methods/orchestration/runs/dispatch-antigravity-sandbox-preamble.test.ts": {
       "does not let the shared process basename `orca-np` override cached antigravity": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
     },
     "src/main/runtime/workspaces/startup/runtime-worktree-terminal-provisioning.test.ts": {
       "an unwrapped setup is observed and announced, and the token it was armed with is the one it prints": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
-    },
-    "src/main/updater/updater-generic-feed-options.test.ts": {
-      "probes latest.yml and latest-arm64.yml for remote Windows hosts": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
-      "selects latest and latest-arm64 generic channels on Windows main-repo feeds and leaves dev, macOS, and Linux unchanged": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
     },
     "src/renderer/src/components/settings/search/settings-search.test.ts": {
       "can match a label on the whole query only": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
@@ -140,13 +127,6 @@
     },
     "src/renderer/src/components/status-bar/composition/StatusBarVisibilityMenu.test.tsx": {
       "lists each upstream-rendered usage provider once": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
-    },
-    "src/renderer/src/components/terminal-pane/pty-transport/output/terminal-side-effect-facts-handler.test.ts": {
-      "keeps a restored spinner title from reading as working": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
-      "keeps restored permission markers signalling": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
-      "passes observed replays through verbatim": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
-      "rewrites a restored OMP static working marker to the idle marker": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
-      "treats an unconfirmed working claim in a live fact the same way": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
     },
     "src/renderer/src/lib/browser/navigation/browser-link-destination.test.ts": {
       "Split reuses a lone pane's group instead of splitting beside it; Tab opens a tab in it": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
@@ -168,6 +148,9 @@
       "accepts latest*.yml for Windows installability and rejects stable*.yml": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
       "routes Windows channels to latest*.yml matching fork-release assets while preserving dev channels, macOS, and Linux": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule",
       "still accepts a persisted daily override, and offers it nowhere": "upstream 2026-12-28 sync (8e1787743aa) retired these fork-modified test files and their cases; the fork takes the deletion per the ledger's retired-inventory rule"
+    },
+    "tests/tools/release-review-packets.test.mjs": {
+      "drives the configured reviewer read-only, with the packet directory added": "feb11c8821c restored the fork's dropped test suites; prune the entries that are present again"
     }
   }
 }

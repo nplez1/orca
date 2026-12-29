@@ -97,6 +97,7 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
   const {
     files,
     loading: listing,
+    searching,
     loadError,
     truncated,
     recentError,
@@ -321,7 +322,7 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
               </div>
             )
           })()
-        ) : filtered.length === 0 ? (
+        ) : searching ? null : filtered.length === 0 ? (
           <CommandEmpty>
             {t('auto.components.QuickOpen.74e2e1b3e4', 'No matching files.')}
           </CommandEmpty>

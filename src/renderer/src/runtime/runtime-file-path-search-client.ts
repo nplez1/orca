@@ -45,6 +45,8 @@ export async function searchRuntimeFilePaths(
     includeIgnoredFiles?: boolean
     includeDotfiles?: boolean
     correlationId?: WorkspacePathSearchCorrelationId
+    /** Root-relative folder the paired host limits the path search to. */
+    scopePath?: string
   }
 ): Promise<FilePathSearchResult> {
   const target = context.target
@@ -153,6 +155,7 @@ export async function searchRuntimeFilePaths(
         query: args.query,
         limit,
         excludePaths: args.excludePaths,
+        ...(args.scopePath ? { scopePath: args.scopePath } : {}),
         ...(args.includeIgnored === undefined ? {} : { includeIgnored: args.includeIgnored }),
         ...(args.followSymlinks === undefined ? {} : { followSymlinks: args.followSymlinks }),
         ...(args.allowLegacyIncludeIgnored ? { allowLegacyIncludeIgnored: true } : {}),

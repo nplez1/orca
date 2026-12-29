@@ -143,7 +143,9 @@ export async function tearDownRemovedWorktreeRendererState(args: {
   }
   // Destroying our own VM can remove its pairing, but a new registration still owns its rows.
   const retiring = canClearWorkspace()
-  const runtimeCleanup = await cleanupVm(retiring ? requiredExecutionHostId : undefined)
+  const runtimeCleanup = await cleanupVm(
+    retiring ? (requiredExecutionHostId ?? undefined) : undefined
+  )
   const canFinish = () =>
     retiring && args.canFinish() && !args.checkoutReplaced() && !args.preserveTwin()
   if (!canFinish()) {
