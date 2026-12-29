@@ -168,8 +168,10 @@ export function openFindings(state) {
   const fromRounds = state.slices
     .filter((entry) => entry.kind !== 'adjudicate')
     .flatMap((entry) => entry.findings.filter((f) => !isResolved(state, f)))
+  // Why the adjudicated severity: the gate blocks on what adjudication judged blocking, and a finding
+  // it upgraded from MINOR/NIT is only resolvable by a delta packet that names it.
   const fromSweep = state.sweepFindings.filter(
-    (finding) => findingStatus(state, finding) === 'open' && BLOCKING.has(finding.severity)
+    (finding) => findingStatus(state, finding) === 'open' && blockingAfterJudgement(state, finding)
   )
   return [...fromRounds, ...fromSweep]
 }
