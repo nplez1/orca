@@ -10,30 +10,47 @@
  *
  * Why the token check at all: without it the gate accepts a review by anyone, which is not the claim
  * the gate exists to verify.
+ *
+ * The judgment tier since 2026-12-29: the bulk slice rounds run on `BULK_REVIEWER` (DeepSeek) and
+ * record their own name per slice, so this is the model that adjudicates the findings and re-checks
+ * the fixes at the end. Neon runs on the Antigravity CLI against a subscription quota, not the
+ * Claude 5-hour window the slice rounds used to burn through.
  */
 export const REVIEWER = {
-  /** The `claude/*` Claude Code CLI backend; `alias` reaches the CLI as `--model <alias>`. */
-  provider: 'claude',
-  alias: 'opus',
-  /** How the reviewer reads in a PR body. The version is dotted: `Opus 5.5` is not this reviewer. */
-  name: 'Opus 5.6',
+  /** The `agy/*` Antigravity CLI backend; `alias` reaches it as `--model <alias>`. */
+  provider: 'agy',
+  alias: 'neon',
+  /** How the reviewer reads in a PR body. A different alias (`agy/opus`, `agy/sonnet`) is not this reviewer. */
+  name: 'Gemini Neon',
   /** pi thinking level, which the CLI receives as `--effort`. The claim line has to name it. */
+  thinking: 'high'
+}
+
+/**
+ * The bulk tier for the round's slices: DeepSeek reads every slice, and the judgment tier keeps the
+ * adjudication and the final fix re-check. `--record-slices` writes this name into each slice it
+ * records, so the manifest attributes the work to the model that actually answered.
+ */
+export const BULK_REVIEWER = {
+  provider: 'deepseek',
+  model: 'deepseek/deepseek-flash-auto',
+  name: 'DeepSeek V4.1 Flash',
   thinking: 'high'
 }
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** A spelling with its spaces loosened, so `Opus 5.6` also matches `Opus  5.6`. */
+/** A spelling with its spaces loosened, so `Gemini Neon` also matches `Gemini  Neon`. */
 const spaced = (text) => escapeRegExp(text).replace(/\s+/g, '\\s+')
 
 /**
- * The claim shape, built from `REVIEWER`: the backend spelling (`claude/opus`) or the body spelling
- * (`Opus 5.6`), followed by the reasoning level it ran at. Both spellings are accepted because both
+ * The claim shape, built from `REVIEWER`: the backend spelling (`agy/neon`) or the body spelling
+ * (`Gemini Neon`), followed by the reasoning level it ran at. Both spellings are accepted because both
  * are how the reviewer is invoked and how a body reports it.
  *
  * Why the whole name rather than a family word plus a loose version: a reviewer whose name is not
  * shaped `<Word> <N.N>` (`GPT-5.5`, `Claude Opus 5.6`) would generate a regex that refuses its own
- * claim line, and matching the name whole also pins the version — `Opus 5.5` is not this reviewer.
+ * claim line, and matching the name whole also pins the version — `Gemini Neon 4` is not this reviewer.
  */
 export const REVIEWER_CLAIM = new RegExp(
   `^(?:${spaced(REVIEWER.provider)}[-/]${spaced(REVIEWER.alias)}|${spaced(REVIEWER.name)})\\b` +

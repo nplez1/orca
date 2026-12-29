@@ -6,12 +6,14 @@ import { REVIEWER } from '../../local/pr-body-claims.mjs'
 import { validateManifest } from '../../local/release-review-gate.mjs'
 import { prepareAdjudication } from '../../local/review-packets/adjudicate.mjs'
 import { prepareSync } from '../../local/review-packets/packet.mjs'
+import { recordSliceAnswers } from '../../local/review-packets/record.mjs'
 import {
   prepareSweep,
   readSweepReport,
   recordSweep,
   sweepDirOf
 } from '../../local/review-packets/sweep.mjs'
+import { readReport } from '../../local/review-packets/verdict.mjs'
 import { tempGitRepo } from '../../local/sync/lib/temp-git-repo.mjs'
 
 // The two tiers the release review runs in: a fine sweep that finds, and REVIEWER's adjudication that
@@ -238,5 +240,34 @@ describe('the gate requires judgment on every finding', () => {
     expect(validateManifest(unrated, { revision })).toEqual([
       'sweep finding S-A-1 was judged real with severity null'
     ])
+  })
+})
+
+describe('fan-out recording and the claude runner', () => {
+  it('records fan-out answers as reported slices naming the reviewer that answered', () => {
+    const dir = scratch()
+    const packet = { slices: [{ id: 'A' }, { id: 'B' }, { id: 'C' }] }
+    const answers = [
+      { id: 'A', answer: verdictAnswer({ findings: [] }), costUsd: 0.25 },
+      { id: 'B', answer: 'no verdict block at all' },
+      { id: 'ZZ', answer: 'unknown slice' },
+      { id: 'A', answer: 'answered twice' }
+    ]
+    const { reported, unparsed, problems } = recordSliceAnswers({
+      dir,
+      packet,
+      answers,
+      reviewer: 'DeepSeek V4.1 Flash'
+    })
+    expect(problems).toEqual(['no slice "ZZ" in this packet', 'slice A was answered twice'])
+    expect(reported).toEqual(['A'])
+    expect(unparsed.map((entry) => entry.id)).toEqual(['B'])
+    expect(readReport(dir, 'A')).toMatchObject({
+      status: 'reported',
+      reviewer: 'DeepSeek V4.1 Flash',
+      cost: 0.25
+    })
+    expect(readReport(dir, 'B').status).toBe('no-report')
+    expect(readReport(dir, 'C').status).toBe('not-run')
   })
 })

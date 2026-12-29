@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { allowlistFingerprint } from '../../local/gate-verdict-cache.mjs'
+import { REVIEWER } from '../../local/pr-body-claims.mjs'
 import { conflictBases, stateForItem } from '../../local/lib/loop-inputs.mjs'
 import { alreadyActed, buildState } from '../../local/lib/loop-records.mjs'
 import { nextAction } from '../../local/lib/loop-state-table.mjs'
@@ -220,7 +221,7 @@ it('does not read a blocked verdict as a clean review, even with every finding r
       version: 1,
       head: repo.head,
       verdict: 'blocked',
-      reviewer: 'claude/opus',
+      reviewer: `${REVIEWER.provider}/${REVIEWER.alias}`,
       thinking: 'high',
       findings: [{ id: 'F1', severity: 'SHOULD-FIX', file: 'src/a.ts', line: 4, resolved: true }]
     })

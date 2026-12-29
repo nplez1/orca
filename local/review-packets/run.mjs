@@ -53,20 +53,20 @@ export function reviewerEnv(env = process.env) {
 }
 
 /** The CLI arguments for one slice. The prompt goes on stdin, so no argument is the prompt. */
-export function reviewerArgs({ addDirs, maxBudgetUsd }) {
-  // Why a refusal and not a fallback: AGENTS.md § PR gate 2 says to stop rather than substitute a
-  // lookalike, and this runner only knows how to reach a `claude/*` reviewer.
-  if (REVIEWER.provider !== 'claude') {
+export function reviewerArgs({ addDirs, maxBudgetUsd, reviewer = REVIEWER }) {
+  // Why a refusal and not a fallback: the runner only knows how to reach a `claude/*` reviewer; the
+  // `agy/*` and bulk tiers are fanned out to pi subagents and recorded with `--record-slices`.
+  if (reviewer.provider !== 'claude') {
     throw new Error(
-      `REVIEWER.provider is ${REVIEWER.provider}; this runner only drives the claude CLI`
+      `reviewer.provider is ${reviewer.provider}; this runner only drives the claude CLI — fan the reviewer out to subagents and record the answers with --record-slices <answers.json>`
     )
   }
   return [
     '-p',
     '--model',
-    REVIEWER.alias,
+    reviewer.alias,
     '--effort',
-    REVIEWER.thinking,
+    reviewer.thinking,
     '--output-format',
     'json',
     '--no-session-persistence',
@@ -159,6 +159,7 @@ export async function runSlices({
   concurrency,
   timeoutMs,
   maxBudgetUsd,
+  reviewer = REVIEWER,
   log = console.error
 }) {
   const pending = jobs.filter((job) => readReport(job.dir, job.id).status !== 'reported')
@@ -170,7 +171,7 @@ export async function runSlices({
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
       log(`  ${job.id}: started`)
-      const args = reviewerArgs({ addDirs: job.addDirs, maxBudgetUsd })
+      const args = reviewerArgs({ addDirs: job.addDirs, maxBudgetUsd, reviewer })
       await runOne({ claude, args, cwd, dir: job.dir, id: job.id, timeoutMs })
       const report = readReport(job.dir, job.id)
       log(

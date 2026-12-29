@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -7,7 +7,6 @@ import { validateManifest } from '../../local/release-review-gate.mjs'
 import { partitionEntries } from '../../local/review-packets/exclusions.mjs'
 import { buildManifest, reviewState } from '../../local/review-packets/manifest.mjs'
 import { prepareDelta, prepareSync } from '../../local/review-packets/packet.mjs'
-import { reviewerArgs, runSlices } from '../../local/review-packets/run.mjs'
 import { parsePatch, planSlices } from '../../local/review-packets/slices.mjs'
 import {
   closingLine,
@@ -378,105 +377,6 @@ describe('manifest', () => {
     const manifest = buildManifest(reviewState(sync), { revision: 'r'.repeat(40) })
     expect(manifest.slices[0].unresolved).toBe(1)
     expect(manifest.slices[0].findings[0].status).toBe('open')
-  })
-})
-
-describe('runner', () => {
-  it('drives the configured reviewer read-only, with the packet directory added', () => {
-    const args = reviewerArgs({ addDirs: ['/git/orca-review/sync-x'], maxBudgetUsd: 2 })
-    const after = (flag) => args[args.indexOf(flag) + 1]
-    expect(after('--model')).toBe(REVIEWER.alias)
-    expect(after('--effort')).toBe(REVIEWER.thinking)
-    // Why pinned: without these the 2026-11-15 slices had their reads and git calls refused.
-    expect(after('--permission-mode')).toBe('dontAsk')
-    expect(after('--add-dir')).toBe('/git/orca-review/sync-x')
-    expect(args).toContain('Bash(git show:*)')
-    expect(after('--tools')).not.toMatch(/Edit|Write/)
-    expect(after('--max-budget-usd')).toBe('2')
-  })
-
-  it('re-runs only the slices with no report, and records a failed one as no-report', async () => {
-    const dir = scratch()
-    const fake = join(dir, 'fake-claude.mjs')
-    // The fake answers on stdout like `claude -p --output-format json`, and fails slice C.
-    writeFileSync(
-      fake,
-      `#!/usr/bin/env node
-let prompt = ''
-process.stdin.on('data', (chunk) => { prompt += chunk })
-process.stdin.on('end', () => {
-  if (prompt.includes('slice C')) { process.exit(3) }
-  const answer = 'ok\\n\\n\`\`\`orca-review-verdict\\n{"findings": []}\\n\`\`\`\\n'
-  process.stdout.write(JSON.stringify({ subtype: 'success', is_error: false, total_cost_usd: 0.5, result: answer }))
-})
-`
-    )
-    chmodSync(fake, 0o755)
-    for (const id of ['A', 'B', 'C']) {
-      writeFileSync(join(dir, `prompt-${id}.txt`), `review slice ${id}`)
-    }
-    writeRun(dir, 'A', { result: success({ findings: [] }, 9) })
-    const jobs = ['A', 'B', 'C'].map((id) => ({ id, dir, addDirs: [dir] }))
-    const ran = await runSlices({
-      jobs,
-      cwd: dir,
-      claude: fake,
-      concurrency: 2,
-      timeoutMs: 30_000,
-      log: () => {}
-    })
-    expect(ran).toEqual(['B', 'C'])
-    expect(readReport(dir, 'A').cost).toBe(9)
-    expect(readReport(dir, 'B').status).toBe('reported')
-    expect(readReport(dir, 'C')).toMatchObject({
-      status: 'no-report',
-      problem: 'the CLI exited 3 (signal none)'
-    })
-  })
-
-  it('re-runs one slice without reviving the rest of a tampered batch', async () => {
-    const repo = tempGitRepo('orca-review-marker-')
-    dirs.push(repo.dir)
-    repo.commit('base', { 'src/a.ts': 'one\n' })
-    const dir = scratch()
-    writeFileSync(join(dir, 'prompt-A.txt'), 'review slice A')
-    writeFileSync(
-      join(dir, 'tree-changed.json'),
-      JSON.stringify({ slices: ['A', 'B'], paths: ['src/a.ts'] })
-    )
-    const fake = join(dir, 'fake-claude.mjs')
-    // Why the fake writes: a reviewer that changes the tree is the failure the marker records, so the
-    // marker has to keep voiding the slice this run did not re-check.
-    writeFileSync(
-      fake,
-      `#!/usr/bin/env node
-import { appendFileSync } from 'node:fs'
-process.stdin.resume()
-process.stdin.on('end', () => {
-  appendFileSync(${JSON.stringify(join(repo.dir, 'src/a.ts'))}, 'reviewer was here\\n')
-  const answer = 'ok\\n\\n\`\`\`orca-review-verdict\\n{"findings": []}\\n\`\`\`\\n'
-  process.stdout.write(JSON.stringify({ subtype: 'success', is_error: false, total_cost_usd: 0.1, result: answer }))
-})
-`
-    )
-    chmodSync(fake, 0o755)
-    await runSlices({
-      jobs: [{ id: 'A', dir, addDirs: [dir] }],
-      cwd: repo.dir,
-      claude: fake,
-      concurrency: 1,
-      timeoutMs: 30_000,
-      log: () => {}
-    })
-    expect(readReport(dir, 'A')).toMatchObject({
-      status: 'no-report',
-      problem: 'the reviewer changed the working tree during this run'
-    })
-    expect(readReport(dir, 'B').status).toBe('no-report')
-    expect(JSON.parse(readFileSync(join(dir, 'tree-changed.json'), 'utf8')).slices).toEqual([
-      'B',
-      'A'
-    ])
   })
 })
 

@@ -21,6 +21,7 @@ import {
   recordCarry,
   storeArtifact
 } from '../../local/review-verdict-artifact.mjs'
+import { REVIEWER } from '../../local/pr-body-claims.mjs'
 import { tempGitRepo } from '../../local/sync/lib/temp-git-repo.mjs'
 
 const repos = []
@@ -54,7 +55,7 @@ const artifact = (overrides = {}) => ({
   version: 1,
   head: HEAD,
   base: 'b'.repeat(40),
-  reviewer: 'claude/opus',
+  reviewer: `${REVIEWER.provider}/${REVIEWER.alias}`,
   thinking: 'high',
   verdict: 'clean',
   findings: [],
@@ -126,8 +127,10 @@ describe('whether an artifact clears the merge', () => {
   it('refuses an artifact written by another reviewer or at another reasoning level', () => {
     expect(artifactProblem(artifact({ reviewer: 'claude/sonnet' }))).toMatch(/records the reviewer/)
     expect(artifactProblem(artifact({ thinking: 'low' }))).toMatch(/ran at "low"/)
-    expect(artifactProblem(artifact({ reviewer: 'Opus 5.5' }))).toMatch(/records the reviewer/)
-    expect(artifactProblem(artifact({ reviewer: 'Opus 5.6' }))).toBeNull()
+    expect(artifactProblem(artifact({ reviewer: `${REVIEWER.name} 4` }))).toMatch(
+      /records the reviewer/
+    )
+    expect(artifactProblem(artifact({ reviewer: REVIEWER.name }))).toBeNull()
   })
 })
 

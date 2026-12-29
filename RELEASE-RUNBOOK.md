@@ -34,9 +34,12 @@ one hanging unit test and the re-gating that followed. Two rules follow from tha
   tag, force-pushing, or spending beyond the configured review budget.
 - **Standing defaults while a release runs:**
   - the release reviewer is fixed by `REVIEWER` in `local/pr-body-claims.mjs` and the review gate
-    enforces it: do not change it mid-release and do not claim another reviewer. Verify its backend
-    answers in preflight (below) — a signed-out reviewer backend is the one prerequisite that blocks
-    the review step;
+    enforces it: do not change it mid-release and do not claim another reviewer (the user may order a
+    reviewer swap mid-release; then change the object and record it). Since 2026-12-29 `REVIEWER` is
+    the judgment tier (Neon via `agy/*`) and the bulk slice rounds run on `BULK_REVIEWER` (DeepSeek,
+    recorded per slice with `--record-slices`), so the Claude 5-hour window is not spent on slices.
+    Verify the reviewer backend answers in preflight (below) — a signed-out reviewer backend is the
+    one prerequisite that blocks the review step;
   - a model named for a subagent hunt or repair that is missing, signed out or refused (Neon/`agy`,
     Claude Code) does not block the rest of the release: state the missing prerequisite in one
     message, keep the independent work moving on the configured role, and never substitute the
@@ -260,6 +263,14 @@ node local/release-review-packets.mjs --write                # records the manif
 node local/release-review-gate.mjs                           # still the authority
 ```
 
+- **Tiering (standing since 2026-12-29).** The bulk slice rounds — the reviewer round's slices and the
+  fine sweep — run on `BULK_REVIEWER` in `local/pr-body-claims.mjs` (DeepSeek, `deepseek/deepseek-flash-auto`
+  at high), fanned out as pi `Agent` subagents over the packet's prompts and recorded with
+  `--record-slices` (slices) or `--record-sweep` (sweep). The judgment tier — adjudication, the delta
+  re-check and the final readiness verdict — runs on `REVIEWER` (Neon, `agy/neon`, high), likewise fanned
+  out and recorded with `--record-slices --reviewer "Gemini Neon"`. `--run` remains the claude CLI path;
+  a non-claude `REVIEWER` there points at `--record-slices`. The user may name a different model for a
+  round; a model they name wins.
 - **`--prepare --sweep`** cuts the same reviewed diff at `--sweep-kb` (default 24) into
   `<sync packet>/sweep/`. The slices are small because that is where the defects are: a 380 KB slice reads
   past a dropped `clearPendingClone` that a 5 KB one catches. Sweep the whole diff, not a subset — a fine
@@ -292,7 +303,14 @@ node local/release-review-gate.mjs                           # still the authori
   belongs in git at all is still the reviewer's question. The slices are path-prefix runs under a byte
   budget (`--budget-kb`, default 384). A file is split, at hunk boundaries, only when it alone is over the
   budget.
-- **`--run`** drives the reviewer `REVIEWER` names (`--model <alias> --effort <thinking>`). It allows only
+- **`--record-slices <answers.json>`** folds one round of slice answers produced outside the claude
+  CLI — the bulk tier (DeepSeek) or the judgment tier (Neon) fanned out as pi `Agent` subagents on the
+  packet's own `prompt-<id>.txt` — into the packet. Same answer shape as `--record-sweep`; the writer
+  sets the reviewer name (`--reviewer`, default `BULK_REVIEWER.name`) on each slice's output, so the
+  manifest attributes every slice to the model that answered it. Answers found on a dirty tree are
+  refused.
+- **`--run`** drives a claude reviewer (`--model <alias> --effort <thinking>`); a non-claude `REVIEWER`
+  is refused with a pointer to `--record-slices`. It allows only
   Read/Grep/Glob and read-only git (`--permission-mode dontAsk`) and hands the reviewer the packet with
   `--add-dir`. Each slice writes `out-<id>.json`, `err-<id>.log` and `run-<id>.json` next to its prompt.
   A non-zero exit, an `is_error` result, an answer without its closing ` ```orca-review-verdict ` block, or a

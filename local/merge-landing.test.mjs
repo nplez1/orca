@@ -14,6 +14,7 @@ import {
   parseMergeResponse,
   reviewRequest
 } from './merge-landing.mjs'
+import { REVIEWER } from './pr-body-claims.mjs'
 
 const PR = 520
 const HEAD = 'a'.repeat(40)
@@ -23,7 +24,7 @@ const ARTIFACT = {
   version: 1,
   head: HEAD,
   base: 'b'.repeat(40),
-  reviewer: 'claude/opus',
+  reviewer: `${REVIEWER.provider}/${REVIEWER.alias}`,
   thinking: 'high',
   verdict: 'clean',
   findings: [

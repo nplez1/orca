@@ -287,8 +287,10 @@ export function buildManifest(state, { revision, tree = null }) {
       fallback.set(reviewer, (fallback.get(reviewer) ?? 0) + 1)
     }
   }
+  // Why the tier is named rather than a reason guessed: slices may be answered by the bulk tier or an
+  // earlier reviewer, and the manifest should say who answered without inventing why.
   const fallbackNote = fallback.size
-    ? `${[...fallback].map(([reviewer, count]) => `${count} by ${reviewer}`).join(', ')} on the same packet prompts and rules, because the ${REVIEWER.name} budget ran out mid-review. `
+    ? `Slices run by: ${[...fallback].map(([reviewer, count]) => `${count} by ${reviewer}`).join(', ')} on the same packet prompts and rules, outside the ${REVIEWER.name} judgment tier. `
     : ''
   const round1 = state.slices.filter((entry) => entry.kind === 'sync')
   const deltas = state.slices.filter((entry) => entry.kind === 'delta')

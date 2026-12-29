@@ -25,7 +25,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { REVIEWER } from './pr-body-claims.mjs'
+import { BULK_REVIEWER, REVIEWER } from './pr-body-claims.mjs'
 import { manifestPath, reviewNeutralOnly, validateManifest } from './release-review-gate.mjs'
 import { loadCoverageContext } from './review-packets/exclusions.mjs'
 import { prepareAdjudication } from './review-packets/adjudicate.mjs'
@@ -40,6 +40,7 @@ import {
   prepareSync,
   syncPacketDir
 } from './review-packets/packet.mjs'
+import { recordSliceAnswers } from './review-packets/record.mjs'
 import { runSlices } from './review-packets/run.mjs'
 import { readReport } from './review-packets/verdict.mjs'
 import {
@@ -54,7 +55,7 @@ import {
 export { closingLine, deltaStopProblems }
 
 const repoRoot = git(join(import.meta.dirname, '..'), ['rev-parse', '--show-toplevel']).trim()
-const MODES = ['prepare', 'run', 'status', 'print', 'write', 'record-sweep']
+const MODES = ['prepare', 'run', 'status', 'print', 'write', 'record-sweep', 'record-slices']
 /** Modes that are flags rather than a mode: `--prepare --sweep`. */
 const FLAGS = ['sweep', 'adjudicate']
 const VALUED = [
@@ -108,7 +109,11 @@ export function parseArgs(argv) {
         throw new Error('--timeout-min is capped at 1440 (one day)')
       }
       i += 1
-    } else if (options.mode === 'record-sweep' && !argv[i].startsWith('--') && !options.answers) {
+    } else if (
+      (options.mode === 'record-sweep' || options.mode === 'record-slices') &&
+      !argv[i].startsWith('--') &&
+      !options.answers
+    ) {
       // Why positional: `--record-sweep <answers.json>` reads as one command, and the file is the mode's
       // whole argument.
       options.answers = argv[i]
@@ -537,6 +542,55 @@ function recordSweepMode(options) {
   return owed.length ? 1 : 0
 }
 
+/**
+ * Records a round of slices answered outside the claude CLI — the bulk tier (DeepSeek) or the judgment
+ * tier (Neon) fanned out to subagents. Same answer file shape as `--record-sweep`; each slice records
+ * the reviewer that answered it, so the manifest names the model per slice.
+ */
+function recordSlicesMode(options) {
+  if (!options.answers) {
+    throw new Error('--record-slices takes the answers file: --record-slices <answers.json>')
+  }
+  const dirty = git(repoRoot, ['status', '--porcelain', '--untracked-files=no']).trim()
+  if (dirty) {
+    throw new Error(
+      'the working tree has uncommitted changes, so the answers were written against a tree nobody will release'
+    )
+  }
+  const dir = syncDirFor(options)
+  const packet = loadPacket(dir)
+  const reviewer = options.reviewer ?? BULK_REVIEWER.name
+  const parsed = JSON.parse(readFileSync(options.answers, 'utf8'))
+  const answers = Array.isArray(parsed) ? parsed : (parsed.answers ?? [])
+  const { reported, unparsed, problems } = recordSliceAnswers({ dir, packet, answers, reviewer })
+  for (const problem of problems) {
+    console.error(`  ${problem}`)
+  }
+  for (const entry of unparsed) {
+    console.error(`  ${entry.id}: ${entry.problem}`)
+  }
+  console.log(
+    `recorded ${reported.length}/${packet.slices.length} slice answer(s) in ${dir} as ${reviewer}`
+  )
+  if (packet.revision && packet.revision !== git(repoRoot, ['rev-parse', 'HEAD']).trim()) {
+    const moved = git(repoRoot, ['diff', '--name-only', packet.revision, 'HEAD'])
+      .split('\n')
+      .filter(Boolean).length
+    if (moved) {
+      console.log(
+        `  note: ${moved} path(s) changed since the packet's revision ${short(packet.revision)}; the reviewer read the working tree`
+      )
+    }
+  }
+  const owed = packet.slices.map((slice) => slice.id).filter((id) => !reported.includes(id))
+  if (owed.length) {
+    console.log(
+      `  ${owed.length} slice(s) still owe an answer, first ${owed.slice(0, 8).join(', ')}${owed.length > 8 ? ', …' : ''}`
+    )
+  }
+  return owed.length || unparsed.length ? 1 : 0
+}
+
 export function reviewCoverage(state) {
   let end = state.rounds[0].packet.merge
   const gaps = []
@@ -634,6 +688,9 @@ async function main(argv) {
     }
     if (options.mode === 'record-sweep') {
       return recordSweepMode(options)
+    }
+    if (options.mode === 'record-slices') {
+      return recordSlicesMode(options)
     }
     if (options.mode === 'write') {
       return print(options, true)
