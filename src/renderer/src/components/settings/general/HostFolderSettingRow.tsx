@@ -14,6 +14,7 @@ import {
 import { normalizeWorkspaceDirInput } from '../../../../../shared/worktree/paths/workspace-dir-input'
 import { isAbsoluteOrHomeFolderPath } from '@/lib/host-folder-path'
 import { isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
+import { useSaveBeforeWindowClose } from '@/app-shell/shutdown/use-save-before-window-close'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
@@ -154,6 +155,15 @@ export function HostFolderSettingRow({
     }
     commitDraftValue()
   }
+
+  // A keyboard quit never blurs the field, so an unblurred draft is saved on close; an automatic
+  // reload must not create a half-typed folder.
+  useSaveBeforeWindowClose(draftValue, async (automatic) => {
+    if (automatic || draftValueRef.current === lastCommittedRef.current) {
+      return
+    }
+    commitDraftValue()
+  })
 
   const resetOverride = (): void => {
     // A cleared override can equal the fallback, leaving `value` unchanged and the effect unrun, so

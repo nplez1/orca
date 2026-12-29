@@ -14,6 +14,7 @@ import {
   type PullRequestMergeAddress
 } from '@/components/github/pull-request-merge-requests'
 import { buildGitHubPRAdminBypassConfirmation } from '@/components/github-pr-admin-bypass-confirmation'
+import { startPostMergeReviewRefresh } from '@/components/github/post-merge-review-refresh'
 import { useTranslate } from '@/i18n/use-translate'
 import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-context'
 import { codeHostErrorText } from '@/lib/source-control/remote/code-host-error-copy'
@@ -82,6 +83,13 @@ export function usePullRequestMerge({
       if (!result.queued) {
         holdState('merged')
         showState('merged')
+        // Why: the workspace glyph and the Checks pane still hold the pre-merge review until the
+        // cache says merged, so ask again quickly instead of waiting out the ordinary cadence.
+        startPostMergeReviewRefresh({
+          repoPath: address.repoPath ?? '',
+          repoId: address.repoId ?? address.item.repoId,
+          prNumber: address.item.number
+        })
       }
       notifyRemotePullRequestChange(address)
       useAppStore.getState().recordFeatureInteraction('github-tasks')

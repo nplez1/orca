@@ -582,13 +582,15 @@ function recordSlicesMode(options) {
       )
     }
   }
-  const owed = packet.slices.map((slice) => slice.id).filter((id) => !reported.includes(id))
+  const owed = packet.slices
+    .filter((slice) => readReport(dir, slice.id).status !== 'reported')
+    .map((slice) => slice.id)
   if (owed.length) {
     console.log(
       `  ${owed.length} slice(s) still owe an answer, first ${owed.slice(0, 8).join(', ')}${owed.length > 8 ? ', …' : ''}`
     )
   }
-  return owed.length || unparsed.length ? 1 : 0
+  return owed.length || problems.length || unparsed.length ? 1 : 0
 }
 
 export function reviewCoverage(state) {

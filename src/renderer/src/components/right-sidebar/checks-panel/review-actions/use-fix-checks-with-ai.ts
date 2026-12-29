@@ -9,6 +9,7 @@ import {
   getBrokenChecks,
   hasGitHubCheckHandle
 } from '../../../../../../shared/source-control/checks/pr-checks-fix-prompt'
+import { loadCheckDetailsWithProviderFallback } from '@/runtime/jenkins-check-details-client'
 import { loadGitLabJobLogDetails } from '@/runtime/repository-gitlab/gitlab-job-trace-client'
 import { startFixChecksAgent } from '@/lib/source-control/checks/fix-checks-agent-launch'
 import { resolveWorktreeBranchLabel } from '@/lib/workspace/display/worktree-default-display-name'
@@ -90,20 +91,22 @@ export function useFixChecksWithAI({
                     check,
                     projectRef: gitLabProjectRefRef.current
                   })
-                : await fetchPRCheckDetails(
-                    repo.path,
-                    {
-                      checkRunId: check.checkRunId,
-                      workflowRunId: check.workflowRunId,
-                      checkName: check.name,
-                      url: check.url,
-                      prRepo
-                    },
-                    {
-                      repoId: repo.id,
-                      repoOwnerExecutionHostId: getRepoExecutionHostId(repo),
-                      wakeWslDistro: true
-                    }
+                : await loadCheckDetailsWithProviderFallback(check, () =>
+                    fetchPRCheckDetails(
+                      repo.path,
+                      {
+                        checkRunId: check.checkRunId,
+                        workflowRunId: check.workflowRunId,
+                        checkName: check.name,
+                        url: check.url,
+                        prRepo
+                      },
+                      {
+                        repoId: repo.id,
+                        repoOwnerExecutionHostId: getRepoExecutionHostId(repo),
+                        wakeWslDistro: true
+                      }
+                    )
                   )
             } catch {
               console.warn('[ChecksPanel] failed to load check details for AI fix prompt')

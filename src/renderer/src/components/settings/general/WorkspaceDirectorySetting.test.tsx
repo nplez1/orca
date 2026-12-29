@@ -11,6 +11,7 @@ import {
   toSshExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
+import { dispatchWindowCloseRequest } from '@/app-shell/shutdown/window-close-request-coordinator'
 import { WorkspaceDirectorySetting } from './WorkspaceDirectorySetting'
 
 vi.mock('@/components/sidebar/host-path-browser/RemoteFileBrowser', () => ({
@@ -86,7 +87,14 @@ beforeEach(() => {
   pickFolder.mockResolvedValue(null)
   Object.defineProperty(window, 'api', {
     configurable: true,
-    value: { repos: { pickFolder } }
+    value: {
+      repos: { pickFolder },
+      app: {
+        onAutomaticUnload: vi.fn(() => vi.fn()),
+        awaitBeforeUnloadCheckpoint: vi.fn(async () => {})
+      },
+      ui: { confirmWindowClose: vi.fn(), cancelWindowClose: vi.fn(), cancelQuit: vi.fn() }
+    }
   })
 })
 
@@ -166,6 +174,21 @@ describe('WorkspaceDirectorySetting', () => {
     await waitFor(() =>
       expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('/Users/me/orca/workspaces')
     )
+  })
+
+  it('saves an unblurred folder when the window is closed', async () => {
+    const user = userEvent.setup()
+    const { input, updateSettings } = renderRow(settingsWith({}), localScope)
+    await user.clear(input)
+    await user.type(input, '/Users/me/new-workspaces')
+    expect(updateSettings).not.toHaveBeenCalled()
+
+    await dispatchWindowCloseRequest({ isQuitting: false })
+
+    expect(updateSettings).toHaveBeenCalledWith({
+      workspaceDir: '/Users/me/new-workspaces',
+      hostSettingOverrides: {}
+    })
   })
 
   it('clears only the selected host on reset', async () => {
