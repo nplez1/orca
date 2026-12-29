@@ -10,6 +10,9 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconTaskStartSplit } from '@/components/bots/send-to-bot/IconTaskStartSplit'
+import { SendToBotMenuItem } from '@/components/bots/send-to-bot/TaskStartSplit'
+import { jiraSendTarget } from '@/components/bots/send-to-bot/send-task-to-bot-open'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import type { JiraIssue } from '../../../shared/jira/jira-types'
@@ -28,13 +31,15 @@ export function JiraIssueWorkspaceSplitAction({
   workspaces,
   onOpenOrStartWorkspace,
   onOpenWorkspace,
-  onStartWorkspace
+  onStartWorkspace,
+  hasReachableBot
 }: {
   issue: JiraIssue
   workspaces: readonly Worktree[]
   onOpenOrStartWorkspace?: (issue: JiraIssue) => void
   onOpenWorkspace?: (workspace: Worktree) => 'opened' | 'failed' | void
   onStartWorkspace?: (issue: JiraIssue) => void
+  hasReachableBot: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -94,26 +99,34 @@ export function JiraIssueWorkspaceSplitAction({
 
   if (!linked) {
     return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            data-contextual-tour-target="tasks-start-workspace"
-            onClick={(event) => {
-              event.stopPropagation()
-              onOpenOrStartWorkspace?.(issue)
-            }}
-            aria-label={bodyLabel}
-          >
-            <ArrowRight className="size-3.5" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={6}>
-          {workspaceLabel}
-        </TooltipContent>
-      </Tooltip>
+      <IconTaskStartSplit
+        menu={
+          hasReachableBot ? (
+            <SendToBotMenuItem target={jiraSendTarget(issue, 'list')} iconClassName="size-3.5" />
+          ) : null
+        }
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant={hasReachableBot ? 'ghost-on-accent' : 'ghost'}
+              size="icon-xs"
+              data-contextual-tour-target="tasks-start-workspace"
+              onClick={(event) => {
+                event.stopPropagation()
+                onOpenOrStartWorkspace?.(issue)
+              }}
+              aria-label={bodyLabel}
+            >
+              <ArrowRight className="size-3.5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={6}>
+            {workspaceLabel}
+          </TooltipContent>
+        </Tooltip>
+      </IconTaskStartSplit>
     )
   }
 
@@ -193,6 +206,9 @@ export function JiraIssueWorkspaceSplitAction({
           <ArrowRight className="size-3.5" />
           {t('jira.workspace.startAnother', 'Start new workspace')}
         </DropdownMenuItem>
+        {hasReachableBot ? (
+          <SendToBotMenuItem target={jiraSendTarget(issue, 'list')} iconClassName="size-3.5" />
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

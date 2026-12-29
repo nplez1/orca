@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import {
   installedAppExecutableCandidates,
   LEGACY_MAC_DAEMON_JOB_LABEL_PREFIX,
+  WINDOWS_APP_GUID,
+  WINDOWS_INSTALL_REGISTRY_KEY,
   LINUX_APP_EXECUTABLE_NAME,
   MAC_APP_EXECUTABLE_NAME,
   MAC_DAEMON_JOB_LABEL_PREFIX,
@@ -39,21 +41,51 @@ describe('installedAppExecutableCandidates', () => {
     ])
   })
 
+  // Why the GUID is derived: electron-builder registers InstallLocation under
+  // Software\<UUID v5 of the appId>, so upstream's key would resolve the official install's folder.
+  it('reads its own installer registry key, never upstream\u2019s', () => {
+    expect(WINDOWS_APP_GUID).toBe('c58039bf-6dbd-5dea-a6ee-0e4850aae028')
+    expect(WINDOWS_INSTALL_REGISTRY_KEY).toBe('Software\\c58039bf-6dbd-5dea-a6ee-0e4850aae028')
+    expect(WINDOWS_APP_GUID).not.toBe('2b325ec9-0ed1-575f-ad70-e08307aee879')
+  })
+
   it('resolves the per-user and per-machine NSIS layouts on Windows', () => {
     expect(
-      installedAppExecutableCandidates('win32', 'C:\\Users\\dev', {
-        LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local',
-        ProgramFiles: 'C:\\Program Files'
-      })
+      installedAppExecutableCandidates(
+        'win32',
+        'C:\\Users\\dev',
+        {
+          LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local',
+          ProgramFiles: 'C:\\Program Files'
+        },
+        () => []
+      )
     ).toEqual([
+      'C:\\Users\\dev\\AppData\\Local\\Programs\\Orca NP\\Orca NP.exe',
       'C:\\Users\\dev\\AppData\\Local\\Programs\\orca-np\\Orca NP.exe',
       'C:\\Users\\dev\\AppData\\Local\\Programs\\orca\\Orca NP.exe',
+      'C:\\Program Files\\Orca NP\\Orca NP.exe',
+      'C:\\Program Files\\orca-np\\Orca NP.exe'
+    ])
+  })
+
+  it('resolves a Windows folder the user chose during install', () => {
+    expect(
+      installedAppExecutableCandidates(
+        'win32',
+        'C:\\Users\\dev',
+        { ProgramFiles: 'C:\\Program Files' },
+        () => ['D:\\Apps\\Orca NP', 'C:\\Program Files\\Orca NP']
+      )
+    ).toEqual([
+      'D:\\Apps\\Orca NP\\Orca NP.exe',
+      'C:\\Program Files\\Orca NP\\Orca NP.exe',
       'C:\\Program Files\\orca-np\\Orca NP.exe'
     ])
   })
 
   it('skips a Windows root the environment does not name', () => {
-    expect(installedAppExecutableCandidates('win32', 'C:\\Users\\dev', {})).toEqual([])
+    expect(installedAppExecutableCandidates('win32', 'C:\\Users\\dev', {}, () => [])).toEqual([])
   })
 
   it('resolves only the packaged Linux payload, not the CLI shims on PATH', () => {
@@ -80,10 +112,15 @@ describe('installedAppExecutableCandidates', () => {
 
   it('never names an official Orca install', () => {
     for (const platform of ['darwin', 'win32', 'linux'] as const) {
-      const candidates = installedAppExecutableCandidates(platform, '/home/dev', {
-        LOCALAPPDATA: 'C:\\Local',
-        ProgramFiles: 'C:\\Program Files'
-      })
+      const candidates = installedAppExecutableCandidates(
+        platform,
+        '/home/dev',
+        {
+          LOCALAPPDATA: 'C:\\Local',
+          ProgramFiles: 'C:\\Program Files'
+        },
+        () => []
+      )
       expect(candidates.join('\n')).not.toMatch(/Orca\.app|Orca\.exe|orca-ide|[/\\]Orca[/\\]/)
     }
   })

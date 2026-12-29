@@ -5,6 +5,7 @@ import { providerDisabledUsageSnapshot } from '../disabled-usage-snapshot'
 import type { ProviderUsageGate } from '../provider-usage-gate'
 import type {
   ActiveRateLimitProvider,
+  ForkProviderStores,
   GatedUsageProvider,
   InternalRateLimitState
 } from '../service-types'
@@ -13,6 +14,7 @@ import type { DisableableUsageProviderId } from '../../../../shared/usage-provid
 /** What the service core offers its provider siblings; each picks only the members it uses. */
 export type SiblingProviderHost = {
   readonly providerUsageGate: ProviderUsageGate
+  readonly forkProviders: ForkProviderStores
   readonly lastActiveFailureRetryAtByProvider: Record<ActiveRateLimitProvider, number>
   currentState: () => InternalRateLimitState
   updateState: (next: InternalRateLimitState) => void

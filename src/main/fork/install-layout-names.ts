@@ -16,6 +16,10 @@
  * - The Windows per-user install directory follows `extraMetadata.name`, i.e. the package name:
  *   NSIS's `APP_FILENAME` is `appInfo.sanitizedName` for a one-click per-user install, not the
  *   product name (`app-builder-lib` `getWindowsInstallationDirName`).
+ * - The assisted installer (`nsis.oneClick: false`, upstream's base config) names `APP_FILENAME`
+ *   after the product name instead, so its defaults are `Programs\Orca NP`, and a folder the user
+ *   chose is recorded as `InstallLocation` under `Software\<APP_GUID>` — the UUID v5 of the appId
+ *   under electron-builder's NSIS namespace.
  * - The Linux payload directory is `/opt/${sanitizedProductName}` (FpmTarget) and the executable
  *   inside it is `linux.executableName` = the package name.
  * - The launchd label follows the appId, because the job already declares itself to launchd under
@@ -24,6 +28,7 @@
 
 import { createHash } from 'node:crypto'
 import { posix, resolve, win32 } from 'node:path'
+import { loadWindowsNativeRegistry } from '../windows/windows-native-registry'
 import {
   APP_DATA_DIRECTORY_NAME,
   DEV_APP_DATA_DIRECTORY_NAME
@@ -60,6 +65,52 @@ export const WINDOWS_INSTALL_DIRECTORY_NAME = CLI_COMMAND_NAME
  * executable is `Orca.exe` — the name inside is what tells them apart.
  */
 export const WINDOWS_LEGACY_INSTALL_DIRECTORY_NAME = 'orca'
+
+/**
+ * `Programs\Orca NP` — what the assisted installer (`oneClick: false`) defaults to, because its
+ * `APP_FILENAME` is the product name.
+ */
+export const WINDOWS_ASSISTED_INSTALL_DIRECTORY_NAME = APP_DISPLAY_NAME
+
+/** electron-builder's NSIS namespace for `APP_GUID` (`UUID.v5(appInfo.id, …)`). */
+const NSIS_APP_GUID_NAMESPACE = Buffer.from('50e065bc313411e69bab38c9862bdaf3', 'hex')
+
+/**
+ * The `APP_GUID` electron-builder derives from this build's own appId — never upstream's, whose
+ * `Software\<guid>` key belongs to the other app's install.
+ */
+export const WINDOWS_APP_GUID = (() => {
+  const bytes = createHash('sha1')
+    .update(NSIS_APP_GUID_NAMESPACE)
+    .update(LOCAL_BUILD_COMPATIBILITY_CONTRACT.appId)
+    .digest()
+    .subarray(0, 16)
+  bytes[6] = (bytes[6] & 0x0f) | 0x50
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = bytes.toString('hex')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+})()
+
+/** `Software\<APP_GUID>` — the key NSIS writes `InstallLocation` under (`multiUser.nsh`). */
+export const WINDOWS_INSTALL_REGISTRY_KEY = `Software\\${WINDOWS_APP_GUID}`
+
+/** Folders the Windows installer registered, which a user can choose; empty when unreadable. */
+export function windowsRegisteredInstallDirectories(): string[] {
+  try {
+    const registry = loadWindowsNativeRegistry()
+    return [registry.HK.CU, registry.HK.LM].flatMap((root) => {
+      try {
+        const location = registry.getRegistryKey(root, WINDOWS_INSTALL_REGISTRY_KEY)
+          ?.InstallLocation?.value
+        return typeof location === 'string' && location ? [location] : []
+      } catch {
+        return []
+      }
+    })
+  } catch {
+    return []
+  }
+}
 
 /** `/opt/<this>` — FpmTarget stages the deb/rpm payload under the sanitized product name. */
 export const LINUX_INSTALL_DIRECTORY_NAME = APP_DISPLAY_NAME
@@ -127,7 +178,8 @@ export function macDaemonJobLabelWith(
 export function installedAppExecutableCandidates(
   platform: NodeJS.Platform,
   homePath: string,
-  environment: NodeJS.ProcessEnv
+  environment: NodeJS.ProcessEnv,
+  registeredInstallDirectories: () => string[] = windowsRegisteredInstallDirectories
 ): string[] {
   const joinPath = platform === 'win32' ? win32.join : posix.join
   if (platform === 'darwin') {
@@ -146,15 +198,27 @@ export function installedAppExecutableCandidates(
   if (platform === 'win32') {
     const localAppData = environment.LOCALAPPDATA
     const programFiles = environment.ProgramFiles
+    // A registered folder is often the default one; deduplicating skips the repeated probe.
     return [
-      ...(localAppData
-        ? [WINDOWS_INSTALL_DIRECTORY_NAME, WINDOWS_LEGACY_INSTALL_DIRECTORY_NAME].map((directory) =>
-            joinPath(localAppData, 'Programs', directory, WINDOWS_APP_EXECUTABLE_NAME)
-          )
-        : []),
-      ...(programFiles
-        ? [joinPath(programFiles, WINDOWS_INSTALL_DIRECTORY_NAME, WINDOWS_APP_EXECUTABLE_NAME)]
-        : [])
+      ...new Set([
+        ...registeredInstallDirectories().map((directory) =>
+          joinPath(directory, WINDOWS_APP_EXECUTABLE_NAME)
+        ),
+        ...(localAppData
+          ? [
+              WINDOWS_ASSISTED_INSTALL_DIRECTORY_NAME,
+              WINDOWS_INSTALL_DIRECTORY_NAME,
+              WINDOWS_LEGACY_INSTALL_DIRECTORY_NAME
+            ].map((directory) =>
+              joinPath(localAppData, 'Programs', directory, WINDOWS_APP_EXECUTABLE_NAME)
+            )
+          : []),
+        ...(programFiles
+          ? [WINDOWS_ASSISTED_INSTALL_DIRECTORY_NAME, WINDOWS_INSTALL_DIRECTORY_NAME].map(
+              (directory) => joinPath(programFiles, directory, WINDOWS_APP_EXECUTABLE_NAME)
+            )
+          : [])
+      ])
     ]
   }
   // Why last and why absolute-only: the AppImage a serve supervisor runs from is this build's own

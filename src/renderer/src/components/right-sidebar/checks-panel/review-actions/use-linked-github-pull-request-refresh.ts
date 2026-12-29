@@ -146,6 +146,7 @@ export function useLinkedGitHubPullRequestRefresh({
                 repoId: repo.id,
                 repoOwnerExecutionHostId: getRepoExecutionHostId(repo),
                 prRepo: refreshedPR.prRepo,
+                headSha: refreshedPR.headSha,
                 userRefresh: true,
                 wakeWslDistro: true
               })

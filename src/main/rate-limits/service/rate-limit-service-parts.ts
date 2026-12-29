@@ -113,6 +113,7 @@ export function createRateLimitServiceParts(host: {
 
   const siblings = createSiblingProviders({
     providerUsageGate: gate,
+    forkProviders,
     lastActiveFailureRetryAtByProvider: backoff.lastRetryAt,
     currentState: () => readings.current,
     updateState: (next) => readings.update(next),

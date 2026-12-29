@@ -39,7 +39,10 @@ const onOpenOrStartWorkspace = vi.fn()
 const onOpenWorkspace = vi.fn()
 const onStartWorkspace = vi.fn()
 
-function renderAction(workspaces: readonly Worktree[] = [first, second]): void {
+function renderAction(
+  workspaces: readonly Worktree[] = [first, second],
+  hasReachableBot = false
+): void {
   render(
     <TooltipProvider>
       <JiraIssueWorkspaceSplitAction
@@ -48,6 +51,7 @@ function renderAction(workspaces: readonly Worktree[] = [first, second]): void {
         onOpenOrStartWorkspace={onOpenOrStartWorkspace}
         onOpenWorkspace={onOpenWorkspace}
         onStartWorkspace={onStartWorkspace}
+        hasReachableBot={hasReachableBot}
       />
     </TooltipProvider>
   )

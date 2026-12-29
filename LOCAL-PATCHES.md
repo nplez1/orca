@@ -5665,17 +5665,23 @@ is here and not above their code (the rule at the top of this file).
 | macOS bundle + its executable      | `Orca NP.app`, `Contents/MacOS/Orca NP`             | `productName`                         | `install-layout-names.test.ts`, np config test       |
 | Windows executable + uninstaller   | `Orca NP.exe`, `Uninstall Orca NP.exe`              | `win.executableName`                  | same                                                 |
 | Windows per-user install directory | `%LOCALAPPDATA%\Programs\orca-np`                   | `extraMetadata.name`                  | same                                                 |
+| Windows install registry key       | `Software\c58039bf-6dbd-5dea-a6ee-0e4850aae028`     | `appId` (UUID v5)                     | `install-layout-names.test.ts`                       |
 | Linux payload directory + binary   | `/opt/Orca NP`, `orca-np`                           | `productName`, `linux.executableName` | same                                                 |
 | terminal-daemon launchd label      | `com.nplez1.orca.terminal.<hash>.v<n>`              | the appId                             | `config/scripts/electron-builder-np-config.test.mjs` |
 | Command Code endpoint recovery     | `orca-np`, `orca-np-dev`, `orca-dev`, `orca-dev-wt` | `app-directory-names.ts`              | `command-code-managed-script.test.ts`                |
 
-Six things a reader will otherwise get wrong:
+Seven things a reader will otherwise get wrong:
 
 - **The Windows install directory is the package name, not the product name.** NSIS's `APP_FILENAME`
   is `appInfo.sanitizedName` for a one-click per-user install (`getWindowsInstallationDirName`), so it
   is `orca-np` even though the executable inside is `Orca NP.exe`. The two names differ on purpose and
   a future `oneClick`/`perMachine` change would move the directory to `Orca NP` — which is why the
   candidate list derives it rather than repeating it.
+- **The assisted installer's folder and registry key are this build's own.** `nsis.oneClick: false`
+  (upstream's base config) makes NSIS default to `Programs\Orca NP` and record a folder the user chose
+  as `InstallLocation` under `Software\<APP_GUID>` in HKCU/HKLM, so
+  `installedAppExecutableCandidates` reads the fork's own `APP_GUID` (UUID v5 of
+  `com.nplez1.orca` — never upstream's `2b325ec9-…` key) and both `Orca NP` defaults.
 - **The browser host has no fallback to an official install.** orcad spawns the resolved binary with
   `--serve`, so a candidate naming the other app starts the other app's browser host — the defect
   itself. When this build is not installed the resolver answers `null`, which the caller already

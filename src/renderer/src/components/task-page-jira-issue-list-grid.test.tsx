@@ -9,7 +9,8 @@ import { TaskPageJiraIssueList } from './task-page/jira/listing/task-page-jira-i
 
 vi.mock('@/i18n/i18n', () => ({
   getIntlLocale: () => 'en-US',
-  translate: (_key: string, fallback: string) => fallback
+  translate: (_key: string, fallback: string) => fallback,
+  i18n: { language: 'en-US' }
 }))
 
 // The row sets its own grid rather than a container, so a child without a track wraps

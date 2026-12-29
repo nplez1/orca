@@ -87,6 +87,27 @@ export type ForkProviderCycleSettled = {
 
 type ForkProviderId = ForkUsageProviderId
 
+/** The fingerprint both the full cycle and the per-provider cycle stamp for DeepSeek. */
+export function deepSeekConfigFingerprint(resolved: DeepSeekResolvedConfig): string {
+  return `${usageCredentialFingerprint(resolved.config.apiKey)}|${resolved.error ?? ''}`
+}
+
+/** The snapshot a fork provider publishes when its credential read failed. */
+export function forkApiKeyCredentialError(
+  provider: ForkUsageProviderId,
+  message: string
+): ProviderRateLimits {
+  return {
+    provider,
+    session: null,
+    weekly: null,
+    updatedAt: Date.now(),
+    error: message,
+    status: 'error',
+    usageMetadata: { failureKind: 'keychain-unavailable', source: 'web' }
+  }
+}
+
 function trackForkProviderFetch(
   provider: ForkProviderId,
   disabled: ReadonlySet<DisableableUsageProviderId>,
@@ -138,7 +159,7 @@ export function prepareForkProviderCycle(input: ForkProviderCycleInput): ForkPro
   const copilotCredentials = resolveCopilotCycleCredentials(configs.copilot, copilotGhResult)
   // Why hashed: these fingerprints are only ever compared, so the raw key never has to be retained.
   const generations = input.syncGenerations({
-    deepSeek: `${usageCredentialFingerprint(configs.deepSeek.config.apiKey)}|${configs.deepSeek.error ?? ''}`,
+    deepSeek: deepSeekConfigFingerprint(configs.deepSeek),
     fireworks: `${usageCredentialFingerprint(configs.fireworks.config.apiKey)}|${configs.fireworks.config.accountIdOverride ?? ''}|${configs.fireworks.error ?? ''}`,
     deepInfra: `${usageCredentialFingerprint(configs.deepInfra.config.apiKey)}|${configs.deepInfra.error ?? ''}`,
     copilot: copilotCredentials.configHash

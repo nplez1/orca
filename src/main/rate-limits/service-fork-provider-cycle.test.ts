@@ -181,6 +181,50 @@ describe('RateLimitService fork provider sibling cycle', () => {
     expect((await service.getState()).copilot).toBeNull()
   })
 
+  it('uses the fork fetchers and fingerprints for per-provider refreshes', async () => {
+    const service = new RateLimitService()
+    service.setDeepSeekConfigResolver(() => ({ apiKey: 'sk-fork-refresh', source: 'saved' }))
+    service.setCopilotConfigResolver(() => ({ token: 'ghp_live', enterpriseSlug: 'acme' }))
+    vi.mocked(fetchDeepSeekRateLimits).mockResolvedValue(creditsProvider('deepseek', 'balance'))
+    vi.mocked(fetchCopilotRateLimits).mockResolvedValue(okProvider('copilot', 12))
+
+    await service.refreshDeepSeek()
+    await service.refreshCopilot()
+
+    expect(fetchDeepSeekRateLimits).toHaveBeenCalledWith({
+      apiKey: 'sk-fork-refresh',
+      signal: expect.any(AbortSignal)
+    })
+    expect(fetchCopilotRateLimits).toHaveBeenCalledWith({
+      token: 'ghp_live',
+      enterpriseSlug: 'acme',
+      source: 'enterprise-billing',
+      signal: expect.any(AbortSignal)
+    })
+    const state = await service.getState()
+    expect(state.deepseek?.credits?.amount.units).toBe('42')
+    expect(state.copilot?.status).toBe('ok')
+  })
+
+  it('never reads a disabled fork provider on its own refresh', async () => {
+    const deepSeekResolver = vi.fn(() => ({ apiKey: 'sk-live', source: 'saved' as const }))
+    const copilotResolver = vi.fn(() => ({ token: 'ghp_live', enterpriseSlug: '' }))
+    const service = new RateLimitService({
+      isUsageProviderDisabled: (providerId) => providerId === 'deepseek' || providerId === 'copilot'
+    })
+    service.setDeepSeekConfigResolver(deepSeekResolver)
+    service.setCopilotConfigResolver(copilotResolver)
+
+    await service.refreshDeepSeek()
+    await service.refreshCopilot()
+
+    expect(deepSeekResolver).not.toHaveBeenCalled()
+    expect(copilotResolver).not.toHaveBeenCalled()
+    expect(readCopilotGhCredentialsForCycle).not.toHaveBeenCalled()
+    expect(fetchDeepSeekRateLimits).not.toHaveBeenCalled()
+    expect(fetchCopilotRateLimits).not.toHaveBeenCalled()
+  })
+
   describe('an open Retry-After', () => {
     // Not a multiple of the 15-minute poll cadence, so expiry never coincides with a poll tick.
     const RETRY_AFTER_MS = 40 * 60 * 1000

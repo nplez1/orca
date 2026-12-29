@@ -1,5 +1,13 @@
-import { fetchDeepSeekFromConfig, hashDeepSeekConfig } from '../service-deepseek-usage-fetch'
-import { settleSiblingProviderResult } from '../service-sibling-provider-result'
+import {
+  deepSeekConfigFingerprint,
+  forkApiKeyCredentialError
+} from '../../fork/fork-provider-cycle'
+import { providerDisabledUsageSnapshot } from '../disabled-usage-snapshot'
+import {
+  settleSiblingProviderFetch,
+  settleSiblingProviderResult,
+  type SettledProviderResult
+} from '../service-sibling-provider-result'
 import type { DeepSeekConfigResolver, DeepSeekResolvedConfig } from '../service-types'
 import { errorMessage } from '../../../../shared/errors/error-message'
 import { pendingOrDisabledSnapshot, type SiblingProviderHost } from './sibling-provider-host'
@@ -48,6 +56,26 @@ export class DeepSeekUsage {
     })
   }
 
+  /** Same fork fetcher and credential-error shape as the full cycle's fork lane. */
+  private fetchDeepSeek(
+    resolved: DeepSeekResolvedConfig,
+    signal: AbortSignal
+  ): Promise<SettledProviderResult> {
+    if (resolved.error) {
+      return Promise.resolve({
+        status: 'fulfilled',
+        value: forkApiKeyCredentialError('deepseek', resolved.error)
+      })
+    }
+    return settleSiblingProviderFetch(
+      import('../../deepseek/deepseek-fetcher').then(({ fetchDeepSeekRateLimits }) =>
+        signal.aborted
+          ? providerDisabledUsageSnapshot('deepseek')
+          : fetchDeepSeekRateLimits({ apiKey: resolved.config.apiKey, signal })
+      )
+    )
+  }
+
   async runCycle(signal: AbortSignal, options?: { force?: boolean }): Promise<void> {
     // Why: a disabled provider is never polled; clear any prior reading and stop.
     if (this.host.isUsageProviderDisabled('deepseek')) {
@@ -70,14 +98,14 @@ export class DeepSeekUsage {
     if (!stillValid() || genAtStart !== this.generation.current) {
       return
     }
-    const configChanged = this.generation.advance(hashDeepSeekConfig(resolved))
+    const configChanged = this.generation.advance(deepSeekConfigFingerprint(resolved))
     const generation = this.generation.current
     const previous = this.host.currentState().deepseek
     this.host.updateState({
       ...this.host.currentState(),
       deepseek: this.host.withFetchingStatus(configChanged ? null : previous, 'deepseek')
     })
-    const settled = await fetchDeepSeekFromConfig(resolved, fetchSignal)
+    const settled = await this.fetchDeepSeek(resolved, fetchSignal)
     if (!stillValid() || generation !== this.generation.current) {
       return
     }

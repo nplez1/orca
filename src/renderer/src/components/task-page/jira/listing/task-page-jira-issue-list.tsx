@@ -14,6 +14,7 @@ import {
   findJiraIssueWorkspaceAttachmentInIndex,
   type JiraIssueWorkspaceAttachmentIndex
 } from '@/lib/work-items/jira/jira-issue-workspace-attachment'
+import { useBotsEnabled, useHasReachableBot } from '@/lib/bot-catalog'
 import { JiraIssueRow } from '../../../task-page-jira-issue-row'
 import type { JiraListColumn } from './jira-list-columns'
 
@@ -71,6 +72,7 @@ export function TaskPageJiraIssueList({
   statusOrder,
   groupByStatus = true
 }: TaskPageJiraIssueListProps): React.JSX.Element {
+  const hasReachableBot = useHasReachableBot(useBotsEnabled())
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
   const sections = useMemo(
     () => (groupByStatus ? groupJiraIssuesByStatus(issues, statusOrder, statusDirection) : []),
@@ -91,7 +93,8 @@ export function TaskPageJiraIssueList({
       : null,
     sprintOptions,
     selected: isSelectedIssue(issue, selectedIssue),
-    showSiteContext
+    showSiteContext,
+    hasReachableBot
   })
   if (!groupByStatus) {
     return (

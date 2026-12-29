@@ -46,6 +46,7 @@ export type TaskPageJiraIssueRowProps = {
   sprintOptions?: TaskPageJiraSprintOptions
   selected: boolean
   showSiteContext: boolean
+  hasReachableBot: boolean
 }
 
 export function JiraIssueRow({
@@ -61,7 +62,8 @@ export function JiraIssueRow({
   attachedWorkspace,
   sprintOptions,
   selected,
-  showSiteContext
+  showSiteContext,
+  hasReachableBot
 }: TaskPageJiraIssueRowProps): React.JSX.Element {
   const intlLocale = useIntlLocale()
   const t = useTranslate()
@@ -266,6 +268,7 @@ export function JiraIssueRow({
             onOpenOrStartWorkspace={onOpenOrStartWorkspace}
             onOpenWorkspace={onOpenWorkspace}
             onStartWorkspace={onStartWorkspace}
+            hasReachableBot={hasReachableBot}
           />
           <Tooltip>
             <TooltipTrigger asChild>

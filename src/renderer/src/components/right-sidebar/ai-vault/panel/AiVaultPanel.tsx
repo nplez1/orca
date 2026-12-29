@@ -243,11 +243,8 @@ export default function AiVaultPanel({
     sessionLimit
   })
 
-  const { filteredSessions, counts, groups, hiddenSubagentCount } = useAiVaultPanelSessions(
-    sessions,
-    listMode,
-    group,
-    {
+  const { filteredSessions, counts, groups, hiddenSubagentCount, childrenByParentId } =
+    useAiVaultPanelSessions(sessions, listMode, group, {
       query,
       agents,
       scope,
@@ -264,8 +261,7 @@ export default function AiVaultPanel({
       titleFallback,
       // A group room's member rows list once, in the group's home.
       roomRows: useAiVaultGroupRoomRows()
-    }
-  )
+    })
   const hiddenByKind = counts.all > 0 && filteredSessions.length === 0
   const searchHitHostLabels = useMemo(
     () => (searching ? aiVaultSearchHitHostLabels(filteredSessions, hostScopeOptions, t) : null),
@@ -385,6 +381,7 @@ export default function AiVaultPanel({
               searchHits={searching ? searchHits : undefined}
               searchHitHostLabels={searchHitHostLabels}
               groups={groups}
+              childrenByParentId={childrenByParentId}
               insetGroupScrollbar={insetGroupScrollbar}
               collapsedGroups={collapsedGroups}
               loading={searching ? search.loading : loading}

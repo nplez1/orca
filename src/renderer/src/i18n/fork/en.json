@@ -1026,7 +1026,12 @@
         "WorktreeCardMetadataStatusBadges": {
           "mergeVerdictTitle": "Merge: {{value0}}"
         },
-        "WorktreeContextMenu": {},
+        "WorktreeContextMenu": {
+          "addToAnotherHost": "Add to another host…",
+          "copyRefusedFolderProject": "Folder projects have no branch to copy to another host.",
+          "copyRefusedNoSharedRemote": "Add a remote to this project first — another host can only find it through one.",
+          "copyRefusedPublishRemote": "This workspace's branch lives on a remote another host can't recreate."
+        },
         "WorktreeIssueLinkField": {},
         "WorktreeList": {
           "addToHost": "Add to…",

@@ -41,6 +41,7 @@ import {
 } from './use-worktree-context-menu-delete-shortcut'
 import { AgentRowAwareMenuContent } from './AgentRowMenuItems'
 import type { AgentRowMenuTarget } from './agent-row-menu-target'
+import { WorkspaceIdentityMenuItems } from '../../WorkspaceIdentityMenuItems'
 
 export function WorktreeContextMenuPopup({
   model,
@@ -211,6 +212,7 @@ export function WorktreeContextMenuPopup({
                     <Pencil className="size-3.5" />
                     {t('auto.components.sidebar.WorktreeContextMenu.editDetails', 'Edit Details…')}
                   </DropdownMenuItem>
+                  <WorkspaceIdentityMenuItems model={model} />
                   <DropdownMenuItem onSelect={handleTogglePin} disabled={isDeleting}>
                     {worktree.isPinned ? (
                       <PinOff className="size-3.5" />

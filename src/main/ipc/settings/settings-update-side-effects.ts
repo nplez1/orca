@@ -16,8 +16,6 @@ import { applyElectronProxySettings } from '../../network/proxy-settings'
 import { applyBrowserSessionProxies } from '../../browser/sessions/proxy/browser-session-proxy'
 import { applyProxyToElectronUpdaterSession } from '../../updater/lifecycle/electron-updater-proxy-session'
 import { getLoadedBrowserSessionRegistry } from '../../browser/loaded-browser-singletons'
-import { prepareLocalWorktreeRootsForRepos } from '../../workspaces/creation/worktree-root-preparation'
-import { scheduleCurrentWorktreeBaseDirectoryWatcherSync } from '../../workspaces/watchers/base-directory/worktree-base-directory-watcher'
 import {
   refreshWorktreeRootsAfterUpdate,
   trackChangedSettings,
@@ -159,19 +157,7 @@ export async function applySettingsUpdateSideEffects(args: {
     rebuildAppMenu()
     rebuildSystemTrayMenu()
   }
-  const rootsRefreshedByLayoutNeutralKeys =
-    ('workspaceDir' in sanitizedArgs && before.workspaceDir !== result.workspaceDir) ||
-    ('nestWorkspaces' in sanitizedArgs && before.nestWorkspaces !== result.nestWorkspaces)
   refreshWorktreeRootsAfterUpdate(args)
-  // Why: switching layout also moves each repo's worktree root; the shared helper covers only the other two keys.
-  if (
-    !rootsRefreshedByLayoutNeutralKeys &&
-    'worktreeLayoutMode' in sanitizedArgs &&
-    before.worktreeLayoutMode !== result.worktreeLayoutMode
-  ) {
-    void prepareLocalWorktreeRootsForRepos(store)
-    scheduleCurrentWorktreeBaseDirectoryWatcherSync()
-  }
   if (APPEARANCE_MENU_KEYS.some((key) => key in sanitizedArgs)) {
     rebuildAppMenu()
   }
