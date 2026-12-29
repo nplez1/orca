@@ -213,12 +213,12 @@ function reinstallLocalRoot(rootKey: string, root: WatchedRoot): void {
     (retry) => {
       void detached.then(
         () => {
-          resubscribeIndexWatcher()
           retry()
+          resubscribeIndexWatcher()
         },
         () => {
-          resubscribeIndexWatcher()
           retry()
+          resubscribeIndexWatcher()
         }
       )
       return () => {}

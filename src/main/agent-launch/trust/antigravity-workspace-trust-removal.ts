@@ -91,12 +91,7 @@ export function removeOrcaCreatedAntigravityTrust(
 }
 
 function removeEntry(entry: string, content: string): string | undefined {
-  let parsed: Record<string, unknown> | null
-  try {
-    parsed = parseAgentTrustConfig(content)
-  } catch {
-    return undefined
-  }
+  const parsed = parseAgentTrustConfig(content)
   if (!parsed) {
     return undefined
   }

@@ -6,6 +6,9 @@ import { spawnSync } from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Os from 'node:os'
 import type * as HooksJsonWrite from '../../agent-hooks/installation/configuration/hooks-json-write'
+import { HOME_DIRECTORY_NAME } from '../../../shared/app-directory-names'
+
+const hooksDir = (): string => join(home.dir, HOME_DIRECTORY_NAME, 'agent-hooks')
 
 const home = vi.hoisted(() => ({ dir: '' }))
 vi.mock('node:os', async (original) => {
@@ -41,7 +44,7 @@ function seedWindowsLaunchers(): void {
   if (process.platform !== 'win32') {
     return
   }
-  const dir = join(home.dir, '.orca', 'agent-hooks')
+  const dir = hooksDir()
   mkdirSync(dir, { recursive: true })
   for (const name of [
     'antigravity-hook.cmd',
@@ -140,9 +143,7 @@ describe('Antigravity startup hook refresh', () => {
         seedWindowsLaunchers()
         rmSync(
           join(
-            home.dir,
-            '.orca',
-            'agent-hooks',
+            hooksDir(),
             missing === 'core' ? 'antigravity-hook.cmd' : 'antigravity-pre-tool-use.cmd'
           )
         )

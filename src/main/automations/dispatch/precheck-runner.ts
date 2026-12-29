@@ -1,5 +1,6 @@
 // A precheck: the gate an automation runs before it launches, through the shared command runner.
 import type { ChildProcess } from 'node:child_process'
+import { childProcessHasExited } from '@orca/process-host/process-tree-termination'
 import type { AutomationPrecheck } from '../../../shared/automations/automation-definition'
 import type { AutomationPrecheckResult } from '../../../shared/automations/history/automation-run'
 import {
@@ -9,6 +10,7 @@ import {
   type HostCommandTarget
 } from './command-runner'
 import { killLocalCommandProcessTree } from './command-process-tree-kill'
+import { terminateWindowsProcessTree } from '../../pty/process-retirement/windows-process-tree-kill'
 import { resolveHookCommand } from '../../workspace-hooks/windows-hook-command'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { isHostShuttingDown, onHostShutdown } from '../../host/host-shutdown-state'
@@ -37,7 +39,20 @@ export function killLocalPrecheckProcessTree(
 
 /** The Windows branch alone, for callers that qualify a precheck child on win32 only. */
 export function killWindowsPrecheckProcessTree(child: ChildProcess): void {
-  killLocalCommandProcessTree(child, PRECHECK_RUN.killSite)
+  // An exited root's pid may be reused before close; only the handle kill is safe then.
+  if (!child.pid || childProcessHasExited(child)) {
+    child.kill()
+    return
+  }
+  // Shell prechecks can leave descendants running after the root exits.
+  void terminateWindowsProcessTree(child.pid, {
+    site: 'automation-precheck-timeout',
+    timeoutMs: 30_000
+  }).then((ended) => {
+    if (!ended) {
+      child.kill()
+    }
+  })
 }
 
 function localPrecheckSignal(caller?: AbortSignal): {
